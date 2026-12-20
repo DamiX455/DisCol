@@ -60,14 +60,20 @@ export global AppPrefs {
     in-out property <bool> bubbles;
     // Windows ya pide reducir el movimiento: el interruptor no lo quita.
     in-out property <bool> system-reduce-motion;
+    // Windows tiene apagados sus efectos de animación, y si DisCol se anima igual.
+    in-out property <bool> windows-still;
+    in-out property <bool> always-animate;
     in-out property <bool> notify-desktop;
     in-out property <bool> notify-sound;
     // Error al guardar (inicio con Windows).
     in-out property <string> notice;
-    // "autostart" | "tray" | "compact" | "bubbles" | "motion" | "desktop" | "sound"
+    // "autostart" | "tray" | "compact" | "bubbles" | "motion" | "animate" | "desktop" | "sound"
     callback toggle(string);
     // -1, +1 o 0 (100 %); también Ctrl −, Ctrl + y Ctrl 0.
     callback zoom-step(int);
+    // 0 automático, 1 español, 2 inglés, 3 portugués.
+    in-out property <int> language;
+    callback pick-language(int);
 }
 
 export component Action inherits Rectangle {
@@ -79,7 +85,7 @@ export component Action inherits Rectangle {
     height: 34px;
     min-width: 34px;
     preferred-width: caption.preferred-width + 24px;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     background: root.primary ? (area.has-hover ? Theme.accent-fill-hover : Theme.accent-fill)
         : root.active || area.pressed ? Theme.selected : area.has-hover ? Theme.surface-3-hover : Theme.surface-3;
     accessible-role: button;
@@ -125,7 +131,7 @@ export component Toggle inherits Rectangle {
     Text {
         x: 0px;
         width: parent.width - 52px;
-        font-weight: root.prominent ? Theme.weight-title : 400;
+        font-weight: root.prominent ? Theme.weight-title : Theme.weight;
         font-size: root.prominent ? 15px : Theme.font-size;
         vertical-alignment: center;
         color: Theme.text;
@@ -175,7 +181,7 @@ export component Field inherits Rectangle {
     // Lo cambió quien escribe (no el código).
     callback edited();
     height: 36px;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.divider;
     background: Theme.bg;
@@ -213,7 +219,7 @@ export component Heading inherits Text {
     wrap: word-wrap;
 }
 export component Card inherits Rectangle {
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.divider;

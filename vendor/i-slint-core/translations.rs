@@ -362,28 +362,9 @@ fn set_bundled_languages_impl(
 ) {
     if ctx.0.translations_bundle.borrow().is_none() {
         let translations = translations();
-        #[cfg(feature = "std")]
-        if let Some(idx) = language_index_from_sys_locale(&translations) {
-            ctx.0.as_ref().project_ref().translations_dirty.set(idx);
-        }
+        // DisCol: se empieza en el idioma original; la app elige el suyo.
         ctx.0.translations_bundle.replace(Some(translations));
     }
-}
-
-/// attempt to select the right bundled translation based on the current system locale
-#[cfg(feature = "std")]
-fn language_index_from_sys_locale(languages: &BundledLanguages) -> Option<usize> {
-    let locale = sys_locale::get_locale()?;
-    // first, try an exact match
-    let idx = languages.iter().position(|(l, _)| l == locale);
-    // else, only match the language part
-    fn base(l: &str) -> &str {
-        l.find(['-', '_', '@']).map_or(l, |i| &l[..i])
-    }
-    idx.or_else(|| {
-        let locale = base(&locale);
-        languages.iter().position(|(l, _)| base(l) == locale)
-    })
 }
 
 #[i_slint_core_macros::slint_doc]
@@ -559,11 +540,10 @@ impl crate::SlintContext {
             return Err(SelectBundledTranslationError::NoTranslationsBundled);
         };
         let pinned = self.0.as_ref().project_ref();
-        if let Some((idx, (_, decimal_separator))) =
-            translations.iter().enumerate().find(|(_, (l, _))| *l == language)
-        {
+        // DisCol: el separador decimal sigue siendo «.»; con «,» (portugués) se
+        // rompen los `commands` de un Path hechos con números.
+        if let Some(idx) = translations.iter().position(|(l, _)| l == language) {
             pinned.translations_dirty.as_ref().set(idx);
-            pinned.locale_decimal_separator.as_ref().set(decimal_separator);
             Ok(())
         } else if language.is_empty() || language == "en" {
             pinned.translations_dirty.as_ref().set(0);

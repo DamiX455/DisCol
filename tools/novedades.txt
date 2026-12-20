@@ -1,12 +1,13 @@
-- Fondos vivos: seis incluidos que se mueven despacio y se paran solos. También puedes poner los tuyos.
-- Ocho estilos animados para tu nombre y el de tus amigos. Solo se ven en DisCol.
-- Siete letras para toda la app, en Ajustes > Apariencia.
-- Las respuestas muestran a quién contestan y qué decía; al pulsarlas, van al original.
-- Menciones arregladas: grupos, roles, @everyone y búsqueda por nombre de usuario.
-- GIF favoritos y todos los stickers en una sola lista. Los GIF se mueven solos.
-- Las cámaras se abren solas en la llamada. Vista previa de lo que compartes.
-- Burbujas, galería de imágenes, carpetas y banner de servidores, lista plegable.
-- Temas oscuros y color de acento libre.
-- Ventana de llamada nueva, con interruptor en Ajustes.
-- La memoria ya no crece con las horas de uso.
-- Avisos de versiones nuevas.
+- La app en español, inglés y portugués.
+- Llamada nueva: tarjetas para cada persona y cada transmisión, del tamaño que quieras, en grande, a pantalla completa o en su propia ventana.
+- El sonido de las transmisiones ya se oye, con su propio volumen.
+- Dos chats a la vez, columnas que se arrastran y barras que se esconden solas.
+- Fondos vivos nítidos y a 60 fps, con opción de 15 o 30 para gastar menos.
+- Atajos de teclado a tu gusto, también fuera de la app: silenciar, ensordecer, pulsar para hablar y más.
+- Invitaciones y enlaces con tarjeta, y unirse a un servidor desde el mensaje.
+- Transparencia de cada panel, forma y tamaño de avatares, esquinas, grosor de letra y modos para daltonismo.
+- Sonidos por servidor y por amigo, avisos por servidor, ecualizador de voces y perfiles de ajustes.
+- Corrector ortográfico de Windows.
+- Privacidad: quita la ubicación de tus fotos, confirma antes de llamar y avisa antes de abrir un enlace desconocido.
+- Bienvenida, nieve en diciembre y animaciones a elegir.
+- Los botones de la ventana van ahora en este orden: verde, amarillo y rojo a la derecha.

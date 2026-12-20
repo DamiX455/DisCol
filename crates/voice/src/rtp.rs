@@ -72,6 +72,30 @@ pub(crate) fn split(packet: &[u8]) -> Option<Packet<'_>> {
     })
 }
 
+/// Giro de la cámara en cuartos de vuelta a la derecha, de la extensión
+/// `urn:3gpp:video-orientation` (ID 4 en UDP). Los móviles la mandan en el
+/// último paquete de cada IDR. `None` si este paquete no la lleva.
+pub(crate) fn orientation(profile: &[u8], mut data: &[u8]) -> Option<u8> {
+    const ID: u8 = 4;
+    if profile != [0xbe, 0xde] {
+        return None;
+    }
+    while let [head, rest @ ..] = data {
+        match head >> 4 {
+            0 => data = rest,
+            15 => return None,
+            id => {
+                let value = rest.get(..usize::from(head & 15) + 1)?;
+                if id == ID {
+                    return Some(value[0] & 3);
+                }
+                data = &rest[value.len()..];
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,6 +127,19 @@ mod tests {
         assert_eq!(parse_rtp(&packet), None);
         packet[0] = 0x40;
         assert_eq!(parse_rtp(&packet), None);
+    }
+
+    #[test]
+    fn camera_orientation_extension() {
+        let one = [0xbe, 0xde];
+        assert_eq!(orientation(&one, &[0x62, 0, 0, 0]), None);
+        assert_eq!(orientation(&one, &[0x62, 0, 0, 0, 0x40, 1, 0, 0]), Some(1));
+        // Relleno antes; el bit de cámara trasera (8) no cuenta.
+        assert_eq!(orientation(&one, &[0, 0, 0x40, 0x0b]), Some(3));
+        // Otra forma de extensión, truncada o terminada antes.
+        assert_eq!(orientation(&[0x10, 0], &[0x40, 1]), None);
+        assert_eq!(orientation(&one, &[0x41, 1]), None);
+        assert_eq!(orientation(&one, &[0xf0, 0x40, 1, 0]), None);
     }
 
     #[test]

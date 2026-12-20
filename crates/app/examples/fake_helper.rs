@@ -52,7 +52,7 @@ mod client {
     /// PeekNamedPipe entre tramas. La orden 4 (otra fuente) responde que
     /// sí, salvo con una pantalla en x negativa; la 5 añade un tono de
     /// 440 Hz y la 6 lo quita.
-    fn fixture(mut pipe: File) {
+    fn fixture(mut pipe: File, camera: bool) {
         use windows_sys::Win32::System::Pipes::PeekNamedPipe;
         let units = access_units();
         let start = std::time::Instant::now();
@@ -112,6 +112,25 @@ mod client {
                     return;
                 }
                 at = (at + 1) % units.len();
+            }
+            // La vista previa de la cámara: un degradado que se mueve.
+            if camera && n.is_multiple_of(3) {
+                let (w, h) = (320u32, 180u32);
+                let len = w * h * 3;
+                let mut wire = Vec::with_capacity(9 + len as usize);
+                wire.extend_from_slice(&(5 + len).to_le_bytes());
+                wire.extend_from_slice(&[16, 0, 0, 0, 0]);
+                for i in 0..w * h {
+                    let (x, y) = (i % w, i / w);
+                    wire.extend_from_slice(&[
+                        ((x + n * 4) % w * 200 / w) as u8,
+                        (y * 160 / h) as u8 + 40,
+                        150,
+                    ]);
+                }
+                if pipe.write_all(&wire).is_err() {
+                    return;
+                }
             }
             // 50 tramas de audio por segundo entre las 30 de vídeo.
             while let Some(at) = tone
@@ -238,7 +257,7 @@ mod client {
                 pipe.write_all(&[11, 0]).unwrap();
                 process::exit(42);
             }
-            "fixture" => fixture(pipe),
+            "fixture" => fixture(pipe, source == "camera"),
             "commands" => loop {
                 let mut cmd = [0];
                 pipe.read_exact(&mut cmd).unwrap();

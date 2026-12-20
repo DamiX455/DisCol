@@ -1,8 +1,8 @@
 # DisCol
 
-Cliente de Discord para Windows escrito en Rust, hecho para gastar muy poca RAM: unos 9 MB recién abierto y sin navegador dentro. La interfaz usa Slint y se dibuja sin GPU.
+Cliente de Discord para Windows escrito en Rust, hecho para gastar muy poca RAM: unos 9 MB recién abierto y sin navegador dentro. La interfaz usa Slint y se dibuja sin GPU. Está en español, inglés y portugués.
 
-*Lightweight, unofficial Discord client for Windows, written in Rust. Around 9 MB of RAM when idle. Interface in Spanish.*
+*Lightweight, unofficial Discord client for Windows, written in Rust. Around 9 MB of RAM when idle. Interface in Spanish, English and Portuguese.*
 
 > **Aviso:** es un cliente no oficial. Discord prohíbe estos clientes en sus condiciones y puede bloquear la cuenta que los use. Úsalo bajo tu responsabilidad. DisCol no está afiliado a Discord Inc.
 
@@ -48,6 +48,8 @@ powershell -ExecutionPolicy Bypass -File tools\crear-instalador.ps1
 cargo test --workspace
 cargo test --manifest-path crates\video-helper\Cargo.toml
 ```
+
+Si cambias textos de la interfaz, `tools/idiomas/README.md` explica cómo mantener las traducciones.
 
 ## Carpetas
 

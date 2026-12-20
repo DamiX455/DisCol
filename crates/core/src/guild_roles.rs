@@ -513,7 +513,7 @@ pub fn parse_member(body: &[u8]) -> Option<MemberInfo> {
         .collect::<Option<Vec<u64>>>()?;
     let name = raw
         .nick
-        .filter(|n| !n.trim().is_empty())
+        .filter(|n| crate::text::visible(n))
         .unwrap_or_else(|| raw.user.display_name().to_owned());
     Some(MemberInfo {
         name: display_line(&name),

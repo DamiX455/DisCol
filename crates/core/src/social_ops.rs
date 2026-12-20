@@ -37,16 +37,16 @@ const RELATION: &str = "/users/@me/relationships/{id}";
 pub fn parse_username(text: &str) -> Result<(String, Option<u16>), &'static str> {
     let text = text.trim().trim_start_matches('@').trim();
     if text.is_empty() {
-        return Err("Escribe un nombre de usuario.");
+        return Err(t!("Escribe un nombre de usuario."));
     }
     if let Some((name, tag)) = text.rsplit_once('#') {
         let tag = tag
             .parse::<u16>()
             .ok()
             .filter(|t| (1..10_000).contains(t) && tag.len() == 4)
-            .ok_or("Tras «#» van cuatro cifras.")?;
+            .ok_or(t!("Tras «#» van cuatro cifras."))?;
         if !(2..=32).contains(&name.trim().chars().count()) {
-            return Err("Ese nombre de usuario no es válido.");
+            return Err(t!("Ese nombre de usuario no es válido."));
         }
         return Ok((name.trim().to_owned(), Some(tag)));
     }
@@ -56,9 +56,9 @@ pub fn parse_username(text: &str) -> Result<(String, Option<u16>), &'static str>
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_'));
     if !ok {
-        return Err(
-            "Es el nombre de usuario, no el que se muestra: letras sin acento, números, «.» y «_».",
-        );
+        return Err(t!(
+            "Es el nombre de usuario, no el que se muestra: letras sin acento, números, «.» y «_»."
+        ));
     }
     Ok((name, None))
 }
@@ -106,15 +106,15 @@ pub fn friend_reason(text: &str) -> Option<&'static str> {
     let t = text.to_ascii_lowercase();
     Some(
         if t.contains("no users with") || t.contains("unknown user") {
-            "no existe nadie con ese nombre de usuario."
+            t!("no existe nadie con ese nombre de usuario.")
         } else if t.contains("to self") {
-            "no puedes mandarte una solicitud a ti."
+            t!("no puedes mandarte una solicitud a ti.")
         } else if t.contains("already friends") {
-            "ya sois amigos."
+            t!("ya sois amigos.")
         } else if t.contains("max number of friends") || t.contains("maximum number of friends") {
-            "alguno de los dos ya no puede tener más amigos."
+            t!("alguno de los dos ya no puede tener más amigos.")
         } else if t.contains("disabled") || t.contains("not accepting") || t.contains("blocked") {
-            "esa persona no acepta solicitudes tuyas."
+            t!("esa persona no acepta solicitudes tuyas.")
         } else {
             return None;
         },
@@ -280,11 +280,11 @@ pub fn parse_inbox(body: &[u8], page: usize) -> Option<InboxPage> {
             text: if !m.content.trim().is_empty() {
                 cut(&m.content, TEXT_CHARS)
             } else if !m.attachments.is_empty() {
-                "(archivo adjunto)".into()
+                t!("(archivo adjunto)").into()
             } else if !m.embeds.is_empty() {
-                "(contenido incrustado)".into()
+                t!("(contenido incrustado)").into()
             } else {
-                "(sin texto)".into()
+                t!("(sin texto)").into()
             },
         })
         .collect();

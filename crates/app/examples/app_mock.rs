@@ -71,12 +71,21 @@
 //! `DL_MOCK_FOCO=<s>` runs the monitor as if focused and
 //! `DL_MOCK_CLIC=<s>` clicks at `DL_MOCK_CLIC_X`/`_Y` inside our window;
 //! `DL_MOCK_CLICS=<s>:<x>,<y>;…` is a sequence of them.
+//!
+//! Columnas y dos chats: `DL_MOCK_PANELES=<s>:<acción>;…` con `lado-rust`,
+//! `lado-memes`, `lado-md`, `lado-hilo` (abrir al lado), `activo=0|1`,
+//! `cerrar=0|1`, `invertir`, `esconder` (barras que se esconden solas),
+//! `raton=x,y`, `pulsar=x,y`, `anchos=canales,miembros`, `tam=ancho,alto` y
+//! `0:recordar` (arranca con los dos chats de la última vez).
 
 // The example compiles the app's modules directly; some items are only used
 // by the real binary.
 #![allow(dead_code)]
 // Same subsystem as the release app: no console, `eprintln!` goes nowhere.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+#[macro_use]
+extern crate dl_core;
 
 #[path = "../src/activity.rs"]
 mod activity;
@@ -96,22 +105,36 @@ mod call;
 mod call_stats;
 #[path = "../src/call_text.rs"]
 mod call_text;
+#[path = "../src/cameras.rs"]
+mod cameras;
 #[path = "../src/clipboard.rs"]
 mod clipboard;
 #[path = "../src/compose.rs"]
 mod compose;
 #[path = "../src/denoise.rs"]
 mod denoise;
+#[path = "../src/duck.rs"]
+mod duck;
+#[path = "../src/exif.rs"]
+mod exif;
 #[path = "../src/extras.rs"]
 mod extras;
 #[path = "../src/files.rs"]
 mod files;
+#[path = "../src/guard.rs"]
+mod guard;
 #[path = "support/hilos.rs"]
 mod hilos;
+#[path = "../src/hotkeys.rs"]
+mod hotkeys;
 #[path = "../src/images.rs"]
 mod images;
+#[path = "../src/links.rs"]
+mod links;
 #[path = "support/media.rs"]
 mod media_mock;
+#[path = "../src/modes.rs"]
+mod modes;
 #[path = "../src/net.rs"]
 mod net;
 #[path = "../src/notify.rs"]
@@ -126,6 +149,8 @@ mod prefs;
 mod profile_image;
 #[path = "../src/qr_login.rs"]
 mod qr_login;
+#[path = "../src/season.rs"]
+mod season;
 #[path = "../src/share.rs"]
 mod share;
 #[cfg(feature = "mock")]
@@ -133,6 +158,10 @@ mod share;
 mod social_mock;
 #[path = "../src/soundboard.rs"]
 mod soundboard;
+#[path = "../src/sounds.rs"]
+mod sounds;
+#[path = "../src/spell.rs"]
+mod spell;
 #[path = "../src/switcher.rs"]
 mod switcher;
 #[path = "../src/system.rs"]
@@ -367,6 +396,32 @@ fn mock_roles() -> &'static std::sync::Mutex<Vec<Value>> {
     })
 }
 
+/// Quién está en la sala de voz. `DL_MOCK_GENTE=<n>`: solo las `n` primeras
+/// personas, o gente inventada hasta llegar a `n`.
+fn people_in_voice() -> Value {
+    let mut all = vec![
+        json!({ "user_id": ANA.to_string(), "channel_id": VOICE.to_string(), "session_id": "x", "self_video": true }),
+        json!({ "user_id": ROCKY.to_string(), "channel_id": VOICE.to_string(), "session_id": "y", "self_mute": true, "self_stream": true }),
+        json!({ "user_id": CARLA.to_string(), "channel_id": VOICE.to_string(), "session_id": "w", "self_deaf": true, "self_mute": true }),
+    ];
+    let wanted = std::env::var("DL_MOCK_GENTE")
+        .ok()
+        .and_then(|v| v.parse().ok());
+    if let Some(n) = wanted {
+        for i in all.len()..n {
+            let id = 100_000_000_000_007_000 + i as u64;
+            let name = format!("Persona {i}");
+            all.push(
+                json!({ "user_id": id.to_string(), "channel_id": VOICE.to_string(),
+                "session_id": format!("g{i}"), "self_mute": i % 3 == 0,
+                "member": { "user": user(id, "persona", &name), "roles": [] } }),
+            );
+        }
+        all.truncate(n);
+    }
+    Value::Array(all)
+}
+
 /// Moderación, roles y permisos de canal contra el mock (nunca Discord).
 fn mock_roles_answer(line: &str, sent: &[u8]) -> Option<String> {
     let mut words = line.split(' ');
@@ -462,11 +517,7 @@ fn ready() -> Value {
                 },
                 "default_message_notifications": 1,
                 "roles": mock_roles().lock().unwrap().clone(),
-                "voice_states": [
-                    { "user_id": ANA.to_string(), "channel_id": VOICE.to_string(), "session_id": "x", "self_video": true },
-                    { "user_id": ROCKY.to_string(), "channel_id": VOICE.to_string(), "session_id": "y", "self_mute": true, "self_stream": true },
-                    { "user_id": CARLA.to_string(), "channel_id": VOICE.to_string(), "session_id": "w", "self_deaf": true, "self_mute": true }
-                ],
+                "voice_states": people_in_voice(),
                 "channels": [
                     text_ch(c(1), "Información", 4, 1, None),
                     text_ch(c(2), "anuncios", 5, 0, Some(c(1))),
@@ -810,6 +861,55 @@ fn history(older: bool) -> String {
             ] }),
         ));
         v.extend(unusual);
+        // `DL_MOCK_TARJETAS=invita|caducada|evento|enlaces|varias`: al final
+        // de #general, las tarjetas de invitación o los enlaces con imagen.
+        let cards = std::env::var("DL_MOCK_TARJETAS").unwrap_or_default();
+        let wide = json!({ "type": "article", "title": "GitHub - faro/farol: Un cliente pequeño para charlar con poca memoria",
+            "url": "https://github.com/faro/farol",
+            "description": "Un cliente pequeño para charlar con poca memoria, escrito en Rust - faro/farol",
+            "provider": { "name": "GitHub" },
+            "thumbnail": { "url": "https://opengraph.example.org/faro/farol",
+                "proxy_url": "https://images-ext-1.discordapp.net/external/gh/https/opengraph.example.org/faro/farol",
+                "width": 1200, "height": 600 } });
+        let photo = json!({ "type": "image", "url": "https://example.org/fotos/puerto.png",
+            "thumbnail": { "url": "https://example.org/fotos/puerto.png",
+                "proxy_url": "https://images-ext-1.discordapp.net/external/ph/https/example.org/fotos/puerto.png",
+                "width": 1600, "height": 900 } });
+        let square = json!({ "type": "link", "title": "Una página con el logotipo cuadrado", "url": "https://example.org/wiki",
+            "description": "La miniatura pequeña se queda a la derecha del texto.", "provider": { "name": "Enciclopedia" },
+            "thumbnail": { "proxy_url": "https://images-ext-1.discordapp.net/external/sq/https/example.org/logo.png",
+                "width": 512, "height": 512 } });
+        let shown: Vec<(&str, Value)> = match cards.as_str() {
+            "invita" => vec![("https://discord.gg/faro", json!({}))],
+            "caducada" => vec![
+                ("Entrad en https://discord.gg/caducada", json!({})),
+                ("https://discord.gg/fallo", json!({})),
+                ("https://discord.com/invite/grupo", json!({})),
+            ],
+            "evento" => vec![("https://discord.gg/faro?event=77", json!({}))],
+            "enlaces" => vec![
+                ("https://example.org/wiki", json!({ "embeds": [square] })),
+                ("https://github.com/faro/farol", json!({ "embeds": [wide] })),
+            ],
+            "foto" => vec![(
+                "https://example.org/fotos/puerto.png",
+                json!({ "embeds": [photo] }),
+            )],
+            "varias" => vec![(
+                "discord.gg/cueva discord.gg/rust-es discord.gg/captcha discord.gg/cuarta",
+                json!({}),
+            )],
+            _ => Vec::new(),
+        };
+        for (i, (text, extra)) in shown.into_iter().enumerate() {
+            let i = i as u64;
+            v.push(message(
+                snowflake(now_ms() - 30_000 + i * 1000, 950 + i),
+                ana.clone(),
+                text,
+                extra,
+            ));
+        }
         if std::env::var_os("DL_MOCK_SECRETOS").is_some() {
             for (i, text) in [
                 "Mi correo es ana@**example.com** y mi número +34 612 345 678",
@@ -931,6 +1031,9 @@ fn mock_server_refusal(line: &str) -> Option<(&'static str, String)> {
             r#"{"message":"Invitación desconocida","code":10006}"#.into(),
         ));
     }
+    if line.starts_with("GET /invites/fallo") {
+        return Some(("500 Internal Server Error", "{}".into()));
+    }
     if line.starts_with("POST /invites/captcha ") {
         eprintln!("mock: unirse pide captcha");
         return Some((
@@ -969,6 +1072,50 @@ fn mock_server_answer(line: &str, sent: &[u8]) -> Option<String> {
         .strip_prefix("GET /invites/")
         .and_then(|r| r.split(['?', ' ']).next())
     {
+        eprintln!("mock: vista previa de la invitación {code}");
+        match code {
+            // Tarjeta completa: banner, etiqueta, temas y un evento.
+            "faro" => {
+                return Some(
+                    json!({
+                        "code": code, "type": 0,
+                        "approximate_member_count": 5_747, "approximate_presence_count": 515,
+                        "guild": { "id": "1420070400000000000", "name": "El Faro de Rust", "icon": "fa40",
+                            "banner": if line.contains("event_id") { Value::Null } else { json!("ba40") },
+                            "description": "Programas pequeños que gastan poco: dudas, proyectos y charlas los jueves.",
+                            "features": ["COMMUNITY", "VERIFIED"] },
+                        "profile": { "tag": "FARO", "badge_hash": "bd40", "brand_color_primary": "#7a2430",
+                            "traits": [{ "label": "Rust" }, { "label": "Interfaces" }, { "label": "Código abierto" }] },
+                        "guild_scheduled_event": if line.contains("event_id") {
+                            json!({ "name": "Charla: medir la memoria", "scheduled_start_time": "2027-01-14T18:00:00+00:00",
+                                "entity_metadata": { "location": "Sala común" } })
+                        } else { Value::Null }
+                    })
+                    .to_string(),
+                );
+            }
+            // Ya se está dentro de este servidor.
+            "cueva" => {
+                return Some(
+                    json!({
+                        "code": code, "type": 0,
+                        "approximate_member_count": 48, "approximate_presence_count": 6,
+                        "guild": { "id": GUILD.to_string(), "name": "La Cueva", "icon": "1c1", "features": [] }
+                    })
+                    .to_string(),
+                );
+            }
+            "grupo" => {
+                return Some(
+                    json!({
+                        "code": code, "type": 1, "guild": null, "approximate_member_count": 4,
+                        "channel": { "id": "300000000000000777", "name": "Viaje a la sierra", "type": 3, "icon": null }
+                    })
+                    .to_string(),
+                );
+            }
+            _ => {}
+        }
         return Some(
             json!({
                 "code": code, "approximate_member_count": 12_345, "approximate_presence_count": 678,
@@ -979,6 +1126,7 @@ fn mock_server_answer(line: &str, sent: &[u8]) -> Option<String> {
         );
     }
     if line.starts_with("POST /invites/") {
+        eprintln!("mock: entrar con una invitación");
         return Some(r#"{"guild_id":"200000000000000090","new_member":true}"#.into());
     }
     if let Some(guild) = line
@@ -1042,9 +1190,14 @@ fn voice_answer(d: &Value) -> Vec<Value> {
     let mut out = vec![json!({ "t": "VOICE_STATE_UPDATE", "d": {
         "guild_id": guild, "channel_id": channel, "user_id": ME.to_string(),
         "session_id": VOICE_SESSION, "self_mute": d["self_mute"], "self_deaf": d["self_deaf"],
-        "mute": false, "deaf": false
+        "self_video": d["self_video"], "mute": false, "deaf": false
     }})];
-    if !channel.is_null() {
+    // Like Discord: only joining or moving brings a new voice server, not
+    // muting or turning the camera on.
+    static LAST: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+    let now = channel.to_string();
+    let moved = std::mem::replace(&mut *LAST.lock().unwrap(), now.clone()) != now;
+    if !channel.is_null() && moved {
         let mut server =
             json!({ "token": VOICE_TOKEN, "guild_id": guild, "endpoint": "mock.discord.media" });
         if guild.is_null() {
@@ -1811,11 +1964,13 @@ fn fake_png(path: &str) -> Vec<u8> {
     let round =
         path.contains("/avatars/") || path.starts_with("/icons/") || path.starts_with("/emojis/");
     let (w, h) = match (query("size"), query("width"), query("height")) {
+        (Some(n), _, _) if path.starts_with("/banners/1420070400000000000/") => (n, n * 9 / 16),
         (Some(n), _, _) => (n, n),
         (_, Some(w), Some(h)) => (w, h),
         // A Spotify cover.
         _ if path.starts_with("/image/") => (640, 640),
         _ if path.starts_with("/badge-icons/") => (64, 64),
+        _ if path.contains("opengraph") => (1200, 600),
         _ => (1600, 900),
     };
     let (w, h) = (w.clamp(1, 2048), h.clamp(1, 2048));
@@ -2171,6 +2326,23 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     // Ajustes de la app solo en memoria (ni ajustes.ini ni el registro).
     prefs::volatile();
+    // `DL_MOCK_IDIOMA=en` o `pt`; si no, español.
+    prefs::set(prefs::AppPrefs {
+        language: Some(match std::env::var("DL_MOCK_IDIOMA").as_deref() {
+            Ok("en") => dl_core::idioma::Idioma::En,
+            Ok("pt") => dl_core::idioma::Idioma::Pt,
+            _ => dl_core::idioma::Idioma::Es,
+        }),
+        ..prefs::get()
+    });
+    ui::idioma::start();
+    // `DL_MOCK_ANIMAR=1`: animar aunque este Windows no se anime.
+    if std::env::var_os("DL_MOCK_ANIMAR").is_some() {
+        prefs::set(prefs::AppPrefs {
+            always_animate: true,
+            ..prefs::get()
+        });
+    }
     ui::install_tray();
     ui::open_app(spawner, token::Token::new("fake-token-mock"))?;
     system::start_memory_care();
@@ -2223,6 +2395,9 @@ fn main() -> Result<(), slint::PlatformError> {
         ("DL_MOCK_CALIDAD", ui::VoiceScript::ShareQuality(2)),
         ("DL_MOCK_COMPLETA", ui::VoiceScript::Fullscreen(true)),
         ("DL_MOCK_SALIR_COMPLETA", ui::VoiceScript::Fullscreen(false)),
+        // El vídeo a su propia ventana, y de vuelta.
+        ("DL_MOCK_APARTE", ui::VoiceScript::Popout(true)),
+        ("DL_MOCK_APARTE_VOLVER", ui::VoiceScript::Popout(false)),
     ] {
         if let Some(at) = env_secs(name) {
             slint::Timer::single_shot(at, move || ui::voice_script(action));
@@ -2480,6 +2655,14 @@ fn main() -> Result<(), slint::PlatformError> {
     #[cfg(feature = "mock")]
     social_mock::script();
     hilos::script();
+    // `DL_MOCK_MEDIDA=1920x1000`: tamaño lógico de la ventana.
+    if let Some((w, h)) = std::env::var("DL_MOCK_MEDIDA")
+        .ok()
+        .and_then(|v| v.split_once('x').map(|(w, h)| (w.parse(), h.parse())))
+        && let (Ok(w), Ok(h)) = (w, h)
+    {
+        slint::Timer::single_shot(Duration::from_secs(1), move || ui::size_script(w, h));
+    }
     // Call screen: `DL_MOCK_PLEGAR` folds it, `DL_MOCK_DESPLEGAR` unfolds it.
     for (name, folded) in [("DL_MOCK_PLEGAR", true), ("DL_MOCK_DESPLEGAR", false)] {
         if let Some(at) = env_secs(name) {
@@ -2503,6 +2686,31 @@ fn main() -> Result<(), slint::PlatformError> {
         if let Some(at) = env_secs(name) {
             slint::Timer::single_shot(at, move || ui::editor_script(action, mock_drop));
         }
+    }
+    // `DL_MOCK_A="3|privacy|blur|1|;5|page||2|"`: segundo, módulo, qué,
+    // número y con qué.
+    #[cfg(feature = "mock")]
+    for step in std::env::var("DL_MOCK_A").unwrap_or_default().split(';') {
+        let p: Vec<String> = step.splitn(5, '|').map(str::to_owned).collect();
+        let [at, module, what, n, arg] = p.as_slice() else {
+            continue;
+        };
+        let Ok(at) = at.parse::<f32>() else { continue };
+        let n = n.parse::<i32>().unwrap_or(0);
+        let (module, what, arg) = (module.clone(), what.clone(), arg.clone());
+        slint::Timer::single_shot(Duration::from_secs_f32(at), move || match module.as_str() {
+            "privacy" => ui::privacy_script(&what, &arg, n),
+            "sounds" => ui::sounds_script(&what, &arg, n),
+            "modes" => ui::modes_script(&what, n, arg.parse().unwrap_or(0)),
+            "spell" => ui::spell_script(
+                (what == "text").then_some(arg.as_str()),
+                n.unsigned_abs() as usize,
+            ),
+            "page" => ui::settings_script(n),
+            "scroll" => ui::text_script(ui::TextScript::ScrollUp(n as _)),
+            "channel" => ui::show_channel(arg.parse().unwrap_or(GENERAL)),
+            _ => {}
+        });
     }
     #[cfg(feature = "mock")]
     if let Some(at) = env_secs("DL_MOCK_CLIP") {
@@ -2614,6 +2822,15 @@ fn main() -> Result<(), slint::PlatformError> {
             slint::Timer::single_shot(at, move || ui::card_script(action));
         }
     }
+    // `DL_MOCK_INVITA_PULSAR=<s>:<código>`: el botón de esa tarjeta.
+    #[cfg(feature = "mock")]
+    if let Some((at, code)) = std::env::var("DL_MOCK_INVITA_PULSAR")
+        .ok()
+        .and_then(|v| v.split_once(':').map(|(a, c)| (a.to_owned(), c.to_owned())))
+        && let Ok(at) = at.parse()
+    {
+        slint::Timer::single_shot(Duration::from_secs(at), move || ui::invite_script(&code));
+    }
     #[cfg(feature = "mock")]
     if let Some(at) = env_secs("DL_MOCK_MI_FICHA") {
         slint::Timer::single_shot(at, || ui::rich_script(ui::RichScript::Me));
@@ -2638,6 +2855,45 @@ fn main() -> Result<(), slint::PlatformError> {
         });
         if let Some((at, x, y)) = parsed {
             slint::Timer::single_shot(at, move || ui::msgs_script(ui::MsgsScript::Click(x, y)));
+        }
+    }
+    #[cfg(feature = "mock")]
+    for step in std::env::var("DL_MOCK_PANELES")
+        .unwrap_or_default()
+        .split(';')
+    {
+        use ui::PaneScript as P;
+        let Some((at, what)) = step.split_once(':') else {
+            continue;
+        };
+        let (what, arg) = what.split_once('=').unwrap_or((what, ""));
+        let pair = arg.split_once(',').and_then(|(a, b)| {
+            let (a, b): (f32, f32) = (a.parse().ok()?, b.parse().ok()?);
+            Some((a, b))
+        });
+        let side = arg.parse().unwrap_or(0);
+        let action = match (what, pair) {
+            ("lado-rust", _) => P::Aside(RUST),
+            ("lado-memes", _) => P::Aside(MEMES),
+            ("lado-md", _) => P::Aside(DM),
+            ("lado-hilo", _) => P::Aside(THREAD),
+            ("activo", _) => P::Activate(side),
+            ("cerrar", _) => P::Close(side),
+            ("invertir", _) => P::Flip,
+            ("esconder", _) => P::AutoHide,
+            ("raton", Some((x, y))) => P::Pointer(x, y),
+            ("pulsar", Some((x, y))) => P::Press(x, y),
+            ("anchos", Some((a, b))) => P::Widths(a, b),
+            ("tam", Some((w, h))) => P::Size(w, h),
+            ("recordar", _) => P::Remembered(RUST, MEMES),
+            _ => continue,
+        };
+        if let Some(at) = at
+            .parse()
+            .ok()
+            .and_then(|s| Duration::try_from_secs_f32(s).ok())
+        {
+            slint::Timer::single_shot(at, move || ui::pane_script(action));
         }
     }
     if let Some(at) = env_secs("DL_MOCK_MD") {

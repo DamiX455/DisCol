@@ -119,6 +119,9 @@ struct State {
     pick_seq: u64,
     /// Menú abierto: lo que ofrece.
     menu: Rights,
+    /// Se entra desde la tarjeta de un mensaje: lo que enseña el diálogo si
+    /// Discord pide captcha.
+    card: Option<InvitePreview>,
 }
 
 thread_local! {
@@ -212,6 +215,21 @@ pub(super) fn guild_name_of(s: &Store, guild: u64) -> String {
         .unwrap_or_default()
 }
 
+/// «Unirse» en la tarjeta de un mensaje: entra sin abrir el diálogo.
+/// `true` si la orden salió.
+pub(super) fn join_from_card(c: &Controller, preview: InvitePreview) -> bool {
+    reset(c, PAGE_CLOSED);
+    let code = preview.code.clone();
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.code = Some(code.clone());
+        s.preview_guild = preview.guild_id;
+        s.card = Some(preview);
+    });
+    send(c, ServerOp::Join(code));
+    ops_of(c).get_busy()
+}
+
 fn action(c: &Controller, what: &str, arg: &str) {
     let g = ops_of(c);
     match what {
@@ -223,7 +241,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
             g.set_busy(false);
             if page == PAGE_CREATE && g.get_name().is_empty() {
                 let me = lock(&c.store).me().display_name().to_owned();
-                let name: String = format!("Servidor de {me}")
+                let name: String = tf!("Servidor de {}", me)
                     .chars()
                     .take(ops::GUILD_NAME_MAX)
                     .collect();
@@ -242,7 +260,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
         }
         "create" => {
             let Some(name) = ops::guild_name(&g.get_name()) else {
-                fail(c, BAD_GUILD_NAME);
+                fail(c, t!(BAD_GUILD_NAME));
                 return;
             };
             let icon = STATE.with(|s| match &s.borrow().icon {
@@ -257,7 +275,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
         }
         "preview" => {
             let Some(code) = ops::invite_code(&g.get_invite_input()) else {
-                fail(c, BAD_INVITE);
+                fail(c, t!(BAD_INVITE));
                 return;
             };
             clear_preview(c);
@@ -290,7 +308,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
         "channel" => {
             let kind = NewChannel::from_number(g.get_channel_kind()).unwrap_or(NewChannel::Text);
             let Some(name) = ops::channel_name(&g.get_name(), kind) else {
-                fail(c, BAD_CHANNEL_NAME);
+                fail(c, t!(BAD_CHANNEL_NAME));
                 return;
             };
             let (guild, parent) = STATE.with(|s| {
@@ -314,7 +332,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
                 return;
             };
             let Some(name) = ops::guild_name(&g.get_name()) else {
-                fail(c, BAD_GUILD_NAME);
+                fail(c, t!(BAD_GUILD_NAME));
                 return;
             };
             let old = guild_name_of(&lock(&c.store), guild);
@@ -339,13 +357,13 @@ fn pick_icon(c: &Controller) {
     let preview = (80.0 * c.scale()).round().max(1.0) as u32;
     let generation = c.generation;
     let seq = STATE.with(|s| s.borrow().pick_seq);
-    let opened = crate::files::pick_image(owner, "Elegir icono del servidor", move |path| {
+    let opened = crate::files::pick_image(owner, t!("Elegir icono del servidor"), move |path| {
         if let Some(path) = path {
             prepare_here(generation, seq, &path, preview);
         }
     });
     if !opened {
-        fail(c, NO_PICKER);
+        fail(c, t!(NO_PICKER));
     }
 }
 
@@ -353,7 +371,7 @@ fn pick_icon(c: &Controller) {
 fn prepare_here(generation: u64, seq: u64, path: &std::path::Path, preview: u32) {
     let _ = slint::invoke_from_event_loop(move || {
         if let Some(c) = current().filter(|c| c.generation == generation) {
-            ops_of(&c).set_status(PREPARING.into());
+            ops_of(&c).set_status(t!(PREPARING).into());
         }
     });
     let result = crate::profile_image::prepare_icon(path, preview);
@@ -471,7 +489,7 @@ pub(super) fn menu_action(c: &Controller, target: Target, action: i32) {
 // ---------------------------------------------------------------- respuestas
 
 /// Abre `guild` en cuanto esté en la lista (ya, si lo está).
-fn open_when_listed(guild: u64) {
+pub(super) fn open_when_listed(guild: u64) {
     PENDING_OPEN.with(|p| *p.borrow_mut() = Some(guild));
     // Después del evento en curso: la lista de servidores ya se rehízo.
     slint::Timer::single_shot(Duration::ZERO, try_open_pending);
@@ -527,7 +545,7 @@ fn reply_arrived(c: &Controller, reply: &ServerReply) {
             open_when_listed(*guild);
         }
         ServerReply::Preview(Some(p)) => preview_arrived(c, p),
-        ServerReply::Preview(None) => fail(c, GONE_INVITE),
+        ServerReply::Preview(None) => fail(c, t!(GONE_INVITE)),
         ServerReply::Joined(guild) => {
             let guild = guild.or(STATE.with(|s| s.borrow().preview_guild));
             reset(c, PAGE_CLOSED);
@@ -538,6 +556,11 @@ fn reply_arrived(c: &Controller, reply: &ServerReply) {
         ServerReply::Captcha(code) => {
             g.set_busy(false);
             if STATE.with(|s| s.borrow().code.as_deref() == Some(code.as_str())) {
+                if let Some(p) = STATE.with(|s| s.borrow_mut().card.take()) {
+                    g.set_invite_input(ops::invite_url(code).into());
+                    g.set_page(PAGE_JOIN);
+                    preview_arrived(c, &p);
+                }
                 g.set_captcha(true);
             }
         }
@@ -564,8 +587,8 @@ fn reply_arrived(c: &Controller, reply: &ServerReply) {
                 c.select(Selection::Dms);
             }
         }
-        // De `guild_settings`, que las atiende antes.
-        ServerReply::Admin { .. } => {}
+        // De `guild_settings` y de `invites`, que las atienden antes.
+        ServerReply::Admin { .. } | ServerReply::Card { .. } => {}
         ServerReply::Failed(text) => {
             if g.get_page() != PAGE_CLOSED {
                 fail(c, text);
@@ -598,9 +621,9 @@ fn preview_arrived(c: &Controller, p: &InvitePreview) {
     g.set_preview_counts(
         if joined {
             if counts.is_empty() {
-                "Ya estás en este servidor".to_owned()
+                t!("Ya estás en este servidor").to_owned()
             } else {
-                format!("Ya estás en este servidor · {counts}")
+                tf!("Ya estás en este servidor · {}", counts)
             }
         } else {
             counts

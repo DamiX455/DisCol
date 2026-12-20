@@ -171,6 +171,8 @@ pub enum SelectionError {
     MonitorGone,
     /// La ventana elegida se cerró (o su HWND ya es de otro proceso).
     WindowGone,
+    /// La cámara que eligió la app ya no está conectada.
+    CameraGone,
 }
 
 impl std::fmt::Display for SelectionError {
@@ -179,6 +181,7 @@ impl std::fmt::Display for SelectionError {
             Self::Refused(e) => write!(f, "Windows no permite capturar la ventana ({e})"),
             Self::WindowGone => write!(f, "la ventana elegida ya se cerró"),
             Self::MonitorGone => write!(f, "la pantalla elegida ya no está conectada"),
+            Self::CameraGone => write!(f, "la cámara elegida no está conectada"),
         }
     }
 }
@@ -201,13 +204,15 @@ pub struct Live {
     pub pipe: Pipe,
     pub parent_pid: u32,
     pub audio: bool,
+    /// La cámara elegida; 0: la primera.
+    pub camera: u64,
 }
 
 /// Captura hasta que la fuente se cierre. Las órdenes de la app cambian de
 /// fuente, de calidad o de audio sin cortar la emisión.
 pub fn start(source: Source, picked: Option<Picked>, mut feed: Feed, live: Live) -> Result<()> {
     if source == Source::Camera {
-        return camera(feed);
+        return camera(feed, live.camera);
     }
     let mut picked = picked.ok_or("falta la pantalla o la ventana")?;
     let Live {
@@ -215,6 +220,7 @@ pub fn start(source: Source, picked: Option<Picked>, mut feed: Feed, live: Live)
         pipe,
         parent_pid,
         audio: mut wanted,
+        camera: _,
     } = live;
     // Primero la fuente: si ya no existe, no se crea nada más.
     let mut target = find(picked)?;
@@ -675,7 +681,18 @@ fn attributes() -> Result<IMFAttributes> {
     attrs.ok_or_else(|| "no se crearon los atributos MF".into())
 }
 
-fn camera(feed: Feed) -> Result<()> {
+/// La huella de una cámara enumerada (ver `ipc::camera_id`).
+fn camera_of(device: &IMFActivate) -> Option<u64> {
+    const LINK: windows::core::GUID = MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK;
+    // SAFETY: clave de texto definida por MF sobre una activación viva.
+    let len = unsafe { device.GetStringLength(&LINK) }.ok()?;
+    let mut link = vec![0u16; len as usize + 1];
+    // SAFETY: el búfer tiene la longitud pedida más el cero final.
+    unsafe { device.GetString(&LINK, &mut link, None) }.ok()?;
+    Some(crate::ipc::camera_id(link))
+}
+
+fn camera(feed: Feed, chosen: u64) -> Result<()> {
     let _media = mf::Media::start()?;
     let devices = attributes()?;
     // SAFETY: clave y valor son GUID de dispositivo de vídeo definidos por MF.
@@ -686,7 +703,13 @@ fn camera(feed: Feed) -> Result<()> {
         )?;
     }
     let list = mf::activations(Some(&devices))?;
-    let device = list.first().ok_or("no hay cámara disponible")?;
+    let device = if chosen == 0 {
+        list.first().ok_or("no hay cámara disponible")?
+    } else {
+        list.iter()
+            .find(|d| camera_of(d) == Some(chosen))
+            .ok_or(SelectionError::CameraGone)?
+    };
     // SAFETY: activación enumerada por MF en el mismo apartamento.
     let source: IMFMediaSource = unsafe { device.ActivateObject()? };
     let result = read_camera(&source, feed);

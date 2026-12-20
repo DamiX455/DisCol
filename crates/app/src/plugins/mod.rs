@@ -49,6 +49,14 @@ fn activate(config: Config) {
     CONFIG.replace(config);
 }
 
+/// Los colores puestos (el tema guardado).
+pub fn css() -> String {
+    CONFIG.with_borrow(|c| c.css.clone())
+}
+/// Unos colores tal como quedarían guardados.
+pub fn normal_css(css: &str) -> String {
+    themes::normalize(css).unwrap_or_default()
+}
 pub fn no_trim() -> bool {
     CONFIG.with_borrow(|c| c.no_trim)
 }
@@ -125,7 +133,7 @@ pub fn paint(
             "ShowMeYourName",
             "ReplyTimestamp",
             "ImageFilename",
-            "Unindent",
+            t!("Unindent"),
         ] {
             if c.enabled(name) {
                 find(name).unwrap().paint(c, &ctx, row);
@@ -163,13 +171,14 @@ pub fn mask_email(email: Option<&str>) {
             let domain = domain.chars().next().filter(|c| c.is_alphanumeric())?;
             Some(format!("{first}•••@{domain}•••"))
         })
-        .unwrap_or_else(|| "No disponible".into());
+        .unwrap_or_else(|| t!("No disponible").into());
 }
 
 pub fn account(w: &crate::AppWindow, username: &str) {
     use slint::ComponentHandle;
     let panel = w.global::<crate::Settings>();
-    panel.set_email(EMAIL.lock().unwrap().as_str().into());
+    let email = EMAIL.lock().unwrap();
+    panel.set_email(dl_core::idioma::otra_vez(&email).unwrap_or(&email).into());
     panel.set_username(username.into());
 }
 

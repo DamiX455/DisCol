@@ -175,13 +175,13 @@ pub(super) fn person(store: &Store, id: u64) -> Option<Entry> {
 
 fn group_label(store: &Store, guild: u64, group: Group, count: u32) -> String {
     let name = match group {
-        Group::Online => "En línea".to_owned(),
-        Group::Offline => "Desconectado".to_owned(),
+        Group::Online => t!("En línea").to_owned(),
+        Group::Offline => t!("Desconectado").to_owned(),
         Group::Role(id) => store
             .role_meta(guild, id)
             .map(|m| display_line(&m.name))
             .filter(|n| !n.is_empty())
-            .unwrap_or_else(|| "Rol".to_owned()),
+            .unwrap_or_else(|| t!("Rol").to_owned()),
     };
     format!("{} — {count}", name.to_uppercase())
 }
@@ -224,8 +224,8 @@ pub fn private_entries(store: &Store, ch: u64) -> Vec<Entry> {
 /// Título del panel.
 pub fn title(count: Option<u32>) -> String {
     match count {
-        Some(n) if n > 0 => format!("Miembros — {n}"),
-        _ => "Miembros".to_owned(),
+        Some(n) if n > 0 => tf!("Miembros — {}", n),
+        _ => t!("Miembros").to_owned(),
     }
 }
 
@@ -348,6 +348,8 @@ pub(super) fn refresh(c: &Controller) {
         (st.open, st.context, st.view)
     };
     let Some(ctx) = ctx.filter(|_| open) else {
+        let t = c.window.global::<crate::Theme>();
+        t.set_roles_version(t.get_roles_version().wrapping_add(1));
         c.members.borrow_mut().entries = Vec::new();
         if c.member_rows.row_count() > 0 {
             c.member_rows.set_vec(Vec::new());
@@ -384,7 +386,7 @@ pub(super) fn refresh(c: &Controller) {
                     let req = e
                         .avatar
                         .as_deref()
-                        .and_then(|h| voice_avatar_req(e.id, h, ROW_AVATAR, scale));
+                        .and_then(|h| voice_avatar_req(e.id, h, visual::list(ROW_AVATAR), scale));
                     match req {
                         Some(req) => match cache.get(&req.key) {
                             Some(px) => px.image(),
@@ -421,6 +423,8 @@ pub(super) fn refresh(c: &Controller) {
         c.request(wanted);
     }
     sync_model(&c.member_rows, rows);
+    let t = c.window.global::<crate::Theme>();
+    t.set_roles_version(t.get_roles_version().wrapping_add(1));
 }
 
 fn clicked(c: &Controller, index: usize) {
@@ -433,6 +437,17 @@ fn clicked(c: &Controller, index: usize) {
         };
         card::open_card(c, entry, guild);
     }
+}
+
+/// Solo se usan los colores recibidos, sin suscribir listas adicionales.
+pub(super) fn role_color(c: &Controller, user: u64) -> Option<u32> {
+    c.members
+        .try_borrow()
+        .ok()?
+        .entries
+        .iter()
+        .find(|e| e.id == user)?
+        .color
 }
 
 /// La fila de alguien en la lista a la vista.

@@ -53,6 +53,16 @@ pub fn group_icon(channel_id: u64, hash: &str, size: u32) -> Option<String> {
     hashed_image("channel-icons", channel_id, hash, size)
 }
 
+/// Banner de un servidor (estático).
+pub fn guild_banner(guild_id: u64, hash: &str, size: u32) -> Option<String> {
+    hashed_image("banners", guild_id, hash, size)
+}
+
+/// Dibujo de la etiqueta de un servidor.
+pub fn guild_tag_badge(guild_id: u64, hash: &str, size: u32) -> Option<String> {
+    hashed_image("guild-tag-badges", guild_id, hash, size)
+}
+
 /// Banner de perfil de un usuario (estático: el primer fotograma si es animado).
 pub fn banner(user_id: u64, hash: &str, size: u32) -> Option<String> {
     match member_image(user_id, hash, "banners", size) {
@@ -208,7 +218,8 @@ fn query_key_eq(mut raw: &str, key: &str) -> bool {
 
 /// Ajusta al rectángulo máximo sin ampliar el original ni alterar la firma del proxy.
 pub fn resized(proxy_url: &str, max_w: u32, max_h: u32, w: u32, h: u32) -> Option<String> {
-    if https_host(proxy_url) != Some(MEDIA) || [max_w, max_h, w, h].contains(&0) {
+    let resizes = https_host(proxy_url).is_some_and(|h| h == MEDIA || EXTERNAL.contains(&h));
+    if !resizes || [max_w, max_h, w, h].contains(&0) {
         return None;
     }
     // Los productos de dos dimensiones u32 caben en u64, incluso al redondear.
@@ -493,6 +504,20 @@ mod tests {
                 Some(format!("{url}?{expected}"))
             );
         }
+        // El proxy de enlaces externos también reduce.
+        assert_eq!(
+            resized(
+                "https://images-ext-1.discordapp.net/external/s/https/x.org/a.png",
+                400,
+                300,
+                1200,
+                600
+            )
+            .as_deref(),
+            Some(
+                "https://images-ext-1.discordapp.net/external/s/https/x.org/a.png?width=400&height=200"
+            )
+        );
         assert_eq!(resized(url, 400, 300, 0, 1), None);
         assert_eq!(resized(url, 400, 0, 1, 1), None);
         assert_eq!(resized("https://cdn.discordapp.com/x", 1, 1, 1, 1), None);

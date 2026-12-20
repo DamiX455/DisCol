@@ -1,3 +1,4 @@
+import { Extras } from "extras.slint";
 import { Theme } from "../theme.slint";
 
 // GIF que se mueven en el chat (`ui/chat_gif.rs`): como mucho dos. Rust pone
@@ -14,8 +15,7 @@ export global ChatGif {
     callback here(string, bool);
 }
 
-// Capa sobre la imagen fija. Con «Reducir movimiento» solo se mueve con el
-// ratón encima.
+// Capa sobre la imagen fija. Con «Reducir movimiento» se queda quieta.
 export component GifLayer inherits Rectangle {
     in property <string> key;
     in property <bool> hovered;
@@ -31,7 +31,7 @@ export component GifLayer inherits Rectangle {
     clip: true;
     Timer {
         interval: 300ms;
-        running: ChatGif.active && (root.hovered || !Theme.reduce-motion);
+        running: ChatGif.active && Extras.gifs && !Theme.reduce-motion;
         triggered => { root.report(); }
     }
     if root.key == ChatGif.key0 || root.key == ChatGif.key1: Image {

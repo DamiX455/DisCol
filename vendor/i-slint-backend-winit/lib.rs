@@ -36,6 +36,9 @@ mod winitwindowadapter;
 use winitwindowadapter::*;
 pub(crate) mod event_loop;
 mod frame_throttle;
+// DisCol: see DISCOL.md.
+#[cfg(all(target_os = "windows", feature = "renderer-software"))]
+pub mod live;
 #[cfg(target_os = "ios")]
 mod ios;
 #[cfg(target_os = "macos")]

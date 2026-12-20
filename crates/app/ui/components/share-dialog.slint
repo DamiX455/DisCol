@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { AccentButton, GhostButton, IconButton, Glyphs } from "common.slint";
 
 // «Compartir pantalla»: una ventana o una pantalla, elegida en tarjetas con
@@ -72,14 +72,14 @@ component Segment inherits Rectangle {
 
     height: 30px;
     width: content.preferred-width;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     background: root.selected ? Theme.accent-fill : touch.has-hover && root.enabled ? Theme.hover : transparent;
     border-width: focus.has-focus ? 1px : 0px;
     border-color: root.selected ? Theme.on-accent : Theme.accent;
     opacity: root.enabled ? 1 : 0.4;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
-    accessible-label: root.label + (root.nitro ? ", requiere Nitro" : "");
+    accessible-label: root.label + (root.nitro ? @tr(", requiere Nitro") : "");
     accessible-checked: root.selected;
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
@@ -123,7 +123,7 @@ component Segment inherits Rectangle {
 component Segments inherits Rectangle {
     height: 36px;
     width: row.preferred-width;
-    border-radius: 9px;
+    border-radius: Theme.corner(9px);
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.divider;
@@ -188,7 +188,7 @@ component Level inherits Rectangle {
     min-width: 60px;
     opacity: root.enabled ? 1 : 0.4;
     accessible-role: slider;
-    accessible-label: "Volumen de lo que compartes";
+    accessible-label: @tr("Volumen de lo que compartes");
     accessible-value: root.value;
     accessible-value-minimum: 0;
     accessible-value-maximum: 200;
@@ -281,7 +281,7 @@ component SourceCard inherits Rectangle {
     callback clicked();
     callback accepted();
 
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: root.selected ? Theme.accent.with-alpha(0.14) : touch.has-hover ? Theme.surface-3-hover : Theme.card;
     border-width: root.selected ? 2px : 1px;
     border-color: root.selected ? Theme.accent : Theme.divider;
@@ -296,7 +296,7 @@ component SourceCard inherits Rectangle {
         y: 6px;
         width: parent.width - 12px;
         height: root.picture-height;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: Theme.bg;
         clip: true;
         // Si Windows no da imagen, queda el dibujo del hueco.
@@ -390,7 +390,7 @@ export component ShareDialog inherits Rectangle {
     callback confirm();
     callback closed();
 
-    property <float> appear: 0;
+    popup-fade := FadeIn { }
     property <bool> on-screens: ShareOps.tab == 1;
     property <int> count: root.on-screens ? ShareOps.screens.length : ShareOps.windows.length;
     // Índice global de la primera tarjeta de la pestaña.
@@ -405,10 +405,8 @@ export component ShareDialog inherits Rectangle {
     }
 
     background: Theme.scrim;
-    opacity: root.appear;
-    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    opacity: popup-fade.progress;
     init => {
-        root.appear = 1;
         keys.focus();
     }
 
@@ -439,7 +437,7 @@ export component ShareDialog inherits Rectangle {
             y: (parent.height - self.height) / 2;
             width: min(780px, parent.width - 32px);
             height: min(640px, parent.height - 32px);
-            border-radius: 14px;
+            border-radius: Theme.corner(14px);
             background: Theme.surface;
             border-width: 1px;
             border-color: Theme.divider;
@@ -447,7 +445,7 @@ export component ShareDialog inherits Rectangle {
             drop-shadow-color: Theme.shadow.with-alpha(0.7);
             drop-shadow-offset-y: 6px;
             accessible-role: groupbox;
-            accessible-label: ShareOps.changing ? "Cambiar lo que compartes" : "Compartir pantalla";
+            accessible-label: ShareOps.changing ? @tr("Cambiar lo que compartes") : @tr("Compartir pantalla");
             clip: true;
 
             TouchArea { scroll-event(e) => { accept } }
@@ -460,7 +458,7 @@ export component ShareDialog inherits Rectangle {
                     spacing: 10px;
                     Text {
                         horizontal-stretch: 1;
-                        text: ShareOps.changing ? "Cambiar lo que compartes" : "Compartir pantalla";
+                        text: ShareOps.changing ? @tr("Cambiar lo que compartes") : @tr("Compartir pantalla");
                         color: Theme.text;
                         font-size: Theme.font-size-title;
                         font-weight: Theme.weight-title;
@@ -469,12 +467,12 @@ export component ShareDialog inherits Rectangle {
                     }
                     Segments {
                         Segment {
-                            text: "Ventanas";
+                            text: @tr("Ventanas");
                             selected: !root.on-screens;
                             clicked => { ShareOps.set-tab(0); list.reveal(); }
                         }
                         Segment {
-                            text: "Pantallas";
+                            text: @tr("Pantallas");
                             selected: root.on-screens;
                             clicked => { ShareOps.set-tab(1); list.reveal(); }
                         }
@@ -525,7 +523,7 @@ export component ShareDialog inherits Rectangle {
                     if root.count == 0: Text {
                         width: parent.width;
                         height: parent.height;
-                        text: root.on-screens ? "No se encontró ninguna pantalla." : "No hay ventanas abiertas para compartir. Si la tuya está minimizada, restáurala y vuelve a abrir esto.";
+                        text: root.on-screens ? @tr("No se encontró ninguna pantalla.") : @tr("No hay ventanas abiertas para compartir. Si la tuya está minimizada, restáurala y vuelve a abrir esto.");
                         color: Theme.text-muted;
                         wrap: word-wrap;
                         horizontal-alignment: center;
@@ -559,46 +557,46 @@ export component ShareDialog inherits Rectangle {
 
                 HorizontalLayout {
                     spacing: 10px;
-                    Heading { text: "Calidad"; }
+                    Heading { text: @tr("Calidad"); }
                     Segments {
                         Segment {
-                            text: "720p";
+                            text: @tr("720p");
                             selected: root.quality == 0;
                             clicked => { root.pick(0); }
                         }
                         Segment {
-                            text: "1080p";
+                            text: @tr("1080p");
                             selected: root.quality == 1;
                             nitro: root.max-quality < 1;
                             clicked => { root.pick(1); }
                         }
                         Segment {
-                            text: "2K";
-                            label: "2K, 1440p";
+                            text: @tr("2K");
+                            label: @tr("2K, 1440p");
                             selected: root.quality == 2;
                             nitro: root.max-quality < 2;
                             clicked => { root.pick(2); }
                         }
                     }
                     Rectangle { horizontal-stretch: 1; }
-                    Heading { text: "fps"; }
+                    Heading { text: @tr("fps"); }
                     Segments {
                         Segment {
                             text: "60";
-                            label: "60 fotogramas por segundo";
+                            label: @tr("60 fotogramas por segundo");
                             selected: root.quality == 0 || root.fps == 0;
                             clicked => { root.pick-fps(0); }
                         }
                         Segment {
                             text: "90";
-                            label: "90 fotogramas por segundo";
+                            label: @tr("90 fotogramas por segundo");
                             selected: root.quality > 0 && root.fps == 1;
                             enabled: root.quality > 0;
                             clicked => { root.pick-fps(1); }
                         }
                         Segment {
                             text: "120";
-                            label: "120 fotogramas por segundo";
+                            label: @tr("120 fotogramas por segundo");
                             selected: root.quality > 0 && root.fps == 2;
                             enabled: root.quality > 0;
                             clicked => { root.pick-fps(2); }
@@ -611,7 +609,7 @@ export component ShareDialog inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         Switch {
-                            label: "Compartir también el audio";
+                            label: @tr("Compartir también el audio");
                             checked: ShareOps.audio;
                             toggled => {
                                 ShareOps.set-audio(!ShareOps.audio, ShareOps.volume);
@@ -624,13 +622,13 @@ export component ShareDialog inherits Rectangle {
                         alignment: center;
                         spacing: 2px;
                         Text {
-                            text: "Compartir también el audio";
+                            text: @tr("Compartir también el audio");
                             color: Theme.text;
                             font-weight: Theme.weight-title;
                             overflow: elide;
                         }
                         Text {
-                            text: ShareOps.audio ? ShareOps.audio-note : "Sin audio: no se captura ningún sonido.";
+                            text: ShareOps.audio ? ShareOps.audio-note : @tr("Sin audio: no se captura ningún sonido.");
                             color: Theme.text-faint;
                             font-size: Theme.font-size-small;
                             wrap: word-wrap;
@@ -656,14 +654,14 @@ export component ShareDialog inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         GhostButton {
-                            text: "Cancelar";
+                            text: @tr("Cancelar");
                             clicked => { root.closed(); }
                         }
                     }
                     VerticalLayout {
                         alignment: center;
                         AccentButton {
-                            text: ShareOps.changing ? "Cambiar" : "Compartir";
+                            text: ShareOps.changing ? @tr("Cambiar") : @tr("Compartir");
                             enabled: root.ready;
                             clicked => { root.confirm(); }
                         }
@@ -689,16 +687,16 @@ export component ShareBar inherits Rectangle {
         background: Theme.danger.with-alpha(0.5);
     }
     accessible-role: groupbox;
-    accessible-label: "Estás compartiendo " + ShareOps.live-title;
+    accessible-label: @tr("Estás compartiendo {}", ShareOps.live-title);
 
     if ShareOps.self-view: view := Rectangle {
         y: 36px;
         width: 300px;
         height: 170px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         background: Theme.bg;
         Text {
-            text: root.covered ? "" : "Aquí ves lo que compartes";
+            text: root.covered ? "" : @tr("Aquí ves lo que compartes");
             color: Theme.text-faint;
             font-size: Theme.font-size-small;
         }
@@ -708,7 +706,7 @@ export component ShareBar inherits Rectangle {
             source: ShareOps.live-picture;
             image-fit: contain;
             accessible-role: image;
-            accessible-label: "Vista previa de lo que compartes";
+            accessible-label: @tr("Vista previa de lo que compartes");
         }
         Timer {
             interval: 200ms;
@@ -735,7 +733,7 @@ export component ShareBar inherits Rectangle {
             }
         }
         Text {
-            text: "Compartiendo";
+            text: @tr("Compartiendo");
             color: Theme.danger;
             font-weight: Theme.weight-title;
             vertical-alignment: center;
@@ -768,7 +766,7 @@ export component ShareBar inherits Rectangle {
                 width: 28px;
                 height: 28px;
                 glyph: ShareOps.speaker;
-                label: ShareOps.audio ? "Quitar el audio de lo que compartes" : "Compartir también el audio";
+                label: ShareOps.audio ? @tr("Quitar el audio de lo que compartes") : @tr("Compartir también el audio");
                 active: !ShareOps.audio;
                 clicked => {
                     ShareOps.set-audio(!ShareOps.audio, ShareOps.volume);
@@ -780,7 +778,7 @@ export component ShareBar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             GhostButton {
-                text: ShareOps.self-view ? "Ocultar vista" : "Ver";
+                text: ShareOps.self-view ? @tr("Ocultar vista") : @tr("Ver");
                 text-color: Theme.text;
                 clicked => {
                     ShareOps.self-view = !ShareOps.self-view;
@@ -791,7 +789,7 @@ export component ShareBar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Cambiar";
+                text: @tr("Cambiar");
                 text-color: Theme.text;
                 clicked => { ShareOps.change(); }
             }
@@ -799,7 +797,7 @@ export component ShareBar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Parar";
+                text: @tr("Parar");
                 text-color: Theme.danger;
                 clicked => { ShareOps.stop(); }
             }

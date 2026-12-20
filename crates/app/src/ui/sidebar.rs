@@ -1,5 +1,6 @@
-//! Barra lateral: carpetas de servidores, banner del servidor y lista de
-//! canales plegada a iconos.
+//! Barra lateral: carpetas de servidores, banner del servidor, lista de
+//! canales plegada a iconos, ancho de las columnas y barras que se esconden
+//! solas.
 //!
 //! Las carpetas son las de la cuenta (`Store::folders`) y aquí solo se leen;
 //! cuáles están abiertas y si la lista está plegada es cosa de este PC
@@ -11,6 +12,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use dl_core::folders::GuildFolder;
+use i_slint_core::window::WindowInner;
 
 use super::*;
 use crate::Sidebar;
@@ -26,11 +28,60 @@ const SHORT_NAME: usize = 3;
 
 // ------------------------------------------------------------ preferencias
 
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+/// Anchos de fábrica y límites (px lógicos), los mismos que `Sidebar`.
+const FACTORY: f32 = 240.;
+const CHANNELS: (f32, f32) = (200., 420.);
+const MEMBERS: (f32, f32) = (160., 420.);
+/// Lo que tarda en esconderse una barra (ms): de fábrica y límites.
+const DELAY: i64 = 600;
+const DELAYS: (i64, i64) = (200, 3000);
+
+/// Dos chats en paralelo, para recordarlos al cerrar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Pair {
+    pub main: u64,
+    pub second: u64,
+    /// El segundo está a la izquierda.
+    pub flipped: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 struct Prefs {
     folded: bool,
     /// Ids de las carpetas abiertas.
     open: Vec<u64>,
+    channels: f32,
+    members: f32,
+    /// Parte del primer chat, de los dos en paralelo.
+    split: f32,
+    auto_left: bool,
+    auto_right: bool,
+    delay: i64,
+    pair: Option<Pair>,
+}
+
+impl Default for Prefs {
+    fn default() -> Prefs {
+        Prefs {
+            folded: false,
+            open: Vec::new(),
+            channels: FACTORY,
+            members: FACTORY,
+            split: 0.5,
+            auto_left: false,
+            auto_right: false,
+            delay: DELAY,
+            pair: None,
+        }
+    }
+}
+
+/// Un número del archivo dentro de sus límites, o el de fábrica.
+fn within(v: &str, (min, max): (f32, f32), factory: f32) -> f32 {
+    v.parse()
+        .ok()
+        .filter(|n: &f32| n.is_finite())
+        .map_or(factory, |n| n.clamp(min, max))
 }
 
 impl Prefs {
@@ -46,6 +97,31 @@ impl Prefs {
                         .take(dl_core::store::MAX_GUILDS)
                         .collect();
                 }
+                "canales" => p.channels = within(v.trim(), CHANNELS, FACTORY),
+                "miembros" => p.members = within(v.trim(), MEMBERS, FACTORY),
+                "reparto" => p.split = within(v.trim(), (0.1, 0.9), 0.5),
+                "esconder-canales" => p.auto_left = v.trim() == "1",
+                "esconder-miembros" => p.auto_right = v.trim() == "1",
+                "retardo" => {
+                    p.delay = v
+                        .trim()
+                        .parse()
+                        .map_or(DELAY, |n: i64| n.clamp(DELAYS.0, DELAYS.1));
+                }
+                "dos-chats" => {
+                    let mut part = v.trim().split(',');
+                    let mut id = || part.next()?.trim().parse().ok().filter(|&id| id != 0);
+                    if let (Some(main), Some(second)) = (id(), id())
+                        && main != second
+                    {
+                        let flipped = part.next() == Some("1");
+                        p.pair = Some(Pair {
+                            main,
+                            second,
+                            flipped,
+                        });
+                    }
+                }
                 _ => {}
             }
         }
@@ -54,11 +130,27 @@ impl Prefs {
 
     fn to_text(&self) -> String {
         let open: Vec<String> = self.open.iter().map(u64::to_string).collect();
-        format!(
-            "plegada={}\nabiertas={}\n",
+        let mut text = format!(
+            "plegada={}\nabiertas={}\ncanales={:.0}\nmiembros={:.0}\nreparto={:.3}\n\
+             esconder-canales={}\nesconder-miembros={}\nretardo={}\n",
             u8::from(self.folded),
-            open.join(",")
-        )
+            open.join(","),
+            self.channels,
+            self.members,
+            self.split,
+            u8::from(self.auto_left),
+            u8::from(self.auto_right),
+            self.delay,
+        );
+        if let Some(p) = self.pair {
+            text.push_str(&format!(
+                "dos-chats={},{},{}\n",
+                p.main,
+                p.second,
+                u8::from(p.flipped)
+            ));
+        }
+        text
     }
 }
 
@@ -81,6 +173,8 @@ struct State {
     prefs: Option<Prefs>,
     /// El banner que se ve o se está pidiendo.
     banner: Option<ImageKey>,
+    /// Última posición del ratón (px lógicos), solo con `watching`.
+    pointer: Option<(f32, f32)>,
 }
 
 thread_local! {
@@ -111,7 +205,146 @@ fn save() {
     }
 }
 
+/// Los dos chats que había al cerrar.
+pub(super) fn pair() -> Option<Pair> {
+    prefs(|p| p.pair)
+}
+
+/// Recuerda los dos chats (`None`: uno solo). Solo escribe si cambia.
+pub(super) fn set_pair(pair: Option<Pair>) {
+    if prefs(|p| std::mem::replace(&mut p.pair, pair) != pair) {
+        save();
+    }
+}
+
+// ------------------------------------------------------- anchos y bordes
+
+/// El ratón sobre cada barra: hasta `left` y desde `right` (px de la
+/// ventana). Fuera de la ventana, en ninguna.
+fn hot(x: Option<f32>, left: f32, right: f32, width: f32) -> (bool, bool) {
+    match x {
+        Some(x) if x >= 0. && x <= width => (x < left, right < width && x >= right),
+        _ => (false, false),
+    }
+}
+
+/// Hay que seguir al ratón: alguna barra se esconde sola o hay dos chats.
+fn watching(c: &Controller) -> bool {
+    prefs(|p| p.auto_left || p.auto_right) || panes::split(c)
+}
+
+/// Un evento de la ventana, antes que Slint. Sin barras que se escondan ni
+/// dos chats no hace nada.
+pub(super) fn input(c: &Controller, event: &WindowEvent) {
+    match event {
+        WindowEvent::CursorMoved { position, .. } if watching(c) => {
+            let scale = c.window.window().scale_factor().max(0.1) as f64;
+            pointer(
+                c,
+                Some(((position.x / scale) as f32, (position.y / scale) as f32)),
+            );
+        }
+        WindowEvent::CursorLeft { .. } if watching(c) => pointer(c, None),
+        WindowEvent::MouseInput {
+            state: ElementState::Pressed,
+            ..
+        } => {
+            if let Some((x, y)) = STATE.with_borrow(|s| s.pointer) {
+                panes::pressed(c, x, y);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// El ratón está en `at` (px lógicos de la ventana).
+pub(super) fn pointer(c: &Controller, at: Option<(f32, f32)>) {
+    STATE.with_borrow_mut(|s| s.pointer = at);
+    let w = &c.window;
+    let x = at.map(|p| p.0).filter(|_| !w.get_covered());
+    let (left, right) = hot(x, w.get_left_zone(), w.get_right_zone(), width(c));
+    let g = w.global::<Sidebar>();
+    if g.get_hot_left() != left {
+        g.set_hot_left(left);
+    }
+    if g.get_hot_right() != right {
+        g.set_hot_right(right);
+    }
+}
+
+fn width(c: &Controller) -> f32 {
+    let w = c.window.window();
+    w.size().to_logical(w.scale_factor()).width
+}
+
+/// Un menú desplegado o el teclado dentro de la barra: no se esconde.
+fn busy(c: &Controller, right: bool) -> bool {
+    let inner = WindowInner::from_pub(c.window.window());
+    if !inner.active_popups().is_empty() {
+        return true;
+    }
+    let Some(item) = inner.focus_item.borrow().upgrade() else {
+        return false;
+    };
+    let g = item.geometry();
+    let from = item.map_to_window(g.origin).x;
+    if right {
+        from >= c.window.get_right_zone()
+    } else {
+        // La ventana entera también tiene el foco a veces: esa no cuenta.
+        from + g.size.width <= c.window.get_left_zone()
+    }
+}
+
+fn connect_columns(c: &Rc<Controller>) {
+    let g = c.window.global::<Sidebar>();
+    prefs(|p| {
+        g.set_channels_width(p.channels);
+        g.set_members_width(p.members);
+        g.set_split(p.split);
+        g.set_auto_left(p.auto_left);
+        g.set_auto_right(p.auto_right);
+        g.set_auto_delay(p.delay);
+    });
+    g.on_resized(|| {
+        let Some(c) = current() else { return };
+        let g = c.window.global::<Sidebar>();
+        let new = (g.get_channels_width(), g.get_members_width(), g.get_split());
+        let changed = prefs(|p| {
+            let old = (p.channels, p.members, p.split);
+            (p.channels, p.members, p.split) = new;
+            old != new
+        });
+        if changed {
+            save();
+        }
+    });
+    g.on_set_auto(|which, on| {
+        let Some(c) = current() else { return };
+        let g = c.window.global::<Sidebar>();
+        prefs(|p| match which.as_str() {
+            "left" => p.auto_left = on,
+            _ => p.auto_right = on,
+        });
+        save();
+        g.set_auto_left(prefs(|p| p.auto_left));
+        g.set_auto_right(prefs(|p| p.auto_right));
+        g.set_shown_left(false);
+        g.set_shown_right(false);
+    });
+    g.on_set_delay(|ms| {
+        let Some(c) = current() else { return };
+        let ms = i64::from(ms).clamp(DELAYS.0, DELAYS.1);
+        if prefs(|p| std::mem::replace(&mut p.delay, ms) != ms) {
+            save();
+            c.window.global::<Sidebar>().set_auto_delay(ms);
+        }
+    });
+    g.on_busy(|right| current().is_some_and(|c| busy(&c, right)));
+}
+
 pub(super) fn connect(c: &Rc<Controller>) {
+    connect_columns(c);
     let g = c.window.global::<Sidebar>();
     g.set_folded(prefs(|p| p.folded));
     g.on_fold(|on| {
@@ -196,7 +429,7 @@ fn arrange(
         out.push(ServerItem {
             id: format!("{FOLDER}{id}").into(),
             name: if f.name.is_empty() {
-                "Carpeta".into()
+                t!("Carpeta").into()
             } else {
                 display_line(&f.name).into()
             },
@@ -437,6 +670,17 @@ mod tests {
         let p = Prefs {
             folded: true,
             open: vec![3, 9],
+            channels: 312.,
+            members: 180.,
+            split: 0.4,
+            auto_left: true,
+            auto_right: true,
+            delay: 900,
+            pair: Some(Pair {
+                main: 5,
+                second: 7,
+                flipped: true,
+            }),
         };
         assert_eq!(Prefs::parse(&p.to_text()), p);
         assert_eq!(Prefs::parse(""), Prefs::default());
@@ -444,6 +688,113 @@ mod tests {
             Prefs::parse("plegada=x\nabiertas=1,basura, 2\nsobra").open,
             [1, 2]
         );
+    }
+
+    #[test]
+    fn broken_widths_fall_back_to_the_limits() {
+        let p =
+            Prefs::parse("canales=9999\nmiembros=NaN\nreparto=-3\nretardo=1\ndos-chats=5,5,0\n");
+        assert_eq!((p.channels, p.members, p.split), (420., FACTORY, 0.1));
+        assert_eq!((p.delay, p.pair), (DELAYS.0, None));
+        assert_eq!(Prefs::parse("dos-chats=5").pair, None);
+        // Lo de antes de esta versión: todo lo nuevo, de fábrica.
+        assert_eq!(Prefs::parse("plegada=0\nabiertas=\n"), Prefs::default());
+    }
+
+    #[test]
+    fn the_pointer_wakes_only_the_bar_under_it() {
+        // Izquierda escondida (10 px), derecha apagada.
+        assert_eq!(hot(Some(4.), 10., 1100., 1100.), (true, false));
+        assert_eq!(hot(Some(40.), 10., 1100., 1100.), (false, false));
+        assert_eq!(hot(Some(1099.), 0., 1094., 1100.), (false, true));
+        assert_eq!(hot(Some(1100.), 0., 1100., 1100.), (false, false));
+        assert_eq!(hot(None, 10., 900., 1100.), (false, false));
+    }
+
+    /// 760 px es el mínimo de la ventana: cede la columna, nunca el chat.
+    #[test]
+    fn columns_give_way_before_the_chat() {
+        i_slint_backend_testing::init_no_event_loop();
+        let w = AppWindow::new().unwrap();
+        let g = w.global::<Sidebar>();
+        g.set_channels_width(CHANNELS.1);
+        g.set_members_width(MEMBERS.1);
+        assert_eq!(g.get_factory(), FACTORY);
+        assert_eq!((g.get_channels_min(), g.get_column_max()), CHANNELS);
+        assert_eq!((g.get_members_min(), g.get_column_max()), MEMBERS);
+        let chat = g.get_chat_min();
+        for (window, both) in [(760., true), (760., false), (1100., true), (1920., true)] {
+            let room = window - 72.;
+            let ch = g.invoke_channels_fit(room, chat, both);
+            let me = if both {
+                g.invoke_members_fit(room - ch, chat)
+            } else {
+                0.
+            };
+            assert!(room - ch - me >= chat, "{window}: {ch} + {me}");
+            assert!(ch >= CHANNELS.0 && (!both || me >= MEMBERS.0));
+        }
+        // Con sitio, los anchos elegidos.
+        assert_eq!(g.invoke_channels_fit(1848., chat, true), 420.);
+        assert_eq!(g.invoke_members_fit(1428., chat), 420.);
+        // Dos chats a 900 px: los miembros no caben y ceden del todo.
+        let two = 2. * g.get_pane_min() + g.get_handle();
+        let ch = g.invoke_channels_fit(828., two, true);
+        assert_eq!(g.invoke_members_fit(828. - ch, two), 0.);
+        assert!(828. - ch >= two);
+        // El reparto nunca deja un chat por debajo de su mínimo.
+        for split in [0.1, 0.5, 0.9] {
+            g.set_split(split);
+            let main = g.invoke_split_fit(700.);
+            assert!((260. ..=440.).contains(&main), "{main}");
+        }
+        g.set_split(0.1);
+        assert_eq!(g.invoke_split_fit(400.), 200.);
+    }
+
+    /// Arrastrar cambia el ancho en vivo y solo avisa (guarda) al soltar.
+    #[test]
+    fn dragging_saves_once_and_double_click_resets() {
+        use slint::platform::{PointerEventButton, WindowEvent as Ev};
+        i_slint_backend_testing::init_no_event_loop();
+        let w = AppWindow::new().unwrap();
+        w.window().set_size(slint::LogicalSize::new(1100., 700.));
+        let saves = Rc::new(Cell::new(0));
+        let n = Rc::clone(&saves);
+        let g = w.global::<Sidebar>();
+        g.on_resized(move || n.set(n.get() + 1));
+        w.show().unwrap();
+        i_slint_backend_testing::testing_backend::mock_elapsed_time(400);
+        let at = |x: f32| slint::LogicalPosition::new(x, 300.);
+        let button = PointerEventButton::Left;
+        let send = |e| w.window().dispatch_event(e);
+        send(Ev::PointerMoved { position: at(312.) });
+        send(Ev::PointerPressed {
+            position: at(312.),
+            button,
+        });
+        for x in [320., 340., 372.] {
+            send(Ev::PointerMoved { position: at(x) });
+        }
+        assert!((g.get_channels_width() - 300.).abs() < 1.5);
+        assert!(g.get_dragging() && saves.get() == 0);
+        send(Ev::PointerReleased {
+            position: at(372.),
+            button,
+        });
+        assert!(!g.get_dragging() && saves.get() == 1);
+        i_slint_backend_testing::testing_backend::mock_elapsed_time(900);
+        for _ in 0..2 {
+            send(Ev::PointerPressed {
+                position: at(372.),
+                button,
+            });
+            send(Ev::PointerReleased {
+                position: at(372.),
+                button,
+            });
+        }
+        assert_eq!(g.get_channels_width(), FACTORY);
     }
 
     #[test]

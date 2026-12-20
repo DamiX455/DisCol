@@ -193,13 +193,13 @@ impl VoicePanel {
     /// Second line of the panel.
     pub fn status(&self) -> String {
         if self.connected && self.ping_ms > 0 {
-            format!("Conectado · {} ms", self.ping_ms)
+            tf!("Conectado · {} ms", self.ping_ms)
         } else if self.connected {
-            "Conectado".to_owned()
+            t!("Conectado").to_owned()
         } else if self.reconnecting {
-            "Reconectando…".to_owned()
+            t!("Reconectando…").to_owned()
         } else {
-            "Conectando…".to_owned()
+            t!("Conectando…").to_owned()
         }
     }
 

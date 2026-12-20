@@ -148,10 +148,10 @@ fn block(c: &Controller, channel: u64) -> Option<&'static str> {
         .and_then(|ch| ch.guild)
         .and_then(|g| s.guilds().iter().find(|x| x.id == g));
     if !media::allowed_in(guild, channel, me, SEND_MESSAGES | ATTACH_FILES) {
-        return Some("No tienes permiso para enviar archivos en este canal");
+        return Some(t!("No tienes permiso para enviar archivos en este canal"));
     }
     (!media::allowed_in(guild, channel, me, SEND_VOICE_MESSAGES))
-        .then_some("Este canal no admite mensajes de voz")
+        .then_some(t!("Este canal no admite mensajes de voz"))
 }
 
 fn start(c: &Controller) {
@@ -165,9 +165,9 @@ fn start(c: &Controller) {
         if other != channel {
             let name = channel_name(&lock(&c.store), other).unwrap_or_default();
             c.show_error(&if sending {
-                "Espera a que se envíe el mensaje de voz anterior.".to_owned()
+                t!("Espera a que se envíe el mensaje de voz anterior.").to_owned()
             } else {
-                format!("Tienes un mensaje de voz sin enviar en {name}.")
+                tf!("Tienes un mensaje de voz sin enviar en {}.", name)
             });
         }
         return;
@@ -186,7 +186,7 @@ fn start(c: &Controller) {
         });
     });
     if recorder.is_none() {
-        c.show_error("No se pudo empezar a grabar.");
+        c.show_error(t!("No se pudo empezar a grabar."));
         return;
     }
     state(|s| {
@@ -280,7 +280,7 @@ fn stretch(wave: &[u8]) -> Vec<u8> {
 
 fn send(c: &Controller, reply: &str) -> bool {
     if is_pending_id(reply) {
-        c.show_error(super::NOT_SENT_YET);
+        c.show_error(t!(super::NOT_SENT_YET));
         return false;
     }
     let op = state(|s| {
@@ -332,7 +332,7 @@ fn play(c: &Controller, id: &str, url: &str) {
         return;
     }
     if !cdn::allowed(url) {
-        c.show_error("Este mensaje de voz no se puede descargar.");
+        c.show_error(t!("Este mensaje de voz no se puede descargar."));
         return;
     }
     let tag = next_tag();
@@ -365,7 +365,7 @@ fn begin(c: &Controller, data: Arc<[u8]>) {
     });
     if !ok {
         stop_playing(c);
-        c.show_error("No se pudo reproducir el mensaje de voz.");
+        c.show_error(t!("No se pudo reproducir el mensaje de voz."));
         return;
     }
     let g = c.window.global::<Ui>();
@@ -403,7 +403,7 @@ fn poll(c: &Controller) {
         Playing::Ended => stop_playing(c),
         Playing::Failed => {
             stop_playing(c);
-            c.show_error("No se pudo usar el altavoz para el mensaje de voz.");
+            c.show_error(t!("No se pudo usar el altavoz para el mensaje de voz."));
         }
     }
 }
@@ -453,7 +453,7 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
                 Ok(()) => state(|s| *s = std::mem::take(s).without_note()),
                 Err(text) => {
                     state(|s| s.sending = false);
-                    c.show_error(&format!("No se pudo enviar el mensaje de voz: {text}"));
+                    c.show_error(&tf!("No se pudo enviar el mensaje de voz: {}", text));
                 }
             }
             show(c, c.state.borrow().open);
@@ -464,7 +464,7 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
                 Some(data) => begin(c, Arc::clone(data)),
                 None => {
                     stop_playing(c);
-                    c.show_error("No se pudo descargar el mensaje de voz.");
+                    c.show_error(t!("No se pudo descargar el mensaje de voz."));
                 }
             }
             true
@@ -481,6 +481,17 @@ pub(super) fn conversation_changed(c: &Controller, open: Option<u64>) {
         }
     });
     stop_playing(c);
+    show(c, open);
+}
+
+/// El otro chat en paralelo pasó a ser el activo: se deja de grabar (su
+/// barra ya no se ve), pero lo que suena sigue.
+pub(super) fn pane_changed(c: &Controller, open: Option<u64>) {
+    state(|s| {
+        if let Some(r) = &s.recorder {
+            r.finish();
+        }
+    });
     show(c, open);
 }
 

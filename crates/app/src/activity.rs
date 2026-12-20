@@ -73,12 +73,12 @@ pub fn summary() -> String {
     s.activities
         .first()
         .map(|a| match a["type"].as_u64() {
-            Some(2) => format!(
+            Some(2) => tf!(
                 "Escuchando Spotify: {} · {}",
                 text(a, "details"),
                 text(a, "state")
             ),
-            _ => format!("Jugando a {}", text(a, "name")),
+            _ => tf!("Jugando a {}", text(a, "name")),
         })
         .unwrap_or_default()
 }
@@ -197,7 +197,7 @@ impl Spotify {
     fn pause(&mut self, time: Duration) {
         self.wait = Some(tokio::time::Instant::now() + time);
         self.track = None;
-        set_note(LATER);
+        set_note(t!(LATER));
     }
 
     async fn poll(
@@ -212,11 +212,11 @@ impl Spotify {
         if self.account.is_none() {
             match discord(core::connections()).await {
                 Ok(body) => self.account = core::spotify_id(&body),
-                Err(e) => return self.fail(e, REFUSED),
+                Err(e) => return self.fail(e, t!(REFUSED)),
             }
         }
         let Some(account) = self.account.clone() else {
-            return self.fail(Fail::Refused, NO_ACCOUNT);
+            return self.fail(Fail::Refused, t!(NO_ACCOUNT));
         };
         // Un token caducado se cambia una vez por vuelta.
         for fresh in [false, true] {
@@ -226,10 +226,10 @@ impl Spotify {
                         let body = zeroize::Zeroizing::new(body);
                         match core::parse_token(&body) {
                             Some(t) => self.token = Some(zeroize::Zeroizing::new(t)),
-                            None => return self.fail(Fail::Later, REFUSED),
+                            None => return self.fail(Fail::Later, t!(REFUSED)),
                         }
                     }
-                    Err(e) => return self.fail(e, REFUSED),
+                    Err(e) => return self.fail(e, t!(REFUSED)),
                 }
             }
             let Some((status, retry, body)) = self.ask().await else {
@@ -252,7 +252,7 @@ impl Spotify {
                 429 => return self.pause(Duration::from_secs(retry.clamp(20, 3600))),
                 401 | 403 => {
                     self.token = None;
-                    return self.fail(Fail::Refused, REFUSED);
+                    return self.fail(Fail::Refused, t!(REFUSED));
                 }
                 _ => return self.pause(BACKOFF),
             }

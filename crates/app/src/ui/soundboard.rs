@@ -145,7 +145,7 @@ fn fill(c: &Controller) {
             s.waiting = sent.then_some((tag, source));
             s.shown = Vec::new();
         });
-        show(c, if sent { "Cargando…" } else { "" });
+        show(c, if sent { t!("Cargando…") } else { "" });
         return;
     }
     let empty = {
@@ -167,9 +167,9 @@ fn fill(c: &Controller) {
                 })
                 .collect();
             if list.is_empty() {
-                "Este servidor no tiene sonidos."
+                t!("Este servidor no tiene sonidos.")
             } else if s.shown.is_empty() {
-                "Ningún sonido coincide."
+                t!("Ningún sonido coincide.")
             } else if s.shown.iter().all(|x| !x.1.is_empty()) {
                 // La causa común, a la vista sin pasar el ratón.
                 s.shown[0].1
@@ -244,9 +244,9 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
                 state(|s| s.lists.push((source, list)));
                 fill(c);
             }
-            None => show(c, "La respuesta de Discord no se pudo leer."),
+            None => show(c, t!("La respuesta de Discord no se pudo leer.")),
         },
-        Err(text) => show(c, &format!("No se pudo cargar: {text}")),
+        Err(text) => show(c, &tf!("No se pudo cargar: {}", text)),
     }
     true
 }

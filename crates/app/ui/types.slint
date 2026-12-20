@@ -48,24 +48,6 @@ export struct VoiceMember {
     camera: bool,
 }
 
-// Participante de la llamada en la rejilla de vídeo: avatar de 40 px, si
-// tiene la cámara o un Go Live encendidos y si es el flujo que se ve grande.
-export struct VideoTile {
-    id: string,
-    name: string,
-    avatar: image,
-    initials: string,
-    speaking: bool,
-    // Volumen de quien habla (0–4) y color de su avatar para el fondo.
-    level: int,
-    tinted: bool,
-    tint: color,
-    camera: bool,
-    stream: bool,
-    focused: bool,
-    me: bool,
-}
-
 // kind: "text" | "voice" | "category" | "dm" | "announcement" | "thread" | "forum"
 // parent: id de la categoría que contiene el canal ("" si no tiene); sirve para plegar.
 export struct ChannelItem {
@@ -121,6 +103,8 @@ export struct AttachmentItem {
     image: image,
     // Imagen spoiler: tapada hasta hacer clic.
     spoiler: bool,
+    // Difuminada: id del mensaje que destapa un clic (vacío si no lo está).
+    reveal: string,
     // Mensaje de voz: el trazo de su onda (vacío si no lo es), su id y cuánto
     // dura.
     voice: string,
@@ -149,6 +133,8 @@ export struct EmbedItem {
     big: image,
     big-w: int,
     big-h: int,
+    // Sus imágenes, difuminadas: como en `AttachmentItem`.
+    reveal: string,
 }
 
 // `key`: clave completa de Discord (unicode o `nombre:id`); dos emojis
@@ -170,6 +156,33 @@ export struct SuggestItem {
     detail: string,
     insert: string,
     image: image,
+}
+
+// Tarjeta de una invitación. phase: 0 cargando, 1 lista, 2 no válida, 3 sin
+// respuesta. kind: 0 servidor, 1 grupo, 2 amistad. Texto vacío: sin dato.
+export struct InviteItem {
+    key: string,
+    phase: int,
+    kind: int,
+    name: string,
+    initials: string,
+    tag: string,
+    verified: bool,
+    partnered: bool,
+    online: string,
+    members: string,
+    founded: string,
+    about: string,
+    traits: [string],
+    event: string,
+    event-info: string,
+    has-color: bool,
+    color: color,
+    banner: image,
+    icon: image,
+    badge: image,
+    inside: bool,
+    joining: bool,
 }
 
 export struct MessageItem {
@@ -207,6 +220,8 @@ export struct MessageItem {
     // Dos imágenes o más: en mosaico, aparte de `attachments`.
     gallery: [AttachmentItem],
     gallery-h: int,
+    // Invitaciones del texto, con su tarjeta (como mucho 3).
+    invites: [InviteItem],
 }
 
 // Perfil propio en el editor y su tarjeta. Los colores van como texto

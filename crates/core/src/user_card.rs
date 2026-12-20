@@ -148,6 +148,15 @@ fn or_else(a: String, b: impl FnOnce() -> String) -> String {
     if a.is_empty() { b() } else { a }
 }
 
+/// Un nombre que no dibuja nada cuenta como que no hay nombre.
+fn seen(name: String) -> String {
+    if crate::text::visible(&name) {
+        name
+    } else {
+        String::new()
+    }
+}
+
 /// Lee la respuesta. `None` solo si no es un objeto con un usuario.
 pub fn parse(body: &[u8], guild: Option<u64>) -> Option<UserCard> {
     let v: Value = serde_json::from_slice(body).ok()?;
@@ -163,8 +172,8 @@ pub fn parse(body: &[u8], guild: Option<u64>) -> Option<UserCard> {
     let friends = list(&v["mutual_friends"]);
     Some(UserCard {
         username,
-        global_name: text(&user["global_name"], 64),
-        nick: text(&member["nick"], 64),
+        global_name: seen(text(&user["global_name"], 64)),
+        nick: seen(text(&member["nick"], 64)),
         bot: user["bot"].as_bool().unwrap_or(false),
         avatar: local(hash(&member["avatar"])).or_else(|| hash(&user["avatar"])),
         banner: local(hash(&in_guild["banner"]).or_else(|| hash(&member["banner"])))
@@ -296,7 +305,7 @@ fn badges(v: &Value) -> Vec<Badge> {
         .iter()
         .filter(|(bit, ..)| flags & (1 << bit) != 0)
         .map(|(_, name, icon)| Badge {
-            name: (*name).into(),
+            name: t!(name).into(),
             icon: (*icon).into(),
         })
         .collect()
@@ -319,13 +328,13 @@ fn connection(v: &Value) -> Option<Connection> {
     let (service, url) = match kind {
         "battlenet" => ("Battle.net", String::new()),
         "bluesky" => (
-            "Bluesky",
+            t!("Bluesky"),
             link(by_name, format!("https://bsky.app/profile/{name}")),
         ),
         "bungie" => ("Bungie.net", String::new()),
-        "crunchyroll" => ("Crunchyroll", String::new()),
+        "crunchyroll" => (t!("Crunchyroll"), String::new()),
         "domain" => (
-            "Dominio",
+            t!("Dominio"),
             link(by_name && name.contains('.'), format!("https://{name}/")),
         ),
         "ebay" => (
@@ -333,7 +342,7 @@ fn connection(v: &Value) -> Option<Connection> {
             link(by_name, format!("https://www.ebay.com/usr/{name}")),
         ),
         "facebook" => (
-            "Facebook",
+            t!("Facebook"),
             link(by_id, format!("https://www.facebook.com/{account}")),
         ),
         "github" => (
@@ -341,30 +350,30 @@ fn connection(v: &Value) -> Option<Connection> {
             link(by_name, format!("https://github.com/{name}")),
         ),
         "instagram" => (
-            "Instagram",
+            t!("Instagram"),
             link(by_name, format!("https://www.instagram.com/{name}")),
         ),
-        "leagueoflegends" => ("League of Legends", String::new()),
+        "leagueoflegends" => (t!("League of Legends"), String::new()),
         "mastodon" => {
             let url = name
                 .trim_start_matches('@')
                 .split_once('@')
                 .filter(|(user, host)| slug(user) && slug(host) && host.contains('.'))
                 .map(|(user, host)| format!("https://{host}/@{user}"));
-            ("Mastodon", url.unwrap_or_default())
+            (t!("Mastodon"), url.unwrap_or_default())
         }
         "paypal" => (
             "PayPal",
             link(by_name, format!("https://www.paypal.me/{name}")),
         ),
-        "playstation" => ("PlayStation Network", String::new()),
+        "playstation" => (t!("PlayStation Network"), String::new()),
         "reddit" => (
-            "Reddit",
+            t!("Reddit"),
             link(by_name, format!("https://www.reddit.com/user/{name}")),
         ),
-        "riotgames" => ("Riot Games", String::new()),
+        "riotgames" => (t!("Riot Games"), String::new()),
         "roblox" => (
-            "Roblox",
+            t!("Roblox"),
             link(
                 by_id,
                 format!("https://www.roblox.com/users/{account}/profile"),
@@ -375,7 +384,7 @@ fn connection(v: &Value) -> Option<Connection> {
             link(by_id, format!("https://open.spotify.com/user/{account}")),
         ),
         "steam" => (
-            "Steam",
+            t!("Steam"),
             link(
                 by_id,
                 format!("https://steamcommunity.com/profiles/{account}"),
@@ -390,7 +399,7 @@ fn connection(v: &Value) -> Option<Connection> {
             link(by_name, format!("https://www.twitch.tv/{name}")),
         ),
         "twitter" => ("X", link(by_name, format!("https://x.com/{name}"))),
-        "xbox" => ("Xbox", String::new()),
+        "xbox" => (t!("Xbox"), String::new()),
         "youtube" => (
             "YouTube",
             link(by_id, format!("https://www.youtube.com/channel/{account}")),

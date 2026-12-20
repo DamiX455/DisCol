@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { GhostButton } from "common.slint";
 
 // Buscar en el canal (Ctrl+F): busca en los mensajes ya cargados, sin red.
@@ -25,22 +25,21 @@ export component FindBar inherits Rectangle {
     init => {
         input.text = root.preset;
         self.focus-input();
-        self.opacity = 1;
     }
     changed focus-tick => { self.focus-input(); }
 
     width: 340px;
     height: 40px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.surface-3;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent.with-alpha(0.5) : Theme.divider;
     drop-shadow-blur: 12px;
     drop-shadow-color: Theme.shadow.with-alpha(0.6);
-    opacity: 0;
-    animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Buscar en el canal";
+    accessible-label: @tr("Buscar en el canal");
 
     HorizontalLayout {
         padding-left: 12px;
@@ -51,7 +50,7 @@ export component FindBar inherits Rectangle {
             horizontal-stretch: 1;
             Text {
                 width: 100%;
-                text: "Buscar en el canal";
+                text: @tr("Buscar en el canal");
                 color: Theme.text-faint;
                 font-size: Theme.font-size;
                 vertical-alignment: center;
@@ -65,7 +64,7 @@ export component FindBar inherits Rectangle {
                 vertical-alignment: center;
                 selection-background-color: Theme.accent.with-alpha(0.4);
                 accessible-role: AccessibleRole.text-input;
-                accessible-label: "Texto que buscar";
+                accessible-label: @tr("Texto que buscar");
                 edited => { root.search(self.text); }
                 key-pressed(event) => {
                     if event.text == Key.Return {
@@ -82,7 +81,7 @@ export component FindBar inherits Rectangle {
         }
         Text {
             text: root.status;
-            color: root.status == "Sin resultados" ? Theme.danger : Theme.text-muted;
+            color: root.status == @tr("Sin resultados") ? Theme.danger : Theme.text-muted;
             font-size: Theme.font-size-small;
             vertical-alignment: center;
             accessible-role: AccessibleRole.text;
@@ -92,7 +91,7 @@ export component FindBar inherits Rectangle {
             alignment: center;
             GhostButton {
                 text: "▲";
-                accessible-label: "Coincidencia anterior";
+                accessible-label: @tr("Coincidencia anterior");
                 clicked => { root.step(1); }
             }
         }
@@ -100,7 +99,7 @@ export component FindBar inherits Rectangle {
             alignment: center;
             GhostButton {
                 text: "▼";
-                accessible-label: "Coincidencia siguiente";
+                accessible-label: @tr("Coincidencia siguiente");
                 clicked => { root.step(-1); }
             }
         }
@@ -108,7 +107,7 @@ export component FindBar inherits Rectangle {
             alignment: center;
             GhostButton {
                 text: "×";
-                accessible-label: "Cerrar la búsqueda";
+                accessible-label: @tr("Cerrar la búsqueda");
                 clicked => { root.closed(); }
             }
         }
@@ -118,32 +117,31 @@ export component FindBar inherits Rectangle {
 // Velo al arrastrar archivos sobre la ventana: suéltalos para adjuntarlos.
 export component DropOverlay inherits Rectangle {
     background: Theme.scrim;
-    opacity: 0;
-    init => { self.opacity = 1; }
-    animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     accessible-role: AccessibleRole.text;
-    accessible-label: "Suelta los archivos para adjuntarlos";
+    accessible-label: @tr("Suelta los archivos para adjuntarlos");
 
     Rectangle {
         x: 24px;
         y: 24px;
         width: parent.width - 48px;
         height: parent.height - 48px;
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         border-width: 2px;
         border-color: Theme.accent;
         VerticalLayout {
             alignment: center;
             spacing: 6px;
             Text {
-                text: "Suelta para adjuntar";
+                text: @tr("Suelta para adjuntar");
                 color: Theme.text;
                 font-size: 20px;
                 font-weight: Theme.weight-title;
                 horizontal-alignment: center;
             }
             Text {
-                text: "Se añadirán al próximo mensaje (10 archivos y 10 MiB como mucho).";
+                text: @tr("Se añadirán al próximo mensaje (10 archivos y 10 MiB como mucho).");
                 color: Theme.text-muted;
                 font-size: Theme.font-size;
                 horizontal-alignment: center;

@@ -81,12 +81,12 @@ pub fn place(guild: Option<&str>, channel: &str, kind: ChannelKind) -> String {
         (None, ChannelKind::GroupDm) => {
             let name = text::display_line(channel);
             if name.is_empty() {
-                "Grupo".into()
+                t!("Grupo").into()
             } else {
                 name
             }
         }
-        (None, _) => "Mensaje directo".into(),
+        (None, _) => t!("Mensaje directo").into(),
     }
 }
 

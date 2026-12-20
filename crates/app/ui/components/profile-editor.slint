@@ -1,5 +1,5 @@
 import { SecretCover } from "extras.slint";
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { ProfileView } from "../types.slint";
 import { AccentButton, GhostButton, Avatar } from "common.slint";
 import { ColorPicker } from "color-picker.slint";
@@ -31,7 +31,7 @@ component Field inherits VerticalLayout {
     }
     Rectangle {
         height: root.multi-line ? 88px : 36px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: Theme.bg;
         border-width: 1px;
         border-color: input.has-focus ? Theme.accent : Theme.divider;
@@ -85,13 +85,13 @@ export component ProfileCard inherits Rectangle {
 
     width: 300px;
     height: body.preferred-height + 120px + 48px;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: @linear-gradient(180deg, root.card-top 0%, root.card-bottom 100%);
     border-width: 1px;
     border-color: Theme.divider;
     clip: true;
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Vista previa del perfil";
+    accessible-label: @tr("Vista previa del perfil");
 
     // Banner
     Rectangle {
@@ -140,7 +140,7 @@ export component ProfileCard inherits Rectangle {
         spacing: 6px;
 
         Rectangle {
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             background: Theme.bg.with-alpha(0.72);
             VerticalLayout {
                 padding: 12px;
@@ -172,13 +172,13 @@ export component ProfileCard inherits Rectangle {
                     }
                 }
                 Text {
-                    text: "SOBRE MÍ";
+                    text: @tr("SOBRE MÍ");
                     color: Theme.text-muted;
                     font-size: 11px;
                     font-weight: Theme.weight-bold;
                 }
                 Text {
-                    text: root.view.bio != "" ? root.view.bio : "Todavía no has escrito nada.";
+                    text: root.view.bio != "" ? root.view.bio : @tr("Todavía no has escrito nada.");
                     color: root.view.bio != "" ? Theme.text : Theme.text-faint;
                     font-size: Theme.font-size-small;
                     wrap: word-wrap;
@@ -240,8 +240,7 @@ export component ProfileEditor inherits Rectangle {
     property <ProfileView> base;
     property <bool> dirty: root.images-changed || !root.same(root.base);
     property <bool> too-long: root.name.character-count > 32 || root.pronouns.character-count > 40 || root.bio.character-count > 190;
-    property <float> appear: 0;
-    animate appear { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    popup-fade := FadeIn { }
 
     // Los campos editados coinciden con `v`.
     pure function same(v: ProfileView) -> bool {
@@ -260,7 +259,6 @@ export component ProfileEditor inherits Rectangle {
 
     init => {
         root.reload();
-        root.appear = 1;
         scope.focus();
     }
     // Llega el perfil de Discord (o el guardado): se carga si no se ha
@@ -272,7 +270,7 @@ export component ProfileEditor inherits Rectangle {
     }
 
     background: Theme.scrim;
-    opacity: root.appear;
+    opacity: popup-fade.progress;
 
     scope := FocusScope {
         key-pressed(event) => {
@@ -290,10 +288,10 @@ export component ProfileEditor inherits Rectangle {
 
     panel := Rectangle {
         x: (parent.width - self.width) / 2;
-        y: max(16px, (parent.height - self.height) / 2) + (1 - root.appear) * Theme.enter-offset * 3;
+        y: max(16px, (parent.height - self.height) / 2) + (1 - popup-fade.progress) * Theme.enter-offset * 3;
         width: min(820px, parent.width - 32px);
         height: min(620px, parent.height - 32px);
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         background: Theme.surface;
         border-width: 1px;
         border-color: Theme.divider;
@@ -301,7 +299,7 @@ export component ProfileEditor inherits Rectangle {
         drop-shadow-color: Theme.shadow;
         drop-shadow-offset-y: 8px;
         accessible-role: AccessibleRole.groupbox;
-        accessible-label: "Mi perfil";
+        accessible-label: @tr("Mi perfil");
 
         // Los clics dentro no cierran.
         TouchArea { }
@@ -314,14 +312,14 @@ export component ProfileEditor inherits Rectangle {
                 spacing: 8px;
                 Text {
                     horizontal-stretch: 1;
-                    text: "Mi perfil";
+                    text: @tr("Mi perfil");
                     color: Theme.text;
                     font-size: 20px;
                     font-weight: Theme.weight-bold;
                     vertical-alignment: center;
                 }
                 if root.loading: Text {
-                    text: "Leyendo tu perfil…";
+                    text: @tr("Leyendo tu perfil…");
                     color: Theme.text-faint;
                     font-size: Theme.font-size-small;
                     vertical-alignment: center;
@@ -329,10 +327,10 @@ export component ProfileEditor inherits Rectangle {
                 Rectangle {
                     width: 30px;
                     height: 30px;
-                    border-radius: 6px;
+                    border-radius: Theme.corner(6px);
                     background: close.has-hover ? Theme.hover : transparent;
                     accessible-role: button;
-                    accessible-label: "Cerrar";
+                    accessible-label: @tr("Cerrar");
                     accessible-action-default => { root.closed(); }
                     Text {
                         text: "×";
@@ -361,34 +359,34 @@ export component ProfileEditor inherits Rectangle {
                         spacing: 16px;
 
                         Field {
-                            label: "NOMBRE VISIBLE";
+                            label: @tr("NOMBRE VISIBLE");
                             placeholder: root.profile.username;
                             max-chars: 32;
                             text <=> root.name;
                         }
                         Field {
-                            label: "PRONOMBRES";
-                            placeholder: "Añade tus pronombres";
+                            label: @tr("PRONOMBRES");
+                            placeholder: @tr("Añade tus pronombres");
                             max-chars: 40;
                             text <=> root.pronouns;
                         }
 
                         VerticalLayout {
                             spacing: 8px;
-                            Section { text: "Avatar"; }
+                            Section { text: @tr("Avatar"); }
                             HorizontalLayout {
                                 spacing: 8px;
                                 alignment: start;
                                 AccentButton {
                                     width: 150px;
-                                    text: "Cambiar avatar";
+                                    text: @tr("Cambiar avatar");
                                     enabled: !root.busy;
                                     clicked => { root.pick-avatar(); }
                                 }
                                 VerticalLayout {
                                     alignment: center;
                                     GhostButton {
-                                        text: "Quitar avatar";
+                                        text: @tr("Quitar avatar");
                                         clicked => { root.remove-avatar(); }
                                     }
                                 }
@@ -400,9 +398,9 @@ export component ProfileEditor inherits Rectangle {
                             HorizontalLayout {
                                 spacing: 8px;
                                 alignment: start;
-                                Section { text: "Banner del perfil"; }
+                                Section { text: @tr("Banner del perfil"); }
                                 if !root.profile.nitro: Text {
-                                    text: "Requiere Nitro";
+                                    text: @tr("Requiere Nitro");
                                     color: Theme.accent;
                                     font-size: Theme.font-size-small;
                                     vertical-alignment: center;
@@ -413,14 +411,14 @@ export component ProfileEditor inherits Rectangle {
                                 alignment: start;
                                 AccentButton {
                                     width: 150px;
-                                    text: "Cambiar banner";
+                                    text: @tr("Cambiar banner");
                                     enabled: !root.busy;
                                     clicked => { root.pick-banner(); }
                                 }
                                 VerticalLayout {
                                     alignment: center;
                                     GhostButton {
-                                        text: "Quitar banner";
+                                        text: @tr("Quitar banner");
                                         clicked => { root.remove-banner(); }
                                     }
                                 }
@@ -428,7 +426,7 @@ export component ProfileEditor inherits Rectangle {
                         }
 
                         ColorPicker {
-                            label: "COLOR DEL BANNER (sin imagen)";
+                            label: @tr("COLOR DEL BANNER (sin imagen)");
                             value <=> root.accent;
                             to-color(h) => { return root.to-color(h); }
                             normalize(h) => { return root.normalize(h); }
@@ -439,16 +437,16 @@ export component ProfileEditor inherits Rectangle {
                             HorizontalLayout {
                                 spacing: 8px;
                                 alignment: start;
-                                Section { text: "Tema del perfil"; }
+                                Section { text: @tr("Tema del perfil"); }
                                 if !root.profile.nitro: Text {
-                                    text: "Requiere Nitro";
+                                    text: @tr("Requiere Nitro");
                                     color: Theme.accent;
                                     font-size: Theme.font-size-small;
                                     vertical-alignment: center;
                                 }
                             }
                             ColorPicker {
-                                label: "PRINCIPAL";
+                                label: @tr("PRINCIPAL");
                                 value <=> root.theme-primary;
                                 to-color(h) => { return root.to-color(h); }
                                 normalize(h) => { return root.normalize(h); }
@@ -462,7 +460,7 @@ export component ProfileEditor inherits Rectangle {
                                 }
                             }
                             ColorPicker {
-                                label: "ACENTO";
+                                label: @tr("ACENTO");
                                 value <=> root.theme-accent;
                                 to-color(h) => { return root.to-color(h); }
                                 normalize(h) => { return root.normalize(h); }
@@ -478,8 +476,8 @@ export component ProfileEditor inherits Rectangle {
                         }
 
                         Field {
-                            label: "SOBRE MÍ";
-                            placeholder: "Cuéntale algo a la gente sobre ti";
+                            label: @tr("SOBRE MÍ");
+                            placeholder: @tr("Cuéntale algo a la gente sobre ti");
                             max-chars: 190;
                             multi-line: true;
                             text <=> root.bio;
@@ -492,7 +490,7 @@ export component ProfileEditor inherits Rectangle {
                     alignment: start;
                     spacing: 8px;
                     Text {
-                        text: "VISTA PREVIA";
+                        text: @tr("VISTA PREVIA");
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         font-weight: Theme.weight-title;
@@ -513,7 +511,7 @@ export component ProfileEditor inherits Rectangle {
             // error.
             if root.dirty || root.busy || root.error-text != "" || root.status-text != "": Rectangle {
                 height: bar.preferred-height;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: Theme.bg;
                 border-width: 1px;
                 border-color: root.error-text != "" ? Theme.danger : Theme.divider;
@@ -523,7 +521,7 @@ export component ProfileEditor inherits Rectangle {
                     spacing: 10px;
                     Text {
                         horizontal-stretch: 1;
-                        text: root.error-text != "" ? root.error-text : root.busy ? root.status-text : root.too-long ? "Algún campo supera el máximo de caracteres." : root.dirty ? "Tienes cambios sin guardar." : root.status-text;
+                        text: root.error-text != "" ? root.error-text : root.busy ? root.status-text : root.too-long ? @tr("Algún campo supera el máximo de caracteres.") : root.dirty ? @tr("Tienes cambios sin guardar.") : root.status-text;
                         color: root.error-text != "" || root.too-long ? Theme.danger : Theme.text;
                         wrap: word-wrap;
                         vertical-alignment: center;
@@ -531,7 +529,7 @@ export component ProfileEditor inherits Rectangle {
                     if root.dirty: VerticalLayout {
                         alignment: center;
                         GhostButton {
-                            text: "Descartar";
+                            text: @tr("Descartar");
                             clicked => {
                                 root.reload();
                                 root.discard();
@@ -540,7 +538,7 @@ export component ProfileEditor inherits Rectangle {
                     }
                     if root.dirty: AccentButton {
                         width: 160px;
-                        text: root.busy ? "Guardando…" : "Guardar cambios";
+                        text: root.busy ? @tr("Guardando…") : @tr("Guardar cambios");
                         enabled: !root.busy && !root.too-long;
                         clicked => { root.save(root.draft); }
                     }

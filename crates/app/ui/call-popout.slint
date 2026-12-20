@@ -1,0 +1,84 @@
+// El vídeo de la llamada en su propia ventana: se cambia de tamaño, puede ir
+// siempre encima y se cierra con la llamada. Enseña el mismo fotograma que
+// enseñaría la principal (que entonces no lo dibuja): no hay otro
+// decodificador ni otra copia. Rust la crea al pedirla y la destruye al
+// cerrarla (`ui/call_popout.rs`).
+
+import { Theme } from "theme.slint";
+import { OverButton, VideoGlyphs, VideoPane } from "components/video-stage.slint";
+
+export component CallPopout inherits Window {
+    in property <image> frame;
+    in property <string> name;
+    in property <bool> stream;
+    in property <string> label;
+    in property <string> notice;
+    in property <int> volume: 100;
+    in property <bool> silent;
+    in property <bool> topmost;
+    callback set-volume(int);
+    callback toggle-silent();
+    callback toggle-topmost();
+    callback back();
+    callback stop-watching();
+    callback panel-resized(float, float);
+
+    title: root.name == "" ? "DisCol" : root.name + " · DisCol";
+    icon: @image-url("assets/discol.png");
+    preferred-width: 560px;
+    preferred-height: 315px;
+    min-width: 320px;
+    min-height: 180px;
+    // Con más, la memoria de la ventana pasaría de 4 MB.
+    max-width: 1280px;
+    max-height: 720px;
+    always-on-top: root.topmost;
+    background: Theme.bg;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.font-size;
+
+    VideoPane {
+        width: root.width;
+        height: root.height;
+        frame: root.frame;
+        name: root.name;
+        stream: root.stream;
+        label: root.label;
+        notice: root.notice;
+        volume: root.volume;
+        silent: root.silent;
+        set-volume(v) => { root.set-volume(v); }
+        toggle-silent => { root.toggle-silent(); }
+        double-clicked => { root.back(); }
+        panel-resized(w, h) => { root.panel-resized(w, h); }
+        Rectangle {
+            visible: parent.near;
+            x: parent.width - self.width - 8px;
+            y: 8px;
+            width: 98px;
+            height: 34px;
+            border-radius: 8px;
+            background: Theme.scrim;
+            HorizontalLayout {
+                padding: 2px;
+                spacing: 2px;
+                OverButton {
+                    glyph: VideoGlyphs.pin;
+                    label: root.topmost ? @tr("Dejar de tenerla siempre encima") : @tr("Tenerla siempre encima");
+                    active: root.topmost;
+                    clicked => { root.toggle-topmost(); }
+                }
+                OverButton {
+                    glyph: VideoGlyphs.back;
+                    label: @tr("Volver a DisCol");
+                    clicked => { root.back(); }
+                }
+                OverButton {
+                    glyph: VideoGlyphs.stop;
+                    label: @tr("Dejar de ver");
+                    clicked => { root.stop-watching(); }
+                }
+            }
+        }
+    }
+}

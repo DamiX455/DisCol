@@ -93,11 +93,14 @@ struct Layer {
     ssrc: u32,
     rtx_ssrc: Option<u32>,
     active: Option<bool>,
+    /// Calidad de la capa simulcast: 100 la completa, 50 la reducida.
+    quality: Option<f64>,
 }
 
 #[derive(Deserialize)]
 struct Video {
     user_id: Snowflake,
+    audio_ssrc: Option<u32>,
     video_ssrc: Option<u32>,
     rtx_ssrc: Option<u32>,
     streams: Option<Bounded<Layer, 64>>,
@@ -359,9 +362,9 @@ fn text_event(frame: &Frame<'_>) -> Option<Event> {
             if d.video_ssrc.is_none() && d.streams.is_none() {
                 return None;
             }
-            let mut streams = Vec::with_capacity(MAX_VIDEO_LAYERS);
+            // (en pausa, calidad, flujo): la mejor capa activa va primero.
+            let mut layers = Vec::with_capacity(MAX_VIDEO_LAYERS);
             let mut primary = d.video_ssrc;
-            let mut paused = None;
             for layer in d.streams.map(|layers| layers.0).unwrap_or_default() {
                 let mut rtx = layer.rtx_ssrc;
                 if primary == Some(layer.ssrc) {
@@ -371,30 +374,27 @@ fn text_event(frame: &Frame<'_>) -> Option<Event> {
                 let Some(stream) = VideoSsrc::new(layer.ssrc, rtx) else {
                     continue;
                 };
-                if layer.active == Some(false) {
-                    if d.video_ssrc == Some(layer.ssrc) {
-                        paused = Some(stream);
-                    }
-                } else {
-                    streams.push(stream);
-                    if streams.len() == MAX_VIDEO_LAYERS {
-                        break;
-                    }
-                }
+                let quality = layer.quality.unwrap_or(0.).clamp(0., 100.) as u8;
+                layers.push((layer.active == Some(false), quality, stream));
             }
-            if streams.len() < MAX_VIDEO_LAYERS
+            // Cámara encendida con sus capas en pausa (nadie la pedía
+            // todavía): sin sus SSRC no se podría pedir nunca y el vídeo se
+            // quedaría conectando. Al apagarla, `video_ssrc` es 0.
+            if layers.iter().any(|l| !l.0) || d.video_ssrc == Some(0) {
+                layers.retain(|l| !l.0);
+            }
+            layers.truncate(MAX_VIDEO_LAYERS);
+            // `streams` manda sobre `video_ssrc`, que solo cuenta sin ella.
+            if layers.is_empty()
                 && let Some(stream) = primary.and_then(|ssrc| VideoSsrc::new(ssrc, d.rtx_ssrc))
             {
-                streams.push(stream);
+                layers.push((false, 0, stream));
             }
-            // Cámara encendida con su única capa en pausa (nadie la pedía
-            // todavía): sin su SSRC no se podría pedir nunca y el vídeo se
-            // quedaría conectando. Al apagarla, `video_ssrc` es 0.
-            if streams.is_empty() {
-                streams.extend(paused);
-            }
+            layers.sort_by_key(|l| (l.0, std::cmp::Reverse(l.1)));
+            let streams = layers.into_iter().map(|l| l.2).collect();
             Event::Action(VoiceAction::Video {
                 user: d.user_id.0,
+                audio: d.audio_ssrc.filter(|&s| s != 0),
                 streams,
             })
         }
@@ -585,8 +585,15 @@ pub fn session_update() -> VoiceAction {
     text(14, json!({"codecs":codecs()}))
 }
 
-pub fn media_sink_wants(ssrcs: impl IntoIterator<Item = u32>, focus: Option<u32>) -> VoiceAction {
-    let wants = ssrcs
+/// Op 15. La capa enfocada a 100 con los píxeles que ocupa en pantalla (la
+/// SFU elige con ellos entre las capas simulcast) y las demás a 0. `any`
+/// cubre lo que no se nombra, también el audio: siempre a 100.
+pub fn media_sink_wants(
+    ssrcs: impl IntoIterator<Item = u32>,
+    focus: Option<u32>,
+    pixels: u32,
+) -> VoiceAction {
+    let mut wants: serde_json::Map<String, Value> = ssrcs
         .into_iter()
         .map(|s| {
             (
@@ -595,6 +602,10 @@ pub fn media_sink_wants(ssrcs: impl IntoIterator<Item = u32>, focus: Option<u32>
             )
         })
         .collect();
+    wants.insert("any".into(), Value::from(100));
+    if let Some(ssrc) = focus.filter(|_| pixels > 0) {
+        wants.insert("pixelCounts".into(), json!({ssrc.to_string(): pixels}));
+    }
     text(15, Value::Object(wants))
 }
 

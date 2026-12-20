@@ -102,6 +102,8 @@ pub enum VoiceAction {
     },
     Video {
         user: u64,
+        /// El SSRC de su sonido, si lo trae.
+        audio: Option<u32>,
         streams: Vec<VideoSsrc>,
     },
     Speaking {
@@ -141,7 +143,7 @@ impl fmt::Debug for VoiceAction {
                 .field("dave_version", dave_version)
                 .finish_non_exhaustive(),
             Self::SessionUpdate { .. } => f.write_str("SessionUpdate"),
-            Self::Video { user, streams } => f
+            Self::Video { user, streams, .. } => f
                 .debug_struct("Video")
                 .field("user", user)
                 .field("streams", streams)
@@ -268,6 +270,8 @@ enum UdpMode {
 pub struct VideoSource {
     pub user: u64,
     pub stream: VideoSsrc,
+    /// Puesto entre las capas de la persona: 0 es la mejor.
+    pub rank: u8,
 }
 
 pub struct VoiceSession {
@@ -394,13 +398,13 @@ impl VoiceSession {
         self.local_video
     }
 
-    /// La capa de vídeo de un usuario (la de menor SSRC si hay varias).
+    /// La mejor capa de vídeo de un usuario (activa y de más calidad).
     pub fn video_of(&self, user: u64) -> Option<VideoSsrc> {
         self.sources
             .values()
             .filter(|src| src.user == user)
+            .min_by_key(|src| (src.rank, src.stream.ssrc))
             .map(|src| src.stream)
-            .min_by_key(|stream| stream.ssrc)
     }
 
     /// Admite tanto el SSRC primario como el de retransmisión.
@@ -408,13 +412,14 @@ impl VoiceSession {
         self.sources.get(&ssrc).copied()
     }
 
-    /// Pedir una capa o silenciarlas todas. Volver a enviar al cambiar la tabla.
-    pub fn focus_video(&self, focus: Option<u32>) -> VoiceAction {
+    /// Pedir una capa, que se ve con `pixels` píxeles, o silenciarlas todas.
+    /// Volver a enviar al cambiar la tabla o el tamaño.
+    pub fn focus_video(&self, focus: Option<u32>, pixels: u32) -> VoiceAction {
         let primaries = self
             .sources
             .iter()
             .filter_map(|(&id, source)| (id == source.stream.ssrc).then_some(id));
-        protocol::media_sink_wants(primaries, focus)
+        protocol::media_sink_wants(primaries, focus, pixels)
     }
 
     fn replace_sources(&mut self, user: u64, streams: &[VideoSsrc]) {
@@ -423,7 +428,8 @@ impl VoiceSession {
             self.source_order.retain(|&id| id != user);
             return;
         }
-        for &stream in streams {
+        for (rank, &stream) in streams.iter().enumerate() {
+            let rank = rank as u8;
             // Si el servidor reutiliza un SSRC, retirar también su pareja antigua.
             let ids = [Some(stream.ssrc), stream.rtx_ssrc];
             for id in ids.into_iter().flatten() {
@@ -438,7 +444,7 @@ impl VoiceSession {
                 }
             }
             for id in ids.into_iter().flatten() {
-                self.sources.insert(id, VideoSource { user, stream });
+                self.sources.insert(id, VideoSource { user, stream, rank });
             }
         }
         // Hasta tres capas con sus RTX por participante. Repetir op 12
@@ -556,7 +562,7 @@ impl VoiceSession {
             } => {
                 self.video_codec = Some(codec.clone());
             }
-            VoiceAction::Video { user, streams } => {
+            VoiceAction::Video { user, streams, .. } => {
                 self.replace_sources(*user, streams);
             }
             VoiceAction::ClientDisconnect { user } => self.replace_sources(*user, &[]),

@@ -19,7 +19,7 @@ fn details(panel: &Settings<'_>, cfg: &Config, name: &str) {
             let value = cfg.option(registry::find(name).unwrap(), o.0);
             let mut row = PluginOption {
                 key: o.0.into(),
-                label: o.1.into(),
+                label: t!(o.1).into(),
                 value: value
                     .as_str()
                     .map(SharedString::from)
@@ -34,7 +34,7 @@ fn details(panel: &Settings<'_>, cfg: &Config, name: &str) {
                     row.choices = model(
                         items
                             .iter()
-                            .map(|(_, label)| SharedString::from(*label))
+                            .map(|(_, label)| SharedString::from(t!(label)))
                             .collect(),
                     );
                     row.index = items
@@ -65,7 +65,7 @@ fn page(w: &AppWindow, cfg: &Config, defaults: &[Color]) {
             .iter()
             .map(|p| PluginRow {
                 name: p.name.into(),
-                description: p.description.into(),
+                description: t!(p.description).into(),
                 enabled: cfg.enabled(p.name),
                 external: false,
             })
@@ -109,7 +109,7 @@ fn draft(w: &AppWindow, defaults: &[Color], css: &str) -> Result<()> {
     themes::apply(w, defaults, &colors);
     feedback(
         &s,
-        &format!(
+        &tf!(
             "Vista previa de {} colores. El resto del CSS se ignora.",
             colors.lines().count()
         ),
@@ -124,7 +124,7 @@ fn download(w: &AppWindow, url: &str) -> Result<()> {
         return Ok(());
     }
     if url.len() > 1024 {
-        return Err("El enlace es demasiado largo.");
+        return Err(t!("El enlace es demasiado largo."));
     }
     let weak = w.as_weak();
     let url = url.trim().to_owned();
@@ -134,7 +134,7 @@ fn download(w: &AppWindow, url: &str) -> Result<()> {
             let result = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
-                .map_err(|_| "No se pudo iniciar la descarga.")
+                .map_err(|_| t!("No se pudo iniciar la descarga."))
                 .and_then(|rt| rt.block_on(themes::fetch(&url)));
             let _ = weak.upgrade_in_event_loop(move |w| {
                 let s = w.global::<Settings>();
@@ -145,7 +145,7 @@ fn download(w: &AppWindow, url: &str) -> Result<()> {
                             s.set_css(colors.into());
                             feedback(
                                 &s,
-                                "Colores importados. Pulsa Vista previa para probarlos.",
+                                t!("Colores importados. Pulsa Vista previa para probarlos."),
                                 false,
                             );
                         }
@@ -154,9 +154,9 @@ fn download(w: &AppWindow, url: &str) -> Result<()> {
                 }
             });
         })
-        .map_err(|_| "No se pudo iniciar el hilo.")?;
+        .map_err(|_| t!("No se pudo iniciar el hilo."))?;
     s.set_loading(true);
-    feedback(&s, "Leyendo el tema…", false);
+    feedback(&s, t!("Leyendo el tema…"), false);
     Ok(())
 }
 
@@ -169,7 +169,7 @@ fn pick(action: &str) -> Option<std::path::PathBuf> {
             .add_filter("DisCol", &["json"])
             .set_file_name("discol.json")
             .save_file(),
-        "file" => dialog.add_filter("Tema", &["css"]).pick_file(),
+        "file" => dialog.add_filter(t!("Tema"), &["css"]).pick_file(),
         _ => dialog.add_filter("JSON", &["json"]).pick_file(),
     }
 }
@@ -183,7 +183,7 @@ fn restart() -> Result<()> {
     use std::os::windows::process::CommandExt;
     // La instancia nueva espera a que la anterior libere el bloqueo.
     // La ruta nunca se interpola en el código de PowerShell.
-    let error = "No se pudo reiniciar DisCol.";
+    let error = t!("No se pudo reiniciar DisCol.");
     let shell = std::env::var_os("SystemRoot").ok_or(error)?;
     Command::new(std::path::PathBuf::from(shell).join("System32/WindowsPowerShell/v1.0/powershell.exe"))
         .creation_flags(0x08000000)
@@ -195,28 +195,28 @@ fn restart() -> Result<()> {
 }
 #[cfg(not(windows))]
 fn restart() -> Result<()> {
-    Err("Reinicio disponible en Windows.")
+    Err(t!("Reinicio disponible en Windows."))
 }
 
 fn set_option(c: &mut Config, name: &str, key: &str, value: &str) -> Result<()> {
     let spec = registry::find(name)
         .and_then(|p| p.options.iter().find(|o| o.0 == key))
-        .ok_or("Opción desconocida.")?;
+        .ok_or(t!("Opción desconocida."))?;
     let value = match spec.2 {
         Kind::Bool(_) => (value == "true").into(),
         Kind::Number(..) => value
             .parse::<i64>()
-            .map_err(|_| "Escribe un número entero.")?
+            .map_err(|_| t!("Escribe un número entero."))?
             .into(),
         Kind::Text(_) => value.into(),
         Kind::Choice(items) => items
             .get(value.parse::<usize>().unwrap_or(usize::MAX))
-            .ok_or("Selección inválida.")?
+            .ok_or(t!("Selección inválida."))?
             .0
             .into(),
     };
     if !spec.validate(&value) {
-        return Err("El valor supera los límites de esta opción.");
+        return Err(t!("El valor supera los límites de esta opción."));
     }
     c.plugins
         .entry(name.into())
@@ -274,7 +274,7 @@ fn action(
             let dir = file.parent().unwrap();
             std::fs::create_dir_all(dir)
                 .and_then(|_| Command::new("explorer.exe").arg(dir).spawn())
-                .map_err(|_| "No se pudo abrir la carpeta.")?;
+                .map_err(|_| t!("No se pudo abrir la carpeta."))?;
             return Ok(());
         }
         "accent" => return draft(w, defaults, &themes::override_accent(&s.get_css(), key)?),
@@ -305,7 +305,7 @@ fn action(
         }
         "css" => {
             cfg.css = themes::normalize(key)?;
-            msg = "Colores guardados.".into();
+            msg = t!("Colores guardados.").into();
         }
         "install" | "folder" | "export" | "import" | "file" => {
             let Some(path) = pick(kind) else {
@@ -314,20 +314,21 @@ fn action(
             match kind {
                 "export" => {
                     cfg.export(&path)?;
-                    feedback(&s, "Copia guardada.", false);
+                    feedback(&s, t!("Copia guardada."), false);
                     return Ok(());
                 }
                 "file" => return draft(w, defaults, &config::read(&path, config::LIMIT)?),
                 "import" => msg = cfg.import(&config::read(&path, config::LIMIT)?)?,
                 _ => {
-                    let m = serde_json::from_str(&config::read(&path, 8192)?)
-                        .map_err(|_| "Manifiesto inválido. Usa un JSON declarativo de DisCol.")?;
+                    let m = serde_json::from_str(&config::read(&path, 8192)?).map_err(|_| {
+                        t!("Manifiesto inválido. Usa un JSON declarativo de DisCol.")
+                    })?;
                     cfg.install(m)?;
-                    msg = "Plugin instalado. Revisa su permiso y actívalo en Todos.".into();
+                    msg = t!("Plugin instalado. Revisa su permiso y actívalo en Todos.").into();
                 }
             }
         }
-        _ => return Err("Acción desconocida."),
+        _ => return Err(t!("Acción desconocida.")),
     }
     cfg.save()?;
     page(w, &cfg, defaults);

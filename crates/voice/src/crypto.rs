@@ -178,6 +178,18 @@ impl Transport {
         stream: VideoSsrc,
         out: &'a mut Vec<u8>,
     ) -> Option<VideoPacket<'a>> {
+        self.open_video_turned(packet, stream, out, &mut None)
+    }
+
+    /// Como [`Self::open_video`]; si el paquete trae la orientación de la
+    /// cámara, la deja en `turn` (cuartos de vuelta a la derecha).
+    pub fn open_video_turned<'a>(
+        &self,
+        packet: &[u8],
+        stream: VideoSsrc,
+        out: &'a mut Vec<u8>,
+        turn: &mut Option<u8>,
+    ) -> Option<VideoPacket<'a>> {
         out.clear();
         let parsed = rtp::split(packet)?;
         let rtx = match parsed.aad[1] & 0x7f {
@@ -185,7 +197,15 @@ impl Transport {
             rtp::RTX if Some(parsed.header.ssrc) == stream.rtx_ssrc => true,
             _ => return None,
         };
-        self.open_payload(&parsed, out)?;
+        self.open_with_extension(&parsed, out)?;
+        if let Some(at) = parsed.aad.len().checked_sub(4)
+            && parsed.extension_len > 0
+            && let Some(quarter) =
+                rtp::orientation(&parsed.aad[at..at + 2], &out[..parsed.extension_len])
+        {
+            *turn = Some(quarter);
+        }
+        out.drain(..parsed.extension_len);
         if rtx && out.len() <= 2 {
             out.clear();
             return None;
@@ -249,6 +269,13 @@ impl Transport {
     }
 
     fn open_payload(&self, parsed: &rtp::Packet<'_>, out: &mut Vec<u8>) -> Option<()> {
+        self.open_with_extension(parsed, out)?;
+        out.drain(..parsed.extension_len);
+        Some(())
+    }
+
+    /// Deja en `out` los datos de la extensión seguidos de la carga.
+    fn open_with_extension(&self, parsed: &rtp::Packet<'_>, out: &mut Vec<u8>) -> Option<()> {
         if parsed.body.len() <= parsed.extension_len + TAG_LEN + SUFFIX_LEN {
             return None;
         }
@@ -262,7 +289,6 @@ impl Transport {
             }
             out.truncate(out.len() - padding);
         }
-        out.drain(..parsed.extension_len);
         Some(())
     }
 }
@@ -349,6 +375,35 @@ mod tests {
             rtx_ssrc: Some(11),
         };
         assert!(tx.open_video(&wire, other, &mut data).is_none());
+    }
+
+    #[test]
+    fn video_orientation_is_read_from_the_encrypted_extension() {
+        let mut tx = Transport::new(AES, KEY).unwrap();
+        let stream = VideoSsrc {
+            ssrc: 9,
+            rtx_ssrc: None,
+        };
+        let mut aad = [0; 16];
+        aad[..12].copy_from_slice(
+            &RtpHeader {
+                ssrc: 9,
+                ts: 1,
+                seq: 1,
+            }
+            .to_bytes(),
+        );
+        aad[0] |= 0x10;
+        aad[1] = rtp::H264 | 0x80;
+        aad[12..].copy_from_slice(&[0xbe, 0xde, 0, 1]);
+        let (mut wire, mut data, mut turn) = (Vec::new(), Vec::new(), None);
+        tx.seal_parts(&aad, &[0x40, 1, 0, 0], &[0x65, 7], &mut wire)
+            .unwrap();
+        let packet = tx
+            .open_video_turned(&wire, stream, &mut data, &mut turn)
+            .unwrap();
+        assert_eq!(packet.payload, [0x65, 7]);
+        assert_eq!(turn, Some(1));
     }
 
     #[test]

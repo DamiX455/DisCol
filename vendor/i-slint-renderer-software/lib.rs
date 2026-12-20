@@ -227,15 +227,8 @@ fn to_physical_region(
 ) -> PhysicalRegion {
     let screen_rect = PhysicalRect::from_size(size);
     let panel_size = size.transformed(rotation);
-    debug_assert!(
-        panel_size.width <= 0 || panel_size.width as i32 % alignment.horizontal as i32 == 0,
-        "the screen width must be a multiple of the horizontal dirty-region alignment"
-    );
-    debug_assert!(
-        panel_size.height <= 0 || panel_size.height as i32 % alignment.vertical as i32 == 0,
-        "the screen height must be a multiple of the vertical dirty-region alignment"
-    );
-
+    // DisCol: windows of any size are aligned; the last column and row of the
+    // grid are cut by the edge (`snap_interval_to_grid`).
     let mut physical_region = PhysicalRegion::default();
     for dirty_box in dirty_region.iter() {
         let Some(rect) =
@@ -1359,7 +1352,7 @@ fn render_window_frame_by_line(
     let to_draw_tr = scene.dirty_region.bounding_rect();
 
     let mut background_color = TargetPixel::background();
-    if gradient_background.is_none() {
+    if gradient_background.is_none() && !renderer.transparent_background.get() {
         TargetPixel::blend(&mut background_color, background.color().into());
     }
 

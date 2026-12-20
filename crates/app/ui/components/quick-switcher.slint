@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { SuggestItem } from "../types.slint";
 import { Avatar, Glyphs, SpeakerIcon } from "common.slint";
 
@@ -19,7 +19,7 @@ component ResultRow inherits Rectangle {
     property <bool> round: root.item.kind == "dm" || root.item.kind == "group" || root.item.kind == "user" || root.item.kind == "server";
 
     height: SwitcherMetrics.row;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: root.active ? Theme.selected : transparent;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: list-item;
@@ -67,7 +67,7 @@ component ResultRow inherits Rectangle {
             horizontal-stretch: 1;
             text: root.item.label;
             color: root.active ? Theme.text : Theme.text-muted;
-            font-weight: root.active ? Theme.weight-title : 400;
+            font-weight: root.active ? Theme.weight-title : Theme.weight;
             vertical-alignment: center;
             overflow: elide;
             animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -107,7 +107,7 @@ export component QuickSwitcher inherits Rectangle {
     callback closed();
 
     property <int> index: 0;
-    property <float> appear: 0;
+    popup-fade := FadeIn { }
 
     // Desplaza la lista lo justo para que la fila marcada se vea entera.
     function reveal() {
@@ -121,10 +121,8 @@ export component QuickSwitcher inherits Rectangle {
     }
 
     background: Theme.bg.with-alpha(0.72);
-    opacity: root.appear;
-    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    opacity: popup-fade.progress;
     init => {
-        root.appear = 1;
         query.focus();
     }
     changed items => {
@@ -138,10 +136,10 @@ export component QuickSwitcher inherits Rectangle {
 
     panel := Rectangle {
         x: (parent.width - self.width) / 2;
-        y: max(24px, (parent.height - self.height) / 2 - 60px) + (1 - root.appear) * Theme.enter-offset * 2;
+        y: max(24px, (parent.height - self.height) / 2 - 60px) + (1 - popup-fade.progress) * Theme.enter-offset * 2;
         width: min(560px, parent.width - 48px);
         height: min(480px, parent.height - 48px);
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         background: Theme.surface;
         border-width: 1px;
         border-color: Theme.divider;
@@ -149,7 +147,7 @@ export component QuickSwitcher inherits Rectangle {
         drop-shadow-color: Theme.bg.with-alpha(0.6);
         drop-shadow-offset-y: 8px;
         accessible-role: AccessibleRole.groupbox;
-        accessible-label: "Buscador rápido";
+        accessible-label: @tr("Buscador rápido");
 
         // Los clics dentro no cierran.
         TouchArea { }
@@ -159,7 +157,7 @@ export component QuickSwitcher inherits Rectangle {
             spacing: 12px;
 
             Text {
-                text: "Buscar o empezar una conversación";
+                text: @tr("Buscar o empezar una conversación");
                 color: Theme.text;
                 font-size: Theme.font-size-title;
                 font-weight: Theme.weight-title;
@@ -167,7 +165,7 @@ export component QuickSwitcher inherits Rectangle {
 
             Rectangle {
                 height: 44px;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: Theme.bg;
                 border-width: 1px;
                 border-color: query.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
@@ -175,7 +173,7 @@ export component QuickSwitcher inherits Rectangle {
                 if query.text == "": Text {
                     x: 14px;
                     height: parent.height;
-                    text: "¿Adónde quieres ir?";
+                    text: @tr("¿Adónde quieres ir?");
                     color: Theme.text-faint;
                     font-size: Theme.font-size-title;
                     vertical-alignment: center;
@@ -189,7 +187,7 @@ export component QuickSwitcher inherits Rectangle {
                     color: Theme.text;
                     font-size: Theme.font-size-title;
                     vertical-alignment: center;
-                    accessible-label: "Buscar canales, servidores y personas";
+                    accessible-label: @tr("Buscar canales, servidores y personas");
                     edited => { root.search(self.text); }
                     key-pressed(event) => {
                         // Esc o de nuevo Ctrl+K cierran.
@@ -223,7 +221,7 @@ export component QuickSwitcher inherits Rectangle {
             }
 
             Text {
-                text: query.text == "" ? "CONVERSACIONES RECIENTES" : "RESULTADOS";
+                text: query.text == "" ? @tr("CONVERSACIONES RECIENTES") : @tr("RESULTADOS");
                 color: Theme.text-faint;
                 font-size: Theme.font-size-small;
                 font-weight: Theme.weight-title;
@@ -245,7 +243,7 @@ export component QuickSwitcher inherits Rectangle {
                 if root.items.length == 0: Text {
                     width: parent.width;
                     y: 12px;
-                    text: query.text == "" ? "Aún no hay conversaciones." : "Nada coincide. Prueba con otro nombre.";
+                    text: query.text == "" ? @tr("Aún no hay conversaciones.") : @tr("Nada coincide. Prueba con otro nombre.");
                     color: Theme.text-faint;
                     horizontal-alignment: center;
                     wrap: word-wrap;
@@ -253,7 +251,7 @@ export component QuickSwitcher inherits Rectangle {
             }
 
             Text {
-                text: "Consejo: empieza con # para canales, @ para personas o * para servidores. ↑↓ para elegir, Intro para abrir, Esc para cerrar.";
+                text: @tr("Consejo: empieza con # para canales, @ para personas o * para servidores. ↑↓ para elegir, Intro para abrir, Esc para cerrar.");
                 color: Theme.text-faint;
                 font-size: Theme.font-size-small;
                 wrap: word-wrap;

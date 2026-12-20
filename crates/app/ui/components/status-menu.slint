@@ -1,9 +1,10 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { AccentButton, GhostButton } from "common.slint";
 import { StatusDot, StatusColors } from "user-panel.slint";
 import { Extras, SecretCover } from "extras.slint";
 import { Activity } from "activity.slint";
 import { Toggle } from "settings-controls.slint";
+import { ModeButtons } from "modes.slint";
 
 // Una fila del menú: punto, nombre y explicación.
 component StatusRow inherits Rectangle {
@@ -13,7 +14,7 @@ component StatusRow inherits Rectangle {
     callback clicked();
 
     height: max(32px, row.preferred-height + 8px);
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: touch.has-hover ? Theme.hover : root.current ? Theme.selected : transparent;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
@@ -38,7 +39,7 @@ component StatusRow inherits Rectangle {
             Text {
                 text: StatusColors.label(root.status);
                 color: Theme.text;
-                font-weight: root.current ? Theme.weight-title : 400;
+                font-weight: root.current ? Theme.weight-title : Theme.weight;
             }
             if root.detail != "": Text {
                 text: root.detail;
@@ -60,7 +61,7 @@ component LinkRow inherits Rectangle {
     in property <bool> back;
     callback clicked();
     height: 34px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
@@ -136,7 +137,7 @@ component CustomForm inherits VerticalLayout {
     callback closed();
     property <int> expiry: 0;
     property <[string]> quick: ["😀", "🎮", "💻", "🎧", "💤", "🔥"];
-    property <[string]> expiries: ["Nunca", "30 min", "1 hora", "4 horas", "Hoy"];
+    property <[string]> expiries: [@tr("Nunca"), @tr("30 min"), @tr("1 hora"), @tr("4 horas"), @tr("Hoy")];
     init => {
         text.text = root.custom-text;
         emoji.text = root.custom-emoji;
@@ -155,7 +156,7 @@ component CustomForm inherits VerticalLayout {
             Rectangle {
                 width: 40px;
                 height: 34px;
-                border-radius: 6px;
+                border-radius: Theme.corner(6px);
                 background: Theme.bg;
                 border-width: 1px;
                 border-color: emoji.has-focus ? Theme.accent : Theme.divider;
@@ -172,13 +173,13 @@ component CustomForm inherits VerticalLayout {
                     vertical-alignment: center;
                     single-line: true;
                     color: Theme.text;
-                    accessible-label: "Emoji del estado";
+                    accessible-label: @tr("Emoji del estado");
                 }
             }
             Rectangle {
                 horizontal-stretch: 1;
                 height: 34px;
-                border-radius: 6px;
+                border-radius: Theme.corner(6px);
                 background: Theme.bg;
                 border-width: 1px;
                 border-color: text.has-focus ? Theme.accent : Theme.divider;
@@ -186,7 +187,7 @@ component CustomForm inherits VerticalLayout {
                 if text.text == "": Text {
                     x: 10px;
                     height: parent.height;
-                    text: "¿Qué estás haciendo?";
+                    text: @tr("¿Qué estás haciendo?");
                     color: Theme.text-faint;
                     vertical-alignment: center;
                 }
@@ -197,7 +198,7 @@ component CustomForm inherits VerticalLayout {
                     single-line: true;
                     color: Theme.text;
                     vertical-alignment: center;
-                    accessible-label: "Texto del estado";
+                    accessible-label: @tr("Texto del estado");
                     key-pressed(event) => {
                         if event.text == Key.Escape {
                             root.closed();
@@ -225,7 +226,7 @@ component CustomForm inherits VerticalLayout {
         }
 
         Text {
-            text: "Borrar después de";
+            text: @tr("Borrar después de");
             color: Theme.text-faint;
             font-size: Theme.font-size-small;
         }
@@ -245,7 +246,7 @@ component CustomForm inherits VerticalLayout {
             if root.custom-text != "" || root.custom-emoji != "": VerticalLayout {
                 alignment: center;
                 GhostButton {
-                    text: "Borrar estado";
+                    text: @tr("Borrar estado");
                     clicked => {
                         text.text = "";
                         emoji.text = "";
@@ -254,7 +255,7 @@ component CustomForm inherits VerticalLayout {
                 }
             }
             AccentButton {
-                text: "Guardar";
+                text: @tr("Guardar");
                 enabled: text.text != "" || emoji.text != "";
                 clicked => { root.save-custom(text.text, emoji.text, root.expiry); }
             }
@@ -278,27 +279,23 @@ export component StatusMenu inherits Rectangle {
     callback closed();
 
     // 0 → 1 al abrir; quien lo coloca lo usa para el desplazamiento corto.
-    out property <float> appear: 0;
+    out property <float> appear: popup-fade.progress;
+    popup-fade := FadeIn { }
     // La hoja del estado personalizado, en vez del menú.
     in-out property <bool> editing;
-    animate appear { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     width: 280px;
     height: column.preferred-height;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: Theme.surface;
     border-width: 1px;
     border-color: Theme.divider;
     drop-shadow-blur: 20px;
     drop-shadow-color: Theme.shadow;
     drop-shadow-offset-y: 4px;
-    opacity: root.appear;
+    opacity: popup-fade.progress;
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Estado";
-
-    init => {
-        root.appear = 1;
-    }
+    accessible-label: @tr("Estado");
 
     // Los clics dentro no cierran.
     TouchArea { }
@@ -310,7 +307,7 @@ export component StatusMenu inherits Rectangle {
         if !root.editing: VerticalLayout {
             spacing: 2px;
             LinkRow {
-                text: "Ver mi ficha";
+                text: @tr("Ver mi ficha");
                 clicked => { Activity.open-me(); }
             }
             Rule { }
@@ -328,19 +325,19 @@ export component StatusMenu inherits Rectangle {
             }
             StatusRow {
                 status: "dnd";
-                detail: "No recibirás notificaciones de escritorio.";
+                detail: @tr("No recibirás notificaciones de escritorio.");
                 current: root.status == "dnd";
                 clicked => { root.set-status("dnd"); }
             }
             StatusRow {
                 status: "invisible";
-                detail: "No aparecerás en línea, pero podrás usar Discord con normalidad.";
+                detail: @tr("No aparecerás en línea, pero podrás usar Discord con normalidad.");
                 current: root.status == "invisible";
                 clicked => { root.set-status("invisible"); }
             }
             Rule { }
             LinkRow {
-                text: root.custom-text == "" && root.custom-emoji == "" ? "Definir un estado personalizado" : root.custom-emoji + " " + root.custom-text;
+                text: root.custom-text == "" && root.custom-emoji == "" ? @tr("Definir un estado personalizado") : root.custom-emoji + " " + root.custom-text;
                 clicked => { root.editing = true; }
             }
             Rule { }
@@ -349,13 +346,19 @@ export component StatusMenu inherits Rectangle {
                 padding-right: 8px;
                 padding-bottom: 4px;
                 spacing: 6px;
+                Text {
+                    text: @tr("Perfil de ajustes");
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                }
+                ModeButtons { }
                 Toggle {
-                    label: "Mostrar mi juego";
+                    label: @tr("Mostrar mi juego");
                     checked: Extras.game;
                     toggled => { Extras.toggle("game"); }
                 }
                 Toggle {
-                    label: "Mostrar mi Spotify";
+                    label: @tr("Mostrar mi Spotify");
                     checked: Extras.spotify;
                     toggled => { Extras.toggle("spotify"); }
                 }
@@ -372,7 +375,7 @@ export component StatusMenu inherits Rectangle {
             spacing: 4px;
             LinkRow {
                 back: true;
-                text: "Estado personalizado";
+                text: @tr("Estado personalizado");
                 clicked => { root.editing = false; }
             }
             CustomForm {

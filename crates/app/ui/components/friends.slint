@@ -59,14 +59,14 @@ export global FriendMetrics {
 export component FriendsEntry inherits Rectangle {
     height: 42px;
     accessible-role: button;
-    accessible-label: "Amigos" + (FriendsOps.pending > 0 ? ", " + FriendsOps.pending + " solicitudes" : "");
+    accessible-label: @tr("Amigos{}", (FriendsOps.pending > 0 ? @tr(", {} solicitudes", FriendsOps.pending) : ""));
     accessible-action-default => { FriendsOps.action("page", ""); }
     Rectangle {
         x: 8px;
         y: 6px;
         width: parent.width - 16px;
         height: 34px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: FriendsOps.open || touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
         animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         HorizontalLayout {
@@ -86,7 +86,7 @@ export component FriendsEntry inherits Rectangle {
             }
             if !Sidebar.folded: Text {
                 horizontal-stretch: 1;
-                text: "Amigos";
+                text: @tr("Amigos");
                 color: FriendsOps.open || touch.has-hover ? Theme.text : Theme.text-muted;
                 font-weight: Theme.weight-title;
                 vertical-alignment: center;
@@ -115,7 +115,7 @@ component Tab inherits Rectangle {
     property <bool> on: FriendsOps.tab == root.index;
     height: 28px;
     width: row.preferred-width;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     border-width: focus.has-focus ? 1px : 0px;
     border-color: Theme.accent;
     background: root.on ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
@@ -192,7 +192,7 @@ component FriendRowView inherits Rectangle {
         y: 2px;
         width: parent.width;
         height: parent.height - 3px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         background: root.hot ? Theme.hover : transparent;
         HorizontalLayout {
             padding-left: 10px;
@@ -201,14 +201,14 @@ component FriendRowView inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 if root.item.status != "": StatusAvatar {
-                    size: 32px;
+                    size: Theme.list-size * 1px;
                     source: root.item.avatar;
                     initials: root.item.initials;
                     status: root.item.status == "offline" ? "invisible" : root.item.status;
                     ring: Theme.surface-2;
                 }
                 if root.item.status == "": Avatar {
-                    size: 32px;
+                    size: Theme.list-size * 1px;
                     source: root.item.avatar;
                     initials: root.item.initials;
                 }
@@ -238,26 +238,26 @@ component FriendRowView inherits Rectangle {
                 spacing: 4px;
                 padding-top: 10px;
                 if root.item.kind == 1: IconButton {
-                    label: "Mensaje a " + root.item.name;
+                    label: @tr("Mensaje a {}", root.item.name);
                     glyph: "M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 0-1z";
                     slashed: false;
                     clicked => { FriendsOps.action("message", root.item.id); }
                 }
                 if root.item.kind == 1: IconButton {
-                    label: "Llamar a " + root.item.name;
+                    label: @tr("Llamar a {}", root.item.name);
                     glyph: Glyphs.phone;
                     slashed: false;
                     clicked => { FriendsOps.action("call", root.item.id); }
                 }
                 if root.item.kind == 3: IconButton {
-                    label: "Aceptar la solicitud de " + root.item.name;
+                    label: @tr("Aceptar la solicitud de {}", root.item.name);
                     glyph: "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z";
                     tint: Theme.voice;
                     slashed: false;
                     clicked => { FriendsOps.action("accept", root.item.id); }
                 }
                 if root.item.kind == 3 || root.item.kind == 4: IconButton {
-                    label: (root.item.kind == 3 ? "Rechazar la solicitud de " : "Cancelar la solicitud a ") + root.item.name;
+                    label: (root.item.kind == 3 ? @tr("Rechazar la solicitud de ") : @tr("Cancelar la solicitud a ")) + root.item.name;
                     glyph: "M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z";
                     tint: Theme.danger;
                     slashed: false;
@@ -265,11 +265,11 @@ component FriendRowView inherits Rectangle {
                 }
                 if root.item.kind == 2: GhostButton {
                     y: 4px;
-                    text: "Desbloquear";
+                    text: @tr("Desbloquear");
                     clicked => { FriendsOps.action("remove", root.item.id); }
                 }
                 if root.item.kind != 2: more := IconButton {
-                    label: "Más opciones de " + root.item.name;
+                    label: @tr("Más opciones de {}", root.item.name);
                     glyph: "M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
                     slashed: false;
                     clicked => { root.menu(self.absolute-position.x, self.absolute-position.y + self.height); }
@@ -305,7 +305,7 @@ export component FriendsPage inherits Rectangle {
                 }
                 Text {
                     horizontal-stretch: 1;
-                    text: "Amigos";
+                    text: @tr("Amigos");
                     color: Theme.text;
                     font-size: Theme.font-size-title;
                     font-weight: Theme.weight-title;
@@ -316,14 +316,14 @@ export component FriendsPage inherits Rectangle {
                     AccentButton {
                         min-height: 28px;
                         min-width: 108px;
-                        text: "Añadir amigo";
+                        text: @tr("Añadir amigo");
                         clicked => { FriendsOps.action("tab", "4"); }
                     }
                 }
                 VerticalLayout {
                     alignment: center;
                     GhostButton {
-                        text: "Crear grupo";
+                        text: @tr("Crear grupo");
                         clicked => { FriendsOps.action("group", ""); }
                     }
                 }
@@ -334,7 +334,7 @@ export component FriendsPage inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     GhostButton {
-                        text: "Cerrar sesión";
+                        text: @tr("Cerrar sesión");
                         clicked => { root.logout(); }
                     }
                 }
@@ -359,29 +359,29 @@ export component FriendsPage inherits Rectangle {
                 HorizontalLayout {
                     alignment: start;
                     spacing: 4px;
-                    Tab { index: 0; text: "En línea"; }
-                    Tab { index: 1; text: "Todos"; }
-                    Tab { index: 2; text: "Pendientes"; count: FriendsOps.pending; }
-                    Tab { index: 3; text: "Bloqueados"; }
+                    Tab { index: 0; text: @tr("En línea"); }
+                    Tab { index: 1; text: @tr("Todos"); }
+                    Tab { index: 2; text: @tr("Pendientes"); count: FriendsOps.pending; }
+                    Tab { index: 3; text: @tr("Bloqueados"); }
                 }
 
                 if FriendsOps.tab == 4: VerticalLayout {
                     alignment: start;
                     spacing: 10px;
                     Text {
-                        text: "Añadir amigo";
+                        text: @tr("Añadir amigo");
                         color: Theme.text;
                         font-size: Theme.font-size-title;
                         font-weight: Theme.weight-bold;
                     }
                     Text {
-                        text: "Escribe su nombre de usuario de Discord. Recibirá una solicitud que puede aceptar o rechazar.";
+                        text: @tr("Escribe su nombre de usuario de Discord. Recibirá una solicitud que puede aceptar o rechazar.");
                         color: Theme.text-muted;
                         wrap: word-wrap;
                     }
                     Rectangle {
                         height: 48px;
-                        border-radius: 8px;
+                        border-radius: Theme.corner(8px);
                         background: Theme.card;
                         border-width: 1px;
                         border-color: add.has-focus ? Theme.accent : Theme.divider;
@@ -393,7 +393,7 @@ export component FriendsPage inherits Rectangle {
                                 horizontal-stretch: 1;
                                 if add.text == "": Text {
                                     width: 100%;
-                                    text: "nombre.de.usuario";
+                                    text: @tr("nombre.de.usuario");
                                     color: Theme.text-faint;
                                     vertical-alignment: center;
                                     overflow: elide;
@@ -403,7 +403,7 @@ export component FriendsPage inherits Rectangle {
                                     single-line: true;
                                     color: Theme.text;
                                     vertical-alignment: center;
-                                    accessible-label: "Nombre de usuario";
+                                    accessible-label: @tr("Nombre de usuario");
                                     init => { self.focus(); }
                                     edited => { FriendsOps.add-note = ""; }
                                     accepted => { if !FriendsOps.add-busy { FriendsOps.action("add", ""); } }
@@ -413,7 +413,7 @@ export component FriendsPage inherits Rectangle {
                                 alignment: center;
                                 AccentButton {
                                     min-width: 140px;
-                                    text: FriendsOps.add-busy ? "Enviando…" : "Enviar solicitud";
+                                    text: FriendsOps.add-busy ? @tr("Enviando…") : @tr("Enviar solicitud");
                                     enabled: FriendsOps.add-text != "" && !FriendsOps.add-busy;
                                     clicked => { FriendsOps.action("add", ""); }
                                 }
@@ -431,13 +431,13 @@ export component FriendsPage inherits Rectangle {
 
                 if FriendsOps.tab != 4: Rectangle {
                     height: 36px;
-                    border-radius: 6px;
+                    border-radius: Theme.corner(6px);
                     background: Theme.card;
                     border-width: 1px;
                     border-color: find.has-focus ? Theme.accent : Theme.divider;
                     if find.text == "": Text {
                         x: 12px;
-                        text: "Buscar";
+                        text: @tr("Buscar");
                         color: Theme.text-faint;
                         vertical-alignment: center;
                     }
@@ -448,7 +448,7 @@ export component FriendsPage inherits Rectangle {
                         single-line: true;
                         color: Theme.text;
                         vertical-alignment: center;
-                        accessible-label: "Buscar entre tus amigos";
+                        accessible-label: @tr("Buscar entre tus amigos");
                         edited => { FriendsOps.action("search", ""); }
                         key-pressed(event) => {
                             if event.text == Key.Escape && self.text != "" {

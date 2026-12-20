@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { GhostButton } from "common.slint";
 
 // Las demás imágenes del mismo mensaje (`ui/messages.rs`).
@@ -50,17 +50,16 @@ export component Lightbox inherits Rectangle {
     callback open-url(string);
 
     background: Theme.scrim;
-    opacity: 0;
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     init => {
-        self.opacity = 1;
         keys.focus();
     }
-    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     property <bool> many: Viewer.count > 1;
 
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Imagen ampliada: " + root.name + (root.many ? ", \{Viewer.position} de \{Viewer.count}" : "");
+    accessible-label: @tr("Imagen ampliada: {}{}", root.name, (root.many ? @tr(", {} de {}", Viewer.position, Viewer.count) : ""));
 
     keys := FocusScope {
         key-pressed(event) => {
@@ -98,7 +97,7 @@ export component Lightbox inherits Rectangle {
     property <bool> loaded: root.source.width > 0;
 
     if !root.loaded: Text {
-        text: "Cargando imagen…";
+        text: @tr("Cargando imagen…");
         color: Theme.text-muted;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -126,14 +125,14 @@ export component Lightbox inherits Rectangle {
     if root.many && Viewer.position > 1: Arrow {
         x: 14px;
         y: (root.height - self.height) / 2;
-        label: "Imagen anterior";
+        label: @tr("Imagen anterior");
         shape: "M15 4 L7 12 L15 20";
         clicked => { Viewer.step(-1); }
     }
     if root.many && Viewer.position < Viewer.count: Arrow {
         x: root.width - self.width - 14px;
         y: (root.height - self.height) / 2;
-        label: "Imagen siguiente";
+        label: @tr("Imagen siguiente");
         shape: "M9 4 L17 12 L9 20";
         clicked => { Viewer.step(1); }
     }
@@ -161,14 +160,14 @@ export component Lightbox inherits Rectangle {
         if root.url != "": VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Abrir original";
+                text: @tr("Abrir original");
                 clicked => { root.open-url(root.url); }
             }
         }
         VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Cerrar (Esc)";
+                text: @tr("Cerrar (Esc)");
                 clicked => { root.closed(); }
             }
         }

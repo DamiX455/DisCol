@@ -1,0 +1,257 @@
+// Dos chats en paralelo. El estado suelto de la ventana (`messages`,
+// `channel-title`…) es siempre el del lado activo; el otro espera en
+// `Panes.idle` y Rust los intercambia al cambiar de lado (`ui/panes.rs`).
+import { Theme, FadeIn } from "../theme.slint";
+import { MessageItem, FileChip, SuggestItem } from "../types.slint";
+import { MessageList } from "message-list.slint";
+import { Composer } from "composer.slint";
+import { TypingIndicator } from "typing-indicator.slint";
+import { IconButton } from "common.slint";
+import { Backdrop } from "backdrop.slint";
+
+// Lo que enseña un lado.
+export struct PaneView {
+    messages: [MessageItem],
+    older-epoch: int,
+    history-start: bool,
+    has-newer: bool,
+    unread-index: int,
+    title: string,
+    dm: bool,
+    group: bool,
+    thread: bool,
+    locked: string,
+    typing: string,
+    empty: string,
+    // Conversación a la que pertenece el borrador del editor.
+    channel: string,
+    reply-id: string,
+    reply-author: string,
+    editing-id: string,
+    files: [FileChip],
+    upload: string,
+}
+
+export global Panes {
+    in property <bool> split;
+    // Lado activo: 0 el principal (donde va la llamada), 1 el segundo.
+    in property <int> active;
+    // El segundo está a la izquierda.
+    in property <bool> flipped;
+    // Lado que tapa el foro abierto.
+    in property <int> page-side;
+    in property <PaneView> idle;
+    // Texto de cada editor.
+    in-out property <string> draft-main;
+    in-out property <string> draft-side;
+    // El menú del clic derecho es de un canal que se puede abrir al lado.
+    in property <bool> menu-aside;
+    callback open-aside(string);
+    callback activate(int);
+    callback flip();
+    callback close(int);
+    // Más mensajes para un lado (`true`: más antiguos), sin activarlo.
+    callback load(int, bool);
+}
+
+// Cabecera fina de cada lado, solo con dos chats.
+export component PaneBar inherits Rectangle {
+    in property <PaneView> view;
+    in property <bool> active;
+    // Nombre del foro que tapa este lado.
+    in property <string> page;
+    // Solo cabe uno: botón para ver el otro.
+    in property <bool> alone;
+    callback other();
+    callback flip();
+    callback close();
+    height: 32px;
+    background: Theme.surface.with-alpha(0.5);
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: root.active ? @tr("Chat activo: {}", root.view.title) : @tr("Chat: {}", root.view.title);
+    // Seña del lado activo.
+    Rectangle {
+        y: 0;
+        height: 2px;
+        background: Theme.accent;
+        opacity: root.active ? 1 : 0;
+        animate opacity { duration: Theme.fast; }
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 2px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.page != "" ? root.page : root.view.dm || root.view.thread || root.view.title == "" ? root.view.title : "# " + root.view.title;
+            color: root.active ? Theme.text : Theme.text-muted;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.alone: VerticalLayout {
+            alignment: center;
+            IconButton {
+                width: 26px;
+                height: 26px;
+                glyph: "M7 4h14v12h-3V7H7V4zM3 8h13v12H3V8z";
+                label: @tr("Ver el otro chat");
+                slashed: false;
+                clicked => { root.other(); }
+            }
+        }
+        if !root.alone: VerticalLayout {
+            alignment: center;
+            IconButton {
+                width: 26px;
+                height: 26px;
+                glyph: "M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z";
+                label: @tr("Intercambiar los lados");
+                slashed: false;
+                clicked => { root.flip(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                width: 26px;
+                height: 26px;
+                glyph: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z";
+                label: @tr("Cerrar este chat");
+                slashed: false;
+                clicked => { root.close(); }
+            }
+        }
+    }
+}
+
+// Mensajes, «está escribiendo…» y editor de un lado.
+export component ChatColumn inherits Rectangle {
+    in property <PaneView> view;
+    in property <bool> active: true;
+    in-out property <string> text <=> composer.text;
+    in-out property <string> jump-to;
+    in property <string> find-id;
+    in property <string> find-query;
+    in property <bool> snowing;
+    in property <[SuggestItem]> suggestions;
+    in-out property <int> suggest-index;
+    in property <int> max-chars: 2000;
+    out property <length> composer-y: composer.y;
+    out property <int> cursor: composer.cursor;
+    // Pide el foco sin llamar a una función: el segundo lado vive en un `if`
+    // y desde fuera no se le alcanza. `focus-pos` como en `take-focus`.
+    in property <int> focus-tick;
+    in property <int> focus-pos;
+    changed focus-tick => { root.take-focus(root.focus-pos); }
+
+    // El editor tomó el foco: este lado pasa a ser el activo.
+    callback focused();
+    // Lo que se hace sobre un mensaje o en el editor: (qué, id, dato).
+    callback act(string, string, string);
+    callback load(bool);
+    callback shown(string);
+    pure callback index-of(string) -> int;
+    pure callback copy-text-of(string, string) -> string;
+    callback query(string, int);
+    callback accept-suggestion(int, string, int) -> int;
+    callback paste() -> bool;
+
+    // -1: el editor; -2: con el cursor al final; si no, en esos bytes.
+    public function take-focus(pos: int) {
+        if pos == -1 {
+            composer.focus-input();
+        } else if pos == -2 {
+            composer.focus-end();
+        } else {
+            composer.focus-at(pos);
+        }
+    }
+
+    property <color> chat-layer: Backdrop.active && Theme.chat-alpha < 0 ? transparent : Backdrop.layer(Theme.surface-2, Theme.chat-alpha);
+    channel-fade := FadeIn { channel: root.view.channel; enabled: Theme.switch-channels; }
+
+    VerticalLayout {
+        if root.view.empty != "": Text {
+            vertical-stretch: 1;
+            text: root.view.empty;
+            color: Theme.text-faint;
+            font-size: Theme.font-size-title;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+
+        if root.view.empty == "": MessageList {
+            background: root.chat-layer;
+            snowing: root.snowing;
+            opacity: channel-fade.progress;
+            vertical-stretch: 1;
+            active: root.active;
+            messages: root.view.messages;
+            older-epoch: root.view.older-epoch;
+            history-start: root.view.history-start;
+            has-newer: root.view.has-newer;
+            unread-index: root.view.unread-index;
+            find-current-id: root.find-id;
+            find-query: root.find-query;
+            jump-to-message <=> root.jump-to;
+            load-newer => { root.load(false); }
+            load-older => { root.load(true); }
+            shown(id) => { root.shown(id); }
+            index-of(id) => { return root.index-of(id); }
+            copy-text-of(what, id) => { return root.copy-text-of(what, id); }
+            react(id, emoji) => { root.act("react", id, emoji); }
+            react-pick(id) => { root.act("react-pick", id, ""); }
+            retry(id) => { root.act("retry", id, ""); }
+            recover(id) => { root.act("recover", id, ""); }
+            discard(id) => { root.act("discard", id, ""); }
+            delete(id) => { root.act("delete", id, ""); }
+            open-url(url) => { root.act("open-url", url, ""); }
+            open-image(id, url) => { root.act("open-image", id, url); }
+            refocus => { root.act("refocus", "", ""); }
+            reply(id, author) => { root.act("reply", id, author); }
+            edit-request(id) => { root.act("edit", id, ""); }
+        }
+
+        // Hueco fijo para el indicador: así la lista no salta.
+        Rectangle {
+            height: 20px;
+            background: root.chat-layer;
+            if root.view.typing != "": TypingIndicator {
+                text: root.view.typing;
+            }
+        }
+
+        composer := Composer {
+            background: Theme.editor-alpha < 0 ? (Backdrop.active ? transparent : Backdrop.panel(Theme.surface-2)) : transparent;
+            active: root.active;
+            channel-name: root.view.title;
+            dm: root.view.dm;
+            group: root.view.group;
+            thread: root.view.thread;
+            reply-author: root.view.reply-author;
+            editing: root.view.editing-id != "";
+            locked-text: root.view.locked;
+            files: root.view.files;
+            upload-status: root.view.upload;
+            suggestions: root.active ? root.suggestions : [];
+            suggest-index <=> root.suggest-index;
+            max-chars: root.max-chars;
+            query(text, cursor) => { if root.active { root.query(text, cursor); } }
+            accept-suggestion(i, text, cursor) => { return root.accept-suggestion(i, text, cursor); }
+            paste => { return root.paste(); }
+            focused => { root.focused(); }
+            close-suggestions => { root.act("close-suggestions", "", ""); }
+            pick-files => { root.act("pick-files", "", ""); }
+            remove-file(i) => { root.act("remove-file", "", i); }
+            open-emoji => { root.act("emoji", "", ""); }
+            send-note => { root.act("send-note", "", ""); }
+            edit-last => { root.act("edit-last", "", ""); }
+            typing => { root.act("typing", "", ""); }
+            cancel => { root.act("cancel", "", ""); }
+            submit(text) => { root.act("submit", "", text); }
+        }
+    }
+}

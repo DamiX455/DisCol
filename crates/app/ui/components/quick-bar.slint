@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { FadeImage } from "common.slint";
 
 // `label` es el emoji, o «:nombre:» si es del servidor (con su imagen).
@@ -66,31 +66,30 @@ export component QuickBar inherits Rectangle {
 
     width: buttons.preferred-width;
     height: 28px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: Theme.surface-3;
     border-width: 1px;
     border-color: Theme.divider;
-    opacity: 0;
-    init => { self.opacity = 1; }
-    animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
 
     buttons := HorizontalLayout {
         padding: 2px;
         spacing: 2px;
         for e in QuickReact.emojis: QuickButton {
-            label: "Reaccionar con " + e.label;
+            label: @tr("Reaccionar con {}", e.label);
             // El de servidor se dibuja con su imagen.
             emoji: e.key == e.label ? e.label : "";
             picture: e.image;
             clicked => { QuickReact.pick(root.message, e.key); }
         }
         QuickButton {
-            label: "Responder";
+            label: @tr("Responder");
             glyph: "M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z";
             clicked => { root.reply(); }
         }
         dots := QuickButton {
-            label: "Más opciones";
+            label: @tr("Más opciones");
             glyph: "M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
             clicked => { root.more(dots.absolute-position.x, dots.absolute-position.y + dots.height + 4px); }
         }

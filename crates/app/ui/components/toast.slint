@@ -14,9 +14,9 @@ export component Toast inherits Rectangle {
     animate y, opacity { duration: Theme.slow; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     accessible-role: AccessibleRole.text;
-    accessible-label: "Error: " + root.text;
+    accessible-label: @tr("Error: {}", root.text);
 
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.danger-fill;
 
     // Muestra el aviso y vuelve a contar los 4 s aunque ya estuviera visible.

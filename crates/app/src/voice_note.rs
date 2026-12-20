@@ -196,11 +196,11 @@ fn recording(stop: &AtomicU8, event: &impl Fn(Event)) -> Option<Event> {
     // Mientras tanto, la llamada en curso no oye esta grabación.
     let _hold = MicHold::new();
     let Some((mut mic, rate, channels)) = Mic::open() else {
-        return Some(Event::Failed(NO_MIC));
+        return Some(Event::Failed(t!(NO_MIC)));
     };
     let (Some(mut capture), Some(mut tape)) = (CaptureBuffer::new(rate, channels), Tape::new())
     else {
-        return Some(Event::Failed(NO_MIC));
+        return Some(Event::Failed(t!(NO_MIC)));
     };
     let mut stage = Stage::new();
     let mut pending: Vec<f32> = Vec::new();
@@ -231,9 +231,9 @@ fn recording(stop: &AtomicU8, event: &impl Fn(Event)) -> Option<Event> {
         if state == FINISH || !alive || tape.frames >= MAX_FRAMES {
             return Some(if tape.frames < MIN_FRAMES {
                 Event::Failed(if alive {
-                    "El mensaje de voz es demasiado corto."
+                    t!("El mensaje de voz es demasiado corto.")
                 } else {
-                    NO_MIC
+                    t!(NO_MIC)
                 })
             } else {
                 Event::Done(tape.finish())
@@ -337,13 +337,13 @@ impl Drop for Player {
     }
 }
 
-enum Speaker {
+pub(crate) enum Speaker {
     Device(Solo, Playback, Output),
     Fake(Instant, usize),
 }
 
 impl Speaker {
-    fn open() -> Option<Self> {
+    pub(crate) fn open() -> Option<Self> {
         if FAKE {
             return Some(Speaker::Fake(Instant::now(), 0));
         }
@@ -352,12 +352,12 @@ impl Speaker {
         Some(Speaker::Device(solo, playback, output))
     }
 
-    fn lost(&self) -> bool {
+    pub(crate) fn lost(&self) -> bool {
         matches!(self, Speaker::Device(solo, ..) if solo.lost())
     }
 
     /// Tramas que caben ahora.
-    fn wanted(&self) -> usize {
+    pub(crate) fn wanted(&self) -> usize {
         match self {
             Speaker::Device(_, playback, output) => output.wanted(playback),
             Speaker::Fake(start, sent) => {
@@ -366,7 +366,7 @@ impl Speaker {
         }
     }
 
-    fn push(&mut self, frame: &StereoFrame) {
+    pub(crate) fn push(&mut self, frame: &StereoFrame) {
         match self {
             Speaker::Device(_, playback, output) => output.push(frame, playback),
             Speaker::Fake(_, sent) => *sent += 1,

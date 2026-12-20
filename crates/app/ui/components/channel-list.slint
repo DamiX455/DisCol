@@ -41,7 +41,7 @@ component VoiceMemberRow inherits Rectangle {
     callback watch();
     height: 26px;
     accessible-role: list-item;
-    accessible-label: root.member.name + (root.member.speaking ? ", hablando" : "") + (root.member.stream ? ", en directo" : "") + (root.member.camera ? ", con cámara" : "") + (root.member.deaf ? ", ensordecido" : root.member.mute ? ", silenciado" : "");
+    accessible-label: root.member.name + (root.member.speaking ? @tr(", hablando") : "") + (root.member.stream ? @tr(", en directo") : "") + (root.member.camera ? @tr(", con cámara") : "") + (root.member.deaf ? @tr(", ensordecido") : root.member.mute ? @tr(", silenciado") : "");
 
     // Clic: su ficha. Clic derecho: su volumen y silenciarla para ti.
     TouchArea {
@@ -67,18 +67,18 @@ component VoiceMemberRow inherits Rectangle {
         padding-right: 8px;
         spacing: 6px;
         Rectangle {
-            width: 24px;
+            width: round(Theme.list-size * 20 / 32) * 1px + 4px;
             Rectangle {
-                width: 24px;
-                height: 24px;
-                border-radius: 12px;
+                width: parent.width;
+                height: self.width;
+                border-radius: Theme.avatar-radius(self.width);
                 border-width: 2px;
                 border-color: Theme.voice;
                 opacity: root.member.speaking ? 1 : 0;
                 animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
             }
             Avatar {
-                size: 20px;
+                size: parent.width - 4px;
                 source: root.member.avatar;
                 initials: root.member.initials;
             }
@@ -86,6 +86,8 @@ component VoiceMemberRow inherits Rectangle {
         if !Sidebar.folded: Text {
             horizontal-stretch: 1;
             text: root.member.name;
+            stroke: Theme.channels-outline;
+            stroke-width: Theme.channels-outline == transparent ? 0px : 1px;
             color: root.member.speaking ? Theme.text : Theme.text-muted;
             font-size: Theme.font-size-small;
             vertical-alignment: center;
@@ -102,10 +104,10 @@ component VoiceMemberRow inherits Rectangle {
                 background: live-touch.has-hover ? Theme.danger : Theme.danger-fill;
                 animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
                 accessible-role: button;
-                accessible-label: "Ver la transmisión de " + root.member.name;
+                accessible-label: @tr("Ver la transmisión de {}", root.member.name);
                 accessible-action-default => { root.watch(); }
                 live-text := Text {
-                    text: live-touch.has-hover ? "VER" : "EN DIRECTO";
+                    text: live-touch.has-hover ? @tr("VER") : @tr("EN DIRECTO");
                     color: Theme.on-accent;
                     font-size: 10px;
                     font-weight: Theme.weight-bold;
@@ -146,6 +148,8 @@ component ChannelRow inherits Rectangle {
     // con 260 canales son 1,2 MB menos.
     in property <bool> near: true;
     callback clicked();
+    // Ctrl + clic: abrir al lado.
+    callback aside();
     // Clic derecho: posición en la ventana.
     callback context(length, length);
     // «EN DIRECTO» de un miembro de este canal de voz (id del miembro).
@@ -158,7 +162,7 @@ component ChannelRow inherits Rectangle {
     property <length> base: root.is-dm ? 44px : 34px;
     // Plegada, una categoría es solo una raya entre grupos de canales.
     property <length> category-height: Sidebar.folded ? 17px : 36px;
-    property <string> detail: root.is-dm && root.item.id == Activity.typing-dm ? "Escribiendo…" : root.item.detail;
+    property <string> detail: root.is-dm && root.item.id == Activity.typing-dm ? @tr("Escribiendo…") : root.item.detail;
     property <bool> hidden: !root.is-category && root.collapsed && !root.item.selected && !root.item.in-call;
     // Giro de la flecha de categoría: 0° plegada, 90° abierta.
     property <angle> arrow: root.collapsed ? 0deg : 90deg;
@@ -167,7 +171,7 @@ component ChannelRow inherits Rectangle {
     property <float> s: sin(root.arrow);
 
     accessible-role: list-item;
-    accessible-label: (root.is-voice ? "Canal de voz " + root.item.name + (root.item.in-call ? ", conectado" : "") : root.item.kind == "thread" ? "Hilo " + root.item.name : root.item.name + (root.item.kind == "dm" && root.item.in-call ? ", llamada en curso" : "")) + (root.muted ? ", silenciado" : "");
+    accessible-label: (root.is-voice ? @tr("Canal de voz {}{}", root.item.name, (root.item.in-call ? @tr(", conectado") : "")) : root.item.kind == "thread" ? @tr("Hilo {}", root.item.name) : root.item.name + (root.item.kind == "dm" && root.item.in-call ? @tr(", llamada en curso") : "")) + (root.muted ? @tr(", silenciado") : "");
     accessible-action-default => { root.clicked(); }
 
     height: root.is-category ? root.category-height : root.hidden ? 0px : root.base + (root.is-voice ? root.item.members.length * 26px : 0px);
@@ -201,6 +205,8 @@ component ChannelRow inherits Rectangle {
             }
             Text {
                 text: root.item.name.to-uppercase();
+                stroke: Theme.channels-outline;
+                stroke-width: Theme.channels-outline == transparent ? 0px : 1px;
                 color: touch.has-hover ? Theme.text : root.muted ? Theme.text-faint : Theme.text-muted;
                 font-size: Theme.font-size-small;
                 font-weight: Theme.weight-title;
@@ -227,7 +233,7 @@ component ChannelRow inherits Rectangle {
         y: 1px;
         width: parent.width - self.x - 8px;
         height: root.base - 2px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: root.item.selected || (root.item.in-call && root.item.kind != "dm") || touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
         animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
 
@@ -246,12 +252,12 @@ component ChannelRow inherits Rectangle {
                 tint: root.item.in-call ? Theme.voice : Theme.text-muted;
             }
             if root.is-dm && root.item.status == "": Avatar {
-                size: 28px;
+                size: round(Theme.list-size * 28 / 32) * 1px;
                 source: root.item.avatar;
                 initials: root.item.initials;
             }
             if root.is-dm && root.item.status != "": StatusAvatar {
-                size: 28px;
+                size: round(Theme.list-size * 28 / 32) * 1px;
                 source: root.item.avatar;
                 initials: root.item.initials;
                 status: root.item.status;
@@ -261,7 +267,7 @@ component ChannelRow inherits Rectangle {
                 text: root.item.initials != "" ? root.item.initials : "#";
                 color: root.item.selected || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint.with-alpha(0.6) : root.item.unread ? Theme.text : Theme.text-muted;
                 font-size: Theme.font-size-small;
-                font-weight: root.item.unread && !root.muted ? Theme.weight-title : 400;
+                font-weight: root.item.unread && !root.muted ? Theme.weight-title : Theme.weight;
             }
             if root.item.unread && !root.muted && root.item.mentions == 0: Rectangle {
                 x: 0;
@@ -300,12 +306,12 @@ component ChannelRow inherits Rectangle {
                 }
                 // MD: avatar de 24 px con iniciales mientras carga.
                 if root.is-dm && root.item.status == "": Avatar {
-                    size: 28px;
+                    size: round(Theme.list-size * 28 / 32) * 1px;
                     source: root.item.avatar;
                     initials: root.item.initials;
                 }
                 if root.is-dm && root.item.status != "": StatusAvatar {
-                    size: 28px;
+                    size: round(Theme.list-size * 28 / 32) * 1px;
                     source: root.item.avatar;
                     initials: root.item.initials;
                     status: root.item.status;
@@ -335,9 +341,11 @@ component ChannelRow inherits Rectangle {
                 Text {
                 horizontal-stretch: 1;
                 text: root.item.name;
+                stroke: Theme.channels-outline;
+                stroke-width: Theme.channels-outline == transparent ? 0px : 1px;
                 color: root.item.selected || root.item.in-call || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint.with-alpha(0.6) : root.item.unread ? Theme.text : Theme.text-muted;
                 font-size: Theme.font-size;
-                font-weight: root.item.unread && !root.muted ? Theme.weight-title : 400;
+                font-weight: root.item.unread && !root.muted ? Theme.weight-title : Theme.weight;
                 vertical-alignment: center;
                 overflow: elide;
                 animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -373,8 +381,18 @@ component ChannelRow inherits Rectangle {
         height: root.is-category ? root.category-height : root.base;
         enabled: !root.hidden;
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        property <bool> with-control;
+        clicked => {
+            if self.with-control {
+                root.aside();
+            } else {
+                root.clicked();
+            }
+        }
         pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                self.with-control = e.modifiers.control;
+            }
             if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
                 root.context(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
@@ -397,18 +415,20 @@ import { FriendsEntry } from "friends.slint";
 component FoldButton inherits IconButton {
     width: 28px;
     height: 28px;
-    label: Sidebar.folded ? "Desplegar la lista de canales" : "Plegar la lista de canales";
+    label: Sidebar.folded ? @tr("Desplegar la lista de canales") : @tr("Plegar la lista de canales");
     glyph: Sidebar.folded ? "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" : "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z";
     slashed: false;
     clicked => { Sidebar.fold(!Sidebar.folded); }
 }
 
-// Lista de canales y mensajes directos (240 px, o 64 plegada a iconos). Las categorías se pliegan en
+// Lista de canales y mensajes directos (el ancho lo da la ventana; 64 px plegada a iconos). Las categorías se pliegan en
 // la propia interfaz: no hace falta avisar a Rust.
 export component ChannelList inherits Rectangle {
     in property <[ChannelItem]> channels;
     in property <string> title;
     callback select-channel(string);
+    // Ctrl + clic: en el otro lado.
+    callback open-aside(string);
     // Clic derecho en una fila: (id, tipo, x, y en la ventana).
     callback context-menu(string, string, length, length);
     // Ids silenciados (canales y categorías), separados por ';' (";a;b;").
@@ -454,8 +474,6 @@ export component ChannelList inherits Rectangle {
         }
     }
 
-    width: Sidebar.width;
-    animate width { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     clip: true;
     background: Theme.surface;
     property <bool> with-banner: Sidebar.has-banner && !Sidebar.folded;
@@ -469,7 +487,7 @@ export component ChannelList inherits Rectangle {
             // con el color de la lista por abajo.
             if root.with-banner: FadeImage {
                 y: 0;
-                width: 240px;
+                width: parent.width;
                 height: 120px;
                 radius: 0px;
                 source: Sidebar.banner;
@@ -489,6 +507,8 @@ export component ChannelList inherits Rectangle {
                 Text {
                     horizontal-stretch: 1;
                     text: root.title == "" ? "DisCol" : root.title;
+                    stroke: Theme.channels-outline;
+                    stroke-width: Theme.channels-outline == transparent ? 0px : 1px;
                     color: Theme.text;
                     font-size: Theme.font-size-title;
                     font-weight: Theme.weight-title;
@@ -500,11 +520,11 @@ export component ChannelList inherits Rectangle {
                     Rectangle {
                         width: 28px;
                         height: 28px;
-                        border-radius: 6px;
+                        border-radius: Theme.corner(6px);
                         background: new-touch.has-hover ? Theme.hover : transparent;
                         animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
                         accessible-role: button;
-                        accessible-label: "Nuevo mensaje directo";
+                        accessible-label: @tr("Nuevo mensaje directo");
                         accessible-action-default => { root.new-dm(); }
                         Path {
                             width: 18px;
@@ -548,6 +568,15 @@ export component ChannelList inherits Rectangle {
                     context(x, y) => { root.context-menu(channel.id, channel.kind, x, y); }
                     // Fuera de la llamada, primero se entra en el canal.
                     watch-stream(id) => { root.join-stream(channel.id, id); }
+                    aside => {
+                        if channel.kind == "category" {
+                            root.toggle(channel.id);
+                        } else if channel.kind == "voice" {
+                            root.join-voice(channel.id);
+                        } else {
+                            root.open-aside(channel.id);
+                        }
+                    }
                     clicked => {
                         if channel.kind == "category" {
                             root.toggle(channel.id);
@@ -573,21 +602,21 @@ export component ChannelList inherits Rectangle {
             IconButton {
                 y: 5px;
                 glyph: Glyphs.mic;
-                label: root.voice-muted ? "Activar micrófono (Ctrl+Mayús+M)" : "Silenciar (Ctrl+Mayús+M)";
+                label: root.voice-muted ? @tr("Activar micrófono (Ctrl+Mayús+M)") : @tr("Silenciar (Ctrl+Mayús+M)");
                 active: root.voice-muted;
                 clicked => { root.toggle-mute(); }
             }
             IconButton {
                 y: 39px;
                 glyph: Glyphs.headphones;
-                label: root.voice-deafened ? "Dejar de ensordecer (Ctrl+Mayús+D)" : "Ensordecer (Ctrl+Mayús+D)";
+                label: root.voice-deafened ? @tr("Dejar de ensordecer (Ctrl+Mayús+D)") : @tr("Ensordecer (Ctrl+Mayús+D)");
                 active: root.voice-deafened;
                 clicked => { root.toggle-deaf(); }
             }
             IconButton {
                 y: 73px;
                 glyph: Glyphs.hang-up;
-                label: "Colgar";
+                label: @tr("Colgar");
                 slashed: false;
                 tint: Theme.danger;
                 clicked => { root.hang-up(); }
@@ -618,7 +647,7 @@ export component ChannelList inherits Rectangle {
         y: root.height - Theme.voice-panel-height - self.height - 4px;
         width: root.width - 16px;
         height: tip.preferred-height + 16px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: Theme.surface-3;
         border-width: 1px;
         border-color: Theme.divider;
@@ -626,7 +655,7 @@ export component ChannelList inherits Rectangle {
             padding: 8px;
             spacing: 4px;
             Text {
-                text: "Código de privacidad (cifrado de extremo a extremo)";
+                text: @tr("Código de privacidad (cifrado de extremo a extremo)");
                 color: Theme.text-muted;
                 font-size: 11px;
                 wrap: word-wrap;

@@ -25,7 +25,7 @@ const MAX_PIXELS: u64 = 40_000_000;
 const JPEG_OVER: u64 = 8 * 1024 * 1024;
 const JPEG_QUALITY: u8 = 88;
 /// Prefijo de la carpeta temporal (lleva el id del proceso detrás).
-const DIR_PREFIX: &str = "discol-pegado-";
+pub const DIR_PREFIX: &str = "discol-pegado-";
 
 /// Lo que se puede adjuntar del portapapeles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -221,7 +221,7 @@ pub fn dib_to_rgba(dib: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
 /// `dir`, con su miniatura. Bloquea.
 pub fn save_rgba(dir: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<Picked, &'static str> {
     use image::ImageEncoder;
-    std::fs::create_dir_all(dir).map_err(|_| UNREADABLE)?;
+    std::fs::create_dir_all(dir).map_err(|_| t!(UNREADABLE))?;
     let thumb = Thumb::of(width, height, rgba);
     let name = next_name("png");
     let path = dir.join(&name);
@@ -234,9 +234,9 @@ pub fn save_rgba(dir: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<Pic
     };
     if write_png().is_none() {
         let _ = std::fs::remove_file(&path);
-        return Err(UNREADABLE);
+        return Err(t!(UNREADABLE));
     }
-    let size = std::fs::metadata(&path).map_err(|_| UNREADABLE)?.len();
+    let size = std::fs::metadata(&path).map_err(|_| t!(UNREADABLE))?.len();
     if size <= JPEG_OVER {
         return Ok(Picked {
             path,
@@ -264,9 +264,9 @@ pub fn save_rgba(dir: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<Pic
     };
     if write_jpeg().is_none() {
         let _ = std::fs::remove_file(&path);
-        return Err(UNREADABLE);
+        return Err(t!(UNREADABLE));
     }
-    let size = std::fs::metadata(&path).map_err(|_| UNREADABLE)?.len();
+    let size = std::fs::metadata(&path).map_err(|_| t!(UNREADABLE))?.len();
     Ok(Picked {
         path,
         name,
@@ -279,9 +279,9 @@ pub fn save_rgba(dir: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<Pic
 /// cual si cabe; si pesa demasiado, se recodifica como JPEG. Bloquea.
 pub fn save_png(dir: &Path, png: &[u8]) -> Result<Picked, &'static str> {
     let img = image::load_from_memory_with_format(png, image::ImageFormat::Png)
-        .map_err(|_| UNREADABLE)?;
+        .map_err(|_| t!(UNREADABLE))?;
     if u64::from(img.width()) * u64::from(img.height()) > MAX_PIXELS {
-        return Err(TOO_BIG);
+        return Err(t!(TOO_BIG));
     }
     let img = img.into_rgba8();
     if png.len() as u64 > JPEG_OVER {
@@ -289,12 +289,12 @@ pub fn save_png(dir: &Path, png: &[u8]) -> Result<Picked, &'static str> {
     }
     let thumb = Thumb::of(img.width(), img.height(), img.as_raw());
     drop(img);
-    std::fs::create_dir_all(dir).map_err(|_| UNREADABLE)?;
+    std::fs::create_dir_all(dir).map_err(|_| t!(UNREADABLE))?;
     let name = next_name("png");
     let path = dir.join(&name);
     if std::fs::write(&path, png).is_err() {
         let _ = std::fs::remove_file(&path);
-        return Err(UNREADABLE);
+        return Err(t!(UNREADABLE));
     }
     Ok(Picked {
         path,
@@ -534,17 +534,19 @@ pub fn peek() -> Option<Kind> {
 #[cfg(windows)]
 pub fn take() -> Result<Vec<Picked>, &'static str> {
     sweep_stale();
-    let clip = win::Open::new().ok_or(UNREADABLE)?;
+    let clip = win::Open::new().ok_or(t!(UNREADABLE))?;
     if let Some(paths) = clip.files() {
         drop(clip);
         return files::describe(paths).map(files::with_thumbs);
     }
-    let format = clip.image_format().ok_or(UNREADABLE)?;
+    let format = clip.image_format().ok_or(t!(UNREADABLE))?;
     let dir = paste_dir();
     if clip.is_png(format) {
         // Una copia corta: el portapapeles no se queda bloqueado mientras
         // se decodifica.
-        let png = clip.with_bytes(format, <[u8]>::to_vec).ok_or(UNREADABLE)?;
+        let png = clip
+            .with_bytes(format, <[u8]>::to_vec)
+            .ok_or(t!(UNREADABLE))?;
         drop(clip);
         return save_png(&dir, &png).map(|p| vec![p]);
     }
@@ -553,14 +555,14 @@ pub fn take() -> Result<Vec<Picked>, &'static str> {
     } else {
         clip.with_bytes(format, dib_to_rgba).flatten()
     };
-    let (w, h, rgba) = pixels.ok_or(UNREADABLE)?;
+    let (w, h, rgba) = pixels.ok_or(t!(UNREADABLE))?;
     drop(clip);
     save_rgba(&dir, w, h, &rgba).map(|p| vec![p])
 }
 
 #[cfg(not(windows))]
 pub fn take() -> Result<Vec<Picked>, &'static str> {
-    Err(UNREADABLE)
+    Err(t!(UNREADABLE))
 }
 
 #[cfg(test)]

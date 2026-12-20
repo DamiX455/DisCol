@@ -91,6 +91,8 @@ pub(crate) fn valid_datagram(mut packet: &[u8]) -> bool {
 fn feedback_media(p: &[u8]) -> Option<u32> {
     match (*p.first_chunk::<2>()?, p.len()) {
         ([0x81, 206], 12) | ([0x81, 205], 16..) => Some(u32::from_be_bytes(*p[8..].first_chunk()?)),
+        // FIR (RFC 5104): el flujo va en la entrada, no en la cabecera.
+        ([0x84, 206], 20..) => Some(u32::from_be_bytes(*p[12..].first_chunk()?)),
         _ => None,
     }
 }
@@ -107,6 +109,7 @@ pub fn parse(packet: &[u8]) -> Option<Rtcp> {
     }
     let media = feedback_media(p)?;
     if p[1] == 206 {
+        // FIR pide lo mismo que PLI.
         return Some(Rtcp::Pli { sender, media });
     }
     if p.len() > 12 + 4 * MAX_NACK_LOSSES {
@@ -273,6 +276,16 @@ mod tests {
             assert!(!requests_keyframe(&bad, 9));
         }
         assert!(parse(&[0x81, 205, 0, 2, 0, 0, 0, 7, 0, 0, 0, 9]).is_none());
+    }
+
+    #[test]
+    fn fir_also_asks_for_a_keyframe() {
+        let fir = [
+            0x84, 206, 0, 4, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 9, 1, 0, 0, 0,
+        ];
+        assert!(requests_keyframe(&fir, 9));
+        assert!(!requests_keyframe(&fir, 8));
+        assert!(!requests_keyframe(&fir[..16], 9));
     }
 
     #[test]

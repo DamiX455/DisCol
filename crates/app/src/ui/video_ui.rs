@@ -9,6 +9,7 @@
 //! lista es propia: el selector de Windows no se abre en algunos equipos
 //! (`CapturePicker` sin registrar).
 
+use dl_core::idioma::{self, Idioma};
 use std::cell::RefCell;
 
 use slint::Image;
@@ -35,7 +36,7 @@ thread_local! {
     static SELF_VIEW: RefCell<Option<(Source, video_quality::previews::Previews)>> =
         const { RefCell::new(None) };
     /// Lo que muestra la franja: nombre y calidad.
-    static BAR: RefCell<Option<(String, Quality)>> = const { RefCell::new(None) };
+    static BAR: RefCell<Option<(String, Quality, Idioma)>> = const { RefCell::new(None) };
 }
 
 /// La tarjeta marcada en una pestaña: lo elegido antes si está en ella; si
@@ -57,10 +58,10 @@ fn marked(all: &[Source], chosen: Option<Source>, primary: usize, screens: bool)
 fn split_name(name: &str) -> (String, &str) {
     let (exe, title) = name.split_once(" · ").unwrap_or((name, ""));
     let known = match exe.to_lowercase().as_str() {
-        "chrome" => "Google Chrome",
-        "msedge" => "Microsoft Edge",
-        "applicationframehost" => "App de Windows",
-        "explorer" => "Explorador de archivos",
+        "chrome" => t!("Google Chrome"),
+        "msedge" => t!("Microsoft Edge"),
+        "applicationframehost" => t!("App de Windows"),
+        "explorer" => t!("Explorador de archivos"),
         _ => "",
     };
     if !known.is_empty() {
@@ -77,16 +78,17 @@ fn split_name(name: &str) -> (String, &str) {
 /// Qué se oirá con el audio encendido.
 fn audio_note(source: Source, name: &str) -> String {
     if matches!(source, Source::Screen(..)) {
-        return "Todo lo que suene en el PC, menos DisCol: así la llamada no hace eco.".into();
+        return t!("Todo lo que suene en el PC, menos DisCol: así la llamada no hace eco.").into();
     }
     let (program, _) = split_name(name);
     if video_quality::is_browser(name) {
-        format!(
-            "El sonido de {program} entero, con todas sus pestañas: un navegador no deja \
-             separarlas."
+        tf!(
+            "El sonido de {} entero, con todas sus pestañas: un navegador no deja \
+             separarlas.",
+            program
         )
     } else {
-        format!("Solo el sonido de {program}.")
+        tf!("Solo el sonido de {}.", program)
     }
 }
 
@@ -305,7 +307,7 @@ impl Controller {
         });
         let g = self.window.global::<ShareOps>();
         g.set_tab(tab);
-        g.set_audio_note("Solo el sonido del programa que elijas.".into());
+        g.set_audio_note(t!("Solo el sonido del programa que elijas.").into());
         self.window.set_share_source(-1);
         if let Some(pick) = pick {
             self.share_pick_source(pick as i32);
@@ -448,7 +450,13 @@ impl Controller {
     /// La franja de «compartiendo», al día con lo que se emite.
     pub(super) fn refresh_share_bar(&self) {
         let live = self.video.borrow().screen;
-        let shown = live.then(|| (video_quality::name(), video_quality::chosen()));
+        let shown = live.then(|| {
+            (
+                video_quality::name(),
+                video_quality::chosen(),
+                idioma::actual(),
+            )
+        });
         if BAR.with_borrow(|b| *b == shown) {
             return;
         }
@@ -457,7 +465,7 @@ impl Controller {
         let icon = source.filter(|_| live).and_then(icon_of);
         g.set_live_has_icon(icon.is_some());
         g.set_live_icon(icon.unwrap_or_default());
-        if let Some((name, quality)) = &shown {
+        if let Some((name, quality, _)) = &shown {
             g.set_live_title(live_title(source, name).into());
             g.set_live_quality(quality.label().into());
         }

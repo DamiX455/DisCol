@@ -66,7 +66,7 @@ fn check_limits(bitrate: u32, fps: u32) -> io::Result<()> {
     if !(1..=20_000).contains(&bitrate) || !(1..=120).contains(&fps) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "se requieren 1–20000 kbit/s y 1–120 fps",
+            t!("se requieren 1–20000 kbit/s y 1–120 fps"),
         ));
     }
     Ok(())
@@ -107,7 +107,7 @@ fn pin_helper(path: &std::path::Path, expected: Option<[u8; 32]>) -> io::Result<
         }
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "auxiliar de vídeo sin huella: compílalo con tools/build-video-helper.ps1",
+            t!("auxiliar de vídeo sin huella: compílalo con tools/build-video-helper.ps1"),
         ));
     };
     let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
@@ -122,7 +122,7 @@ fn pin_helper(path: &std::path::Path, expected: Option<[u8; 32]>) -> io::Result<
     if hash.finish().as_ref() != expected {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "el auxiliar de vídeo no es el que se compiló con la app",
+            t!("el auxiliar de vídeo no es el que se compiló con la app"),
         ));
     }
     Ok(file)
@@ -158,7 +158,7 @@ pub(crate) async fn open_helper(args: &[&str]) -> io::Result<(OwnedHandle, Named
     if client != child.pid {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "cliente de vídeo inesperado",
+            t!("cliente de vídeo inesperado"),
         ));
     }
     Ok((job, pipe))
@@ -200,7 +200,11 @@ pub enum Extra {
         data: Vec<u8>,
     },
     Note(Note),
+    /// Nuestra cámara en pequeño (RGB24, [`PREVIEW_SIZE`]).
+    Preview(Vec<u8>),
 }
+
+pub use ipc::{PREVIEW_SIZE, camera_id};
 
 /// Audio en espera (160 ms): si la red se atasca más, se descarta.
 const EXTRA_QUEUE: usize = 10;
@@ -266,6 +270,9 @@ impl ShareManager {
         let _pin = pin_helper(&exe, helper_hash())?;
         check_cancelled(&cancelled)?;
         let mut cmd = Command::new(exe);
+        if matches!(kind, ShareKind::Camera) && crate::cameras::chosen() != 0 {
+            cmd.args(["--camera-id", &crate::cameras::chosen().to_string()]);
+        }
         if max != (1280, 720) {
             cmd.args(["--max-size", &format!("{}x{}", max.0, max.1)]);
         }
@@ -503,7 +510,7 @@ impl Slots {
                 .one
                 .acquire()
                 .await
-                .map_err(|_| StartFailed::Failed("el auxiliar sigue cerrándose".into()))?,
+                .map_err(|_| StartFailed::Failed(t!("el auxiliar sigue cerrándose").into()))?,
             Err(_) => return Err(StartFailed::Busy),
         };
         *self.holder() = Some(source);
@@ -573,7 +580,7 @@ impl Sharing {
                     eprintln!("vídeo: no arrancó el auxiliar ({e})");
                     Err(StartFailed::Failed(start_error(&e)))
                 }
-                Err(_) => Err(StartFailed::Failed("falló el hilo de arranque".into())),
+                Err(_) => Err(StartFailed::Failed(t!("falló el hilo de arranque").into())),
             }
         }
     }
@@ -609,7 +616,7 @@ impl Sharing {
                 event = manager.events.recv() => {
                     let reason = match event {
                         Some(ShareEvent::Stopped { reason }) => reason,
-                        None => "el auxiliar de vídeo terminó".into(),
+                        None => t!("el auxiliar de vídeo terminó").into(),
                     };
                     stop_elsewhere(self.manager.take(), self.slot.take());
                     return ShareNext::Stopped(reason);
@@ -718,9 +725,11 @@ fn launcher(
 /// one built with the app are the usual ones after a bad install.
 fn start_error(e: &io::Error) -> String {
     match e.kind() {
-        io::ErrorKind::NotFound => "falta dl-video-helper.exe junto a DisCol.exe (reinstala con \
+        io::ErrorKind::NotFound => t!(
+            "falta dl-video-helper.exe junto a DisCol.exe (reinstala con \
              tools\\instalar-discol.ps1)"
-            .into(),
+        )
+        .into(),
         _ => e.to_string(),
     }
 }
@@ -740,14 +749,14 @@ fn picked_argument(
         }
         _ => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "no se eligió ninguna pantalla ni ventana",
+            t!("no se eligió ninguna pantalla ni ventana"),
         )),
     }
 }
 
 fn check_cancelled(cancelled: &AtomicBool) -> io::Result<()> {
     if cancelled.load(Ordering::Relaxed) {
-        Err(io::Error::new(io::ErrorKind::Interrupted, "cancelado"))
+        Err(io::Error::new(io::ErrorKind::Interrupted, t!("cancelado")))
     } else {
         Ok(())
     }
@@ -1139,6 +1148,13 @@ async fn read_frames(
             }
             continue;
         }
+        if frame.flags == ipc::PREVIEW {
+            // Solo la última: si la app va atrasada, esta se pierde.
+            if out.extra.capacity() == EXTRA_QUEUE {
+                let _ = out.extra.try_send(Extra::Preview(frame.data.to_vec()));
+            }
+            continue;
+        }
         if frame.flags == ipc::NOTE {
             let _ = out
                 .extra
@@ -1224,7 +1240,7 @@ async fn transfer(
     if client != pid {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "cliente de vídeo inesperado",
+            t!("cliente de vídeo inesperado"),
         ));
     }
     let (reader, writer) = tokio::io::split(&mut *pipe);
@@ -1301,21 +1317,22 @@ async fn supervise(
         if error.kind() == io::ErrorKind::InvalidData
             || (eof && code == Some(0) && !control.is_closed())
         {
-            return "trama de vídeo incompleta o inválida".into();
+            return t!("trama de vídeo incompleta o inválida").into();
         }
         if !eof {
             return error.to_string();
         }
     }
     match code {
-        Some(4) => "Windows no permite capturar esa ventana".into(),
-        Some(6) => "la ventana elegida ya se cerró".into(),
-        Some(5) => "la pantalla elegida ya no está conectada".into(),
-        Some(0) if control.is_closed() => "detenido".into(),
+        Some(4) => t!("Windows no permite capturar esa ventana").into(),
+        Some(6) => t!("la ventana elegida ya se cerró").into(),
+        Some(5) => t!("la pantalla elegida ya no está conectada").into(),
+        Some(7) => t!("la cámara elegida no está conectada").into(),
+        Some(0) if control.is_closed() => t!("detenido").into(),
         // The helper only ends by itself when its source goes away.
-        Some(0) => SOURCE_GONE.into(),
-        Some(code) => format!("el auxiliar de vídeo terminó con código {code}"),
-        None => "se perdió el auxiliar de vídeo".into(),
+        Some(0) => t!(SOURCE_GONE).into(),
+        Some(code) => tf!("el auxiliar de vídeo terminó con código {}", code),
+        None => t!("se perdió el auxiliar de vídeo").into(),
     }
 }
 
@@ -1650,6 +1667,7 @@ mod tests {
                     audio += 1;
                 }
                 Extra::Note(note) => assert_eq!(note, Note::Black),
+                Extra::Preview(_) => panic!("sin cámara"),
             }
         }
         assert_eq!(audio as usize, EXTRA_QUEUE - NOTE_ROOM);

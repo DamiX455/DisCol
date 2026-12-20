@@ -1,0 +1,363 @@
+// Tarjeta de una invitación bajo el mensaje que la trae. Los datos los pone
+// Rust (`ui/invites.rs`); lo que Discord no manda no ocupa sitio.
+
+import { Theme } from "../theme.slint";
+import { InviteItem } from "../types.slint";
+import { FadeImage } from "common.slint";
+
+export global Invites {
+    // El botón de la tarjeta con esta clave: entrar, abrir o reintentar.
+    callback press(string);
+}
+
+component CardButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> green: true;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 32px;
+    border-radius: Theme.corner(8px);
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.text;
+    opacity: root.enabled ? 1 : 0.6;
+    background: !root.green ? (touch.has-hover ? Theme.surface-3-hover : Theme.surface-3)
+        : touch.pressed ? Theme.voice-fill.darker(20%) : touch.has-hover ? Theme.voice-fill.darker(10%) : Theme.voice-fill;
+    animate background, opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    Text {
+        text: root.text;
+        // on-accent se calcula para el acento, no para este verde.
+        color: !root.green ? Theme.text : Theme.voice-fill.to-hsv().value < 0.7 ? #ffffff : #000000;
+        font-size: Theme.font-size;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Dot inherits VerticalLayout {
+    in property <color> tint;
+    alignment: center;
+    Rectangle {
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: root.tint;
+    }
+}
+
+// Hueco gris mientras llega un dato: ocupa lo mismo que el dato.
+component Ghost inherits HorizontalLayout {
+    in property <length> size;
+    in property <length> line;
+    alignment: start;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    Rectangle {
+        width: root.size;
+        height: root.line - 8px;
+        border-radius: 4px;
+        background: Theme.surface-3;
+    }
+}
+
+export component InviteCard inherits Rectangle {
+    in property <InviteItem> invite;
+    in property <length> limit: 300px;
+    property <bool> loading: root.invite.phase == 0;
+    property <bool> broken: root.invite.phase >= 2;
+    // Renglones de alto fijo: la tarjeta que carga mide lo que medirá.
+    property <length> title-line: 22px * Theme.zoom;
+    property <length> small-line: 18px * Theme.zoom;
+
+    width: min(300px, root.limit);
+    border-radius: Theme.corner(8px);
+    border-width: 1px;
+    border-color: Theme.divider;
+    background: Theme.card;
+    accessible-role: groupbox;
+    accessible-label: root.broken ? @tr("Invitación no disponible") : @tr("Invitación a {}", root.invite.name);
+
+    // Un solo contenedor fijo: lo condicional suelto no daría alto a la fila.
+    VerticalLayout {
+        if root.broken: VerticalLayout {
+            padding: 16px;
+            spacing: 4px;
+            Text {
+                text: root.invite.phase == 2 ? @tr("Invitación no válida") : @tr("No se pudo cargar la invitación");
+                color: root.invite.phase == 2 ? Theme.danger : Theme.text;
+                font-size: Theme.font-size-title;
+                font-weight: Theme.weight-title;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.invite.phase == 2 ? @tr("Puede que haya caducado o que no tengas permiso para unirte.") : @tr("Comprueba tu conexión y vuelve a intentarlo.");
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                wrap: word-wrap;
+            }
+            if root.invite.phase == 3: VerticalLayout {
+                padding-top: 8px;
+                CardButton {
+                    text: @tr("Reintentar");
+                    green: false;
+                    clicked => { Invites.press(root.invite.key); }
+                }
+            }
+        }
+
+        if !root.broken: VerticalLayout {
+            // Banner (o el color del servidor) y el icono montado encima.
+            Rectangle {
+                height: 108px;
+                Rectangle {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: 71px;
+                    border-top-left-radius: 7px;
+                    border-top-right-radius: 7px;
+                    clip: true;
+                    background: root.invite.has-color
+                        ? @linear-gradient(180deg, root.invite.color 0%, root.invite.color.brighter(40%) 100%)
+                        : @linear-gradient(180deg, Theme.surface-3 0%, Theme.surface-3-hover 100%);
+                    if root.invite.banner.width > 0: FadeImage {
+                        width: parent.width;
+                        height: parent.height;
+                        radius: 0px;
+                        source: root.invite.banner;
+                    }
+                }
+                Rectangle {
+                    x: 12px;
+                    y: 36px;
+                    width: 72px;
+                    height: 72px;
+                    border-radius: 20px;
+                    background: Theme.card;
+                    Rectangle {
+                        width: 64px;
+                        height: 64px;
+                        border-radius: Theme.corner(16px);
+                        background: Theme.surface-3;
+                        if !root.loading && root.invite.icon.width == 0: Text {
+                            text: root.invite.initials;
+                            color: Theme.text;
+                            font-size: 20px;
+                            font-weight: Theme.weight-title;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        FadeImage {
+                            width: 64px;
+                            height: 64px;
+                            radius: 16px;
+                            source: root.invite.icon;
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 8px;
+                padding-bottom: 16px;
+
+                if root.loading: Ghost { size: 150px; line: root.title-line; }
+                if root.loading: Ghost { size: 200px; line: root.small-line; }
+                if root.loading: Ghost { size: 80px; line: root.small-line; }
+
+                if !root.loading: HorizontalLayout {
+                    height: root.title-line;
+                    spacing: 6px;
+                    alignment: start;
+                    Text {
+                        max-width: root.width - 32px - (root.invite.tag != "" ? 74px : 0px) - (root.invite.verified || root.invite.partnered ? 22px : 0px);
+                        text: root.invite.name;
+                        color: Theme.text;
+                        font-size: Theme.font-size-title;
+                        font-weight: Theme.weight-title;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    // Verificado (marca) o socio (infinito), en su sello.
+                    if root.invite.verified || root.invite.partnered: VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 16px;
+                            height: 16px;
+                            accessible-role: image;
+                            accessible-label: root.invite.verified ? @tr("Servidor verificado") : @tr("Servidor socio");
+                            Path {
+                                width: 16px;
+                                height: 16px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                fill: root.invite.verified ? Theme.voice : Theme.accent;
+                                commands: "M12.0 0.5L15.6 3.4L20.1 3.9L20.6 8.4L23.5 12.0L20.6 15.6L20.1 20.1L15.6 20.6L12.0 23.5L8.4 20.6L3.9 20.1L3.4 15.6L0.5 12.0L3.4 8.4L3.9 3.9L8.4 3.4Z";
+                            }
+                            Path {
+                                width: 16px;
+                                height: 16px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                stroke: Theme.on-accent;
+                                stroke-width: 2px;
+                                commands: root.invite.verified ? "M7.500 12.500l3 3 6-6.500" : "M12 12.500c-1.500-2-2.500-2.700-3.700-2.700a2.700 2.700 0 0 0 0 5.400c1.200 0 2.200-.700 3.700-2.700s2.500-2.700 3.700-2.700a2.700 2.700 0 0 1 0 5.400c-1.200 0-2.200-.700-3.700-2.700z";
+                            }
+                        }
+                    }
+                    if root.invite.tag != "": VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 18px;
+                            border-radius: 4px;
+                            background: Theme.surface-3;
+                            HorizontalLayout {
+                                padding-left: 4px;
+                                padding-right: 5px;
+                                spacing: 3px;
+                                if root.invite.badge.width > 0: VerticalLayout {
+                                    alignment: center;
+                                    Image {
+                                        width: 14px;
+                                        height: 14px;
+                                        source: root.invite.badge;
+                                    }
+                                }
+                                Text {
+                                    text: root.invite.tag;
+                                    color: Theme.text;
+                                    font-size: 12px;
+                                    font-weight: Theme.weight-title;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+                if !root.loading && (root.invite.online != "" || root.invite.members != ""): HorizontalLayout {
+                    height: root.small-line;
+                    spacing: 5px;
+                    alignment: start;
+                    if root.invite.online != "": Dot { tint: Theme.voice; }
+                    if root.invite.online != "": Text {
+                        text: root.invite.online;
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        vertical-alignment: center;
+                    }
+                    if root.invite.online != "" && root.invite.members != "": Rectangle { width: 2px; }
+                    if root.invite.members != "": Dot { tint: Theme.text-faint; }
+                    if root.invite.members != "": Text {
+                        text: root.invite.members;
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        vertical-alignment: center;
+                    }
+                }
+                if !root.loading && (root.invite.founded != "" || root.invite.kind != 0): Text {
+                    height: root.small-line;
+                    text: root.invite.kind == 1 ? @tr("Grupo de mensajes directos") : root.invite.kind == 2 ? @tr("Quiere ser tu amigo en Discord") : root.invite.founded;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.invite.about != "": VerticalLayout {
+                    padding-top: 8px;
+                    Text {
+                        text: root.invite.about;
+                        max-height: 54px * Theme.zoom;
+                        color: Theme.text;
+                        font-size: Theme.font-size-small;
+                        wrap: word-wrap;
+                        overflow: elide;
+                    }
+                }
+                if root.invite.event != "": VerticalLayout {
+                    padding-top: 10px;
+                    Rectangle {
+                        border-radius: Theme.corner(6px);
+                        background: Theme.surface-3;
+                        VerticalLayout {
+                            padding: 8px;
+                            spacing: 2px;
+                            if root.invite.event-info != "": Text {
+                                text: root.invite.event-info;
+                                color: Theme.voice;
+                                font-size: Theme.font-size-small;
+                                font-weight: Theme.weight-title;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.invite.event;
+                                color: Theme.text;
+                                font-size: Theme.font-size;
+                                font-weight: Theme.weight-title;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+                if root.invite.traits.length > 0: FlexboxLayout {
+                    flex-direction: row;
+                    flex-wrap: wrap;
+                    spacing: 4px;
+                    padding-top: 10px;
+                    for label in root.invite.traits: Rectangle {
+                        height: 24px;
+                        width: chip.preferred-width + 18px;
+                        border-radius: 12px;
+                        border-width: 1px;
+                        border-color: Theme.divider;
+                        chip := Text {
+                            text: label;
+                            color: Theme.text;
+                            font-size: Theme.font-size-small;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    padding-top: 14px;
+                    if root.loading: Rectangle {
+                        height: 32px;
+                        border-radius: Theme.corner(8px);
+                        background: Theme.surface-3;
+                    }
+                    if !root.loading: CardButton {
+                        text: root.invite.joining ? @tr("Uniéndose…")
+                            : root.invite.inside && root.invite.kind == 1 ? @tr("Ir al grupo")
+                            : root.invite.inside ? @tr("Ir al servidor")
+                            : root.invite.kind == 2 ? @tr("Abrir en el navegador")
+                            : @tr("Unirse");
+                        enabled: !root.invite.joining;
+                        clicked => { Invites.press(root.invite.key); }
+                    }
+                }
+            }
+        }
+    }
+}

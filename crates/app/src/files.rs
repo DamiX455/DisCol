@@ -102,12 +102,16 @@ impl Thumb {
     }
 }
 
-/// `files` with a preview for each picture. Blocking.
+/// `files` with a preview for each picture, and the pictures without their
+/// GPS and other data (`exif`). Blocking.
 pub fn with_thumbs(mut files: Vec<Picked>) -> Vec<Picked> {
     for f in &mut files {
         if f.thumb.is_none() {
             f.thumb = Thumb::of_file(&f.path, f.size);
         }
+    }
+    if crate::guard::strip_photos() {
+        crate::exif::clean_all(&mut files, &crate::clipboard::paste_dir());
     }
     files
 }
@@ -115,10 +119,10 @@ pub fn with_thumbs(mut files: Vec<Picked>) -> Vec<Picked> {
 /// The limits, from sizes alone: nothing is read.
 pub fn check(files: &[Picked]) -> Result<(), &'static str> {
     if files.len() > MAX_FILES {
-        return Err(TOO_MANY);
+        return Err(t!(TOO_MANY));
     }
     if files.iter().any(|f| f.size > MAX_FILE) {
-        return Err(TOO_LARGE);
+        return Err(t!(TOO_LARGE));
     }
     Ok(())
 }
@@ -134,9 +138,9 @@ pub fn describe(paths: Vec<PathBuf>) -> Result<Vec<Picked>, &'static str> {
     paths
         .into_iter()
         .map(|path| {
-            let meta = std::fs::metadata(&path).map_err(|_| UNREADABLE)?;
+            let meta = std::fs::metadata(&path).map_err(|_| t!(UNREADABLE))?;
             if !meta.is_file() {
-                return Err(UNREADABLE);
+                return Err(t!(UNREADABLE));
             }
             let name = path
                 .file_name()
@@ -156,22 +160,22 @@ pub fn describe(paths: Vec<PathBuf>) -> Result<Vec<Picked>, &'static str> {
 /// reads every file, never past the total limit. Blocking.
 pub fn read_all(files: &[Picked]) -> Result<Vec<(String, Vec<u8>)>, &'static str> {
     if files.is_empty() {
-        return Err(UNREADABLE);
+        return Err(t!(UNREADABLE));
     }
     let now = describe(files.iter().map(|f| f.path.clone()).collect())?;
     check(&now)?;
     let mut left = MAX_INLINE;
     let mut out = Vec::with_capacity(now.len());
     for (f, chosen) in now.iter().zip(files) {
-        let file = std::fs::File::open(&f.path).map_err(|_| UNREADABLE)?;
+        let file = std::fs::File::open(&f.path).map_err(|_| t!(UNREADABLE))?;
         // One byte past what is left tells a file that grew meanwhile.
         let mut bytes = Vec::with_capacity(usize::try_from(f.size.min(left)).unwrap_or(0));
         file.take(left + 1)
             .read_to_end(&mut bytes)
-            .map_err(|_| UNREADABLE)?;
+            .map_err(|_| t!(UNREADABLE))?;
         let len = bytes.len() as u64;
         if len > left {
-            return Err(TOO_LARGE);
+            return Err(t!(TOO_LARGE));
         }
         left -= len;
         out.push((chosen.name.clone(), bytes));
@@ -188,7 +192,7 @@ pub fn pick(owner: Option<isize>, done: impl FnOnce(Vec<PathBuf>) + Send + 'stat
     let spawned = std::thread::Builder::new()
         .name("selector".into())
         .spawn(move || {
-            let mut dialog = rfd::FileDialog::new().set_title("Adjuntar archivos");
+            let mut dialog = rfd::FileDialog::new().set_title(t!("Adjuntar archivos"));
             if let Some(owner) = owner.and_then(Owner::new) {
                 dialog = dialog.set_parent(&owner);
             }
@@ -220,7 +224,7 @@ pub fn pick_image(
         .spawn(move || {
             let mut dialog = rfd::FileDialog::new()
                 .set_title(&title)
-                .add_filter("Imágenes", &["png", "jpg", "jpeg", "webp", "gif"]);
+                .add_filter(t!("Imágenes"), &["png", "jpg", "jpeg", "webp", "gif"]);
             if let Some(owner) = owner.and_then(Owner::new) {
                 dialog = dialog.set_parent(&owner);
             }
@@ -233,6 +237,35 @@ pub fn pick_image(
 pub fn pick_image(
     _owner: Option<isize>,
     _title: &str,
+    done: impl FnOnce(Option<PathBuf>) + Send + 'static,
+) -> bool {
+    done(None);
+    true
+}
+
+/// Como [`pick_image`], para un sonido de aviso.
+#[cfg(windows)]
+pub fn pick_sound(
+    owner: Option<isize>,
+    done: impl FnOnce(Option<PathBuf>) + Send + 'static,
+) -> bool {
+    std::thread::Builder::new()
+        .name("selector".into())
+        .spawn(move || {
+            let mut dialog = rfd::FileDialog::new()
+                .set_title(t!("Elegir sonido"))
+                .add_filter(t!("Sonidos"), &["wav", "ogg", "mp3"]);
+            if let Some(owner) = owner.and_then(Owner::new) {
+                dialog = dialog.set_parent(&owner);
+            }
+            done(dialog.pick_file());
+        })
+        .is_ok()
+}
+
+#[cfg(not(windows))]
+pub fn pick_sound(
+    _owner: Option<isize>,
     done: impl FnOnce(Option<PathBuf>) + Send + 'static,
 ) -> bool {
     done(None);

@@ -14,7 +14,7 @@ use dl_core::permissions as perm;
 use dl_core::profile as prof;
 use dl_core::store::Store;
 use dl_core::text::display_line;
-use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 
 use super::menu::Target;
 use super::{Controller, lock, slint_color};
@@ -144,12 +144,12 @@ fn open(c: &Controller, guild: u64, channel: Option<u64>) {
             }
         });
         match (channel, named) {
-            (None, _) => format!("Roles de «{}»", super::servers::guild_name_of(&s, guild)),
+            (None, _) => tf!("Roles de «{}»", super::servers::guild_name_of(&s, guild)),
             (_, Some((ChannelKind::Category, name))) => {
-                format!("Permisos de la categoría «{}»", display_line(name))
+                tf!("Permisos de la categoría «{}»", display_line(name))
             }
-            (_, Some((_, name))) => format!("Permisos de #{}", display_line(name)),
-            (_, None) => "Permisos del canal".to_owned(),
+            (_, Some((_, name))) => tf!("Permisos de #{}", display_line(name)),
+            (_, None) => t!("Permisos del canal").to_owned(),
         }
     };
     let g = ops_of(c);
@@ -242,7 +242,7 @@ fn member_name(s: &Store, channel: u64, id: u64, known: Option<&(u64, MemberInfo
             let m = s.messages(channel).iter().find(|m| m.author.id == id)?;
             Some(display_line(m.author.display_name()))
         })
-        .unwrap_or_else(|| format!("Miembro {id}"))
+        .unwrap_or_else(|| tf!("Miembro {}", id))
 }
 
 fn fill_list(c: &Controller) {
@@ -306,7 +306,7 @@ pub fn perm_rows(kind: Option<ChannelKind>, mask: u64, state: &dyn Fn(u8) -> i32
     for (name, list) in &ops::GROUPS {
         let mut header = Some(PermRow {
             header: true,
-            name: SharedString::from(*name),
+            name: t!(name).into(),
             ..PermRow::default()
         });
         for p in *list {
@@ -319,9 +319,9 @@ pub fn perm_rows(kind: Option<ChannelKind>, mask: u64, state: &dyn Fn(u8) -> i32
                 bit: i32::from(p.bit),
                 // En un canal, el bit de los roles es «gestionar permisos».
                 name: if kind.is_some() && 1u64 << p.bit == perm::MANAGE_ROLES {
-                    "Gestionar permisos".into()
+                    t!("Gestionar permisos").into()
                 } else {
-                    p.name.into()
+                    t!(p.name).into()
                 },
                 state: state(p.bit),
                 locked: mask >> p.bit & 1 == 0,
@@ -405,9 +405,9 @@ fn select_role(c: &Controller, id: u64) {
     let rows = perm_rows(None, mask, &|bit| (bits >> bit & 1) as i32);
     g.set_note(
         if !manage {
-            ABOVE
+            t!(ABOVE)
         } else if rows.iter().any(|r| !r.header && r.locked) {
-            SOME_LOCKED
+            t!(SOME_LOCKED)
         } else {
             ""
         }
@@ -472,9 +472,13 @@ fn select_rule(c: &Controller, id: u64, channel: u64, kind: Option<ChannelKind>)
     });
     g.set_note(
         if mask == 0 {
-            if rule.member { MEMBER_LOCKED } else { ABOVE }
+            if rule.member {
+                t!(MEMBER_LOCKED)
+            } else {
+                t!(ABOVE)
+            }
         } else if rows.iter().any(|r| !r.header && r.locked) {
-            SOME_LOCKED
+            t!(SOME_LOCKED)
         } else {
             ""
         }
@@ -630,7 +634,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
     // cambia de rol.
     if matches!(what, "close" | "select" | "create" | "pick") && (g.get_dirty() || g.get_busy()) {
         if !g.get_busy() {
-            g.set_error(UNSAVED.into());
+            g.set_error(t!(UNSAVED).into());
         }
         return;
     }
@@ -661,7 +665,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
             c,
             RoleOp::Create {
                 guild,
-                name: "Nuevo rol".into(),
+                name: t!("Nuevo rol").into(),
             },
         ),
         "edited" => refresh_dirty(c),
@@ -698,7 +702,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
             });
             match positions {
                 Some(positions) => send(c, RoleOp::Move { guild, positions }),
-                None => g.set_error(CANNOT_MOVE.into()),
+                None => g.set_error(t!(CANNOT_MOVE).into()),
             }
         }
         _ => {}
@@ -716,14 +720,14 @@ fn save(c: &Controller) {
             Some(Draft::Role { old, permissions }) => {
                 let edited = edited_role(c, old, *permissions);
                 if edited.name.is_empty() {
-                    return Err(BAD_NAME);
+                    return Err(t!(BAD_NAME));
                 }
                 // Los permisos del momento, no los de al abrir.
                 let fresh = guild
                     .filter(|g| perm::can_manage_role(g, me, old.id))
                     .and_then(|g| Some((ops::role_view(g, old.id)?, perm::grantable(g, me))));
                 let Some((fresh, mask)) = fresh else {
-                    return Err(ABOVE);
+                    return Err(t!(ABOVE));
                 };
                 Ok(
                     ops::edit_role(st.guild, &fresh, &rebase(old, &edited, &fresh), mask).map(
@@ -741,7 +745,11 @@ fn save(c: &Controller) {
                 };
                 let mask = st.mask & guild.map_or(0, |g| ops::overwrite_mask(g, channel, me));
                 if mask == 0 {
-                    return Err(if old.member { MEMBER_LOCKED } else { ABOVE });
+                    return Err(if old.member {
+                        t!(MEMBER_LOCKED)
+                    } else {
+                        t!(ABOVE)
+                    });
                 }
                 Ok(Some(RoleOp::Rule {
                     channel,

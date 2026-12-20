@@ -200,6 +200,8 @@ pub struct SoftwareRenderer {
     pub(crate) partial_rendering_state: PartialRenderingState,
     pub(crate) maybe_window_adapter: RefCell<Option<Weak<dyn i_slint_core::window::WindowAdapter>>>,
     pub(crate) rotation: Cell<RenderingRotation>,
+    /// DisCol: see [`Self::set_transparent_background`].
+    pub(crate) transparent_background: Cell<bool>,
     pub(crate) rendering_metrics_collector: Option<Rc<RenderingMetricsCollector>>,
     #[cfg(feature = "systemfonts")]
     pub(crate) text_layout_cache: sharedparley::TextLayoutCache,
@@ -213,6 +215,7 @@ impl Default for SoftwareRenderer {
             dirty_region_alignment: Default::default(),
             maybe_window_adapter: Default::default(),
             rotation: Default::default(),
+            transparent_background: Default::default(),
             rendering_metrics_collector: RenderingMetricsCollector::new("software"),
             repaint_buffer_type: Default::default(),
             #[cfg(feature = "systemfonts")]
@@ -273,6 +276,12 @@ impl SoftwareRenderer {
     pub fn set_dirty_region_alignment(&self, horizontal: u16, vertical: u16) {
         self.dirty_region_alignment
             .set(DirtyRegionAlignment { horizontal: horizontal.max(1), vertical: vertical.max(1) });
+    }
+
+    /// DisCol: leaves out the background color of the window in
+    /// [`Self::render_by_line`], for something else drawn below the scene.
+    pub fn set_transparent_background(&self, transparent: bool) {
+        self.transparent_background.set(transparent);
     }
 
     /// Set how the window need to be rotated in the buffer.

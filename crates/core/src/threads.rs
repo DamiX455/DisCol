@@ -506,7 +506,7 @@ pub fn parse_page(body: &[u8]) -> Option<Answer<Page>> {
                 .is_some_and(|t| t.starts_with("image/") || t.starts_with("video/"))
         });
         if c.preview.is_empty() && !m.attachments.is_empty() {
-            c.preview = "(archivo adjunto)".into();
+            c.preview = t!("(archivo adjunto)").into();
         }
     }
     let total = raw

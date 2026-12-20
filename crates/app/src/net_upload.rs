@@ -179,7 +179,7 @@ async fn describe(chosen: &[Picked]) -> Result<Vec<Picked>, NetError> {
         Ok(now)
     })
     .await
-    .map_err(|_| NetError::Files(files::UNREADABLE))?
+    .map_err(|_| NetError::Files(t!(files::UNREADABLE)))?
     .map_err(NetError::Files)
 }
 
@@ -225,10 +225,10 @@ pub async fn to_discord(
             .send();
         let answer = progress.watch(request).await;
         if !answer
-            .ok_or(NetError::Files(STOPPED))?
+            .ok_or(NetError::Files(t!(STOPPED)))?
             .is_ok_and(|r| r.status().is_success())
         {
-            return Err(NetError::Files(STORE_FAILED));
+            return Err(NetError::Files(t!(STORE_FAILED)));
         }
     }
     let sent: Vec<(&str, &str)> = list
@@ -270,7 +270,7 @@ pub async fn outside(
 ) -> Result<Vec<u8>, NetError> {
     let now = describe(chosen).await?;
     if now.iter().any(|f| refused(&f.name)) {
-        return Err(NetError::Files(HOST_REFUSES));
+        return Err(NetError::Files(t!(HOST_REFUSES)));
     }
     // Se comprueba con sitio para los enlaces antes de subir nada.
     if content.chars().count() + now.len() * 100 > 2000 {
@@ -320,11 +320,11 @@ pub async fn outside(
         let answer = progress
             .watch(answer)
             .await
-            .ok_or(NetError::Files(STOPPED))?;
+            .ok_or(NetError::Files(t!(STOPPED)))?;
         let url = answer
             .as_deref()
             .and_then(link)
-            .ok_or(NetError::Files(HOST_FAILED))?;
+            .ok_or(NetError::Files(t!(HOST_FAILED)))?;
         if !text.is_empty() {
             text.push('\n');
         }

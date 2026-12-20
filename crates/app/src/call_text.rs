@@ -20,14 +20,18 @@ pub struct CallInfo {
 /// mostrar de quien inició la llamada.
 pub fn call_message(author: &str, info: CallInfo) -> String {
     let author = author.trim();
-    let author = if author.is_empty() { "Alguien" } else { author };
+    let author = if author.is_empty() {
+        t!("Alguien")
+    } else {
+        author
+    };
     match (info.mine, info.lasted) {
-        (true, None) => "Iniciaste una llamada.".into(),
-        (true, Some(d)) => format!("Iniciaste una llamada que duró {}.", lasted(d)),
+        (true, None) => t!("Iniciaste una llamada.").into(),
+        (true, Some(d)) => tf!("Iniciaste una llamada que duró {}.", lasted(d)),
         // Terminó sin que entráramos: perdida.
-        (false, Some(_)) if !info.joined => format!("Llamada perdida de {author}."),
-        (false, None) => format!("{author} inició una llamada."),
-        (false, Some(d)) => format!("{author} inició una llamada que duró {}.", lasted(d)),
+        (false, Some(_)) if !info.joined => tf!("Llamada perdida de {}.", author),
+        (false, None) => tf!("{} inició una llamada.", author),
+        (false, Some(d)) => tf!("{} inició una llamada que duró {}.", author, lasted(d)),
     }
 }
 
@@ -35,13 +39,13 @@ pub fn call_message(author: &str, info: CallInfo) -> String {
 pub fn lasted(d: Duration) -> String {
     let mins = d.as_secs() / 60;
     if mins == 0 {
-        return "unos segundos".into();
+        return t!("unos segundos").into();
     }
     let (h, m) = (mins / 60, mins % 60);
     match (h, m) {
-        (0, m) => format!("{m} min"),
+        (0, m) => tf!("{} min", m),
         (h, 0) => format!("{h} h"),
-        (h, m) => format!("{h} h {m} min"),
+        (h, m) => tf!("{} h {} min", h, m),
     }
 }
 

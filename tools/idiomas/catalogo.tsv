@@ -1,0 +1,2311 @@
+# Textos de la interfaz: español (el original), inglés y portugués de Brasil,
+# separados por tabuladores. \n es un salto de línea. Ver README.md.
+      Vídeo: 	      Video: 	      Vídeo: 
+   ·   en pausa	   ·   paused	   ·   em pausa
+ (Esta opción requiere Discord Nitro.)	 (This option requires Discord Nitro.)	 (Esta opção exige o Discord Nitro.)
+ (editado)	 (edited)	 (editado)
+ (principal)	 (main)	 (principal)
+ El nombre y las imágenes sí se guardaron.	 The name and images were saved.	 O nome e as imagens foram salvos.
+ Importa manualmente: {}.	 Import manually: {}.	 Importe manualmente: {}.
+ Sin equivalente: {}.	 No equivalent: {}.	 Sem equivalente: {}.
+ elegida	 selected	 selecionada
+ elegidas	 selected	 selecionadas
+ pérdida	 loss	 perda
+ · 1 mensaje	 · 1 message	 · 1 mensagem
+ · archivado	 · archived	 · arquivado
+ · archivado y bloqueado	 · archived and locked	 · arquivado e trancado
+ · bloqueado	 · locked	 · trancado
+ · con imágenes	 · with images	 · com imagens
+ · la sigues	 · following	 · seguindo
+ · {} mensajes	 · {} messages	 · {} mensagens
+#canal	#channel	#canal
+(Ctrl+Mayús+D)	(Ctrl+Shift+D)	(Ctrl+Shift+D)
+(Ctrl+Mayús+M)	(Ctrl+Shift+M)	(Ctrl+Shift+M)
+(archivo adjunto)	(attachment)	(anexo)
+(archivo o contenido sin texto)	(file or content without text)	(arquivo ou conteúdo sem texto)
+(contenido incrustado)	(embedded content)	(conteúdo incorporado)
+(contenido no compatible)	(unsupported content)	(conteúdo não compatível)
+(contenido no compatible: {})	(unsupported content: {})	(conteúdo não compatível: {})
+(sin texto)	(no text)	(sem texto)
++{} más	+{} more	+{} mais
+, abierta	, open	, aberta
+, cerrada	, closed	, fechada
+, con cámara	, with camera	, com câmera
+, conectado	, connected	, conectado
+, cámara encendida	, camera on	, câmera ligada
+, en directo	, live	, ao vivo
+, en grande	, enlarged	, em destaque
+, ensordecido	, deafened	, ensurdecido
+, hablando	, speaking	, falando
+, llamada en curso	, call in progress	, chamada em andamento
+, llamando	, ringing	, chamando
+, requiere Nitro	, requires Nitro	, exige Nitro
+, silenciado	, muted	, silenciado
+, sin leer	, unread	, não lido
+, solo lectura	, read-only	, somente leitura
+, {} de {}	, {} of {}	, {} de {}
+, {} menciones	, {} mentions	, {} menções
+, {} solicitudes	, {} requests	, {} pedidos
+. Abrir en el navegador	. Open in browser	. Abrir no navegador
+. Paquetes perdidos al recibir: {}	. Packets lost while receiving: {}	. Pacotes perdidos ao receber: {}
+1 archivo	1 file	1 arquivo
+1 día	1 day	1 dia
+1 hora	1 hour	1 hora
+1 mención sin leer	1 unread mention	1 menção não lida
+1 mensaje	1 message	1 mensagem
+1 miembro	1 member	1 membro
+1 minuto	1 minute	1 minuto
+1 respuesta	1 reply	1 resposta
+1 resultado	1 result	1 resultado
+1 semana	1 week	1 semana
+1 uso	1 use	1 uso
+10 minutos	10 minutes	10 minutos
+1080p	1080p	1080p
+120 fotogramas por segundo	120 frames per second	120 quadros por segundo
+2K	2K	2K
+2K, 1440p	2K, 1440p	2K, 1440p
+3 días	3 days	3 dias
+30 min	30 min	30 min
+4 horas	4 hours	4 horas
+5 minutos	5 minutes	5 minutos
+60 fotogramas por segundo	60 frames per second	60 quadros por segundo
+60 segundos	60 seconds	60 segundos
+7 días	7 days	7 dias
+720p	720p	720p
+90 fotogramas por segundo	90 frames per second	90 quadros por segundo
+@rol	@role	@cargo
+@usuario	@user	@usuário
+A la izquierda se conserva el tema. El 0 % es opaco y el 100 % deja ver todo el fondo.	The theme is kept on the left. 0% is opaque and 100% shows the whole background.	À esquerda, o tema é mantido. 0% é opaco e 100% mostra todo o fundo.
+ACENTO	ACCENT	DESTAQUE
+AISLAR AL MIEMBRO	TIME OUT MEMBER	CASTIGAR MEMBRO
+AMIGOS EN COMÚN — {}	MUTUAL FRIENDS — {}	AMIGOS EM COMUM — {}
+APODO	NICKNAME	APELIDO
+AVATAR EN ESTE SERVIDOR	AVATAR IN THIS SERVER	AVATAR NESTE SERVIDOR
+AVISAR EN UN CANAL	ALERT A CHANNEL	AVISAR EM UM CANAL
+Abrir	Open	Abrir
+Abrir .css	Open .css	Abrir .css
+Abrir Temas	Open Themes	Abrir Temas
+Abrir editor de perfil	Open profile editor	Abrir editor de perfil
+Abrir el mensaje directo	Open direct message	Abrir mensagem direta
+Abrir en el navegador	Open in browser	Abrir no navegador
+Abrir enlace {}	Open link {}	Abrir link {}
+Abrir o cerrar ajustes	Open or close settings	Abrir ou fechar configurações
+Abrir o descargar	Open or download	Abrir ou baixar
+Abrir original	Open original	Abrir original
+Abrir vídeo en el navegador	Open video in browser	Abrir vídeo no navegador
+Acciones	Actions	Ações
+Acciones rápidas	Quick actions	Ações rápidas
+Acción desconocida.	Unknown action.	Ação desconhecida.
+Aceptar	Accept	Aceitar
+Aceptar la solicitud de {}	Accept {}'s request	Aceitar o pedido de {}
+Aceptar solicitud de amistad	Accept friend request	Aceitar pedido de amizade
+Aceptar y traducir	Accept and translate	Aceitar e traduzir
+Activada	On	Ativada
+Activados	On	Ativados
+Activar el sonido de la transmisión	Unmute stream audio	Ativar o som da transmissão
+Activar micrófono	Unmute microphone	Ativar microfone
+Activar micrófono (Ctrl+Mayús+M)	Unmute (Ctrl+Shift+M)	Ativar microfone (Ctrl+Shift+M)
+Activar o desactivar la supresión de ruido	Toggle noise suppression	Ativar ou desativar a supressão de ruído
+Activar sonido	Unmute	Ativar som
+Activarlo solo al compartir pantalla	Enable it only while screen sharing	Ativar só ao compartilhar a tela
+Activas	Active	Ativas
+Actividad en tu perfil	Activity on your profile	Atividade no seu perfil
+Activo ahora.	Active now.	Ativo agora.
+Activos	Active	Ativos
+Activos ahora	Active Now	Ativos agora
+Actualizador	Updater	Atualizador
+Actualizar	Update	Atualizar
+Actualizar a {}	Update to {}	Atualizar para {}
+Adjuntar archivos	Attach files	Anexar arquivos
+Administrador	Administrator	Administrador
+Administrador (todos los permisos)	Administrator (all permissions)	Administrador (todas as permissões)
+Agua nocturna	Night water	Água noturna
+Agujero negro	Black hole	Buraco negro
+Ahora mismo nadie juega ni escucha nada.	Nobody is playing or listening to anything right now.	Ninguém está jogando nem ouvindo nada agora.
+Ahora: {}	Now: {}	Agora: {}
+Ahorro de batería	Battery saver	Economia de bateria
+Aislado hasta	Timed out until	De castigo até
+Aislar	Time out	Castigar
+Aislar a 	Time out 	Castigar 
+Aislar a «{}»	Time out “{}”	Castigar “{}”
+Aislar al miembro	Time out member	Castigar membro
+Aislar miembros	Time out members	Castigar membros
+Aislar temporalmente a miembros	Temporarily time out members	Colocar membros de castigo temporariamente
+Ajustes (Ctrl+,)	Settings (Ctrl+,)	Configurações (Ctrl+,)
+Ajustes de DisCol…	DisCol settings…	Configurações do DisCol…
+Ajustes de la app	App settings	Configurações do app
+Ajustes del servidor	Server settings	Config. do servidor
+Al abrirse, DisCol se queda junto al reloj sin mostrar la ventana.	On startup, DisCol stays next to the clock without showing its window.	Ao abrir, o DisCol fica ao lado do relógio sem mostrar a janela.
+Al crear un servidor aceptas las Normas de la comunidad de Discord.	By creating a server, you agree to Discord's Community Guidelines.	Ao criar um servidor, você aceita as Diretrizes da Comunidade do Discord.
+Al enviar {} se envía «{}».	Sending {} sends “{}”.	Ao enviar {}, é enviado “{}”.
+Al silenciar o activar el micrófono, ensordecer, entrar o salir de la llamada y cuando alguien entra o sale.	When you mute or unmute, deafen, join or leave the call, and when someone joins or leaves.	Ao silenciar ou ativar o microfone, ensurdecer, entrar ou sair da chamada e quando alguém entra ou sai.
+Alemán	German	Alemão
+Alguien	Someone	Alguém
+Algún campo supera el máximo de caracteres.	A field exceeds the maximum number of characters.	Algum campo passa do máximo de caracteres.
+Alt Mayús ↑ / ↓	Alt Shift ↑ / ↓	Alt Shift ↑ / ↓
+Alta	High	Alta
+Alta: miembro desde hace más de 10 minutos	High: member for more than 10 minutes	Alta: membro há mais de 10 minutos
+Altavoces	Speakers	Alto-falantes
+Alto de la llamada: arrastra para cambiarlo; doble clic, tamaño normal	Call height: drag to change it; double-click for normal size	Altura da chamada: arraste para mudar; clique duplo, tamanho normal
+Amigos	Friends	Amigos
+Amigos{}	Friends{}	Amigos{}
+Analizar a los miembros sin rol	Scan members without a role	Analisar membros sem cargo
+Analizar a todos los miembros	Scan all members	Analisar todos os membros
+Animaciones	Animations	Animações
+Animaciones al pasar el ratón	Animations on mouse hover	Animações ao passar o mouse
+Animaciones en pausa por batería baja.	Animations paused due to low battery.	Animações em pausa por bateria fraca.
+Animar avatares y banners del perfil	Animate profile avatars and banners	Animar avatares e banners do perfil
+Anterior	Previous	Anterior
+Antiguo moderador certificado	Moderator Programs Alumni	Ex-moderador certificado
+Antiguos	Oldest	Antigas
+Anunciar cuando alguien se une	Announce when someone joins	Anunciar quando alguém entra
+Anunciar los boosts	Announce boosts	Anunciar impulsos
+Apagar	Turn off	Desligar
+Apagar la cámara	Turn off camera	Desligar câmera
+Aparición de ventanas, menús y diálogos	Appearance of windows, menus and dialogs	Surgimento de janelas, menus e diálogos
+Apariencia	Appearance	Aparência
+Aplicaciones y eventos	Apps and events	Aplicativos e eventos
+Aplicación	App	Aplicativo
+Aplicar también a adjuntos	Also apply to attachments	Aplicar também aos anexos
+Apodo	Nickname	Apelido
+Apodo de {}	{}'s nickname	Apelido de {}
+Apodo: {}	Nickname: {}	Apelido: {}
+Apoyo inicial de Discord	Early Supporter	Apoiador inicial
+App de Windows	Windows app	App do Windows
+Aquí ves lo que compartes	This is what you're sharing	Aqui você vê o que compartilha
+Archivada	Archived	Arquivada
+Archivadas	Archived	Arquivadas
+Archivado	Archived	Arquivado
+Archivados	Archived	Arquivados
+Archivar	Archive	Arquivar
+Archivar hilo	Archive thread	Arquivar tópico
+Archivar tras este tiempo sin actividad	Archive after this long without activity	Arquivar após este tempo sem atividade
+Archivo: {}	File: {}	Arquivo: {}
+Arrancar en la bandeja	Start in the tray	Iniciar na bandeja
+Asigna un color estable al autor de cada mensaje.	Gives each message's author a stable color.	Dá uma cor estável ao autor de cada mensagem.
+Aspecto	Look	Aparência
+Así se verá el chat. Al salir de Temas se descartan los cambios sin guardar.	This is how chat will look. Leaving Themes discards unsaved changes.	É assim que o chat vai ficar. Ao sair de Temas, as alterações não salvas são descartadas.
+Atajos	Keybinds	Atalhos
+Atajos de llamada	Call keybinds	Atalhos de chamada
+Atrás	Back	Voltar
+Audio	Audio	Áudio
+Aurora	Aurora	Aurora
+Ausente	Idle	Ausente
+AutoMod aisló	AutoMod timed out	AutoMod castigou
+AutoMod avisó	AutoMod alerted	AutoMod avisou
+AutoMod bloqueó un mensaje	AutoMod blocked a message	AutoMod bloqueou uma mensagem
+AutoMod bloqueó un mensaje.	AutoMod blocked a message.	O AutoMod bloqueou uma mensagem.
+AutoMod dejará de aplicarla y no se puede recuperar.	AutoMod will stop applying it and it can't be recovered.	O AutoMod deixará de aplicá-la e não é possível recuperá-la.
+AutoMod puso en cuarentena	AutoMod quarantined	AutoMod pôs em quarentena
+AutoMod revisa los mensajes antes de que se publiquen. Las reglas las aplica Discord, también con DisCol cerrado.	AutoMod checks messages before they are posted. Discord applies the rules, even when DisCol is closed.	O AutoMod verifica as mensagens antes de serem publicadas. O Discord aplica as regras, mesmo com o DisCol fechado.
+Avanzado	Advanced	Avançado
+Avatar	Avatar	Avatar
+Avatar, banner y biografía por servidor	Per-server avatar, banner and bio	Avatar, banner e bio por servidor
+Avatares	Avatars	Avatares
+Avisa a los conectados	Notifies everyone online	Avisa quem está online
+Avisa a todo el servidor	Notifies the whole server	Avisa o servidor inteiro
+Avisar en un canal	Alert a channel	Avisar em um canal
+Avisarme de versiones nuevas	Notify me about new versions	Avisar sobre novas versões
+Aviso del Descubrimiento del servidor.	Server Discovery notice.	Aviso do Descobrir servidores.
+Aviso: usar un cliente de terceros puede hacer que Discord bloquee tu cuenta. Úsalo bajo tu responsabilidad.	Warning: using a third-party client may get your account banned by Discord. Use it at your own risk.	Aviso: usar um cliente de terceiros pode fazer o Discord bloquear sua conta. Use por sua conta e risco.
+Avisos de Windows con menciones y mensajes directos.	Windows notifications for mentions and direct messages.	Notificações do Windows para menções e mensagens diretas.
+Avisos del sistema	System notifications	Notificações do sistema
+Añade la hora del mensaje citado a las respuestas.	Adds the quoted message's time to replies.	Adiciona a hora da mensagem citada às respostas.
+Añade tus pronombres	Add your pronouns	Adicione seus pronomes
+Añade un comentario (opcional)	Add a comment (optional)	Adicione um comentário (opcional)
+Añade un servidor	Add a server	Adicione um servidor
+Añadir	Add	Adicionar
+Añadir a «{}»	Add to “{}”	Adicionar a “{}”
+Añadir amigo	Add Friend	Adicionar amigo
+Añadir personas	Add people	Adicionar pessoas
+Añadir reacciones	Add reactions	Adicionar reações
+Añadir rol	Add role	Adicionar cargo
+Añadir un servidor	Add a server	Adicionar um servidor
+Aún no hay conversaciones.	No conversations yet.	Ainda não há conversas.
+Aún no tienes GIF favoritos. Márcalos con la estrella en Discord.	You don't have favorite GIFs yet. Star them in Discord.	Você ainda não tem GIFs favoritos. Marque com a estrela no Discord.
+Aún no tienes amigos. Pulsa «Añadir amigo» para enviar una solicitud.	You don't have friends yet. Click “Add Friend” to send a request.	Você ainda não tem amigos. Clique em “Adicionar amigo” para enviar um pedido.
+BANNER EN ESTE SERVIDOR	BANNER IN THIS SERVER	BANNER NESTE SERVIDOR
+BOT	BOT	BOT
+BUSCA ENTRE TUS AMIGOS	SEARCH YOUR FRIENDS	BUSQUE ENTRE SEUS AMIGOS
+Baja	Low	Baixa
+Baja: correo verificado	Low: verified email	Baixa: e-mail verificado
+Bajar	Move down	Descer
+Bajar el volumen de la llamada	Lower call volume	Diminuir o volume da chamada
+Bandeja	Inbox	Caixa de entrada
+Bandeja: menciones y no leídos	Inbox: mentions and unreads	Caixa de entrada: menções e não lidos
+Banear	Ban	Banir
+Banear a {}	Ban {}	Banir {}
+Banear a «{}»	Ban “{}”	Banir “{}”
+Banear miembros	Ban members	Banir membros
+Baneaste a {}.	You banned {}.	Você baniu {}.
+Baneos	Bans	Banimentos
+Banner	Banner	Banner
+Banner del perfil	Profile banner	Banner do perfil
+Bienvenida creada	Welcome screen created	Boas-vindas criadas
+Bienvenida editada	Welcome screen edited	Boas-vindas editadas
+Biografía	Bio	Bio
+Bloqueada	Locked	Trancada
+Bloqueado	Blocked	Bloqueado
+Bloqueados	Blocked	Bloqueados
+Bloquear	Block	Bloquear
+Bloquear a {}	Block {}	Bloquear {}
+Bloquear analíticas de Discord	Block Discord analytics	Bloquear análises do Discord
+Bloquear el mensaje	Block message	Bloquear mensagem
+Bloquear hilo	Lock thread	Trancar tópico
+Bluesky	Bluesky	Bluesky
+Borrado masivo de mensajes	Bulk message delete	Exclusão de mensagens em massa
+Borrar	Delete	Excluir
+Borrar después de	Clear after	Limpar após
+Borrar estado	Clear status	Limpar status
+Borrar mensaje	Delete message	Excluir mensagem
+Borrar regla	Delete rule	Excluir regra
+Borrar rol	Delete role	Excluir cargo
+Borrar sus mensajes recientes	Delete their recent messages	Excluir as mensagens recentes
+Bosque	Forest	Floresta
+Bot añadido	Bot added	Bot adicionado
+Botón	Button	Botão
+Brasas	Embers	Brasas
+Burbujas de mensaje	Message bubbles	Balões de mensagem
+Busca a alguien por su nombre	Search for someone by name	Busque alguém pelo nome
+Busca entre tus mensajes directos y en tus servidores.	Search your direct messages and servers.	Busque nas suas mensagens diretas e nos seus servidores.
+Buscador rápido	Quick switcher	Busca rápida
+Buscando a esa persona…	Looking for that person…	Procurando essa pessoa…
+Buscando en tus servidores…	Searching your servers…	Buscando nos seus servidores…
+Buscando…	Searching…	Buscando…
+Buscar	Search	Buscar
+Buscar GIF	Search GIFs	Buscar GIFs
+Buscar ahora	Check now	Verificar agora
+Buscar ajustes	Search settings	Buscar configurações
+Buscar canales, servidores y personas	Search channels, servers and people	Buscar canais, servidores e pessoas
+Buscar emoji	Search emoji	Buscar emoji
+Buscar en el canal	Search channel	Buscar no canal
+Buscar en el servidor	Search server	Buscar no servidor
+Buscar en {}	Search {}	Buscar em {}
+Buscar entre tus amigos	Search your friends	Buscar entre seus amigos
+Buscar invitación	Search invites	Buscar convite
+Buscar mensajes (Ctrl+Mayús+F)	Search messages (Ctrl+Shift+F)	Buscar mensagens (Ctrl+Shift+F)
+Buscar mensajes aquí	Search messages here	Buscar mensagens aqui
+Buscar o empezar una conversación	Find or start a conversation	Encontre ou comece uma conversa
+Buscar persona	Search person	Buscar pessoa
+Buscar plugins	Search plugins	Buscar plugins
+Buscar por título	Search by title	Buscar por título
+Buscar sonido	Search sounds	Buscar som
+Buscar sticker	Search stickers	Buscar figurinha
+CANALES	CHANNELS	CANAIS
+COLOR DEL BANNER (sin imagen)	BANNER COLOR (no image)	COR DO BANNER (sem imagem)
+CONVERSACIONES RECIENTES	RECENT CONVERSATIONS	CONVERSAS RECENTES
+CSS no válido.	Invalid CSS.	CSS inválido.
+CUENTAS CONECTADAS	CONNECTED ACCOUNTS	CONTAS CONECTADAS
+Cabecera	Header	Cabeçalho
+Caben {} personas.	Room for {} people.	Cabem {} pessoas.
+Cada archivo puede pesar 1 GB como mucho.	Each file can be 1 GB at most.	Cada arquivo pode ter no máximo 1 GB.
+Cada expresión regular puede tener hasta 260 caracteres.	Each regular expression can have up to 260 characters.	Cada expressão regular pode ter até 260 caracteres.
+Cada una de las {} puede tener hasta {} caracteres.	Each of the {} can have up to {} characters.	Cada uma das {} pode ter até {} caracteres.
+Caduca a los (s)	Expires after (s)	Expira após (s)
+Calidad	Quality	Qualidade
+Cambia el nombre de los archivos al subirlos y conserva la extensión.	Renames files when uploading and keeps the extension.	Muda o nome dos arquivos ao enviá-los e mantém a extensão.
+Cambia el nombre visible, el avatar, los pronombres o la biografía.	Change your display name, avatar, pronouns or bio.	Mude o nome exibido, o avatar, os pronomes ou a bio.
+Cambiar	Change	Mudar
+Cambiar apodo de amigo	Change friend nickname	Mudar apelido do amigo
+Cambiar avatar	Change avatar	Mudar avatar
+Cambiar banner	Change banner	Mudar banner
+Cambiar icono	Change icon	Mudar ícone
+Cambiar lo que compartes	Change what you share	Mudar o que você compartilha
+Cambiar su apodo	Change their nickname	Mudar o apelido
+Cambios guardados.	Changes saved.	Alterações salvas.
+Canal	Channel	Canal
+Canal anterior / siguiente	Previous / next channel	Canal anterior / seguinte
+Canal borrado	Channel deleted	Canal excluído
+Canal creado	Channel created	Canal criado
+Canal de avisos	Alert channel	Canal de avisos
+Canal de inactivos	Inactive channel	Canal de inativos
+Canal de mensajes del sistema	System messages channel	Canal de mensagens do sistema
+Canal de novedades	Updates channel	Canal de novidades
+Canal de reglas	Rules channel	Canal de regras
+Canal de voz {}{}	Voice channel {}{}	Canal de voz {}{}
+Canal editado	Channel edited	Canal editado
+Canal en el que Discord anuncia a los que entran y los boosts.	Channel where Discord announces new members and boosts.	Canal em que o Discord anuncia quem entra e os impulsos.
+Canal sin leer anterior / siguiente	Previous / next unread channel	Canal não lido anterior / seguinte
+Canal: {}	Channel: {}	Canal: {}
+Canales	Channels	Canais
+Canales de texto	Text channels	Canais de texto
+Canales de voz	Voice channels	Canais de voz
+Canales exentos	Exempt channels	Canais isentos
+Cancelar	Cancel	Cancelar
+Cancelar la grabación	Cancel recording	Cancelar a gravação
+Cancelar la solicitud a 	Cancel the request to 	Cancelar o pedido para 
+Cancelar solicitud	Cancel request	Cancelar pedido
+Cargando imagen…	Loading image…	Carregando imagem…
+Cargando mensajes anteriores…	Loading earlier messages…	Carregando mensagens anteriores…
+Cargando mensajes…	Loading messages…	Carregando mensagens…
+Cargando nota…	Loading note…	Carregando nota…
+Cargando perfil…	Loading profile…	Carregando perfil…
+Cargando vídeo…	Loading video…	Carregando vídeo…
+Cargando…	Loading…	Carregando…
+Cargar menciones anteriores	Load earlier mentions	Carregar menções anteriores
+Carpeta	Folder	Pasta
+Carpeta de ajustes	Settings folder	Pasta de configurações
+Carpeta {}{}{}	Folder {}{}{}	Pasta {}{}{}
+Catalán	Catalan	Catalão
+Categoría	Category	Categoria
+Categorías	Categories	Categorias
+Cazador de bugs, nivel 1	Bug Hunter, level 1	Caçador de bugs, nível 1
+Cazador de bugs, nivel 2	Bug Hunter, level 2	Caçador de bugs, nível 2
+Cereza	Cherry	Cereja
+Cerrar	Close	Fechar
+Cerrar (Esc)	Close (Esc)	Fechar (Esc)
+Cerrar la bandeja	Close inbox	Fechar a caixa de entrada
+Cerrar la búsqueda	Close search	Fechar a busca
+Cerrar sesión	Log Out	Sair da conta
+Cerrar vídeo	Close video	Fechar vídeo
+Chat	Chat	Chat
+Chino	Chinese	Chinês
+Cifrado de extremo a extremo. Código de privacidad: {}	End-to-end encrypted. Privacy code: {}	Criptografia de ponta a ponta. Código de privacidade: {}
+Clic derecho en una persona para su volumen.	Right-click a person for their volume.	Clique com o botão direito em uma pessoa para o volume dela.
+Cliente nativo de Discord con renderizado por software. Los plugins de DisCol funcionan en Rust, sin JavaScript.	Native Discord client with software rendering. DisCol plugins run in Rust, without JavaScript.	Cliente nativo do Discord com renderização por software. Os plugins do DisCol rodam em Rust, sem JavaScript.
+Coincidencia anterior	Previous match	Resultado anterior
+Coincidencia siguiente	Next match	Próximo resultado
+Colgar	Disconnect	Desconectar
+Color	Color	Cor
+Color de acento	Accent color	Cor de destaque
+Color del rol	Role color	Cor do cargo
+Colorear también mi nombre	Color my name too	Colorir também o meu nome
+Colores del perfil	Profile colors	Cores do perfil
+Colores guardados.	Colors saved.	Cores salvas.
+Colores importados. Pulsa Vista previa para probarlos.	Colors imported. Click Preview to try them.	Cores importadas. Clique em Prévia para testar.
+Columnas	Columns	Colunas
+Comando /{}	Command /{}	Comando /{}
+Comando con /	Slash command	Comando com /
+Combinación repetida. Elige otra para usar este atajo.	Duplicate combination. Choose another to use this keybind.	Combinação repetida. Escolha outra para usar este atalho.
+Como mucho 10 archivos.	10 files at most.	No máximo 10 arquivos.
+Como mucho 64 caracteres por nombre.	64 characters per name at most.	No máximo 64 caracteres por nome.
+Comparte este enlace para que otros entren. Caduca en 7 días.	Share this link so others can join. Expires in 7 days.	Compartilhe este link para outros entrarem. Expira em 7 dias.
+Compartiendo	Sharing	Compartilhando
+Compartiendo pantalla	Sharing screen	Compartilhando tela
+Compartir	Share	Compartilhar
+Compartir pantalla	Share your screen	Compartilhar tela
+Compartir pantalla o dejar de compartir	Share screen or stop sharing	Compartilhar a tela ou parar
+Compartir también el audio	Share audio too	Compartilhar também o áudio
+Compitiendo en	Competing in	Competindo em
+Compitiendo en {}	Competing in {}	Competindo em {}
+Comprobando…	Checking…	Verificando…
+Comprueba tu conexión y vuelve a intentarlo.	Check your connection and try again.	Verifique sua conexão e tente de novo.
+Con Nitro Basic, Discord limita Go Live a 1080p y 60 fps	With Nitro Basic, Discord limits Go Live to 1080p and 60 fps	Com o Nitro Basic, o Discord limita o Go Live a 1080p e 60 fps
+Con tu correo y contraseña, en la página oficial de Discord. DisCol no ve tu contraseña.	With your email and password, on Discord's official page. DisCol never sees your password.	Com seu e-mail e senha, na página oficial do Discord. O DisCol não vê sua senha.
+Con un enlace discord.gg o el código de invitación	With a discord.gg link or the invite code	Com um link discord.gg ou o código do convite
+Con «Pulsar para hablar» el micrófono permanece cerrado hasta que mantienes pulsado el atajo. El silencio manual tiene prioridad.	With “Push to Talk” the microphone stays closed until you hold the keybind. Manual mute takes priority.	Com “Pressione para falar”, o microfone fica fechado até você segurar o atalho. O silêncio manual tem prioridade.
+Con «Reducir movimiento» (Animaciones) el fondo se queda quieto.	With “Reduce motion” (Animations) the background stays still.	Com “Reduzir movimento” (Animações), o fundo fica parado.
+Conectado	Connected	Conectado
+Conectado · {} ms	Connected · {} ms	Conectado · {} ms
+Conectando con el vídeo…	Connecting to the video…	Conectando ao vídeo…
+Conectando…	Connecting…	Conectando…
+Conectar	Connect	Conectar
+Configuración	General	Configuração
+Configuración actualizaciones versión	General updates version	Configuração atualizações versão
+Configuración exportar importar JSON copia seguridad restaurar Vencord	General export import JSON backup restore Vencord	Configuração exportar importar JSON backup cópia restaurar Vencord
+Configuración usuario correo cuenta	General user email account	Configuração usuário e-mail conta
+Consejo: empieza con # para canales, @ para personas o * para servidores. ↑↓ para elegir, Intro para abrir, Esc para cerrar.	Tip: start with # for channels, @ for people or * for servers. ↑↓ to choose, Enter to open, Esc to close.	Dica: comece com # para canais, @ para pessoas ou * para servidores. ↑↓ para escolher, Enter para abrir, Esc para fechar.
+Consejos para configurar el servidor	Server setup tips	Dicas para configurar o servidor
+Contenido de la regla	Rule content	Conteúdo da regra
+Contenido incrustado	Embedded content	Conteúdo incorporado
+Contenido sexual	Sexual content	Conteúdo sexual
+Contestar	Answer	Atender
+Contexto	Context	Contexto
+Convertir emojis externos	Convert external emojis	Converter emojis externos
+Convierte /en 15m o /en 2h en una marca de tiempo de Discord.	Turns /en 15m or /en 2h into a Discord timestamp.	Transforma /en 15m ou /en 2h em um horário do Discord.
+Copia de DisCol no compatible.	Unsupported DisCol backup.	Backup do DisCol não compatível.
+Copia de seguridad y restauración	Backup and restore	Backup e restauração
+Copia demasiado grande.	Backup too large.	Backup grande demais.
+Copia guardada.	Backup saved.	Backup salvo.
+Copia restaurada. Revisa y activa los plugins de terceros manualmente.	Backup restored. Review and enable third-party plugins manually.	Backup restaurado. Revise e ative os plugins de terceiros manualmente.
+Copia y restauración	Backup and restore	Backup e restauração
+Copiado	Copied	Copiado
+Copiar	Copy	Copiar
+Copiar ID	Copy ID	Copiar ID
+Copiar ID de usuario	Copy User ID	Copiar ID do usuário
+Copiar enlace del mensaje	Copy message link	Copiar link da mensagem
+Copiar texto	Copy text	Copiar texto
+Coreano	Korean	Coreano
+Correo electrónico	Email	E-mail
+Creando la invitación…	Creating the invite…	Criando o convite…
+Creando…	Creating…	Criando…
+Crear	Create	Criar
+Crear canal	Create channel	Criar canal
+Crear categoría	Create category	Criar categoria
+Crear encuestas	Create polls	Criar enquetes
+Crear eventos	Create events	Criar eventos
+Crear expresiones	Create expressions	Criar expressões
+Crear grupo	Create group	Criar grupo
+Crear grupo con esta persona	Create group with this person	Criar grupo com esta pessoa
+Crear hilo	Create thread	Criar tópico
+Crear hilos privados	Create private threads	Criar tópicos privados
+Crear hilos públicos	Create public threads	Criar tópicos públicos
+Crear invitaciones	Create invite	Criar convites
+Crear mi servidor	Create My Own	Criar o meu
+Crear regla	Create rule	Criar regra
+Crear rol	Create role	Criar cargo
+Crunchyroll	Crunchyroll	Crunchyroll
+Ctrl + y Ctrl − cambian el tamaño; Ctrl 0 lo restablece.	Ctrl + and Ctrl − change the size; Ctrl 0 resets it.	Ctrl + e Ctrl − mudam o tamanho; Ctrl 0 redefine.
+Cuadrado	Square	Quadrado
+Cuadrado redondeado	Rounded square	Quadrado arredondado
+Cuenta los detalles	Give more details	Conte os detalhes
+Cuéntale algo a la gente sobre ti	Tell people a little about yourself	Conte um pouco sobre você
+Cámara	Camera	Câmera
+Cámara {}	Camera {}	Câmera {}
+Círculo	Circle	Círculo
+Códec no soportado	Unsupported codec	Codec não compatível
+Código	Code	Código
+Código QR para iniciar sesión	QR code to log in	Código QR para entrar
+Código de privacidad (cifrado de extremo a extremo)	Privacy code (end-to-end encryption)	Código de privacidade (criptografia de ponta a ponta)
+Daltonismo	Color blindness	Daltonismo
+De esta conversación	From this conversation	Desta conversa
+De tu carpeta «fondos»	From your “fondos” folder	Da sua pasta “fondos”
+De tus servidores	From your servers	Dos seus servidores
+Definir un estado personalizado	Set a custom status	Definir um status personalizado
+Dejar de compartir la pantalla	Stop sharing your screen	Parar de compartilhar a tela
+Dejar de ensordecer	Undeafen	Voltar a ouvir
+Dejar de ensordecer (Ctrl+Mayús+D)	Undeafen (Ctrl+Shift+D)	Voltar a ouvir (Ctrl+Shift+D)
+Dejar de silenciar a {}	Unmute {}	Dessilenciar {}
+Dejar de silenciar {}	Unmute {}	Dessilenciar {}
+Dejar de tenerla siempre encima	Stop keeping it on top	Não manter sempre no topo
+Dejar de ver	Stop Watching	Parar de assistir
+Dejar de ver la cámara	Stop watching the camera	Parar de ver a câmera
+Dejar de ver la transmisión	Stop watching the stream	Parar de assistir à transmissão
+Dejará de ver «{}» hasta que alguien le vuelva a añadir.	They won't see “{}” until someone adds them again.	Deixará de ver “{}” até que alguém adicione a pessoa de novo.
+Dejaréis de ser amigos. No se le avisa, y la conversación se conserva.	You'll no longer be friends. They aren't notified, and the conversation is kept.	Vocês deixarão de ser amigos. A pessoa não é avisada e a conversa é mantida.
+Demasiadas acciones seguidas, espera un momento.	Too many actions in a row, wait a moment.	Muitas ações seguidas, espere um momento.
+Demasiadas órdenes pendientes; se descartó una.	Too many pending commands; one was dropped.	Muitos comandos pendentes; um foi descartado.
+Demasiados intentos de conexión de voz. Espera un poco	Too many voice connection attempts. Wait a bit	Muitas tentativas de conexão de voz. Espere um pouco
+Denegados	Denied	Negados
+Desactivada	Off	Desativada
+Desactivado	Off	Desativado
+Desactivados	Off	Desativados
+Desactivar optimización en segundo plano	Disable background optimization	Desativar otimização em segundo plano
+Desarrollador activo	Active Developer	Desenvolvedor ativo
+Desarrollador verificado de bots	Early Verified Bot Developer	Desenvolvedor verificado de bots
+Desbanear	Unban	Desbanir
+Desbanear a alguien le deja volver con una invitación.	Unbanning someone lets them come back with an invite.	Desbanir alguém permite que volte com um convite.
+Desbloquear	Unblock	Desbloquear
+Desbloquear hilo	Unlock thread	Destrancar tópico
+Desbloqueaste a {}.	You unblocked {}.	Você desbloqueou {}.
+Descargando…	Downloading…	Baixando…
+Descargar	Download	Baixar
+Descargar {}	Download {}	Baixar {}
+Descartar	Discard	Descartar
+Desconectado	Offline	Offline
+Descripción	Description	Descrição
+Desinstalar	Uninstall	Desinstalar
+Desplazamiento de los mensajes	Message scrolling	Rolagem das mensagens
+Desplazamiento suave	Smooth scrolling	Rolagem suave
+Desplegar la lista de canales	Expand the channel list	Abrir a lista de canais
+Desplegar la llamada	Expand the call	Abrir a chamada
+Detección de voz	Voice Activity	Detecção de voz
+Detectar incursiones de menciones	Detect mention raids	Detectar ataques de menções
+Deuteranopia	Deuteranopia	Deuteranopia
+DisCol (bandeja)	DisCol (tray)	DisCol (bandeja)
+DisCol no detecta ese programa.	DisCol doesn't detect that program.	O DisCol não detecta esse programa.
+DisCol no resuelve captchas. Abre Discord en el navegador, hazlo allí y el cambio aparecerá aquí solo.	DisCol doesn't solve captchas. Open Discord in the browser, do it there and the change will show up here on its own.	O DisCol não resolve captchas. Abra o Discord no navegador, faça por lá e a mudança aparecerá aqui sozinha.
+DisCol {} ya está disponible	DisCol {} is now available	O DisCol {} já está disponível
+DisCol · llamada	DisCol · call	DisCol · chamada
+Discord analiza las imágenes enviadas y borra las explícitas en los canales sin restricción de edad.	Discord scans sent images and deletes explicit ones in channels without an age restriction.	O Discord analisa as imagens enviadas e apaga as explícitas nos canais sem restrição de idade.
+Discord aún está preparando la búsqueda. Prueba otra vez en un minuto.	Discord is still preparing the search. Try again in a minute.	O Discord ainda está preparando a busca. Tente de novo em um minuto.
+Discord aún no ha respondido al primer envío; espera un momento.	Discord hasn't answered the first send yet; wait a moment.	O Discord ainda não respondeu ao primeiro envio; espere um momento.
+Discord cerró la conexión de forma permanente (código {}). Reinicia la app.	Discord closed the connection permanently (code {}). Restart the app.	O Discord fechou a conexão de forma permanente (código {}). Reinicie o app.
+Discord cerró tu transmisión de pantalla.	Discord closed your screen share.	O Discord encerrou sua transmissão de tela.
+Discord envió datos de inicio que no se pudieron leer. Reintentando la conexión…	Discord sent startup data that couldn't be read. Retrying the connection…	O Discord enviou dados iniciais que não puderam ser lidos. Tentando conectar de novo…
+Discord envió datos de voz que DisCol no entiende	Discord sent voice data that DisCol doesn't understand	O Discord enviou dados de voz que o DisCol não entende
+Discord está preparando la búsqueda de este sitio…	Discord is preparing the search for this place…	O Discord está preparando a busca deste lugar…
+Discord limita Go Live a 60 fps, también con Nitro	Discord limits Go Live to 60 fps, even with Nitro	O Discord limita o Go Live a 60 fps, mesmo com Nitro
+Discord no asignó un canal de vídeo a esta llamada.	Discord didn't assign a video channel to this call.	O Discord não atribuiu um canal de vídeo a esta chamada.
+Discord no dio acceso a la cuenta de Spotify vinculada. Vuelve a vincularla en Discord y activa esto otra vez.	Discord didn't grant access to the linked Spotify account. Link it again in Discord and turn this on again.	O Discord não deu acesso à conta do Spotify vinculada. Vincule de novo no Discord e ative isto outra vez.
+Discord no enseña este perfil: no compartís ningún servidor, te bloqueó o la cuenta ya no existe.	Discord doesn't show this profile: you share no servers, they blocked you, or the account no longer exists.	O Discord não mostra este perfil: vocês não têm servidores em comum, a pessoa bloqueou você ou a conta não existe mais.
+Discord no respondió al intentar compartir la pantalla.	Discord didn't respond when trying to share the screen.	O Discord não respondeu ao tentar compartilhar a tela.
+Discord no te deja hacerlo.	Discord doesn't let you do that.	O Discord não permite fazer isso.
+Discord pide captcha: únete desde el navegador. DisCol no resuelve captchas.	Discord requires a captcha: join from the browser. DisCol doesn't solve captchas.	O Discord pede captcha: entre pelo navegador. O DisCol não resolve captchas.
+Discord pide esperar un poco antes de pedir más perfiles.	Discord asks you to wait a bit before requesting more profiles.	O Discord pede para esperar um pouco antes de abrir mais perfis.
+Discord pide esperar; inténtalo en unos segundos.	Discord asks you to wait; try again in a few seconds.	O Discord pede para esperar; tente em alguns segundos.
+Discord pide un captcha	Discord requires a captcha	O Discord pede um captcha
+Discord pide un captcha; hazlo desde el navegador.	Discord requires a captcha; do it from the browser.	O Discord pede um captcha; faça pelo navegador.
+Discord pide una verificación (captcha) para este cambio. Hazlo desde discord.com en el navegador y vuelve a intentarlo aquí.	Discord requires a verification (captcha) for this change. Do it at discord.com in the browser and try again here.	O Discord pede uma verificação (captcha) para esta mudança. Faça em discord.com no navegador e tente de novo aqui.
+Discord pidió un captcha; vuelve a escanear el código.	Discord asked for a captcha; scan the code again.	O Discord pediu um captcha; escaneie o código de novo.
+Discord rechazó el inicio (HTTP {}); nuevo código…	Discord rejected the login (HTTP {}); new code…	O Discord recusou a entrada (HTTP {}); novo código…
+Discord rechazó el token: no es válido o ya caducó (cambiar la contraseña lo invalida). Copia uno nuevo y pégalo aquí.	Discord rejected the token: it's invalid or has expired (changing the password invalidates it). Copy a new one and paste it here.	O Discord recusou o token: é inválido ou já expirou (mudar a senha o invalida). Copie um novo e cole aqui.
+Discord rechazó la conexión de voz	Discord rejected the voice connection	O Discord recusou a conexão de voz
+Discord respondió con el error {}.	Discord responded with error {}.	O Discord respondeu com o erro {}.
+Discord solo los permite con Nitro y tu cuenta no lo tiene (Nitro Basic no los incluye). En este servidor se ven los de tu perfil.	Discord only allows them with Nitro and your account doesn't have it (Nitro Basic doesn't include them). This server shows the ones from your profile.	O Discord só permite com Nitro e sua conta não tem (o Nitro Basic não inclui). Neste servidor aparecem os do seu perfil.
+Discord tardó demasiado en responder.	Discord took too long to respond.	O Discord demorou demais para responder.
+Diseño de la app	App layout	Layout do app
+Diseño de la app extensiones complementos	App layout extensions add-ons	Layout do app extensões complementos
+Diseño visual	Visual design	Design visual
+Diseño visual colores paleta acento QuickCSS	Visual design colors palette accent QuickCSS	Design visual cores paleta destaque QuickCSS
+Diseño visual letras tipografía fuentes estilo nombre fondos OLED transparencia paneles servidores canales chat miembros cabecera editor llamada avatares forma tamaño redondeo esquinas grosor roles gris daltonismo protanopia deuteranopia tritanopia	Visual design letters typography fonts name style backgrounds OLED transparency panels servers channels chat members header composer call avatars shape size rounding corners weight roles gray color blindness protanopia deuteranopia tritanopia	Design visual letras tipografia fontes estilo nome fundos OLED transparência painéis servidores canais chat membros cabeçalho editor chamada avatares forma tamanho arredondamento cantos espessura cargos cinza daltonismo protanopia deuteranopia tritanopia
+Distribución y DisCol	Layout and DisCol	Layout e DisCol
+Dominio	Domain	Domínio
+Dueño	Owner	Dono
+Duración	Duration	Duração
+Duración {}. 	Duration {}. 	Duração {}. 
+Durante 1 hora	For 1 hour	Por 1 hora
+Durante 15 minutos	For 15 minutes	Por 15 minutos
+Durante 24 horas	For 24 hours	Por 24 horas
+Durante 8 horas	For 8 hours	Por 8 horas
+Durante una llamada queda encima de las demás ventanas: quién habla, la duración y los botones de silenciar, colgar y volver. Arrástrala a donde quieras.	During a call it stays on top of other windows: who's speaking, the duration and the buttons to mute, disconnect and go back. Drag it wherever you like.	Durante uma chamada, fica por cima das outras janelas: quem fala, a duração e os botões de silenciar, desconectar e voltar. Arraste para onde quiser.
+Días sin conectarse: {}	Days offline: {}	Dias sem conectar: {}
+Dónde se ve	Where it shows	Onde aparece
+EN DIRECTO	LIVE	AO VIVO
+ENLACE DE INVITACIÓN	INVITE LINK	LINK DO CONVITE
+EXPRESIONES REGULARES	REGULAR EXPRESSIONS	EXPRESSÕES REGULARES
+Edita el mensaje	Edit the message	Edite a mensagem
+Editando mensaje (Esc para cancelar)	Editing message (Esc to cancel)	Editando mensagem (Esc para cancelar)
+Editar	Edit	Editar
+Editar QuickCSS	Edit QuickCSS	Editar QuickCSS
+Editar grupo	Edit group	Editar grupo
+Editar perfil	Edit profile	Editar perfil
+Editar servidor	Edit server	Editar servidor
+Editor	Composer	Editor
+Efecto detrás del chat	Effect behind the chat	Efeito atrás do chat
+El 0 % desactiva la pausa. Solo se aplica al usar la batería.	0% disables the pause. Only applies on battery power.	0% desativa a pausa. Só se aplica ao usar a bateria.
+El aislamiento puede durar como mucho 4 semanas.	A timeout can last 4 weeks at most.	O castigo pode durar no máximo 4 semanas.
+El apodo admite 32 caracteres como máximo.	The nickname allows 32 characters at most.	O apelido aceita no máximo 32 caracteres.
+El apodo tiene más de 32 caracteres.	The nickname is longer than 32 characters.	O apelido tem mais de 32 caracteres.
+El apodo y el avatar se guardaron; lo demás no. {}	The nickname and avatar were saved; the rest wasn't. {}	O apelido e o avatar foram salvos; o resto não. {}
+El archivo no contiene JSON válido.	The file doesn't contain valid JSON.	O arquivo não contém JSON válido.
+El archivo supera el límite de tamaño.	The file exceeds the size limit.	O arquivo passa do limite de tamanho.
+El avatar, el banner y la biografía por servidor necesitan Discord Nitro.	Per-server avatar, banner and bio require Discord Nitro.	Avatar, banner e bio por servidor exigem o Discord Nitro.
+El canal actual (no puedes verlo)	The current channel (you can't see it)	O canal atual (você não pode vê-lo)
+El enlace dejará de funcionar para siempre.	The link will stop working forever.	O link deixará de funcionar para sempre.
+El enlace es demasiado largo.	The link is too long.	O link é longo demais.
+El grupo es tuyo: al salir, Discord pasa la propiedad a otra persona. No podrás volver si no te añaden.	The group is yours: when you leave, Discord hands ownership to someone else. You can't come back unless you're added.	O grupo é seu: ao sair, o Discord passa a propriedade para outra pessoa. Você só volta se alguém adicionar você.
+El grupo está completo: 10 personas como máximo.	The group is full: 10 people at most.	O grupo está cheio: no máximo 10 pessoas.
+El grupo ya no es tuyo.	The group is no longer yours.	O grupo não é mais seu.
+El hilo se creó, pero no se pudo enviar su primer mensaje.	The thread was created, but its first message couldn't be sent.	O tópico foi criado, mas não foi possível enviar a primeira mensagem.
+El instalador descargado no es el publicado.	The downloaded installer isn't the published one.	O instalador baixado não é o publicado.
+El límite de menciones va de 1 a 50.	The mention limit ranges from 1 to 50.	O limite de menções vai de 1 a 50.
+El mensaje al bloquear tiene más de 150 caracteres.	The block message is longer than 150 characters.	A mensagem de bloqueio tem mais de 150 caracteres.
+El mensaje de voz es demasiado corto.	The voice message is too short.	A mensagem de voz é curta demais.
+El mensaje es demasiado largo para traducirlo.	The message is too long to translate.	A mensagem é longa demais para traduzir.
+El mensaje es demasiado largo.	The message is too long.	A mensagem é longa demais.
+El mensaje está vacío.	The message is empty.	A mensagem está vazia.
+El mensaje original no está disponible	The original message is unavailable	A mensagem original não está disponível
+El mensaje pasa de {} caracteres: acórtalo para enviarlo.	The message exceeds {} characters: shorten it to send it.	A mensagem passa de {} caracteres: encurte para enviar.
+El mensaje supera los 2000 caracteres.	The message exceeds 2000 characters.	A mensagem passa de 2000 caracteres.
+El mensaje supera los 4000 caracteres.	The message exceeds 4000 characters.	A mensagem passa de 4000 caracteres.
+El mensaje ya está en tu idioma.	The message is already in your language.	A mensagem já está no seu idioma.
+El micrófono elegido no está conectado; elige otro o «Predeterminado».	The selected microphone isn't connected; choose another or “Default”.	O microfone escolhido não está conectado; escolha outro ou “Padrão”.
+El nombre admite 100 caracteres como máximo.	The name allows 100 characters at most.	O nome aceita no máximo 100 caracteres.
+El nombre debe tener entre 2 y 100 caracteres.	The name must be between 2 and 100 characters.	O nome deve ter entre 2 e 100 caracteres.
+El nombre visible admite como mucho 32 caracteres.	The display name allows 32 characters at most.	O nome exibido aceita no máximo 32 caracteres.
+El pingüino Íñigo añadió 25 canciones. ¿Te gusta?	The quick brown fox jumps over 25 lazy dogs. Like it?	O pinguim Ítalo adicionou 25 canções. Gostou?
+El portapapeles no tiene una imagen ni archivos.	The clipboard has no image or files.	A área de transferência não tem imagem nem arquivos.
+El punto del micrófono indica el estado. Gris cuando espera, verde al hablar y rojo con silencio manual.	The microphone dot shows its state. Gray when waiting, green when speaking and red when manually muted.	O ponto do microfone indica o estado. Cinza em espera, verde ao falar e vermelho com silêncio manual.
+El servidor de voz cerró la conexión	The voice server closed the connection	O servidor de voz fechou a conexão
+El servidor de voz pidió un cifrado no compatible	The voice server requested unsupported encryption	O servidor de voz pediu uma criptografia não compatível
+El servidor perdió las mejoras que pide	The server lost the boosts it requires	O servidor perdeu os impulsos necessários
+El servidor ya no tiene las mejoras que pide este sonido.	The server no longer has the boosts this sound requires.	O servidor não tem mais os impulsos que este som exige.
+El sonido de {} entero, con todas sus pestañas: un navegador no deja separarlas.	All of {}'s sound, with every tab: a browser doesn't let you separate them.	O som de {} inteiro, com todas as abas: um navegador não deixa separá-las.
+El tema se guarda al elegirlo. Prueba el acento antes de guardarlo.	The theme is saved when you choose it. Try the accent before saving it.	O tema é salvo ao escolher. Teste o destaque antes de salvar.
+El texto de este mensaje se enviará a {}, un servicio ajeno a Discord y a DisCol.	This message's text will be sent to {}, a service unrelated to Discord and DisCol.	O texto desta mensagem será enviado para {}, um serviço alheio ao Discord e ao DisCol.
+El token contiene caracteres no válidos.	The token contains invalid characters.	O token contém caracteres inválidos.
+El traductor no devolvió una traducción.	The translator didn't return a translation.	O tradutor não devolveu uma tradução.
+El valor supera los límites de esta opción.	The value exceeds this option's limits.	O valor passa dos limites desta opção.
+Elegir archivo…	Choose file…	Escolher arquivo…
+Elegir avatar	Choose avatar	Escolher avatar
+Elegir avatar para este servidor	Choose avatar for this server	Escolher avatar para este servidor
+Elegir banner	Choose banner	Escolher banner
+Elegir banner para este servidor	Choose banner for this server	Escolher banner para este servidor
+Elegir cámara	Choose camera	Escolher câmera
+Elegir fondo y movimiento	Choose background and motion	Escolher fundo e movimento
+Elegir icono	Choose icon	Escolher ícone
+Elegir icono del grupo	Choose group icon	Escolher ícone do grupo
+Elegir icono del servidor	Choose server icon	Escolher ícone do servidor
+Elegir icono…	Choose icon…	Escolher ícone…
+Elegir micrófono y altavoces	Choose microphone and speakers	Escolher microfone e alto-falantes
+Elige a la izquierda el rol que quieres ajustar en este canal.	On the left, choose the role you want to adjust in this channel.	À esquerda, escolha o cargo que quer ajustar neste canal.
+Elige al menos una acción: bloquear, avisar o aislar.	Choose at least one action: block, alert or time out.	Escolha pelo menos uma ação: bloquear, avisar ou castigar.
+Elige al menos una etiqueta.	Choose at least one tag.	Escolha pelo menos uma etiqueta.
+Elige al menos una lista predefinida.	Choose at least one preset list.	Escolha pelo menos uma lista predefinida.
+Elige un rol	Choose a role	Escolha um cargo
+Elige un rol para verlo.	Choose a role to view it.	Escolha um cargo para vê-lo.
+Elige una opción	Choose an option	Escolha uma opção
+Elige una respuesta	Choose an answer	Escolha uma resposta
+Elimina parámetros de rastreo de los enlaces antes de enviar.	Removes tracking parameters from links before sending.	Remove parâmetros de rastreamento dos links antes de enviar.
+Eliminar a {}	Remove {}	Remover {}
+Eliminar amigo	Remove friend	Desfazer amizade
+Elástico	Elastic	Elástico
+Emoji borrado	Emoji deleted	Emoji excluído
+Emoji creado	Emoji created	Emoji criado
+Emoji del estado	Status emoji	Emoji do status
+Emoji editado	Emoji edited	Emoji editado
+En diciembre	In December	Em dezembro
+En directo	Live	Ao vivo
+En directo en	Live on	Ao vivo em
+En directo: {}	Live: {}	Ao vivo: {}
+En el chat	In chat	No chat
+En el nombre	In the name	No nome
+En el servidor «	In the server “	No servidor “
+En las listas	In lists	Nas listas
+En llamada	In a call	Em chamada
+En línea	Online	Online
+En ninguna	Nowhere	Em nenhum lugar
+En pausa mientras la ventana tenga un fondo.	Paused while the window has a background.	Em pausa enquanto a janela tiver um fundo.
+En su ventana	In its window	Na janela dele
+En todas partes	Everywhere	Em todo lugar
+En «	In “	Em “
+En «{}» no podrá escribir, reaccionar ni hablar por voz durante este tiempo.	In “{}” they won't be able to write, react or speak during this time.	Em “{}”, não poderá escrever, reagir nem falar por voz durante esse tempo.
+En «{}». Cada cambio se guarda al momento.	In “{}”. Each change is saved instantly.	Em “{}”. Cada mudança é salva na hora.
+Encender la cámara	Turn on camera	Ligar câmera
+Encender o apagar la cámara	Turn the camera on or off	Ligar ou desligar a câmera
+Encuesta	Poll	Enquete
+Encuesta terminada	Poll ended	Enquete encerrada
+Enlace HTTPS al CSS	HTTPS link to the CSS	Link HTTPS do CSS
+Enlace inválido.	Invalid link.	Link inválido.
+Enlace personalizado	Custom link	Link personalizado
+Ensordecer	Deafen	Ensurdecer
+Ensordecer (Ctrl+Mayús+D)	Deafen (Ctrl+Shift+D)	Ensurdecer (Ctrl+Shift+D)
+Ensordecer miembros	Deafen members	Ensurdecer membros
+Ensordecer o volver a escuchar	Deafen or undeafen	Ensurdecer ou voltar a ouvir
+Ensordecido	Deafened	Ensurdecido
+Entrada de mensajes en vivo	Live message entrance	Entrada de mensagens ao vivo
+Entrando…	Joining…	Entrando…
+Entrar	Log In	Entrar
+Entrar con correo y contraseña	Log in with email and password	Entrar com e-mail e senha
+Enviando {} {} ({}): {} %	Sending {} {} ({}): {}%	Enviando {} {} ({}): {}%
+Enviando {} {} ({})…	Sending {} {} ({})…	Enviando {} {} ({})…
+Enviando…	Sending…	Enviando…
+Enviar el mensaje	Send the message	Enviar a mensagem
+Enviar el mensaje de voz	Send the voice message	Enviar a mensagem de voz
+Enviar en hilos	Send in threads	Enviar em tópicos
+Enviar mensaje	Send message	Enviar mensagem
+Enviar mensaje a #{}	Message #{}	Conversar em #{}
+Enviar mensaje a @{}	Message @{}	Conversar com @{}
+Enviar mensaje a {}	Message {}	Conversar com {}
+Enviar mensajes	Send messages	Enviar mensagens
+Enviar mensajes TTS	Send TTS messages	Enviar mensagens TTS
+Enviar mensajes de texto a voz	Send text-to-speech messages	Enviar mensagens em texto para voz
+Enviar mensajes de voz	Send voice messages	Enviar mensagens de voz
+Enviar mensajes en hilos	Send messages in threads	Enviar mensagens em tópicos
+Enviar solicitud	Send request	Enviar pedido
+Envía emojis externos como enlaces al CDN de Discord.	Sends external emojis as links to Discord's CDN.	Envia emojis externos como links da CDN do Discord.
+Envía o quita antes los archivos elegidos.	Send or remove the selected files first.	Envie ou remova antes os arquivos escolhidos.
+Error: {}	Error: {}	Erro: {}
+Es el nombre de usuario, no el que se muestra: letras sin acento, números, «.» y «_».	It's the username, not the display name: unaccented letters, numbers, “.” and “_”.	É o nome de usuário, não o exibido: letras sem acento, números, “.” e “_”.
+Es un servicio ajeno a Discord: lo verá cualquiera que tenga el enlace y se borra solo a los 3 días. No subas nada privado.	It's a service unrelated to Discord: anyone with the link can see it and it's deleted after 3 days. Don't upload anything private.	É um serviço alheio ao Discord: qualquer pessoa com o link pode ver, e o arquivo é apagado após 3 dias. Não envie nada privado.
+Es un servidor de la comunidad: Discord exige al menos la verificación baja y analizar a todos los miembros.	This is a community server: Discord requires at least low verification and scanning all members.	É um servidor da comunidade: o Discord exige pelo menos a verificação baixa e analisar todos os membros.
+Esa ventana pide a Windows que no se la capture: los demás la verán en negro o no la verán.	That window asks Windows not to be captured: others will see it black or won't see it at all.	Essa janela pede ao Windows para não ser capturada: os outros a verão preta ou não a verão.
+Escaneado ({}). Confirma «Iniciar sesión» en el móvil.	Scanned ({}). Confirm “Log in” on your phone.	Escaneado ({}). Confirme “Entrar” no celular.
+Escanéalo con la app de Discord del móvil.	Scan it with the Discord app on your phone.	Escaneie com o app do Discord no celular.
+Escenario editado	Stage edited	Palco editado
+Escenario empezado	Stage started	Palco iniciado
+Escenario terminado	Stage ended	Palco encerrado
+Escribe al menos una palabra o una expresión regular.	Enter at least one word or regular expression.	Escreva pelo menos uma palavra ou expressão regular.
+Escribe algo o elige un filtro para buscar.	Type something or choose a filter to search.	Escreva algo ou escolha um filtro para buscar.
+Escribe el mensaje de la publicación.	Write the post's message.	Escreva a mensagem da publicação.
+Escribe el nombre del programa, por ejemplo «juego.exe».	Enter the program's name, for example “game.exe”.	Escreva o nome do programa, por exemplo “jogo.exe”.
+Escribe el primer mensaje	Write the first message	Escreva a primeira mensagem
+Escribe su nombre de usuario de Discord. Recibirá una solicitud que puede aceptar o rechazar.	Enter their Discord username. They'll get a request they can accept or decline.	Escreva o nome de usuário do Discord. A pessoa receberá um pedido que pode aceitar ou recusar.
+Escribe un nombre de usuario.	Enter a username.	Escreva um nome de usuário.
+Escribe un nombre para el rol.	Enter a name for the role.	Escreva um nome para o cargo.
+Escribe un nombre.	Enter a name.	Escreva um nome.
+Escribe un número entero.	Enter a whole number.	Escreva um número inteiro.
+Escribiendo…	Typing…	Digitando…
+Escuchando	Listening to	Ouvindo
+Escuchando Spotify: {} · {}	Listening to Spotify: {} · {}	Ouvindo Spotify: {} · {}
+Escuchando {}	Listening to {}	Ouvindo {}
+Ese borrador era para otra conversación: revísalo antes de enviarlo.	That draft was for another conversation: review it before sending.	Esse rascunho era de outra conversa: revise antes de enviar.
+Ese enlace de invitación no es válido.	That invite link isn't valid.	Esse link de convite não é válido.
+Ese eres tú.	That's you.	Esse é você.
+Ese mensaje ya no existe o no se pudo cargar.	That message no longer exists or couldn't be loaded.	Essa mensagem não existe mais ou não pôde ser carregada.
+Ese nombre de usuario no es válido.	That username isn't valid.	Esse nome de usuário não é válido.
+Ese rol no se puede mover más.	That role can't be moved further.	Esse cargo não pode ser movido mais.
+Ese texto es demasiado largo para ser un token.	That text is too long to be a token.	Esse texto é longo demais para ser um token.
+Español	Spanish	Espanhol
+Espera a que se envíe el mensaje de voz anterior.	Wait for the previous voice message to be sent.	Espere a mensagem de voz anterior ser enviada.
+Espera a que se envíe el mensaje.	Wait for the message to be sent.	Espere a mensagem ser enviada.
+Espera a que termine la subida en curso.	Wait for the current upload to finish.	Espere o envio atual terminar.
+Espera de inactividad (s)	Inactivity timeout (s)	Espera de inatividade (s)
+Esquinas	Corners	Cantos
+Est. {} {}	Est. {} {}	Desde {} {}
+Esta fuente admite grosores de 400 a 700. Para usar 300 u 800, elige Segoe UI.	This font supports weights from 400 to 700. To use 300 or 800, choose Segoe UI.	Esta fonte aceita espessuras de 400 a 700. Para usar 300 ou 800, escolha Segoe UI.
+Esta tecla o botón no está disponible para la acción. Prueba otra combinación.	This key or button isn't available for the action. Try another combination.	Esta tecla ou botão não está disponível para a ação. Tente outra combinação.
+Estado	Status	Status
+Estado personalizado	Custom status	Status personalizado
+Estadísticas	Statistics	Estatísticas
+Este canal no admite emojis de otros servidores	This channel doesn't allow emojis from other servers	Este canal não aceita emojis de outros servidores
+Este canal no admite mensajes de voz	This channel doesn't allow voice messages	Este canal não aceita mensagens de voz
+Este canal no admite sonidos de otros servidores.	This channel doesn't allow sounds from other servers.	Este canal não aceita sons de outros servidores.
+Este canal no admite stickers de otros servidores	This channel doesn't allow stickers from other servers	Este canal não aceita figurinhas de outros servidores
+Este canal no te deja usar el soundboard.	This channel doesn't let you use the soundboard.	Este canal não deixa você usar o soundboard.
+Este canal no tiene mensajes fijados.	This channel has no pinned messages.	Este canal não tem mensagens fixadas.
+Este es el principio de la conversación. ¡Saluda!	This is the beginning of the conversation. Say hi!	Este é o começo da conversa. Dê um oi!
+Este foro aún no tiene publicaciones.	This forum has no posts yet.	Este fórum ainda não tem publicações.
+Este foro pide al menos una etiqueta.	This forum requires at least one tag.	Este fórum pede pelo menos uma etiqueta.
+Este hilo está archivado	This thread is archived	Este tópico está arquivado
+Este hilo está bloqueado	This thread is locked	Este tópico está trancado
+Este mensaje de voz no se puede descargar.	This voice message can't be downloaded.	Esta mensagem de voz não pode ser baixada.
+Este mensaje no tiene texto que traducir.	This message has no text to translate.	Esta mensagem não tem texto para traduzir.
+Este rol está a tu altura o por encima: solo puedes verlo.	This role is at or above yours: you can only view it.	Este cargo está no seu nível ou acima: você só pode vê-lo.
+Este servidor aún no tiene reglas.	This server has no rules yet.	Este servidor ainda não tem regras.
+Este servidor no te deja cambiar tu apodo.	This server doesn't let you change your nickname.	Este servidor não deixa você mudar seu apelido.
+Este servidor no tiene sonidos.	This server has no sounds.	Este servidor não tem sons.
+Este servidor todavía no tiene roles.	This server doesn't have roles yet.	Este servidor ainda não tem cargos.
+Estilo de tu nombre	Your name style	Estilo do seu nome
+Estilo del nombre	Name style	Estilo do nome
+Estilo del nombre de {}	{}'s name style	Estilo do nome de {}
+Estás al día: no hay mensajes sin leer.	You're all caught up: no unread messages.	Tudo em dia: não há mensagens não lidas.
+Estás compartiendo	You're sharing	Você está compartilhando
+Estás compartiendo {}	You're sharing {}	Você está compartilhando {}
+Estás en una llamada. Cuelga y vuelve a pulsar Actualizar.	You're in a call. Disconnect and click Update again.	Você está em uma chamada. Desconecte e clique em Atualizar de novo.
+Etiqueta «{}» si el texto contiene «{}».	Tags “{}” if the text contains “{}”.	Marca “{}” se o texto contiver “{}”.
+Etiquetas	Tags	Etiquetas
+Etiquetas (hasta 5)	Tags (up to 5)	Etiquetas (até 5)
+Evento cancelado	Event cancelled	Evento cancelado
+Evento creado	Event created	Evento criado
+Evento editado	Event edited	Evento editado
+Evita el recorte de memoria al ocultar la ventana en la bandeja.	Prevents memory trimming when the window is hidden in the tray.	Evita o corte de memória ao ocultar a janela na bandeja.
+Evita que la respuesta mencione al autor. Conserva las menciones explícitas.	Prevents the reply from mentioning the author. Keeps explicit mentions.	Evita que a resposta mencione o autor. Mantém as menções explícitas.
+Excepto en estos canales (ID separados por comas)	Except in these channels (comma-separated IDs)	Exceto nestes canais (IDs separados por vírgulas)
+Exentos	Exempt	Isentos
+Explorador de archivos	File Explorer	Explorador de Arquivos
+Exporta los ajustes de DisCol, los plugins y los colores. La copia no contiene credenciales.	Exports DisCol settings, plugins and colors. The backup contains no credentials.	Exporta as configurações do DisCol, os plugins e as cores. O backup não contém credenciais.
+Exportar JSON de DisCol	Export DisCol JSON	Exportar JSON do DisCol
+Expulsar	Kick	Expulsar
+Expulsar a {}	Kick {}	Expulsar {}
+Expulsar a «{}»	Kick “{}”	Expulsar “{}”
+Expulsar miembros	Kick members	Expulsar membros
+Expulsaste a {}.	You kicked {}.	Você expulsou {}.
+Facebook	Facebook	Facebook
+Falta el servidor.	The server is missing.	Falta o servidor.
+Falta settings.plugins.	settings.plugins is missing.	Falta settings.plugins.
+Fecha y hora	Date and time	Data e hora
+Fijada	Pinned	Fixada
+Fijar mensajes	Pin messages	Fixar mensagens
+Filtrar	Filter	Filtrar
+Filtrar por acción	Filter by action	Filtrar por ação
+Filtrar por usuario: nombre o ID	Filter by user: name or ID	Filtrar por usuário: nome ou ID
+Filtro de contenido	Content filter	Filtro de conteúdo
+Filtro de contenido explícito	Explicit content filter	Filtro de conteúdo explícito
+Fondo vivo de la ventana	Live window background	Fundo vivo da janela
+Fondos	Backgrounds	Fundos
+Forma	Shape	Forma
+Formato	Format	Formato
+Foto	Photo	Foto
+Francés	French	Francês
+Funciona fuera de DisCol	Works outside DisCol	Funciona fora do DisCol
+GIF, stickers y emojis	GIFs, stickers and emojis	GIFs, figurinhas e emojis
+General	General	Geral
+Generando código…	Generating code…	Gerando código…
+Gestionar apodos	Manage nicknames	Gerenciar apelidos
+Gestionar canales	Manage channels	Gerenciar canais
+Gestionar eventos	Manage events	Gerenciar eventos
+Gestionar expresiones	Manage expressions	Gerenciar expressões
+Gestionar hilos	Manage threads	Gerenciar tópicos
+Gestionar mensajes	Manage messages	Gerenciar mensagens
+Gestionar permisos	Manage permissions	Gerenciar permissões
+Gestionar roles	Manage roles	Gerenciar cargos
+Gestionar servidor	Manage server	Gerenciar servidor
+Gestionar webhooks	Manage webhooks	Gerenciar webhooks
+Google Chrome	Google Chrome	Google Chrome
+Grabando un mensaje de voz	Recording a voice message	Gravando uma mensagem de voz
+Grabar	Record	Gravar
+Grabar un mensaje de voz	Record a voice message	Gravar uma mensagem de voz
+Groserías y palabrotas	Profanity and swearing	Palavrões e linguagem obscena
+Grosor	Weight	Espessura
+Grupo	Group	Grupo
+Grupo de mensajes directos	Group direct message	Grupo de mensagens diretas
+Grupo sin nombre	Unnamed group	Grupo sem nome
+Grupo · {}	Group · {}	Grupo · {}
+Guarda o descarta los cambios primero.	Save or discard the changes first.	Salve ou descarte as alterações primeiro.
+Guardando…	Saving…	Salvando…
+Guardar	Save	Salvar
+Guardar acento	Save accent	Salvar destaque
+Guardar cambios	Save changes	Salvar alterações
+Guardar colores	Save colors	Salvar cores
+Guía del servidor editada	Server Guide edited	Guia do servidor editado
+Gótico rojo	Gothic red	Gótico vermelho
+Ha empezado una llamada. Cuelga y vuelve a pulsar Actualizar.	A call has started. Disconnect and click Update again.	Uma chamada começou. Desconecte e clique em Atualizar de novo.
+Hablar	Speak	Falar
+Hacer dueño	Make owner	Tornar dono
+Has entrado a la voz desde otro dispositivo.	You joined voice from another device.	Você entrou na voz por outro dispositivo.
+Has salido de la llamada.	You left the call.	Você saiu da chamada.
+Hasta que lo vuelva a activar	Until I turn it back on	Até eu reativar
+Hay demasiadas {}: el máximo es {}.	Too many {}: the maximum is {}.	Há {} demais: o máximo é {}.
+Hay una versión nueva: {}{}	New version available: {}{}	Há uma versão nova: {}{}
+Hecho	Done	Concluído
+Hilo borrado	Thread deleted	Tópico excluído
+Hilo creado	Thread created	Tópico criado
+Hilo de 	Thread in 	Tópico de 
+Hilo editado	Thread edited	Tópico editado
+Hilo privado de 	Private thread in 	Tópico privado de 
+Hilo {}	Thread {}	Tópico {}
+Hilo: {}	Thread: {}	Tópico: {}
+Hilos de #{}	Threads in #{}	Tópicos de #{}
+Hilos de este canal	Threads in this channel	Tópicos deste canal
+Hora	Time	Hora
+Hora a la izquierda, sin avatares y menos espacio entre mensajes.	Time on the left, no avatars and less space between messages.	Hora à esquerda, sem avatares e menos espaço entre as mensagens.
+Hoy	Today	Hoje
+Humo	Smoke	Fumaça
+HypeSquad Events	HypeSquad Events	HypeSquad Events
+HypeSquad, casa Balance	HypeSquad Balance	HypeSquad, casa Balance
+HypeSquad, casa Bravery	HypeSquad Bravery	HypeSquad, casa Bravery
+HypeSquad, casa Brilliance	HypeSquad Brilliance	HypeSquad, casa Brilliance
+Icono	Icon	Ícone
+Iconos de servidor en gris hasta pasar el ratón	Server icons in gray until hovered	Ícones de servidor em cinza até passar o mouse
+Idioma	Language	Idioma
+Imagen	Image	Imagem
+Imagen ampliada: {}{}	Enlarged image: {}{}	Imagem ampliada: {}{}
+Imagen anterior	Previous image	Imagem anterior
+Imagen de invitación	Invite image	Imagem do convite
+Imagen siguiente	Next image	Próxima imagem
+Impedir que participe hasta que cambie el perfil	Block participation until the profile is changed	Impedir a participação até mudar o perfil
+Importa colores de Vencord o BetterDiscord. Solo se leen variables de color HEX, RGB y HSL. Se ignoran reglas, imágenes, fuentes e importaciones.	Import colors from Vencord or BetterDiscord. Only HEX, RGB and HSL color variables are read. Rules, images, fonts and imports are ignored.	Importe cores do Vencord ou BetterDiscord. Só são lidas variáveis de cor HEX, RGB e HSL. Regras, imagens, fontes e importações são ignoradas.
+Importar JSON de DisCol o Vencord	Import DisCol or Vencord JSON	Importar JSON do DisCol ou Vencord
+Imágenes	Images	Imagens
+Imágenes y bucles	Images and loops	Imagens e loops
+Incluir @everyone y @here	Include @everyone and @here	Incluir @everyone e @here
+Incluir fecha si es de otro día	Include the date if it's from another day	Incluir data se for de outro dia
+Incluir roles	Include roles	Incluir cargos
+Incluir tabuladores	Include tabs	Incluir tabulações
+Incluir tamaño	Include size	Incluir tamanho
+Inglés	English	Inglês
+Iniciar con Windows	Start with Windows	Iniciar com o Windows
+Iniciar sesión	Log In	Entrar
+Iniciaste una llamada que duró {}.	You started a call that lasted {}.	Você iniciou uma chamada que durou {}.
+Iniciaste una llamada.	You started a call.	Você iniciou uma chamada.
+Inicio	Startup	Inicialização
+Inicio cancelado en el móvil; nuevo código…	Login cancelled on the phone; new code…	Entrada cancelada no celular; novo código…
+Insertar enlaces	Embed links	Inserir links
+Instagram	Instagram	Instagram
+Instalar archivo	Install file	Instalar arquivo
+Insultos y ofensas	Insults and slurs	Insultos e ofensas
+Integración borrada	Integration deleted	Integração excluída
+Integración creada	Integration created	Integração criada
+Integración editada	Integration edited	Integração editada
+Intensa	Strong	Intensa
+Intensidad	Intensity	Intensidade
+Intercepta la tecla de ayuda F1 en la ventana principal.	Intercepts the F1 help key in the main window.	Intercepta a tecla de ajuda F1 na janela principal.
+Interfaz y texto	Interface and text	Interface e texto
+Intro para buscar	Press Enter to search	Enter para buscar
+Invisible	Invisible	Invisível
+Invita a tus amigos a este servidor.	Invite your friends to this server.	Convide seus amigos para este servidor.
+Invitaciones	Invites	Convites
+Invitaciones activas	Active invites	Convites ativos
+Invitación a {}	Invite to {}	Convite para {}
+Invitación a {}. {}	Invite to {}. {}	Convite para {}. {}
+Invitación borrada	Invite deleted	Convite excluído
+Invitación creada	Invite created	Convite criado
+Invitación editada	Invite edited	Convite editado
+Invitación no disponible	Invite unavailable	Convite indisponível
+Invitación no válida	Invalid invite	Convite inválido
+Invitación revocada.	Invite revoked.	Convite revogado.
+Invitar a «{}»	Invite to “{}”	Convidar para “{}”
+Invitar gente	Invite People	Convidar pessoas
+Invitó	Invited by	Convidou
+Ir al grupo	Go to group	Ir para o grupo
+Ir al servidor	Go to server	Ir para o servidor
+Italiano	Italian	Italiano
+JSON de DisCol inválido.	Invalid DisCol JSON.	JSON do DisCol inválido.
+Japonés	Japanese	Japonês
+Juegos que se reconocen	Recognized games	Jogos reconhecidos
+Jugando a	Playing	Jogando
+Jugando a {}	Playing {}	Jogando {}
+LAS INVITACIONES SE PARECEN A	INVITES LOOK LIKE	OS CONVITES SÃO ASSIM
+La biografía admite como mucho 190 caracteres.	The bio allows 190 characters at most.	A bio aceita no máximo 190 caracteres.
+La copia de DisCol sustituye estos ajustes. La de Vencord importa solo las equivalencias disponibles. Los enlaces de temas se revisan en Temas.	A DisCol backup replaces these settings. A Vencord one imports only the available equivalents. Theme links are reviewed in Themes.	O backup do DisCol substitui estas configurações. O do Vencord importa só as equivalências disponíveis. Os links de temas são revisados em Temas.
+La descarga se cortó. Inténtalo otra vez.	The download was cut off. Try again.	O download foi interrompido. Tente de novo.
+La dirección de correo se enmascara antes de mostrarla. Las preferencias de privacidad de la cuenta no están disponibles aquí.	The email address is masked before being shown. The account's privacy preferences aren't available here.	O endereço de e-mail é mascarado antes de ser exibido. As preferências de privacidade da conta não estão disponíveis aqui.
+La encuesta {} terminó sin votos.	The poll {} ended with no votes.	A enquete {} terminou sem votos.
+La encuesta {} terminó. Ganó {} con {} de {} votos.	The poll {} ended. {} won with {} of {} votes.	A enquete {} terminou. {} venceu com {} de {} votos.
+La imagen del portapapeles es demasiado grande.	The clipboard image is too large.	A imagem da área de transferência é grande demais.
+La imagen elegida no es válida.	The selected image isn't valid.	A imagem escolhida não é válida.
+La imagen supera 16 MiB.	The image exceeds 16 MiB.	A imagem passa de 16 MiB.
+La información de la versión nueva no es válida.	The new version's information isn't valid.	As informações da versão nova não são válidas.
+La invitación no es válida o caducó.	The invite is invalid or has expired.	O convite é inválido ou expirou.
+La lista está llena (64 juegos).	The list is full (64 games).	A lista está cheia (64 jogos).
+La llamada cambió a un formato de vídeo no compatible; se dejó de compartir.	The call switched to an unsupported video format; sharing has stopped.	A chamada mudou para um formato de vídeo não compatível; o compartilhamento parou.
+La llamada exige un cifrado de extremo a extremo no compatible	The call requires unsupported end-to-end encryption	A chamada exige uma criptografia de ponta a ponta não compatível
+La llamada ha terminado.	The call has ended.	A chamada foi encerrada.
+La llamada terminó.	The call ended.	A chamada terminou.
+La pantalla se emite a {} fps de {} pedidos: el equipo no llega. Prueba con menos fps o menos resolución.	The screen streams at {} fps of the {} requested: this PC can't keep up. Try a lower frame rate or resolution.	A tela é transmitida a {} fps dos {} pedidos: o PC não acompanha. Tente menos fps ou menos resolução.
+La respuesta de Discord no se pudo leer.	Discord's response couldn't be read.	A resposta do Discord não pôde ser lida.
+La subida tardó demasiado.	The upload took too long.	O envio demorou demais.
+La transmisión terminó.	The stream ended.	A transmissão terminou.
+La ventana que compartes está minimizada: los demás la ven congelada hasta que la restaures.	The window you're sharing is minimized: others see it frozen until you restore it.	A janela que você compartilha está minimizada: os outros a veem congelada até você restaurá-la.
+La versión nueva no lleva la firma de DisCol: no se instala.	The new version isn't signed by DisCol: it won't be installed.	A versão nova não tem a assinatura do DisCol: não será instalada.
+Le tienes bloqueado: desbloquéale primero.	You have them blocked: unblock them first.	Você bloqueou esta pessoa: desbloqueie primeiro.
+League of Legends	League of Legends	League of Legends
+Leer el historial	Read history	Ler o histórico
+Leer el historial de mensajes	Read message history	Ler o histórico de mensagens
+Leer enlace	Read link	Ler link
+Lenta	Slow	Lenta
+Letra de la app	App font	Fonte do app
+Leyendo el tema…	Reading the theme…	Lendo o tema…
+Leyendo tu perfil…	Reading your profile…	Lendo seu perfil…
+Leyendo…	Reading…	Lendo…
+Listas predefinidas	Preset lists	Listas predefinidas
+Listo	Done	Pronto
+Litterbox no acepta .exe, .scr, .cpl, .jar ni .doc: comprímelo en un .zip.	Litterbox doesn't accept .exe, .scr, .cpl, .jar or .doc: compress it into a .zip.	O Litterbox não aceita .exe, .scr, .cpl, .jar nem .doc: compacte em um .zip.
+Litterbox no aceptó el archivo. Inténtalo más tarde.	Litterbox didn't accept the file. Try again later.	O Litterbox não aceitou o arquivo. Tente mais tarde.
+Llamada	Call	Chamada
+Llamada con {}	Call with {}	Chamada com {}
+Llamada en curso · 1 persona dentro	Ongoing call · 1 person inside	Chamada em andamento · 1 pessoa dentro
+Llamada en curso · {} personas dentro	Ongoing call · {} people inside	Chamada em andamento · {} pessoas dentro
+Llamada entrante	Incoming call	Chamada recebida
+Llamada grande o de tamaño normal	Large or normal-size call	Chamada grande ou de tamanho normal
+Llamada perdida de {}.	Missed call from {}.	Chamada perdida de {}.
+Llamar	Call	Ligar
+Llamar a {}	Call {}	Ligar para {}
+Lluvia	Rain	Chuva
+Lo más silencioso entre palabras; puede comerse susurros.	Quietest between words; it may swallow whispers.	O mais silencioso entre palavras; pode engolir sussurros.
+Lo que compartes se ve en negro. Si es un vídeo con protección (DRM), como los de HBO Max o Netflix, Windows no deja capturarlo: los demás también lo verán en negro y DisCol no puede cambiarlo.	What you're sharing looks black. If it's a protected video (DRM), like those on HBO Max or Netflix, Windows doesn't allow capturing it: others will see it black too and DisCol can't change that.	O que você compartilha aparece preto. Se for um vídeo protegido (DRM), como os do HBO Max ou da Netflix, o Windows não deixa capturar: os outros também o verão preto e o DisCol não pode mudar isso.
+Lo que oyes de todos. El volumen de cada persona, con clic derecho sobre ella en la llamada.	What you hear from everyone. For each person's volume, right-click them in the call.	O que você ouve de todos. Para o volume de cada pessoa, clique nela com o botão direito na chamada.
+Lo que se le pide a alguien sin roles antes de poder escribir.	What's required of someone without roles before they can write.	O que se exige de alguém sem cargos antes de poder escrever.
+Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. Spotify usa la cuenta vinculada en Discord. En «Invisible» no se publica nada.	Visible to anyone who can see your status. Games are recognized only by the program's name, every 20 seconds. Spotify uses the account linked in Discord. Nothing is published while “Invisible”.	Visível para quem pode ver seu status. Os jogos são reconhecidos só pelo nome do programa, a cada 20 segundos. O Spotify usa a conta vinculada no Discord. Em “Invisível”, nada é publicado.
+Los altavoces elegidos no están conectados; elige otros o «Predeterminado».	The selected speakers aren't connected; choose others or “Default”.	Os alto-falantes escolhidos não estão conectados; escolha outros ou “Padrão”.
+Los archivos pasan de tu límite de Discord y no se enviaron.	The files exceed your Discord limit and weren't sent.	Os arquivos passam do seu limite do Discord e não foram enviados.
+Los archivos que no se enviaron no caben con los elegidos; se quedan los más recientes.	The unsent files don't fit with the selected ones; the most recent are kept.	Os arquivos não enviados não cabem com os escolhidos; ficam os mais recentes.
+Los archivos quedaron en la conversación donde los elegiste.	The files stayed in the conversation where you chose them.	Os arquivos ficaram na conversa onde você os escolheu.
+Los cambios se aplicarán en la próxima llamada.	The changes will apply on the next call.	As mudanças serão aplicadas na próxima chamada.
+Los de tu perfil	Those on your profile	Os do seu perfil
+Los mensajes seguidos de una persona van juntos en una burbuja redonda.	A person's consecutive messages go together in a round bubble.	As mensagens seguidas de uma pessoa ficam juntas em um balão redondo.
+Los permisos en gris no los puedes cambiar porque tú no los tienes.	You can't change the grayed-out permissions because you don't have them.	Você não pode mudar as permissões em cinza porque não as tem.
+Los pronombres admiten como mucho 40 caracteres.	Pronouns allow 40 characters at most.	Os pronomes aceitam no máximo 40 caracteres.
+Los sonidos de otros servidores necesitan Nitro.	Sounds from other servers require Nitro.	Sons de outros servidores exigem Nitro.
+Lugar	Place	Lugar
+Límite de usuarios	User limit	Limite de usuários
+MENCIONES DISTINTAS POR MENSAJE (DE 1 A 50)	UNIQUE MENTIONS PER MESSAGE (1 TO 50)	MENÇÕES DIFERENTES POR MENSAGEM (DE 1 A 50)
+MIEMBRO DESDE	MEMBER SINCE	MEMBRO DESDE
+Manifiesto inválido. Se admite un gancho y su permiso.	Invalid manifest. One hook and its permission are allowed.	Manifesto inválido. É aceito um gancho e sua permissão.
+Manifiesto inválido. Usa un JSON declarativo de DisCol.	Invalid manifest. Use a declarative DisCol JSON.	Manifesto inválido. Use um JSON declarativo do DisCol.
+Marcar como leído	Mark as read	Marcar como lido
+Marcar el canal como leído	Mark channel as read	Marcar canal como lido
+Marcar todo como leído	Mark all as read	Marcar tudo como lido
+Mastodon	Mastodon	Mastodon
+Maximizar o restaurar	Maximize or restore	Maximizar ou restaurar
+Mayús + 	Shift + 	Shift + 
+Media	Medium	Média
+Media: cuenta con más de 5 minutos	Medium: account older than 5 minutes	Média: conta com mais de 5 minutos
+Medianoche	Midnight	Meia-noite
+Membresía temporal	Temporary membership	Associação temporária
+Mencionar @everyone, @here y todos los roles	Mention @everyone, @here and all roles	Mencionar @everyone, @here e todos os cargos
+Mencionar a todos	Mention everyone	Mencionar todos
+Menciones	Mentions	Menções
+Menciones masivas	Mass mentions	Menções em massa
+Mención de {} en {}: {}	Mention from {} in {}: {}	Menção de {} em {}: {}
+Mensaje	Message	Mensagem
+Mensaje a {}	Message {}	Mensagem para {}
+Mensaje bloqueado	Message blocked	Mensagem bloqueada
+Mensaje bloqueado   	Message blocked   	Mensagem bloqueada   
+Mensaje de sistema (tipo {}).	System message (type {}).	Mensagem do sistema (tipo {}).
+Mensaje de voz	Voice message	Mensagem de voz
+Mensaje de voz, {}	Voice message, {}	Mensagem de voz, {}
+Mensaje desfijado	Message unpinned	Mensagem desafixada
+Mensaje directo	Direct message	Mensagem direta
+Mensaje directo · {}	Direct message · {}	Mensagem direta · {}
+Mensaje fijado	Message pinned	Mensagem fixada
+Mensaje nuevo	New message	Nova mensagem
+Mensaje para quien lo escribió (opcional)	Message for whoever wrote it (optional)	Mensagem para quem escreveu (opcional)
+Mensaje para {}	Message {}	Mensagem para {}
+Mensaje que inició este hilo.	Message that started this thread.	Mensagem que iniciou este tópico.
+Mensaje reenviado	Forwarded message	Mensagem encaminhada
+Mensaje rápido para {}	Quick message to {}	Mensagem rápida para {}
+Mensajes	Messages	Mensagens
+Mensajes borrados	Messages deleted	Mensagens excluídas
+Mensajes compactos	Compact messages	Mensagens compactas
+Mensajes del sistema	System messages	Mensagens do sistema
+Mensajes directos	Direct Messages	Mensagens diretas
+Mensajes fijados	Pinned messages	Mensagens fixadas
+Mensajes fijados ({})	Pinned messages ({})	Mensagens fixadas ({})
+Mensajes nuevos desde aquí	New messages from here	Novas mensagens a partir daqui
+Mensajes nuevos · Saltar a no leídos	New messages · Jump to unread	Novas mensagens · Ver não lidas
+Mensajes sin leer	Unread messages	Mensagens não lidas
+Mensajes, imágenes, GIF, emojis y opiniones	Messages, images, GIFs, emojis and opinions	Mensagens, imagens, GIFs, emojis e opiniões
+Mi cuenta	My Account	Minha conta
+Mi perfil	My profile	Meu perfil
+Mi perfil en este servidor	My profile in this server	Meu perfil neste servidor
+Mi perfil en «{}»	My profile in “{}”	Meu perfil em “{}”
+Mi servidor	My server	Meu servidor
+Microsoft Edge	Microsoft Edge	Microsoft Edge
+Micrófono	Microphone	Microfone
+Micrófono, altavoces y volumen de cada persona	Microphone, speakers and each person's volume	Microfone, alto-falantes e volume de cada pessoa
+Miembro baneado	Member banned	Membro banido
+Miembro desbaneado	Member unbanned	Membro desbanido
+Miembro desconectado	Member disconnected	Membro desconectado
+Miembro editado	Member edited	Membro editado
+Miembro expulsado	Member kicked	Membro expulso
+Miembro movido de canal	Member moved to another channel	Membro movido de canal
+Miembro {}	Member {}	Membro {}
+Miembros	Members	Membros
+Miembros expulsados: {}	Members kicked: {}	Membros expulsos: {}
+Miembros purgados	Members pruned	Membros removidos por inatividade
+Miembros — {}	Members — {}	Membros — {}
+Miniatura	Thumbnail	Miniatura
+Minimizar	Minimize	Minimizar
+Mira en GitHub al abrir DisCol y cada 6 horas. No envía nada de tu cuenta, y solo acepta versiones firmadas. Nunca se instala sin que pulses Actualizar.	Checks GitHub when DisCol opens and every 6 hours. It sends nothing from your account and only accepts signed versions. Nothing is installed until you click Update.	Verifica no GitHub ao abrir o DisCol e a cada 6 horas. Não envia nada da sua conta e só aceita versões assinadas. Nunca instala sem você clicar em Atualizar.
+Moderación	Moderation	Moderação
+Modo lento (s)	Slowmode (s)	Modo lento (s)
+Modo streamer	Streamer Mode	Modo Streamer
+Monetización activada	Monetization enabled	Monetização ativada
+Monetización: condiciones aceptadas	Monetization: terms accepted	Monetização: termos aceitos
+Mostrar	Show	Mostrar
+Mostrar RAM y CPU de DisCol	Show DisCol RAM and CPU	Mostrar RAM e CPU do DisCol
+Mostrar a los demás	Show to others	Mostrar aos outros
+Mostrar a sus miembros separados del resto	Display its members separately	Mostrar seus membros separados dos demais
+Mostrar el juego en marcha	Show the running game	Mostrar o jogo em execução
+Mostrar la lista de miembros	Show member list	Mostrar a lista de membros
+Mostrar lo que suena en Spotify	Show what's playing on Spotify	Mostrar o que toca no Spotify
+Mostrar mi Spotify	Show my Spotify	Mostrar meu Spotify
+Mostrar mi juego	Show my game	Mostrar meu jogo
+Mostrar por separado	Display separately	Mostrar separadamente
+Mostrar u ocultar DisCol	Show or hide DisCol	Mostrar ou ocultar o DisCol
+Mostrar u ocultar la ventana flotante	Show or hide the floating window	Mostrar ou ocultar a janela flutuante
+Mostrarla al salir de DisCol	Show it when leaving DisCol	Mostrar ao sair do DisCol
+Motivo (opcional)	Reason (optional)	Motivo (opcional)
+Motivo: {}	Reason: {}	Motivo: {}
+Mover miembros	Move members	Mover membros
+Movimiento	Motion	Movimento
+Movimiento en pausa	Motion paused	Movimento em pausa
+Muestra el nombre de las imágenes debajo del texto del mensaje.	Shows image names below the message text.	Mostra o nome das imagens abaixo do texto da mensagem.
+Muestra el usuario junto al nombre visible en el chat.	Shows the username next to the display name in chat.	Mostra o usuário ao lado do nome exibido no chat.
+Mueve aquí a quien lleve un rato sin hablar en una llamada.	Moves here anyone who has been silent in a call for a while.	Move para cá quem passar um tempo sem falar em uma chamada.
+MyMemory (api.mymemory.translated.net)	MyMemory (api.mymemory.translated.net)	MyMemory (api.mymemory.translated.net)
+Más nuevas	Newest	Mais novas
+Más opciones	More options	Mais opções
+Más opciones de {}	More options for {}	Mais opções de {}
+Más tarde	Later	Mais tarde
+Máxima: teléfono verificado	Highest: verified phone	Máxima: telefone verificado
+Máximo 512 KiB de CSS.	512 KiB of CSS at most.	Máximo de 512 KiB de CSS.
+NOMBRE DE LA CATEGORÍA	CATEGORY NAME	NOME DA CATEGORIA
+NOMBRE DE LA REGLA	RULE NAME	NOME DA REGRA
+NOMBRE DEL CANAL	CHANNEL NAME	NOME DO CANAL
+NOMBRE DEL GRUPO	GROUP NAME	NOME DO GRUPO
+NOMBRE DEL SERVIDOR	SERVER NAME	NOME DO SERVIDOR
+NOMBRE VISIBLE	DISPLAY NAME	NOME EXIBIDO
+NOTA (SOLO LA VES TÚ)	NOTE (ONLY VISIBLE TO YOU)	NOTA (SÓ VOCÊ VÊ)
+NUEVOS	NEW	NOVAS
+Nada coincide. Prueba con otro nombre.	No matches. Try another name.	Nenhum resultado. Tente outro nome.
+Nada se traduce solo: únicamente cuando pulses «Traducir». Puedes retirar el permiso en Ajustes › Privacidad.	Nothing is translated automatically: only when you click “Translate”. You can withdraw permission in Settings › Privacy.	Nada é traduzido sozinho: só quando você clicar em “Traduzir”. Você pode retirar a permissão em Configurações › Privacidade.
+Nadie coincide con la búsqueda.	Nobody matches the search.	Ninguém corresponde à busca.
+Nadie coincide. Prueba con otro nombre.	Nobody matches. Try another name.	Ninguém corresponde. Tente outro nome.
+Nadie más en la llamada.	Nobody else in the call.	Mais ninguém na chamada.
+Nadie te ha mencionado últimamente.	Nobody has mentioned you lately.	Ninguém mencionou você ultimamente.
+Nebulosa	Nebula	Nebulosa
+Necesita Nitro	Requires Nitro	Precisa de Nitro
+Negro puro para pantallas OLED. Cambia los colores en Temas.	Pure black for OLED screens. Change the colors in Themes.	Preto puro para telas OLED. Mude as cores em Temas.
+Neón	Neon	Neon
+Niebla	Fog	Névoa
+Nieve	Snow	Neve
+Ninguna	None	Nenhuma
+Ninguna publicación coincide con los filtros.	No posts match the filters.	Nenhuma publicação corresponde aos filtros.
+Ninguno	None	Nenhum
+Ninguno: sin mensajes del sistema	None: no system messages	Nenhum: sem mensagens do sistema
+Ningún GIF coincide.	No GIFs match.	Nenhum GIF encontrado.
+Ningún amigo coincide.	No friends match.	Nenhum amigo encontrado.
+Ningún emoji coincide.	No emojis match.	Nenhum emoji encontrado.
+Ningún sonido coincide.	No sounds match.	Nenhum som encontrado.
+Ningún sticker coincide.	No stickers match.	Nenhuma figurinha encontrada.
+Nivel de verificación	Verification level	Nível de verificação
+No aislar	Don't time out	Não castigar
+No analizar nada	Don't scan anything	Não analisar nada
+No aparecerás en línea, pero podrás usar Discord con normalidad.	You won't appear online, but you can use Discord normally.	Você não aparecerá online, mas poderá usar o Discord normalmente.
+No avisar	Don't alert	Não avisar
+No borrar nada	Don't delete any	Não excluir nada
+No disponible	Unavailable	Indisponível
+No encontré a nadie con ese nombre en el servidor. Prueba con su ID o pulsa su nombre en la lista.	No one with that name was found in the server. Try their ID or click their name in the list.	Não encontrei ninguém com esse nome no servidor. Tente o ID ou clique no nome na lista.
+No encuentro nada con ese filtro.	Nothing found with that filter.	Nada encontrado com esse filtro.
+No has bloqueado a nadie.	You haven't blocked anyone.	Você não bloqueou ninguém.
+No hay amigos en línea ahora mismo.	No friends online right now.	Nenhum amigo online agora.
+No hay cambios que guardar.	No changes to save.	Não há alterações para salvar.
+No hay canales de texto disponibles en este servidor.	No text channels available in this server.	Não há canais de texto disponíveis neste servidor.
+No hay hilos activos en este canal.	No active threads in this channel.	Não há tópicos ativos neste canal.
+No hay hilos archivados en este canal.	No archived threads in this channel.	Não há tópicos arquivados neste canal.
+No hay invitaciones activas.	No active invites.	Não há convites ativos.
+No hay nada con ese filtro en los últimos 45 días.	Nothing with that filter in the last 45 days.	Nada com esse filtro nos últimos 45 dias.
+No hay nadie baneado.	Nobody is banned.	Não há ninguém banido.
+No hay ninguna cámara conectada.	No camera connected.	Nenhuma câmera conectada.
+No hay ninguno.	There are none.	Não há nenhum.
+No hay solicitudes pendientes.	No pending requests.	Não há pedidos pendentes.
+No hay stickers.	No stickers.	Não há figurinhas.
+No hay una cuenta de Spotify vinculada. Vincúlala en Discord (Ajustes › Conexiones) y vuelve a activar esto.	No Spotify account is linked. Link it in Discord (Settings › Connections) and turn this on again.	Não há conta do Spotify vinculada. Vincule no Discord (Configurações › Conexões) e ative isto de novo.
+No hay ventanas abiertas para compartir. Si la tuya está minimizada, restáurala y vuelve a abrir esto.	There are no open windows to share. If yours is minimized, restore it and open this again.	Não há janelas abertas para compartilhar. Se a sua está minimizada, restaure-a e abra isto de novo.
+No leídos	Unreads	Não lidos
+No molestar	Do Not Disturb	Não perturbar
+No podrá escribirte ni llamarte, dejaréis de ser amigos y sus mensajes quedarán ocultos en los servidores que compartáis.	They won't be able to message or call you, you'll stop being friends and their messages will be hidden in servers you share.	Não poderá escrever nem ligar para você, vocês deixarão de ser amigos e as mensagens ficarão ocultas nos servidores em comum.
+No podrás volver a entrar si no te añaden otra vez.	You won't be able to rejoin unless you're added again.	Você não poderá voltar se não for adicionado de novo.
+No puedes abrir ese canal.	You can't open that channel.	Você não pode abrir esse canal.
+No puedes abrir ese hilo.	You can't open that thread.	Você não pode abrir esse tópico.
+No queda ningún amigo por añadir.	There are no friends left to add.	Não resta nenhum amigo para adicionar.
+No recibirás notificaciones de escritorio.	You won't receive desktop notifications.	Você não receberá notificações na área de trabalho.
+No se abrió el directo. La conexión de voz tardó más de 15 segundos.	The stream didn't open. The voice connection took more than 15 seconds.	A transmissão não abriu. A conexão de voz demorou mais de 15 segundos.
+No se encontraron variables compatibles. Usa colores HEX, RGB o HSL.	No compatible variables found. Use HEX, RGB or HSL colors.	Nenhuma variável compatível encontrada. Use cores HEX, RGB ou HSL.
+No se encontró LOCALAPPDATA.	LOCALAPPDATA was not found.	LOCALAPPDATA não foi encontrado.
+No se encontró ninguna pantalla.	No screen was found.	Nenhuma tela foi encontrada.
+No se envió.	Not sent.	Não enviada.
+No se pudieron cargar las menciones	Couldn't load mentions	Não foi possível carregar as menções
+No se pudieron cargar los mensajes fijados.	Couldn't load pinned messages.	Não foi possível carregar as mensagens fixadas.
+No se pudieron cargar mensajes anteriores	Couldn't load earlier messages	Não foi possível carregar mensagens anteriores
+No se pudieron cargar mensajes recientes	Couldn't load recent messages	Não foi possível carregar mensagens recentes
+No se pudieron enviar los archivos	Couldn't send the files	Não foi possível enviar os arquivos
+No se pudieron enviar los archivos: {}	Couldn't send the files: {}	Não foi possível enviar os arquivos: {}
+No se pudieron guardar los ajustes visuales.	Couldn't save the visual settings.	Não foi possível salvar as configurações visuais.
+No se pudieron guardar los ajustes.	Couldn't save the settings.	Não foi possível salvar as configurações.
+No se pudieron guardar los atajos.	Couldn't save the keybinds.	Não foi possível salvar os atalhos.
+No se pudieron guardar los permisos	Couldn't save the permissions	Não foi possível salvar as permissões
+No se pudieron leer las invitaciones	Couldn't read the invites	Não foi possível ler os convites
+No se pudieron leer las reglas	Couldn't read the rules	Não foi possível ler as regras
+No se pudieron leer los ajustes	Couldn't read the settings	Não foi possível ler as configurações
+No se pudieron leer los baneos	Couldn't read the bans	Não foi possível ler os banimentos
+No se pudieron ordenar los roles	Couldn't reorder the roles	Não foi possível ordenar os cargos
+No se pudieron pedir las menciones.	Couldn't request the mentions.	Não foi possível pedir as menções.
+No se pudieron pedir los fijados.	Couldn't request the pins.	Não foi possível pedir as fixadas.
+No se pudo abrir el canal	Couldn't open the channel	Não foi possível abrir o canal
+No se pudo abrir el hilo	Couldn't open the thread	Não foi possível abrir o tópico
+No se pudo abrir el instalador.	Couldn't open the installer.	Não foi possível abrir o instalador.
+No se pudo abrir el mensaje directo	Couldn't open the direct message	Não foi possível abrir a mensagem direta
+No se pudo abrir el micrófono.	Couldn't open the microphone.	Não foi possível abrir o microfone.
+No se pudo abrir el selector de archivos.	Couldn't open the file picker.	Não foi possível abrir o seletor de arquivos.
+No se pudo abrir la carpeta.	Couldn't open the folder.	Não foi possível abrir a pasta.
+No se pudo abrir la configuración.	Couldn't open the settings.	Não foi possível abrir as configurações.
+No se pudo abrir la página de Discord: falta WebView2 de Microsoft o no responde. Entra con el código QR.	Couldn't open Discord's page: Microsoft WebView2 is missing or not responding. Log in with the QR code.	Não foi possível abrir a página do Discord: falta o WebView2 da Microsoft ou ele não responde. Entre com o código QR.
+No se pudo abrir la ventana de inicio de sesión.	Couldn't open the login window.	Não foi possível abrir a janela de login.
+No se pudo abrir la ventana de inicio de sesión. Reinstala DisCol o entra con el código QR.	Couldn't open the login window. Reinstall DisCol or log in with the QR code.	Não foi possível abrir a janela de login. Reinstale o DisCol ou entre com o código QR.
+No se pudo abrir la ventana principal.	Couldn't open the main window.	Não foi possível abrir a janela principal.
+No se pudo aceptar la solicitud	Couldn't accept the request	Não foi possível aceitar o pedido
+No se pudo aislar	Couldn't time out	Não foi possível castigar
+No se pudo avisar de que escribes	Couldn't show that you're typing	Não foi possível avisar que você está digitando
+No se pudo añadir	Couldn't add	Não foi possível adicionar
+No se pudo banear	Couldn't ban	Não foi possível banir
+No se pudo bloquear	Couldn't block	Não foi possível bloquear
+No se pudo borrar el mensaje	Couldn't delete the message	Não foi possível excluir a mensagem
+No se pudo borrar el rol	Couldn't delete the role	Não foi possível excluir o cargo
+No se pudo borrar la regla	Couldn't delete the rule	Não foi possível excluir a regra
+No se pudo buscar	Couldn't search	Não foi possível buscar
+No se pudo cambiar el apodo	Couldn't change the nickname	Não foi possível mudar o apelido
+No se pudo cambiar el hilo	Couldn't change the thread	Não foi possível mudar o tópico
+No se pudo cambiar el inicio con Windows ({}).	Couldn't change startup with Windows ({}).	Não foi possível mudar o início com o Windows ({}).
+No se pudo cambiar el rol	Couldn't change the role	Não foi possível mudar o cargo
+No se pudo cambiar el silencio	Couldn't change the mute	Não foi possível mudar o silêncio
+No se pudo cambiar la reacción	Couldn't change the reaction	Não foi possível mudar a reação
+No se pudo cambiar lo que compartes (la ventana se cerró o la pantalla ya no está): sigues compartiendo lo de antes.	Couldn't change what you share (the window was closed or the screen is gone): you're still sharing the previous one.	Não foi possível mudar o que você compartilha (a janela foi fechada ou a tela não está mais lá): continua o anterior.
+No se pudo capturar el audio de lo que compartes; la imagen sigue.	Couldn't capture the audio of what you're sharing; the image continues.	Não foi possível capturar o áudio do que você compartilha; a imagem continua.
+No se pudo cargar el contexto.	Couldn't load the context.	Não foi possível carregar o contexto.
+No se pudo cargar el perfil: {}	Couldn't load the profile: {}	Não foi possível carregar o perfil: {}
+No se pudo cargar la invitación	Couldn't load the invite	Não foi possível carregar o convite
+No se pudo cargar la lista	Couldn't load the list	Não foi possível carregar a lista
+No se pudo cargar: {}	Couldn't load: {}	Não foi possível carregar: {}
+No se pudo completar	Couldn't complete	Não foi possível concluir
+No se pudo comprobar si hay una versión nueva.	Couldn't check for a new version.	Não foi possível verificar se há uma versão nova.
+No se pudo conectar con el traductor.	Couldn't connect to the translator.	Não foi possível conectar ao tradutor.
+No se pudo crear el JSON.	Couldn't create the JSON.	Não foi possível criar o JSON.
+No se pudo crear el canal	Couldn't create the channel	Não foi possível criar o canal
+No se pudo crear el grupo	Couldn't create the group	Não foi possível criar o grupo
+No se pudo crear el hilo	Couldn't create the thread	Não foi possível criar o tópico
+No se pudo crear el rol	Couldn't create the role	Não foi possível criar o cargo
+No se pudo crear el servidor	Couldn't create the server	Não foi possível criar o servidor
+No se pudo crear la carpeta.	Couldn't create the folder.	Não foi possível criar a pasta.
+No se pudo crear la categoría	Couldn't create the category	Não foi possível criar a categoria
+No se pudo crear la clave del código QR.	Couldn't create the QR code key.	Não foi possível criar a chave do código QR.
+No se pudo crear la invitación	Couldn't create the invite	Não foi possível criar o convite
+No se pudo desbanear	Couldn't unban	Não foi possível desbanir
+No se pudo descargar el mensaje de voz.	Couldn't download the voice message.	Não foi possível baixar a mensagem de voz.
+No se pudo dibujar el código.	Couldn't draw the code.	Não foi possível desenhar o código.
+No se pudo editar el mensaje	Couldn't edit the message	Não foi possível editar a mensagem
+No se pudo empezar a grabar.	Couldn't start recording.	Não foi possível começar a gravar.
+No se pudo entrar al canal para ver el directo.	Couldn't join the channel to watch the stream.	Não foi possível entrar no canal para ver a transmissão.
+No se pudo entrar al servidor	Couldn't join the server	Não foi possível entrar no servidor
+No se pudo enviar el mensaje	Couldn't send the message	Não foi possível enviar a mensagem
+No se pudo enviar el mensaje de voz: {}	Couldn't send the voice message: {}	Não foi possível enviar a mensagem de voz: {}
+No se pudo enviar el sticker: {}	Couldn't send the sticker: {}	Não foi possível enviar a figurinha: {}
+No se pudo enviar la búsqueda.	Couldn't send the search.	Não foi possível enviar a busca.
+No se pudo enviar la solicitud	Couldn't send the request	Não foi possível enviar o pedido
+No se pudo enviar; prueba otra vez.	Couldn't send; try again.	Não foi possível enviar; tente de novo.
+No se pudo escribir el archivo.	Couldn't write the file.	Não foi possível gravar o arquivo.
+No se pudo expulsar	Couldn't kick	Não foi possível expulsar
+No se pudo guardar el estado	Couldn't save the status	Não foi possível salvar o status
+No se pudo guardar el grupo	Couldn't save the group	Não foi possível salvar o grupo
+No se pudo guardar el instalador.	Couldn't save the installer.	Não foi possível salvar o instalador.
+No se pudo guardar el perfil: {}{}	Couldn't save the profile: {}{}	Não foi possível salvar o perfil: {}{}
+No se pudo guardar el rol	Couldn't save the role	Não foi possível salvar o cargo
+No se pudo guardar el servidor	Couldn't save the server	Não foi possível salvar o servidor
+No se pudo guardar el vídeo. Elige un archivo nuevo.	Couldn't save the video. Choose a new file.	Não foi possível salvar o vídeo. Escolha um arquivo novo.
+No se pudo guardar la regla	Couldn't save the rule	Não foi possível salvar a regra
+No se pudo guardar la sesión en el llavero de Windows: tendrás que pegar el token la próxima vez.	Couldn't save the session in Windows Credential Manager: you'll have to paste the token next time.	Não foi possível salvar a sessão no Gerenciador de Credenciais do Windows: você terá que colar o token da próxima vez.
+No se pudo guardar tu perfil	Couldn't save your profile	Não foi possível salvar seu perfil
+No se pudo iniciar DisCol.\n{}	DisCol couldn't start.\n{}	Não foi possível iniciar o DisCol.\n{}
+No se pudo iniciar HTTPS.	Couldn't start HTTPS.	Não foi possível iniciar o HTTPS.
+No se pudo iniciar el auxiliar de vídeo: {}.	Couldn't start the video helper: {}.	Não foi possível iniciar o auxiliar de vídeo: {}.
+No se pudo iniciar el hilo.	Couldn't start the thread.	Não foi possível iniciar a thread.
+No se pudo iniciar el traductor.	Couldn't start the translator.	Não foi possível iniciar o tradutor.
+No se pudo iniciar la conexión de red.	Couldn't start the network connection.	Não foi possível iniciar a conexão de rede.
+No se pudo iniciar la descarga.	Couldn't start the download.	Não foi possível iniciar o download.
+No se pudo ir al mensaje	Couldn't jump to the message	Não foi possível ir até a mensagem
+No se pudo leer el archivo UTF-8.	Couldn't read the UTF-8 file.	Não foi possível ler o arquivo UTF-8.
+No se pudo leer el archivo.	Couldn't read the file.	Não foi possível ler o arquivo.
+No se pudo leer el portapapeles.	Couldn't read the clipboard.	Não foi possível ler a área de transferência.
+No se pudo leer el registro de auditoría	Couldn't read the audit log	Não foi possível ler o registro de auditoria
+No se pudo leer el tema.	Couldn't read the theme.	Não foi possível ler o tema.
+No se pudo leer la imagen (usa PNG, JPG, WEBP o GIF).	Couldn't read the image (use PNG, JPG, WEBP or GIF).	Não foi possível ler a imagem (use PNG, JPG, WEBP ou GIF).
+No se pudo leer la invitación	Couldn't read the invite	Não foi possível ler o convite
+No se pudo leer o guardar el fondo. Usa una imagen de hasta 20 MB o un archivo .bucle.	Couldn't read or save the background. Use an image up to 20 MB or a .bucle file.	Não foi possível ler ou salvar o fundo. Use uma imagem de até 20 MB ou um arquivo .bucle.
+No se pudo leer tu perfil en el servidor	Couldn't read your server profile	Não foi possível ler seu perfil no servidor
+No se pudo leer tu perfil: la respuesta de Discord no se pudo leer.	Couldn't read your profile: Discord's response couldn't be read.	Não foi possível ler seu perfil: a resposta do Discord não pôde ser lida.
+No se pudo leer tu perfil: {}	Couldn't read your profile: {}	Não foi possível ler seu perfil: {}
+No se pudo llamar	Couldn't call	Não foi possível ligar
+No se pudo marcar como leído	Couldn't mark as read	Não foi possível marcar como lido
+No se pudo pedir el perfil.	Couldn't request the profile.	Não foi possível pedir o perfil.
+No se pudo pedir la lista.	Couldn't request the list.	Não foi possível pedir a lista.
+No se pudo preparar el cliente HTTP.	Couldn't prepare the HTTP client.	Não foi possível preparar o cliente HTTP.
+No se pudo publicar	Couldn't post	Não foi possível publicar
+No se pudo quitar del grupo	Couldn't remove from the group	Não foi possível remover do grupo
+No se pudo quitar el aislamiento	Couldn't remove the timeout	Não foi possível remover o castigo
+No se pudo quitar la mención	Couldn't remove the mention	Não foi possível remover a menção
+No se pudo reconectar a la voz.	Couldn't reconnect to voice.	Não foi possível reconectar à voz.
+No se pudo reiniciar DisCol.	Couldn't restart DisCol.	Não foi possível reiniciar o DisCol.
+No se pudo reproducir el mensaje de voz.	Couldn't play the voice message.	Não foi possível reproduzir a mensagem de voz.
+No se pudo reproducir el sonido	Couldn't play the sound	Não foi possível reproduzir o som
+No se pudo revocar la invitación	Couldn't revoke the invite	Não foi possível revogar o convite
+No se pudo salir del grupo	Couldn't leave the group	Não foi possível sair do grupo
+No se pudo salir del servidor	Couldn't leave the server	Não foi possível sair do servidor
+No se pudo subir el archivo. Inténtalo otra vez.	Couldn't upload the file. Try again.	Não foi possível enviar o arquivo. Tente de novo.
+No se pudo transferir el grupo	Couldn't transfer the group	Não foi possível transferir o grupo
+No se pudo usar el altavoz para el mensaje de voz.	Couldn't use the speaker for the voice message.	Não foi possível usar o alto-falante para a mensagem de voz.
+No se puede compartir todavía: la llamada se está conectando. Espera a «Conectado» y vuelve a intentarlo.	You can't share yet: the call is connecting. Wait for “Connected” and try again.	Ainda não dá para compartilhar: a chamada está conectando. Espere “Conectado” e tente de novo.
+No se puede reproducir este formato	This format can't be played	Este formato não pode ser reproduzido
+No subir	Don't upload	Não enviar
+No tienes acceso a este canal.	You don't have access to this channel.	Você não tem acesso a este canal.
+No tienes permiso para enviar archivos en este canal	You don't have permission to send files in this channel	Você não tem permissão para enviar arquivos neste canal
+No tienes permiso para hablar en este canal.	You don't have permission to speak in this channel.	Você não tem permissão para falar neste canal.
+Nombre	Name	Nome
+Nombre de la regla	Rule name	Nome da regra
+Nombre de usuario	Username	Nome de usuário
+Nombre del hilo	Thread name	Nome do tópico
+Nombre del rol	Role name	Nome do cargo
+Nombre del servidor	Server name	Nome do servidor
+Nombre para el saludo (vacío para usar Windows)	Name for the greeting (empty to use the Windows one)	Nome para a saudação (vazio para usar o do Windows)
+Nombre visible	Display name	Nome exibido
+Nombre y usuario	Name and username	Nome e usuário
+Normal	Normal	Normal
+Nota privada	Private note	Nota privada
+Notificaciones	Notifications	Notificações
+Notificaciones de escritorio	Desktop notifications	Notificações na área de trabalho
+Notificaciones por defecto	Default notifications	Notificações padrão
+Nueva categoría	New category	Nova categoria
+Nueva publicación	New post	Nova publicação
+Nuevo hilo	New thread	Novo tópico
+Nuevo mensaje directo	New direct message	Nova mensagem direta
+Nuevo rol	New role	Novo cargo
+Nunca	Never	Nunca
+Nunca se bloquean, aunque coincidan con lo anterior.	Never blocked, even if they match the above.	Nunca são bloqueadas, mesmo que correspondam ao acima.
+O escanea el código con la app de Discord del móvil (Ajustes → Escanear código QR) y confirma el inicio.	Or scan the code with the Discord app on your phone (Settings → Scan QR Code) and confirm the login.	Ou escaneie o código com o app do Discord no celular (Configurações → Escanear código QR) e confirme a entrada.
+O pega un token. Cómo obtener el token: abre Discord en el navegador, abre las herramientas de desarrollo, ve a la pestaña Red y copia la cabecera Authorization de cualquier petición a /api/. Pégala aquí.	Or paste a token. How to get the token: open Discord in the browser, open the developer tools, go to the Network tab and copy the Authorization header of any request to /api/. Paste it here.	Ou cole um token. Como obter o token: abra o Discord no navegador, abra as ferramentas de desenvolvedor, vá à aba Rede e copie o cabeçalho Authorization de qualquer requisição para /api/. Cole aqui.
+Oculta el aviso de que estás escribiendo.	Hides the notice that you're typing.	Oculta o aviso de que você está digitando.
+Oculta por el modo streamer.	Hidden by Streamer Mode.	Oculta pelo Modo Streamer.
+Ocultar	Hide	Ocultar
+Ocultar a los demás	Hide others	Ocultar os outros
+Ocultar escritura	Hide typing	Ocultar digitação
+Ocultar la lista de miembros	Hide member list	Ocultar a lista de membros
+Ocultar los mensajes fijados	Hide pinned messages	Ocultar as mensagens fixadas
+Ocultar personas sin vídeo	Hide people without video	Ocultar pessoas sem vídeo
+Ocultar traducción	Hide translation	Ocultar tradução
+Ocultar vista	Hide preview	Ocultar prévia
+Ocultar{}{}{}	Hide{}{}{}	Ocultar{}{}{}
+Ocultas por el modo streamer.	Hidden by Streamer Mode.	Ocultas pelo Modo Streamer.
+Oculto por el modo streamer: mostrar	Hidden by Streamer Mode: show	Oculto pelo Modo Streamer: mostrar
+Oculto · pulsa para ver	Hidden · click to view	Oculto · clique para ver
+Opcional: los nombres de quienes están	Optional: the names of who's there	Opcional: os nomes de quem está
+Opciones de {}	Options for {}	Opções de {}
+Opciones del mensaje	Message options	Opções da mensagem
+Opción de plugin no válida.	Invalid plugin option.	Opção de plugin inválida.
+Opción desconocida.	Unknown option.	Opção desconhecida.
+Orden de nombres	Name order	Ordem dos nomes
+Origen de los sonidos	Sound source	Origem dos sons
+Original	Original	Original
+Oscurecido	Darkening	Escurecimento
+Oír	Listen	Ouvir
+Oír los sonidos del soundboard	Hear soundboard sounds	Ouvir os sons do soundboard
+PALABRAS BLOQUEADAS	BLOCKED WORDS	PALAVRAS BLOQUEADAS
+PALABRAS PERMITIDAS	ALLOWED WORDS	PALAVRAS PERMITIDAS
+PNG, JPG o WEBP · se recorta a 128 px	PNG, JPG or WEBP · cropped to 128 px	PNG, JPG ou WEBP · cortado para 128 px
+PRINCIPAL	MAIN	PRINCIPAL
+PRONOMBRES	PRONOUNS	PRONOMES
+Palabras clave	Keywords	Palavras-chave
+Palabras en el perfil	Words in the profile	Palavras no perfil
+Panel de sonidos	Soundboard	Soundboard
+Pantalla	Screen	Tela
+Pantalla completa	Full Screen	Tela cheia
+Pantalla {} · {} × {}{}	Screen {} · {} × {}{}	Tela {} · {} × {}{}
+Pantallas	Screens	Telas
+Para el rol {}	For the role {}	Para o cargo {}
+Para quien no haya cambiado las suyas en este servidor.	For anyone who hasn't changed theirs in this server.	Para quem não mudou as suas neste servidor.
+Para ti y tus amigos, con canales por defecto	For you and your friends, with default channels	Para você e seus amigos, com canais padrão
+Para {}	For {}	Para {}
+Parar	Stop	Parar
+Pasar el rato juntos con voz, vídeo y pantalla	Hang out together with voice, video and screen share	Passem um tempo juntos com voz, vídeo e tela
+Pausar	Pause	Pausar
+Pausar al llegar al	Pause when reaching	Pausar ao chegar a
+Pedir la palabra	Request to speak	Pedir para falar
+Pega el token antes de entrar.	Paste the token before logging in.	Cole o token antes de entrar.
+Pendientes	Pending	Pendentes
+Perfil de {}	{}'s profile	Perfil de {}
+Perfil guardado.	Profile saved.	Perfil salvo.
+Perfiles	Profiles	Perfis
+Permiso de canal añadido	Channel permission added	Permissão de canal adicionada
+Permiso de canal editado	Channel permission edited	Permissão de canal editada
+Permiso de canal quitado	Channel permission removed	Permissão de canal removida
+Permiso o gancho no permitido. No hay acceso a red ni a archivos.	Permission or hook not allowed. There's no access to network or files.	Permissão ou gancho não permitido. Não há acesso à rede nem a arquivos.
+Permisos	Permissions	Permissões
+Permisos de #{}	Permissions of #{}	Permissões de #{}
+Permisos de comandos	Command permissions	Permissões de comandos
+Permisos de la categoría	Category permissions	Permissões da categoria
+Permisos de la categoría «{}»	Permissions of the category “{}”	Permissões da categoria “{}”
+Permisos del canal	Channel permissions	Permissões do canal
+Permitidos	Allowed	Permitidos
+Permitir enviar el texto al traductor	Allow sending text to the translator	Permitir enviar o texto ao tradutor
+Permitir que cualquiera mencione este rol	Allow anyone to mention this role	Permitir que qualquer um mencione este cargo
+Persona bloqueada	Person blocked	Pessoa bloqueada
+Persona desbaneada.	Person unbanned.	Pessoa desbanida.
+Personal de Discord	Discord Staff	Equipe do Discord
+Personaliza tu servidor	Customize your server	Personalize seu servidor
+Personas de «{}»	People in “{}”	Pessoas de “{}”
+Pesa más de lo que Discord te deja enviar. ¿Subirlo a Litterbox y mandar el enlace?	It's larger than Discord lets you send. Upload it to Litterbox and send the link?	É maior do que o Discord deixa você enviar. Subir para o Litterbox e mandar o link?
+PlayStation Network	PlayStation Network	PlayStation Network
+Plegar la columna de canales	Collapse the channel column	Recolher a coluna de canais
+Plegar la lista de canales	Collapse the channel list	Recolher a lista de canais
+Plegar la llamada	Collapse the call	Recolher a chamada
+Plugin desconocido en la copia.	Unknown plugin in the backup.	Plugin desconhecido no backup.
+Plugin instalado. Revisa su permiso y actívalo en Todos.	Plugin installed. Review its permission and enable it in All.	Plugin instalado. Revise a permissão e ative-o em Todos.
+Plugins	Plugins	Plugins
+Podrá volver a entrar en el servidor con una invitación.	They can rejoin the server with an invite.	Poderá voltar a entrar no servidor com um convite.
+Polaco	Polish	Polonês
+Ponle a la regla un nombre de 1 a 100 caracteres.	Give the rule a name of 1 to 100 characters.	Dê à regra um nome de 1 a 100 caracteres.
+Ponle nombre e icono. Podrás cambiarlos cuando quieras.	Give it a name and icon. You can change them anytime.	Dê um nome e um ícone. Você pode mudá-los quando quiser.
+Portugués	Portuguese	Português
+Posible spam	Suspected spam	Possível spam
+Posición	Position	Posição
+Predeterminado	Default	Padrão
+Prefijo del archivo	File prefix	Prefixo do arquivo
+Pregunta inicial borrada	Onboarding question deleted	Pergunta inicial excluída
+Pregunta inicial creada	Onboarding question created	Pergunta inicial criada
+Pregunta inicial editada	Onboarding question edited	Pergunta inicial editada
+Preparando la imagen…	Preparing the image…	Preparando a imagem…
+Primer mensaje (opcional)	First message (optional)	Primeira mensagem (opcional)
+Principio de la conversación	Beginning of the conversation	Começo da conversa
+Prioridad de palabra	Priority speaker	Voz prioritária
+Privacidad	Privacy	Privacidade
+Privacidad local	Local privacy	Privacidade local
+Privado: solo entra quien esté invitado	Private: only invited people can join	Privado: só entra quem for convidado
+Pronombres	Pronouns	Pronomes
+Propietario	Owner	Proprietário
+Propietario de servidor asociado	Partnered Server Owner	Proprietário de servidor parceiro
+Prueba --background-primary: #142332; o --brand-experiment: #3469cd;	Try --background-primary: #142332; or --brand-experiment: #3469cd;	Teste --background-primary: #142332; ou --brand-experiment: #3469cd;
+Publicaciones de {}	Posts in {}	Publicações de {}
+Publicación de 	Post in 	Publicação de 
+Publicar	Post	Publicar
+Puede haber hasta 10 expresiones regulares.	There can be up to 10 regular expressions.	Pode haver até 10 expressões regulares.
+Puede haber hasta 20 roles exentos.	There can be up to 20 exempt roles.	Pode haver até 20 cargos isentos.
+Puede haber hasta 50 canales exentos.	There can be up to 50 exempt channels.	Pode haver até 50 canais isentos.
+Puede que haya caducado o que no tengas permiso para unirte.	It may have expired or you may not have permission to join.	Pode ter expirado ou você não tem permissão para entrar.
+Pulsa Grabar y luego la combinación. Esc cancela. Para hablar o silenciar también puedes usar los botones laterales del ratón.	Click Record and then press the combination. Esc cancels. To talk or mute you can also use the side mouse buttons.	Clique em Gravar e depois pressione a combinação. Esc cancela. Para falar ou silenciar, você também pode usar os botões laterais do mouse.
+Pulsa para añadir una nota	Click to add a note	Clique para adicionar uma nota
+Pulsa una combinación… (Esc cancela)	Press a combination… (Esc cancels)	Pressione uma combinação… (Esc cancela)
+Pulsar para hablar	Push to Talk	Pressione para falar
+Pulsar para hablar · Silenciar el micrófono	Push to Talk · Mute microphone	Pressione para falar · Silenciar o microfone
+Pulsar para silenciar	Push to Mute	Pressione para silenciar
+Punto junto al nombre	Dot next to the name	Ponto ao lado do nome
+Página {}	Page {}	Página {}
+Página {} de {}	Page {} of {}	Página {} de {}
+Página {} · del {} al {}	Page {} · {} to {}	Página {} · do {} ao {}
+Quedan {} caracteres	{} characters left	Restam {} caracteres
+Quien tenga permiso de gestionar el servidor nunca pasa por AutoMod.	Anyone with permission to manage the server bypasses AutoMod.	Quem tem permissão para gerenciar o servidor nunca passa pelo AutoMod.
+Quiere ser tu amigo en Discord	Wants to be your friend on Discord	Quer ser seu amigo no Discord
+Quieta	Still	Parada
+Quieto por «Reducir movimiento» (Animaciones).	Still because of “Reduce motion” (Animations).	Parado por “Reduzir movimento” (Animações).
+Quieto: Windows tiene apagadas las animaciones.	Still: Windows has animations turned off.	Parado: as animações do Windows estão desligadas.
+Quita la sangría común al leer bloques de código.	Removes the common indentation when reading code blocks.	Remove o recuo comum ao ler blocos de código.
+Quita las animaciones de la interfaz.	Removes the interface animations.	Remove as animações da interface.
+Quita parte del ruido y deja la voz muy natural.	Removes part of the noise and keeps the voice very natural.	Remove parte do ruído e deixa a voz bem natural.
+Quita ventiladores, teclado y ruido de fondo (RNNoise).	Removes fans, keyboard and background noise (RNNoise).	Remove ventiladores, teclado e ruído de fundo (RNNoise).
+Quitar	Remove	Remover
+Quitar a {}	Remove {}	Remover {}
+Quitar aislamiento a 	Remove timeout from 	Remover castigo de 
+Quitar avatar	Remove avatar	Remover avatar
+Quitar banner	Remove banner	Remover banner
+Quitar del canal	Remove from channel	Remover do canal
+Quitar el audio de lo que compartes	Remove audio from what you share	Remover o áudio do que você compartilha
+Quitar esta mención de la bandeja	Remove this mention from the inbox	Remover esta menção da caixa de entrada
+Quitar icono	Remove icon	Remover ícone
+Quitar silencio manual para usar Pulsar para hablar	Turn off manual mute to use Push to Talk	Remova o silêncio manual para usar Pressione para falar
+Quitar también el parámetro «si» de YouTube y Spotify	Also remove the “si” parameter from YouTube and Spotify	Remover também o parâmetro “si” do YouTube e do Spotify
+Quitar {}	Remove {}	Remover {}
+Quitaste el aislamiento a {}.	You removed {}'s timeout.	Você removeu o castigo de {}.
+Qué busca	What it looks for	O que busca
+Qué buscar	What to search for	O que buscar
+Qué hace	What it does	O que faz
+RESULTADOS	RESULTS	RESULTADOS
+ROL	ROLE	CARGO
+ROLES	ROLES	CARGOS
+Ratón 4	Mouse 4	Mouse 4
+Ratón 5	Mouse 5	Mouse 5
+Reabrir	Reopen	Reabrir
+Reabrir hilo	Reopen thread	Reabrir tópico
+Reaccionar	React	Reagir
+Reaccionar con {}	React with {}	Reagir com {}
+Rechazar	Decline	Recusar
+Rechazar la solicitud de 	Decline the request from 	Recusar o pedido de 
+Rechazar solicitud	Decline request	Recusar pedido
+Reciente	Recent	Recente
+Recientes	Recent	Recentes
+Reconectando…	Reconnecting…	Reconectando…
+Reddit	Reddit	Reddit
+Redondeo	Rounding	Arredondamento
+Reducir movimiento	Reduce motion	Reduzir movimento
+Reemplaza texto literal antes del envío. No interpreta expresiones regulares.	Replaces literal text before sending. Doesn't interpret regular expressions.	Substitui texto literal antes do envio. Não interpreta expressões regulares.
+Reenviado	Forwarded	Encaminhada
+Registro de auditoría	Audit log	Registro de auditoria
+Región	Region	Região
+Regla activada	Rule enabled	Regra ativada
+Regla borrada.	Rule deleted.	Regra excluída.
+Regla de AutoMod borrada	AutoMod rule deleted	Regra do AutoMod excluída
+Regla de AutoMod creada	AutoMod rule created	Regra do AutoMod criada
+Regla de AutoMod editada	AutoMod rule edited	Regra do AutoMod editada
+Regla de otro tipo	Rule of another type	Regra de outro tipo
+Regla: {}	Rule: {}	Regra: {}
+Reiniciar DisCol	Restart DisCol	Reiniciar o DisCol
+Reinicio disponible en Windows.	Restart available on Windows.	Reinício disponível no Windows.
+Reintentar	Retry	Tentar de novo
+Relativo	Relative	Relativo
+Reproducir	Play	Reproduzir
+Reproducir GIF en el chat	Play GIFs in chat	Reproduzir GIFs no chat
+Reproducir {}	Play {}	Reproduzir {}
+Requiere Nitro	Requires Nitro	Exige Nitro
+Responder	Reply	Responder
+Respondiendo a {}	Replying to {}	Respondendo a {}
+Respuesta	Reply	Resposta
+Respuesta a {}	Reply to {}	Resposta a {}
+Restablecer	Reset	Redefinir
+Restablecer OLED	Reset OLED	Redefinir OLED
+Restablecer acento	Reset accent	Redefinir destaque
+Resume de qué va	Summarize what it's about	Resuma do que se trata
+Resumen	Overview	Resumo
+Retardo al soltar	Release delay	Atraso ao soltar
+Retardo al soltar en milisegundos	Release delay in milliseconds	Atraso ao soltar em milissegundos
+Revocar	Revoke	Revogar
+Revocar una invitación la deja inservible para siempre; quien ya entró se queda.	Revoking an invite makes it useless forever; anyone who already joined stays.	Revogar um convite o inutiliza para sempre; quem já entrou fica.
+Riot Games	Riot Games	Riot Games
+Roblox	Roblox	Roblox
+Rol	Role	Cargo
+Rol borrado	Role deleted	Cargo excluído
+Rol creado	Role created	Cargo criado
+Rol editado	Role edited	Cargo editado
+Roles añadidos	Roles added	Cargos adicionados
+Roles de un miembro	A member's roles	Cargos de um membro
+Roles de {}	{}'s roles	Cargos de {}
+Roles de «{}»	Roles of “{}”	Cargos de “{}”
+Roles exentos	Exempt roles	Cargos isentos
+Roles quitados	Roles removed	Cargos removidos
+Roles y permisos	Roles and permissions	Cargos e permissões
+Ruso	Russian	Russo
+Rápida	Fast	Rápida
+Rápido	Fast	Rápido
+SERVIDORES EN COMÚN — {}	MUTUAL SERVERS — {}	SERVIDORES EM COMUM — {}
+SOBRE MÍ	ABOUT ME	SOBRE MIM
+SOBRE MÍ EN ESTE SERVIDOR	ABOUT ME IN THIS SERVER	SOBRE MIM NESTE SERVIDOR
+SPOILER	SPOILER	SPOILER
+SUBIR	UPLOAD	ENVIAR
+Sala de voz	Voice room	Sala de voz
+Saliendo…	Leaving…	Saindo…
+Salir	Leave	Sair
+Salir de pantalla completa (Esc)	Exit Full Screen (Esc)	Sair da tela cheia (Esc)
+Salir de «{}»	Leave “{}”	Sair de “{}”
+Salir del grupo	Leave group	Sair do grupo
+Salir del hilo	Leave thread	Sair do tópico
+Salir del servidor	Leave server	Sair do servidor
+Salir sin avisar al grupo	Leave without notifying the group	Sair sem avisar o grupo
+Saltarse el modo pausado	Bypass slowmode	Ignorar o modo lento
+Salto al añadir una reacción	Bounce when adding a reaction	Salto ao adicionar uma reação
+Saludar al iniciar DisCol	Greet when DisCol starts	Saudar ao iniciar o DisCol
+Se activaron las medidas de seguridad del servidor.	The server's security measures were enabled.	As medidas de segurança do servidor foram ativadas.
+Se aplica al momento en toda la ventana, para leer y para escribir.	Applies instantly across the window, for reading and writing.	Aplica-se na hora em toda a janela, para ler e escrever.
+Se aplicará en la próxima llamada.	It will apply on the next call.	Será aplicado na próxima chamada.
+Se archiva a los (min)	Archives after (min)	Arquiva após (min)
+Se añadieron {} de {}	{} of {} were added	{} de {} adicionados
+Se añadirán al próximo mensaje (10 archivos y 10 MiB como mucho).	They'll be added to the next message (10 files and 10 MiB at most).	Serão adicionados à próxima mensagem (no máximo 10 arquivos e 10 MiB).
+Se cortó la transmisión de pantalla: se perdió la conexión con el servidor de Discord.	Screen share dropped: the connection to Discord's server was lost.	A transmissão de tela caiu: a conexão com o servidor do Discord foi perdida.
+Se dejó de compartir: {}.	Sharing stopped: {}.	O compartilhamento parou: {}.
+Se desactivaron las medidas de seguridad del servidor.	The server's security measures were disabled.	As medidas de segurança do servidor foram desativadas.
+Se guarda en el registro de auditoría	Saved in the audit log	Fica salvo no registro de auditoria
+Se informó de spam en el servidor.	Spam was reported in the server.	Foi denunciado spam no servidor.
+Se informó de una incursión en el servidor.	A raid was reported in the server.	Foi denunciado um ataque no servidor.
+Se mueve despacio y se para sin foco, minimizado o en la bandeja.	Moves slowly and stops when unfocused, minimized or in the tray.	Move-se devagar e para sem foco, minimizado ou na bandeja.
+Se necesita un enlace directo al CSS.	A direct link to the CSS is required.	É necessário um link direto para o CSS.
+Se perdió el hilo de red. Cierra sesión o reinicia la aplicación.	The network thread was lost. Log out or restart the app.	A thread de rede foi perdida. Saia da conta ou reinicie o app.
+Se puede elegir más de una respuesta	More than one answer can be chosen	É possível escolher mais de uma resposta
+Se puede mencionar	Can be mentioned	Pode ser mencionado
+Se salta la verificación	Bypasses verification	Ignora a verificação
+Se transmite el micrófono tal cual.	The microphone is sent as is.	O microfone é transmitido como está.
+Se ve detrás del chat. Se detiene sin foco, minimizado o en la bandeja.	Shown behind the chat. Stops when unfocused, minimized or in the tray.	Aparece atrás do chat. Para sem foco, minimizado ou na bandeja.
+Segoe UI (la de Windows)	Segoe UI (the Windows one)	Segoe UI (a do Windows)
+Segoe UI Symbol	Segoe UI Symbol	Segoe UI Symbol
+Selección inválida.	Invalid selection.	Seleção inválida.
+Servidor de {}	{}'s server	Servidor de {}
+Servidor editado	Server edited	Servidor editado
+Servidor socio	Partnered server	Servidor parceiro
+Servidor verificado	Verified server	Servidor verificado
+Servidores	Servers	Servidores
+Sesión cerrada, pero Windows no dejó borrar la credencial (Administrador de credenciales, «discord-ligero»). La app no volverá a entrar sola.	Logged out, but Windows didn't allow deleting the credential (Credential Manager, “discord-ligero”). The app won't log back in on its own.	Sessão encerrada, mas o Windows não deixou apagar a credencial (Gerenciador de Credenciais, “discord-ligero”). O app não voltará a entrar sozinho.
+Sesión cerrada. La credencial se borró del llavero de Windows.	Logged out. The credential was deleted from Windows Credential Manager.	Sessão encerrada. A credencial foi apagada do Gerenciador de Credenciais do Windows.
+Siempre	Always	Sempre
+Siempre activo. DisCol no envía eventos de analíticas.	Always on. DisCol doesn't send analytics events.	Sempre ativo. O DisCol não envia eventos de análise.
+Siguiente	Next	Próximo
+Silenciado	Muted	Silenciado
+Silenciado hasta el {}	Muted until {}	Silenciado até {}
+Silenciado hasta las {}	Muted until {}	Silenciado até as {}
+Silenciado para ti	Muted for you	Silenciado para você
+Silenciado · 	Muted · 	Silenciado · 
+Silenciar	Mute	Silenciar
+Silenciar (Ctrl+Mayús+M)	Mute (Ctrl+Shift+M)	Silenciar (Ctrl+Shift+M)
+Silenciar a {} para ti	Mute {} for you	Silenciar {} para você
+Silenciar la transmisión	Mute the stream	Silenciar a transmissão
+Silenciar miembros	Mute members	Silenciar membros
+Silenciar o activar el micrófono	Mute or unmute the microphone	Silenciar ou ativar o microfone
+Silenciar para ti	Mute for you	Silenciar para você
+Silenciar {}	Mute {}	Silenciar {}
+Sin Nitro, Discord limita Go Live a 720p y 30 fps	Without Nitro, Discord limits Go Live to 720p and 30 fps	Sem Nitro, o Discord limita o Go Live a 720p e 30 fps
+Sin asignar	Not set	Sem atalho
+Sin audio: no se captura ningún sonido.	No audio: no sound is captured.	Sem áudio: nenhum som é capturado.
+Sin color	No color	Sem cor
+Sin conexión con Discord; se reintenta…	No connection to Discord; retrying…	Sem conexão com o Discord; tentando de novo…
+Sin estilo	No style	Sem estilo
+Sin fondo	No background	Sem fundo
+Sin motivo	No reason	Sem motivo
+Sin opciones adicionales.	No additional options.	Sem opções adicionais.
+Sin resultados	No results	Sem resultados
+Sin resultados.	No results.	Sem resultados.
+Sin tamaño mínimo de ventana	No minimum window size	Sem tamanho mínimo de janela
+Sin vista previa.	No preview.	Sem prévia.
+Sobran {} caracteres	{} characters over	{} caracteres a mais
+Sobre mí en este servidor	About me in this server	Sobre mim neste servidor
+Solicitud de amistad enviada	Friend request sent	Pedido de amizade enviado
+Solicitud de amistad enviada a {}.	Friend request sent to {}.	Pedido de amizade enviado para {}.
+Solicitud de amistad recibida	Friend request received	Pedido de amizade recebido
+Solicitud enviada a {}.	Request sent to {}.	Pedido enviado para {}.
+Solicitud retirada.	Request withdrawn.	Pedido cancelado.
+Solo @menciones	Only @mentions	Somente @menções
+Solo MD	DMs only	Só MDs
+Solo adultos	Age-restricted	Só para adultos
+Solo al pulsar «Traducir», el texto del mensaje va a {}, sin tu cuenta, nombres, enlaces ni identificadores. Es gratuito: 5000 caracteres al día.	Only when you click “Translate”, the message text goes to {}, without your account, names, links or identifiers. It's free: 5000 characters a day.	Só ao clicar em “Traduzir”, o texto da mensagem vai para {}, sem sua conta, nomes, links nem identificadores. É grátis: 5000 caracteres por dia.
+Solo con la ventana de DisCol activa.	Only while the DisCol window is active.	Só com a janela do DisCol ativa.
+Solo el nombre del archivo, sin carpetas.	File name only, without folders.	Só o nome do arquivo, sem pastas.
+Solo el sonido de {}.	Only the sound of {}.	Só o som de {}.
+Solo el sonido del programa que elijas.	Only the sound of the program you choose.	Só o som do programa que você escolher.
+Solo en Windows.	Windows only.	Só no Windows.
+Solo lo ves tú, en DisCol. En Discord no cambia nada.	Only you see it, in DisCol. Nothing changes in Discord.	Só você vê, no DisCol. No Discord nada muda.
+Solo lo ves tú. Vacío, vuelve a su nombre.	Only you see it. Leave empty to restore their name.	Só você vê. Vazio, volta ao nome da pessoa.
+Solo nombre	Name only	Só o nome
+Solo puedes cambiar los permisos de miembros que estén por debajo de ti.	You can only change permissions of members below you.	Você só pode mudar as permissões de membros abaixo de você.
+Solo se admiten manifiestos JSON de DisCol. Los plugins externos no pueden acceder a archivos ni a la red.	Only DisCol JSON manifests are allowed. External plugins can't access files or the network.	Só são aceitos manifestos JSON do DisCol. Plugins externos não podem acessar arquivos nem a rede.
+Solo se puede compartir una cosa a la vez: deja de compartir la pantalla o la cámara primero.	Only one thing can be shared at a time: stop sharing the screen or camera first.	Só dá para compartilhar uma coisa por vez: pare primeiro de compartilhar a tela ou a câmera.
+Solo se ve en DisCol: en Discord tu nombre sigue igual. Pasa el ratón por un estilo para verlo moverse. El de otra persona se elige con clic derecho sobre ella.	Only visible in DisCol: in Discord your name stays the same. Hover over a style to see it move. To choose another person's, right-click them.	Só aparece no DisCol: no Discord seu nome continua igual. Passe o mouse sobre um estilo para vê-lo se mover. O de outra pessoa se escolhe clicando nela com o botão direito.
+Solo si el mensaje contiene	Only if the message contains	Só se a mensagem contiver
+Solo su dueño puede quitar personas.	Only its owner can remove people.	Só o dono pode remover pessoas.
+Solo tú puedes quitar personas o transferir el grupo.	Only you can remove people or transfer the group.	Só você pode remover pessoas ou transferir o grupo.
+Solo usuario	Username only	Só o usuário
+Solo va el texto: sin tu cuenta, tu token, identificadores, nombres mencionados ni enlaces. Como en cualquier conexión, el servicio ve tu dirección IP. Es gratuito, con un límite de 5000 caracteres al día.	Only the text is sent: without your account, your token, identifiers, mentioned names or links. As with any connection, the service sees your IP address. It's free, with a limit of 5000 characters a day.	Só vai o texto: sem sua conta, seu token, identificadores, nomes mencionados nem links. Como em qualquer conexão, o serviço vê seu endereço IP. É grátis, com limite de 5000 caracteres por dia.
+Sonido borrado	Sound deleted	Som excluído
+Sonido creado	Sound created	Som criado
+Sonido de notificaciones	Notification sound	Som de notificações
+Sonido editado	Sound edited	Som editado
+Sonidos al silenciar, ensordecer, entrar y salir	Sounds when muting, deafening, joining and leaving	Sons ao silenciar, ensurdecer, entrar e sair
+Sonidos de la llamada	Call sounds	Sons da chamada
+Soundboard	Soundboard	Soundboard
+Spoiler	Spoiler	Spoiler
+Spoiler: mostrar imagen	Spoiler: show image	Spoiler: mostrar imagem
+Spotify no responde ahora. Se vuelve a intentar en unos minutos.	Spotify isn't responding right now. Trying again in a few minutes.	O Spotify não está respondendo agora. Nova tentativa em alguns minutos.
+Steam	Steam	Steam
+Sticker	Sticker	Figurinha
+Sticker borrado	Sticker deleted	Figurinha excluída
+Sticker creado	Sticker created	Figurinha criada
+Sticker editado	Sticker edited	Figurinha editada
+Sticker: {}	Sticker: {}	Figurinha: {}
+Suave	Soft	Suave
+Subida cancelada.	Upload cancelled.	Envio cancelado.
+Subir	Move up	Subir
+Subir el volumen de la llamada	Raise call volume	Aumentar o volume da chamada
+Subir icono	Upload icon	Enviar ícone
+Subir y enviar enlace	Upload and send link	Subir e enviar link
+Suelta los archivos para adjuntarlos	Drop the files to attach them	Solte os arquivos para anexá-los
+Suelta para adjuntar	Drop to attach	Solte para anexar
+Sugerencias	Suggestions	Sugestões
+Supresión de ruido	Noise suppression	Supressão de ruído
+Sustituir por	Replace with	Substituir por
+Sustituye un comando exacto por tu respuesta al enviar.	Replaces an exact command with your response when sending.	Substitui um comando exato pela sua resposta ao enviar.
+TE HAN INVITADO A	YOU'VE BEEN INVITED TO	VOCÊ FOI CONVIDADO PARA
+TIEMPO DE ESPERA	TIMEOUT	CASTIGO
+TIPO DE CANAL	CHANNEL TYPE	TIPO DE CANAL
+Tamaño del texto	Text size	Tamanho do texto
+Tamaño en píxeles (16–512)	Size in pixels (16–512)	Tamanho em pixels (16–512)
+Tamaño {} por ciento	Size {} percent	Tamanho {} por cento
+También en citas	Also in quotes	Também em citações
+Tapa correos, teléfonos, tokens y enlaces de invitación en mensajes, perfiles y ajustes. Se ven al pulsarlos. Las notificaciones no dicen quién escribe ni qué.	Covers emails, phone numbers, tokens and invite links in messages, profiles and settings. Click to reveal them. Notifications don't say who writes or what.	Cobre e-mails, telefones, tokens e links de convite em mensagens, perfis e configurações. Clique para vê-los. As notificações não dizem quem escreve nem o quê.
+Tasa de bits	Bitrate	Taxa de bits
+Te desconectaron del canal de voz	You were disconnected from the voice channel	Você foi desconectado do canal de voz
+Te desconectaron del canal de voz.	You were disconnected from the voice channel.	Você foi desconectado do canal de voz.
+Tema	Theme	Tema
+Tema OLED	OLED theme	Tema OLED
+Tema del perfil	Profile theme	Tema do perfil
+Tema incompleto.	Incomplete theme.	Tema incompleto.
+Temas	Themes	Temas
+Temas oscuros	Dark themes	Temas escuros
+Tendencias	Trending	Em alta
+Tenerla siempre encima	Keep it always on top	Manter sempre no topo
+Termina en la ventana de Discord…	Finish in the Discord window…	Conclua na janela do Discord…
+Terminar y escuchar	Finish and listen	Concluir e ouvir
+TextReplace produciría más de 2000 caracteres.	TextReplace would produce more than 2000 characters.	O TextReplace geraria mais de 2000 caracteres.
+Texto del estado	Status text	Texto do status
+Texto o filtros, como «de: ana»	Text or filters, like “from: ana”	Texto ou filtros, como “de: ana”
+Texto que buscar	Text to find	Texto a buscar
+Tiempo de espera	Timeout	Castigo
+Tienes cambios sin guardar.	You have unsaved changes.	Você tem alterações não salvas.
+Tienes cambios sin guardar; si sigues, se pierden.	You have unsaved changes; if you continue, they'll be lost.	Você tem alterações não salvas; se continuar, serão perdidas.
+Tienes la última versión.	You have the latest version.	Você tem a versão mais recente.
+Tienes un mensaje de voz sin enviar en {}.	You have an unsent voice message in {}.	Você tem uma mensagem de voz não enviada em {}.
+Tienes una llamada	You have a call	Você tem uma chamada
+Tipo	Type	Tipo
+Tipo de la regla nueva	New rule type	Tipo da regra nova
+Todas	All	Todas
+Todas las acciones	All actions	Todas as ações
+Todavía no has escrito nada.	You haven't written anything yet.	Você ainda não escreveu nada.
+Todavía no tienes mensajes directos.	You don't have direct messages yet.	Você ainda não tem mensagens diretas.
+Todo lo que suene en el PC, menos DisCol: así la llamada no hace eco.	Everything playing on the PC except DisCol, so the call doesn't echo.	Tudo o que tocar no PC, menos o DisCol: assim a chamada não faz eco.
+Todos	All	Todos
+Todos los amigos	All friends	Todos os amigos
+Todos los mensajes	All messages	Todas as mensagens
+Traducido con MyMemory   	Translated with MyMemory   	Traduzido com MyMemory   
+Traduciendo…	Translating…	Traduzindo…
+Traducir	Translate	Traduzir
+Traducir con un servicio externo	Translate with an external service	Traduzir com um serviço externo
+Traductor	Translator	Tradutor
+Traductor gratuito agotado por hoy. Prueba mañana.	Free translator used up for today. Try tomorrow.	Tradutor grátis esgotado por hoje. Tente amanhã.
+Traer el vídeo aquí	Bring the video here	Trazer o vídeo para cá
+Transferir	Transfer	Transferir
+Transferir el grupo	Transfer the group	Transferir o grupo
+Transición al cambiar de canal	Transition when switching channels	Transição ao mudar de canal
+Transparencia de los paneles	Panel transparency	Transparência dos painéis
+Tras «#» van cuatro cifras.	“#” must be followed by four digits.	Depois do “#” vão quatro dígitos.
+Tritanopia	Tritanopia	Tritanopia
+Tu actividad: {}	Your activity: {}	Sua atividade: {}
+Tu directo	Your stream	Sua transmissão
+Tu micrófono y tus altavoces se ajustan en Audio.	Your microphone and speakers are set up in Audio.	Seu microfone e seus alto-falantes são ajustados em Áudio.
+Tu perfil de Discord	Your Discord profile	Seu perfil do Discord
+Tu servidor es donde te reúnes con tus amigos. Crea uno o únete con una invitación.	Your server is where you and your friends hang out. Create one or join with an invite.	Seu servidor é onde você e seus amigos se reúnem. Crie um ou entre com um convite.
+Título	Title	Título
+Umbral de voz	Voice threshold	Limite de voz
+Umbral de voz: por debajo no se transmite	Voice threshold: nothing is sent below it	Limite de voz: abaixo dele nada é transmitido
+Un momento…	One moment…	Um momento…
+Una aplicación ofrece una mejora de pago.	An app offers a paid upgrade.	Um aplicativo oferece uma melhoria paga.
+Una barra abajo con la memoria privada y el procesador de DisCol, y del auxiliar de vídeo si está en marcha. Se mide cada 2 segundos y se para sin foco o en la bandeja.	A bar at the bottom with the private memory and CPU of DisCol, and of the video helper if it's running. Measured every 2 seconds; stops when unfocused or in the tray.	Uma barra embaixo com a memória privada e o processador do DisCol, e do auxiliar de vídeo se estiver ativo. Mede a cada 2 segundos e para sem foco ou na bandeja.
+Una por línea o separadas por comas. Con * al principio o al final también coincide dentro de otra palabra: gato*	One per line or separated by commas. With * at the start or end it also matches inside another word: cat*	Uma por linha ou separadas por vírgulas. Com * no início ou no fim, também corresponde dentro de outra palavra: gato*
+Una por línea, con la sintaxis de Rust; hasta 10 de 260 caracteres.	One per line, with Rust syntax; up to 10 of 260 characters.	Uma por linha, com a sintaxe do Rust; até 10 de 260 caracteres.
+Unindent	Unindent	Unindent
+Unirse	Join	Entrar
+Unirse a la llamada	Join the call	Entrar na chamada
+Unirse a un servidor	Join a server	Entrar em um servidor
+Unirse al hilo	Join thread	Entrar no tópico
+Uniéndose…	Joining…	Entrando…
+Uno de los colores no es válido.	One of the colors isn't valid.	Uma das cores não é válida.
+Usa HTTPS de GitHub Raw, GitHub Pages, Gist o jsDelivr. Para otros sitios, importa el archivo.	Use HTTPS from GitHub Raw, GitHub Pages, Gist or jsDelivr. For other sites, import the file.	Use HTTPS do GitHub Raw, GitHub Pages, Gist ou jsDelivr. Para outros sites, importe o arquivo.
+Usar actividades	Use activities	Usar atividades
+Usar aplicaciones externas	Use external apps	Usar aplicativos externos
+Usar barra de título del sistema	Use the system title bar	Usar a barra de título do sistema
+Usar comandos	Use commands	Usar comandos
+Usar comandos de aplicaciones	Use application commands	Usar comandos de aplicativos
+Usar el de mi perfil	Use my profile's	Usar o do meu perfil
+Usar el panel de sonidos	Use soundboard	Usar o soundboard
+Usar emojis externos	Use external emojis	Usar emojis externos
+Usar la actividad de voz	Use Voice Activity	Usar detecção de voz
+Usar la mesa de sonidos	Use soundboard	Usar o soundboard
+Usar sonidos externos	Use external sounds	Usar sons externos
+Usar stickers externos	Use external stickers	Usar figurinhas externas
+Uso de DisCol: {}	DisCol usage: {}	Uso do DisCol: {}
+Usos	Uses	Usos
+Usos máximos	Max uses	Máximo de usos
+Usuario	User	Usuário
+Usuario y nombre	Username and name	Usuário e nome
+VER	VIEW	VER
+VISTA PREVIA	PREVIEW	PRÉVIA
+Vacío: se ve la biografía de tu perfil.	Empty: your profile's bio is shown.	Vazio: aparece a bio do seu perfil.
+Vacío: se ve tu nombre de siempre.	Empty: your usual name is shown.	Vazio: aparece seu nome de sempre.
+Variables de color	Color variables	Variáveis de cor
+Velocidad	Speed	Velocidade
+Velocidad {}	Speed {}	Velocidade {}
+Ventana flotante al salir de DisCol	Floating window when leaving DisCol	Janela flutuante ao sair do DisCol
+Ventana flotante de la llamada	Floating call window	Janela flutuante da chamada
+Ventanas	Windows	Janelas
+Ver	View	Ver
+Ver auditoría	View audit log	Ver auditoria
+Ver canales	View channels	Ver canais
+Ver el mensaje original{}{}{}/{}	View the original message{}{}{}/{}	Ver a mensagem original{}{}{}/{}
+Ver el registro de auditoría	View audit log	Ver o registro de auditoria
+Ver en una ventana aparte	View in a separate window	Ver em uma janela separada
+Ver estadísticas	View statistics	Ver estatísticas
+Ver estadísticas de monetización	View monetization analytics	Ver análises de monetização
+Ver estadísticas del servidor	View server insights	Ver análises do servidor
+Ver hilo	View thread	Ver tópico
+Ver hilos	View threads	Ver tópicos
+Ver la transmisión de {}	Watch {}'s stream	Assistir à transmissão de {}
+Ver mensajes más recientes	View newer messages	Ver mensagens mais recentes
+Ver mi ficha	View my card	Ver meu cartão
+Ver perfil completo	View Full Profile	Ver perfil completo
+Ver personas del grupo	View people in the group	Ver pessoas do grupo
+Ver transmisión	Watch Stream	Assistir transmissão
+Verificación en dos pasos para moderar	Two-factor authentication for moderation	Autenticação de dois fatores para moderar
+Viendo	Watching	Assistindo
+Viendo {}	Watching {}	Assistindo {}
+Vista previa	Preview	Prévia
+Vista previa de lo que compartes	Preview of what you're sharing	Prévia do que você compartilha
+Vista previa de {} colores. El resto del CSS se ignora.	Preview of {} colors. The rest of the CSS is ignored.	Prévia de {} cores. O resto do CSS é ignorado.
+Vista previa del movimiento	Motion preview	Prévia do movimento
+Vista previa del perfil	Profile preview	Prévia do perfil
+Volumen	Volume	Volume
+Volumen de cada persona	Each person's volume	Volume de cada pessoa
+Volumen de la llamada	Call volume	Volume da chamada
+Volumen de la transmisión	Stream volume	Volume da transmissão
+Volumen de lo que compartes	Volume of what you share	Volume do que você compartilha
+Volumen de los sonidos	Sound volume	Volume dos sons
+Volumen de los sonidos de la llamada	Call sounds volume	Volume dos sons da chamada
+Volumen de {}	{}'s volume	Volume de {}
+Volumen del soundboard	Soundboard volume	Volume do soundboard
+Volumen del usuario	User volume	Volume do usuário
+Volver a DisCol	Back to DisCol	Voltar ao DisCol
+Volver a ocultar	Hide again	Ocultar de novo
+Voz y vídeo	Voice & Video	Voz e vídeo
+Vídeo	Video	Vídeo
+Vídeo de {}	{}'s video	Vídeo de {}
+Vídeo de {} a pantalla completa	{}'s video in full screen	Vídeo de {} em tela cheia
+Vídeo y pantalla	Video and screen	Vídeo e tela
+Webhook borrado	Webhook deleted	Webhook excluído
+Webhook creado	Webhook created	Webhook criado
+Webhook editado	Webhook edited	Webhook editado
+Win + 	Win + 	Win + 
+Windows no permite capturar esa ventana	Windows doesn't allow capturing that window	O Windows não permite capturar essa janela
+Windows rechazó este atajo. Prueba otra combinación.	Windows rejected this keybind. Try another combination.	O Windows recusou este atalho. Tente outra combinação.
+Windows usa el peso disponible más cercano.	Windows uses the closest available weight.	O Windows usa a espessura disponível mais próxima.
+Xbox	Xbox	Xbox
+Ya estás en este servidor	You're already in this server	Você já está neste servidor
+Ya estás en este servidor · {}	You're already in this server · {}	Você já está neste servidor · {}
+Ya hay una subida en curso; espera a que termine.	An upload is already in progress; wait for it to finish.	Já há um envio em andamento; espere terminar.
+Ya instalado o límite de 16 plugins alcanzado.	Already installed or limit of 16 plugins reached.	Já instalado ou limite de 16 plugins atingido.
+Ya le enviaste una solicitud.	You already sent them a request.	Você já enviou um pedido.
+Ya no estás en ese servidor.	You're no longer in that server.	Você não está mais nesse servidor.
+Ya no puedes hacerlo: cambiaron tus permisos o sus roles.	You can't do that anymore: your permissions or their roles changed.	Você não pode mais fazer isso: suas permissões ou os cargos da pessoa mudaram.
+Ya no tienes permiso para ver esos ajustes.	You no longer have permission to see those settings.	Você não tem mais permissão para ver essas configurações.
+Ya se está enviando otro mensaje de voz.	Another voice message is already being sent.	Outra mensagem de voz já está sendo enviada.
+Ya sois amigos.	You're already friends.	Vocês já são amigos.
+a quién menciona	who it mentions	quem menciona
+abr	Apr	abr
+abril	April	abril
+aceptó las condiciones de monetización	accepted the monetization terms	aceitou os termos de monetização
+ago	Aug	ago
+agosto	August	agosto
+alguien	someone	alguém
+alguno de los dos ya no puede tener más amigos.	one of you can't have more friends.	um de vocês não pode ter mais amigos.
+amigo	friend	amigo
+amigos	friends	amigos
+anteriores a una fecha	before a date	anteriores a uma data
+antes	before	antes
+archivo	file	arquivo
+archivos	files	arquivos
+auxiliar de vídeo sin huella: compílalo con tools/build-video-helper.ps1	video helper without fingerprint: build it with tools/build-video-helper.ps1	auxiliar de vídeo sem impressão digital: compile com tools/build-video-helper.ps1
+avisa	alerts	avisa
+ayer	yesterday	ontem
+ayer {}	yesterday {}	ontem {}
+aísla	times out	castiga
+añadidos	added	adicionados
+añadió el bot	added the bot	adicionou o bot
+añadió el sonido	added the sound	adicionou o som
+añadió la integración	added the integration	adicionou a integração
+añadió permisos en el canal	added permissions in the channel	adicionou permissões no canal
+baneó a	banned	baniu
+bloquea	blocks	bloqueia
+bloqueado · 	locked · 	trancado · 
+borró el canal	deleted the channel	excluiu o canal
+borró el emoji	deleted the emoji	excluiu o emoji
+borró el hilo	deleted the thread	excluiu o tópico
+borró el rol	deleted the role	excluiu o cargo
+borró el sonido	deleted the sound	excluiu o som
+borró el sticker	deleted the sticker	excluiu a figurinha
+borró el webhook	deleted the webhook	excluiu o webhook
+borró la invitación	deleted the invite	excluiu o convite
+borró la pregunta	deleted the question	excluiu a pergunta
+borró la regla de AutoMod	deleted the AutoMod rule	excluiu a regra do AutoMod
+borró mensajes de	deleted messages from	excluiu mensagens de
+borró muchos mensajes en	deleted many messages in	excluiu muitas mensagens em
+caduca en menos de un minuto	expires in less than a minute	expira em menos de um minuto
+caduca en {}	expires in {}	expira em {}
+cambiado	changed	alterado
+cambió los ajustes del servidor	changed the server settings	alterou as configurações do servidor
+cambió los permisos de los comandos de una aplicación	changed an app's command permissions	alterou as permissões dos comandos de um aplicativo
+cambió los permisos del canal	changed the permissions of the channel	alterou as permissões do canal
+cambió los roles de	changed the roles of	alterou os cargos de
+canal	channel	canal
+cancelado	cancelled	cancelado
+canceló el evento	cancelled the event	cancelou o evento
+categoría	category	categoria
+cliente de vídeo inesperado	unexpected video client	cliente de vídeo inesperado
+componentes sin texto	components without text	componentes sem texto
+contenido incrustado	embedded content	conteúdo incorporado
+contiene	has	contém
+creada por {}	created by {}	criado por {}
+creó el canal	created the channel	criou o canal
+creó el emoji	created the emoji	criou o emoji
+creó el evento	created the event	criou o evento
+creó el hilo	created the thread	criou o tópico
+creó el rol	created the role	criou o cargo
+creó el sticker	created the sticker	criou a figurinha
+creó el webhook	created the webhook	criou o webhook
+creó la bienvenida guiada	created the guided welcome	criou as boas-vindas guiadas
+creó la invitación	created the invite	criou o convite
+creó la pregunta	created the question	criou a pergunta
+creó la regla de AutoMod	created the AutoMod rule	criou a regra do AutoMod
+cámara	camera	câmera
+de	from	de
+de este servidor	from this server	deste servidor
+de un día, mes o año	from a day, month or year	de um dia, mês ou ano
+desbaneó a	unbanned	desbaniu
+desconectó a gente de un canal de voz	disconnected people from a voice channel	desconectou pessoas de um canal de voz
+desconocido	unknown	desconhecido
+desfijó un mensaje de	unpinned a message from	desafixou uma mensagem de
+después	after	depois
+detenido	stopped	parado
+dic	Dec	dez
+diciembre	December	dezembro
+domingo	Sunday	domingo
+durante	during	durante
+día	day	dia
+días	days	dias
+editó a	edited	editou
+editó el canal	edited the channel	editou o canal
+editó el emoji	edited the emoji	editou o emoji
+editó el escenario	edited the stage	editou o palco
+editó el evento	edited the event	editou o evento
+editó el hilo	edited the thread	editou o tópico
+editó el rol	edited the role	editou o cargo
+editó el sonido	edited the sound	editou o som
+editó el sticker	edited the sticker	editou a figurinha
+editó el webhook	edited the webhook	editou o webhook
+editó la bienvenida guiada	edited the guided welcome	editou as boas-vindas guiadas
+editó la guía del servidor	edited the server guide	editou o guia do servidor
+editó la integración	edited the integration	editou a integração
+editó la invitación	edited the invite	editou o convite
+editó la pregunta	edited the question	editou a pergunta
+editó la regla de AutoMod	edited the AutoMod rule	editou a regra do AutoMod
+el auxiliar de vídeo no es el que se compiló con la app	the video helper isn't the one built with the app	o auxiliar de vídeo não é o que foi compilado com o app
+el auxiliar de vídeo solo existe en Windows	the video helper only exists on Windows	o auxiliar de vídeo só existe no Windows
+el auxiliar de vídeo terminó	the video helper ended	o auxiliar de vídeo terminou
+el auxiliar de vídeo terminó con código {}	the video helper ended with code {}	o auxiliar de vídeo terminou com o código {}
+el auxiliar sigue cerrándose	the helper is still closing	o auxiliar ainda está fechando
+el decodificador no da imágenes	the decoder returns no images	o decodificador não dá imagens
+el mensaje está vacío.	the message is empty.	a mensagem está vazia.
+el mensaje supera los 2000 caracteres.	the message exceeds 2000 characters.	a mensagem passa de 2000 caracteres.
+empezó el escenario	started the stage	iniciou o palco
+en	in	em
+en qué canal	in which channel	em qual canal
+ene	Jan	jan
+enero	January	janeiro
+enlace	link	link
+enlace, imagen, vídeo, archivo o sticker	link, image, video, file or sticker	link, imagem, vídeo, arquivo ou figurinha
+error {} del registro	registry error {}	erro {} do registro
+esa persona no acepta solicitudes tuyas.	that person isn't accepting requests from you.	essa pessoa não aceita pedidos seus.
+esta semana	this week	esta semana
+este año	this year	este ano
+este mes	this month	este mês
+este servidor pide la verificación en dos pasos para moderar. Hazlo desde discord.com en el navegador.	this server requires two-factor authentication to moderate. Do it from discord.com in the browser.	este servidor exige autenticação de dois fatores para moderar. Faça em discord.com no navegador.
+expresiones	expressions	expressões
+expresión	expression	expressão
+expulsó a	kicked	expulsou
+expulsó a los miembros inactivos	kicked inactive members	expulsou os membros inativos
+falló el hilo de arranque	the startup thread failed	a thread de inicialização falhou
+falta dl-video-helper.exe junto a DisCol.exe (reinstala con tools\\instalar-discol.ps1)	dl-video-helper.exe is missing next to DisCol.exe (reinstall with tools\\instalar-discol.ps1)	falta dl-video-helper.exe ao lado de DisCol.exe (reinstale com tools\\instalar-discol.ps1)
+falta un fotograma clave	a keyframe is missing	falta um quadro-chave
+feb	Feb	fev
+febrero	February	fevereiro
+fijado	pinned	fixado
+fijó un mensaje de	pinned a message from	fixou uma mensagem de
+fps	fps	fps
+guardar la nota	save the note	salvar a nota
+hTKzmak · https://discord.gg/hTKzmak · https://discord.gg/gente-genial	hTKzmak · https://discord.gg/hTKzmak · https://discord.gg/cool-people	hTKzmak · https://discord.gg/hTKzmak · https://discord.gg/gente-legal
+hay demasiadas peticiones en espera	there are too many requests waiting	há pedidos demais em espera
+hizo algo que DisCol aún no conoce (acción {})	did something DisCol doesn't know yet (action {})	fez algo que o DisCol ainda não conhece (ação {})
+hizo que AutoMod aislara a	made AutoMod time out	fez o AutoMod castigar
+hizo que AutoMod avisara de un mensaje de	made AutoMod flag a message from	fez o AutoMod avisar sobre uma mensagem de
+hizo que AutoMod bloqueara un mensaje de	made AutoMod block a message from	fez o AutoMod bloquear uma mensagem de
+hizo que AutoMod pusiera en cuarentena a	made AutoMod quarantine	fez o AutoMod pôr em quarentena
+hora	hour	hora
+horas	hours	horas
+hoy	today	hoje
+imagen	image	imagem
+imagen más	more image	imagem a mais
+imágenes más	more images	imagens a mais
+juego.exe = Nombre	game.exe = Name	jogo.exe = Nome
+jueves	Thursday	quinta-feira
+jul	Jul	jul
+julio	July	julho
+jun	Jun	jun
+junio	June	junho
+la cámara elegida no está conectada	the selected camera isn't connected	a câmera escolhida não está conectada
+la pantalla elegida ya no está conectada	the selected screen is no longer connected	a tela escolhida não está mais conectada
+la petición no es válida.	the request isn't valid.	o pedido não é válido.
+la respuesta de Discord no se pudo leer.	Discord's response couldn't be read.	a resposta do Discord não pôde ser lida.
+la sesión ya no es válida.	the session is no longer valid.	a sessão não é mais válida.
+la ventana elegida ya se cerró	the selected window was closed	a janela escolhida já foi fechada
+las {}	{}	as {}
+lista	list	lista
+listas	lists	listas
+llegan paquetes, pero ningún fotograma completo	packets arrive, but no complete frame	chegam pacotes, mas nenhum quadro completo
+lunes	Monday	segunda-feira
+mar	Mar	mar
+martes	Tuesday	terça-feira
+marzo	March	março
+may	May	mai
+mayo	May	maio
+membresía temporal	temporary membership	associação temporária
+menciona	mentions	menciona
+menciones por mensaje	mentions per message	menções por mensagem
+mención por mensaje	mention per message	menção por mensagem
+mensaje de sistema de tipo {}	system message of type {}	mensagem do sistema do tipo {}
+mensaje de tipo {} sin texto	message of type {} without text	mensagem do tipo {} sem texto
+miembro	member	membro
+miembros	members	membros
+minuto	minute	minuto
+minutos	minutes	minutos
+miércoles	Wednesday	quarta-feira
+movió a gente a otro canal de voz	moved people to another voice channel	moveu pessoas para outro canal de voz
+móvil 	mobile 	celular 
+ninguno	none	nenhum
+no	no	não
+no caduca	never expires	não expira
+no existe nadie con ese nombre de usuario.	there's nobody with that username.	não existe ninguém com esse nome de usuário.
+no hay conexión con Discord.	there's no connection to Discord.	não há conexão com o Discord.
+no llegan paquetes	no packets arrive	não chegam pacotes
+no puedes mandarte una solicitud a ti.	you can't send yourself a request.	você não pode enviar um pedido a si mesmo.
+no se eligió ninguna pantalla ni ventana	no screen or window was chosen	nenhuma tela ou janela foi escolhida
+no se pudo subir la grabación	the recording couldn't be uploaded	não foi possível enviar a gravação
+no se puede descifrar (DAVE)	can't be decrypted (DAVE)	não é possível descriptografar (DAVE)
+no tienes permiso para hacerlo en este servidor.	you don't have permission to do that in this server.	você não tem permissão para fazer isso neste servidor.
+no tienes permiso.	you don't have permission.	você não tem permissão.
+nombre.de.usuario	user.name	nome.de.usuario
+nov	Nov	nov
+noviembre	November	novembro
+nuevo-canal	new-channel	novo-canal
+oct	Oct	out
+octubre	October	outubro
+palabra	word	palavra
+palabras	words	palavras
+palabras bloqueadas	blocked words	palavras bloqueadas
+palabras permitidas	allowed words	palavras permitidas
+pasan de tu límite de Discord.	exceed your Discord limit.	passam do seu limite do Discord.
+pidió la monetización del servidor	requested monetization for the server	pediu a monetização do servidor
+posteriores a una fecha	after a date	posteriores a uma data
+primer fotograma	first frame	primeiro quadro
+privado · 	private · 	privado · 
+puesto	set	definido
+quitado	removed	removido
+quitó la integración	removed the integration	removeu a integração
+quitó permisos del canal	removed permissions from the channel	removeu permissões do canal
+quién lo escribió	who wrote it	quem escreveu
+se cerró la ventana o se desconectó la pantalla o la cámara	the window was closed or the screen or camera was disconnected	a janela foi fechada ou a tela ou câmera foi desconectada
+se perdió el auxiliar de vídeo	the video helper was lost	o auxiliar de vídeo foi perdido
+se requieren 1–20000 kbit/s y 1–120 fps	1–20000 kbit/s and 1–120 fps are required	são exigidos 1–20000 kbit/s e 1–120 fps
+sept	Sep	set
+septiembre	September	setembro
+servidor	server	servidor
+servidores	servers	servidores
+sin color	no color	sem cor
+sin mensajes	no messages	sem mensagens
+sin nombre	unnamed	sem nome
+solo en Windows	Windows only	só no Windows
+sticker	sticker	figurinha
+sábado	Saturday	sábado
+sí	yes	sim
+sí o no	yes or no	sim ou não
+te está llamando…	is calling you…	está ligando para você…
+te llama a «{}»	is calling you in “{}”	está ligando para você em “{}”
+te llama al grupo	is calling you in the group	está ligando para você no grupo
+terminó el escenario	ended the stage	encerrou o palco
+trama de vídeo incompleta o inválida	incomplete or invalid video frame	quadro de vídeo incompleto ou inválido
+tu cuenta	your account	sua conta
+un canal borrado ({})	a deleted channel ({})	um canal excluído ({})
+un rol borrado ({})	a deleted role ({})	um cargo excluído ({})
+un usuario ({})	a user ({})	um usuário ({})
+unos segundos	a few seconds	alguns segundos
+viernes	Friday	sexta-feira
+voto	vote	voto
+votos	votes	votos
+vuelve la imagen	the image returns	a imagem volta
+vídeo	video	vídeo
+web	web	web
+y {} cambios más	and {} more changes	e mais {} mudanças
+ya no existe.	it no longer exists.	não existe mais.
+ya sois amigos.	you're already friends.	vocês já são amigos.
+{} (categoría)	{} (category)	{} (categoria)
+{} (código {}).	{} (code {}).	{} (código {}).
+{} (editado)	{} (edited)	{} (editado)
+{} (no conectado)	{} (not connected)	{} (não conectado)
+{} (voz)	{} (voice)	{} (voz)
+{} alguien	{} someone	{} alguém
+{} archivos	{} files	{} arquivos
+{} añadió a {} al grupo.	{} added {} to the group.	{} adicionou {} ao grupo.
+{} añadió {} a este canal.	{} added {} to this channel.	{} adicionou {} a este canal.
+{} cambió el icono del grupo.	{} changed the group icon.	{} mudou o ícone do grupo.
+{} cambió el nombre del canal a {}.	{} changed the channel name to {}.	{} mudou o nome do canal para {}.
+{} cambió el tema del escenario a {}.	{} changed the stage topic to {}.	{} mudou o tema do palco para {}.
+{} creó un hilo: {}.	{} started a thread: {}.	{} criou um tópico: {}.
+{} de {} usos	{} of {} uses	{} de {} usos
+{} empezó el escenario {}.	{} started the stage {}.	{} iniciou o palco {}.
+{} en común	{} mutual	{} em comum
+{} en línea	{} online	{} online
+{} está en aislamiento hasta {}.	{} is timed out until {}.	{} está de castigo até {}.
+{} está escribiendo…	{} is typing…	{} está digitando…
+{} fijó un mensaje en este canal.	{} pinned a message to this channel.	{} fixou uma mensagem neste canal.
+{} h {} min	{} h {} min	{} h {} min
+{} hizo una compra.	{} made a purchase.	{} fez uma compra.
+{} inició una llamada que duró {}.	{} started a call that lasted {}.	{} iniciou uma chamada que durou {}.
+{} inició una llamada.	{} started a call.	{} iniciou uma chamada.
+{} mejoró el servidor con un boost.	{} just boosted the server!	{} impulsionou o servidor!
+{} mejoró el servidor con un boost. ¡Ahora tiene el nivel {}!	{} just boosted the server! It's now level {}!	{} impulsionou o servidor! Agora é nível {}!
+{} mejoró el servidor con {} boosts.	{} just boosted the server {} times!	{} impulsionou o servidor {} vezes!
+{} menciones sin leer	{} unread mentions	{} menções não lidas
+{} mensajes	{} messages	{} mensagens
+{} mensajes nuevos	{} new messages	{} novas mensagens
+{} miembros	{} members	{} membros
+{} min	{} min	{} min
+{} minutos	{} minutes	{} minutos
+{} plugins reconocidos. Opciones o CSS omitidos: {}. Enlaces en Temas: {}.	{} plugins recognized. Options or CSS skipped: {}. Links in Themes: {}.	{} plugins reconhecidos. Opções ou CSS omitidos: {}. Links em Temas: {}.
+{} quitó a {} del grupo.	{} removed {} from the group.	{} removeu {} do grupo.
+{} respuestas	{} replies	{} respostas
+{} resultados	{} results	{} resultados
+{} salió del grupo.	{} left the group.	{} saiu do grupo.
+{} se suscribió a un rol.	{} subscribed to a role.	{} assinou um cargo.
+{} se suscribió a una aplicación.	{} subscribed to an app.	{} assinou um aplicativo.
+{} segundos	{} seconds	{} segundos
+{} será la única persona que pueda quitar a gente y transferir «{}». Solo esa persona podrá devolvértelo.	{} will be the only person who can remove people and transfer “{}”. Only they can give it back to you.	{} será a única pessoa que poderá remover gente e transferir “{}”. Só essa pessoa poderá devolver a você.
+{} subió al escenario.	{} joined the stage.	{} subiu ao palco.
+{} te está llamando	{} is calling you	{} está ligando para você
+{} terminó el escenario {}.	{} ended the stage {}.	{} encerrou o palco {}.
+{} transcurrido	{} elapsed	{} decorrido
+{} usos	{} uses	{} usos
+{} y tú ya sois amigos.	{} and you are already friends.	{} e você já são amigos.
+{} y {} más	{} and {} more	{} e mais {}
+{} · llamando…	{} · calling…	{} · chamando…
+{} · {} fps	{} · {} fps	{} · {} fps
+{}, código hexadecimal	{}, hex code	{}, código hexadecimal
+{}, y {} más	{}, and {} more	{}, e mais {}
+{}, {} respuestas	{}, {} replies	{}, {} respostas
+{}, {}. Cambiar estado	{}, {}. Change status	{}, {}. Mudar status
+{}. DisCol emite a {}, pero Discord puede rebajar lo que reciben los demás.	{}. DisCol streams at {}, but Discord may lower what others receive.	{}. O DisCol transmite a {}, mas o Discord pode reduzir o que os outros recebem.
+{}: (archivo adjunto)	{}: (attachment)	{}: (anexo)
+{}: cambiados	{}: changed	{}: alterados
+{}: denegar	{}: deny	{}: negar
+{}: heredar	{}: inherit	{}: herdar
+{}: permitir	{}: allow	{}: permitir
+{}: {} → nada	{}: {} → nothing	{}: {} → nada
+{}Ping {}{}	{}Ping {}{}	{}Ping {}{}
+{}{} · caben {} más	{}{} · room for {} more	{}{} · cabem mais {}
+{}{} · última actividad {}{}{}	{}{} · last active {}{}{}	{}{} · última atividade {}{}{}
+{}{}aún se indexan mensajes antiguos	{}{}old messages are still being indexed	{}{}mensagens antigas ainda sendo indexadas
+¡Copiado!	Copied!	Copiado!
+¡Hola, {}!	Hi, {}!	Olá, {}!
+¡{} se unió al servidor!	{} joined the server!	{} entrou no servidor!
+«Traducir» en el menú de un mensaje (clic derecho) pone la traducción debajo. Idioma de destino:	“Translate” in a message's menu (right-click) puts the translation below it. Target language:	“Traduzir” no menu de uma mensagem (botão direito) põe a tradução abaixo. Idioma de destino:
+¿Adónde quieres ir?	Where would you like to go?	Aonde você quer ir?
+¿Banear a {} de «{}»? No podrá volver a entrar hasta que se le quite el baneo.	Ban {} from “{}”? They can't rejoin until they're unbanned.	Banir {} de “{}”? Não poderá voltar até ser desbanido.
+¿Borrar el rol «{}»? Quien lo tenga lo perderá.	Delete the role “{}”? Anyone who has it will lose it.	Excluir o cargo “{}”? Quem o tiver vai perdê-lo.
+¿Borrar la regla «{}»?	Delete the rule “{}”?	Excluir a regra “{}”?
+¿Desbanear a {}?	Unban {}?	Desbanir {}?
+¿Descartar los cambios?	Discard changes?	Descartar as alterações?
+¿Expulsar a {} de «{}»? Podrá volver si alguien le invita.	Kick {} from “{}”? They can come back if someone invites them.	Expulsar {} de “{}”? Poderá voltar se alguém convidar.
+¿Quitar los permisos de «{}» en este canal?	Remove the permissions of “{}” in this channel?	Remover as permissões de “{}” neste canal?
+¿Qué estás haciendo?	What are you up to?	O que você está fazendo?
+¿Revocar la invitación {}?	Revoke the invite {}?	Revogar o convite {}?
+¿Seguro que quieres salir de «{}»? No podrás volver a entrar a menos que te vuelvan a invitar.	Are you sure you want to leave “{}”? You can't rejoin unless you're invited again.	Quer mesmo sair de “{}”? Você só poderá voltar se for convidado de novo.
+Última actividad	Last activity	Última atividade
+Última hora	Last hour	Última hora
+Últimas 24 horas	Last 24 hours	Últimas 24 horas
+Último: {}	Last: {}	Último: {}
+Últimos 3 días	Last 3 days	Últimos 3 dias
+Últimos 7 días	Last 7 days	Últimos 7 dias
+‹  Volver a las reglas	‹  Back to rules	‹  Voltar às regras
+⊖ No molestar	⊖ Do Not Disturb	⊖ Não perturbar
+■ Ausente	■ Idle	■ Ausente
+● Compartiendo · 	● Sharing · 	● Compartilhando · 
+● En línea	● Online	● Online
+★ Favoritos	★ Favorites	★ Favoritos
+🔊 Voz	🔊 Voice	🔊 Voz
+Automático (el de Windows)	Automatic (Windows language)	Automático (o do Windows)
+Idioma de la interfaz	Interface language	Idioma da interface
+Cambia al momento, sin reiniciar. Si Windows está en otro idioma, «Automático» usa el inglés.	Changes instantly, without restarting. If Windows uses another language, “Automatic” falls back to English.	Muda na hora, sem reiniciar. Se o Windows estiver em outro idioma, “Automático” usa o inglês.
+Las fechas y horas siguen la zona horaria de Windows.	Dates and times follow the Windows time zone.	Datas e horas seguem o fuso horário do Windows.
+Se perdió el dispositivo de salida de audio.	The audio output device was lost.	O dispositivo de saída de áudio foi perdido.
+Se perdió el micrófono. Puedes seguir escuchando la llamada.	The microphone was lost. You can keep listening to the call.	O microfone foi perdido. Você ainda pode ouvir a chamada.
+{} de {}	{} of {}	{} de {}
+{} y {}	{} and {}	{} e {}
+{}, {} de {} de {}, {}:{}:{}	{0}, {2} {1}, {3}, {4}:{5}:{6}	{}, {} de {} de {}, {}:{}:{}
+ y 	 and 	 e 
+Abrir al lado	Open side by side	Abrir ao lado
+Abrir de todas formas	Open anyway	Abrir mesmo assim
+Accesibilidad reducir movimiento fondo en movimiento fondo vivo efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre	Accessibility reduce motion moving background live background effects smoothness fps speed GIF animated avatars banner mouse hover smooth fast elastic messages transition channels windows menus dialogs reactions scrolling snow december battery welcome greeting name	Acessibilidade reduzir movimento fundo em movimento fundo vivo efeitos fluidez fps velocidade GIF avatares animados banner mouse hover suave rápido elástico mensagens transição canais janelas menus diálogos reações rolagem neve dezembro bateria boas-vindas saudação nome
+Ahorro (15)	Saver (15)	Economia (15)
+Ajustar	Adjust	Ajustar
+Al entrar en la llamada: {}	On joining the call: {}	Ao entrar na chamada: {}
+Alguien que ya no ves	Someone you no longer see	Alguém que você não vê mais
+Amigo	Friend	Amigo
+Ancho de la lista de canales	Channel list width	Largura da lista de canais
+Ancho de la lista de miembros	Member list width	Largura da lista de membros
+Animar DisCol aunque Windows no se anime	Animate DisCol even if Windows doesn't	Animar o DisCol mesmo sem animações no Windows
+Aparecen encima del chat al llevar el ratón al borde de la ventana. En una llamada, los canales se quedan a la vista si el micrófono y colgar solo están ahí.	They appear over the chat when you move the mouse to the edge of the window. In a call, channels stay visible if the microphone and hang up buttons are only there.	Aparecem sobre o chat ao levar o mouse à borda da janela. Em uma chamada, os canais ficam visíveis se o microfone e o botão de desligar só estiverem ali.
+Arrastra el borde de una columna para cambiar su ancho; con doble clic vuelve al de fábrica.	Drag a column's edge to change its width; double-click to restore the default.	Arraste a borda de uma coluna para mudar a largura; clique duas vezes para voltar ao padrão.
+Avisar antes de abrir un enlace desconocido	Warn before opening an unknown link	Avisar antes de abrir um link desconhecido
+Avisarme de	Notify me about	Notificar sobre
+Avisos y sonidos propios	Custom notifications and sounds	Notificações e sons próprios
+Avisos y sonido…	Notifications and sound…	Notificações e som…
+Avisos: {}	Notifications: {}	Notificações: {}
+Añadir al diccionario	Add to dictionary	Adicionar ao dicionário
+Baja el volumen de las demás aplicaciones mientras te hablan en la llamada y luego lo devuelve a como estaba. Nunca toca Epic Games, Rocket League ni los antitrampas.	Lowers the volume of other apps while people talk to you in the call, then puts it back. It never touches Epic Games, Rocket League or anti-cheats.	Baixa o volume dos outros apps enquanto falam com você na chamada e depois volta ao que era. Nunca mexe na Epic Games, no Rocket League nem em anti-cheats.
+Bajar el juego cuando alguien habla	Lower the game when someone talks	Baixar o jogo quando alguém fala
+Banda de {}	{} band	Banda de {}
+Borra las imágenes pegadas, los instaladores ya usados y los restos del inicio de sesión. Tus ajustes, tus fondos y tu sesión se quedan.	Deletes pasted images, used installers and login leftovers. Your settings, backgrounds and session stay.	Apaga as imagens coladas, os instaladores já usados e os restos do login. Suas configurações, seus fundos e sua sessão ficam.
+Borrar los datos GPS de tus fotos	Remove GPS data from your photos	Apagar os dados de GPS das suas fotos
+Buscar un servidor o un amigo	Search for a server or friend	Buscar um servidor ou amigo
+Cambia cómo oyes a todos en la llamada. En «Normal» no hace nada ni gasta nada.	Changes how you hear everyone in the call. “Normal” does nothing and uses nothing.	Muda como você ouve todos na chamada. Em “Normal”, não faz nem gasta nada.
+Cambian varios ajustes de golpe. Al quitarlos vuelve lo que tenías. Nunca cambian solos; puedes darles un atajo en Atajos.	They change several settings at once. Turning them off restores what you had. They never switch on their own; you can set a keybind in Keybinds.	Mudam várias configurações de uma vez. Ao desligar, volta o que você tinha. Nunca mudam sozinhos; você pode definir um atalho em Atalhos.
+Cerrar este chat	Close this chat	Fechar este chat
+Chat activo: {}	Active chat: {}	Chat ativo: {}
+Chat: {}	Chat: {}	Chat: {}
+Clic derecho en un canal, un hilo o un mensaje directo y «Abrir al lado», o Ctrl + clic. Con la ventana por debajo de 900 px se ve solo el chat activo.	Right-click a channel, thread or direct message and choose “Open side by side”, or Ctrl + click. If the window is under 900 px, only the active chat is shown.	Clique com o botão direito em um canal, tópico ou mensagem direta e em “Abrir ao lado”, ou Ctrl + clique. Com a janela abaixo de 900 px, só aparece o chat ativo.
+Como siempre	Default	Padrão
+Confiar en este dominio	Trust this domain	Confiar neste domínio
+Configuración actividad juego Spotify perfil perfiles de ajustes modo trabajo noche	General activity game Spotify profile settings profiles mode work night	Configuração atividade jogo Spotify perfil perfis de configurações modo trabalho noite
+Configuración audio entrada salida micrófono microfono altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones	General audio input output microphone mic speakers volume noise suppression threshold devices camera call floating window sound equalizer bass clear voice lower the game when someone talks other apps volume	Configuração áudio entrada saída microfone alto-falantes volume supressão de ruído limite dispositivos câmera chamada janela flutuante som equalizador graves voz clara baixar o jogo quando alguém fala volume de outros apps
+Configuración avisos escritorio sonido propio por servidor por amigo entrada a la llamada archivo wav ogg mp3 menciones silenciar	General desktop notifications custom sound per server per friend join call file wav ogg mp3 mentions mute	Configuração notificações área de trabalho som próprio por servidor por amigo entrada na chamada arquivo wav ogg mp3 menções silenciar
+Configuración español idiomas corrector ortográfico ortografía diccionario faltas	General language idioma English Spanish Portuguese español português spell checker spelling dictionary typos	Configuração idioma língua language português espanhol inglês español English corretor ortográfico ortografia dicionário erros
+Configuración teclas teclado combinaciones globales grabar quitar restablecer ratón pulsar para hablar pulsar para silenciar activar micrófono microfono ensordecer colgar contestar cámara camara compartir pantalla mostrar ocultar DisCol ventana flotante volumen llamada supresión de ruido retardo perfil juego trabajo noche	General keys keyboard global combinations record remove reset mouse push to talk push to mute unmute microphone mic deafen disconnect hang up answer camera share screen show hide DisCol floating window call volume noise suppression delay profile game work night	Configuração teclas teclado combinações globais gravar remover redefinir mouse pressionar para falar pressionar para silenciar ativar microfone ensurdecer desconectar desligar atender câmera compartilhar tela mostrar ocultar DisCol janela flutuante volume chamada supressão de ruído atraso perfil jogo trabalho noite
+Confirmar antes de llamar	Confirm before calling	Confirmar antes de ligar
+Corrector ortográfico	Spell checker	Corretor ortográfico
+Cuando entra en tu llamada	When they join your call	Quando entra na sua chamada
+Cuántas veces por segundo se mueve el fondo de la ventana. Si tu PC va justo, baja sola y vuelve a subir.	How many times per second the window background moves. If your PC struggles, it drops on its own and goes back up.	Quantas vezes por segundo o fundo da janela se move. Se o PC não der conta, baixa sozinha e volta a subir.
+Cuánto se baja	How much to lower	Quanto baixar
+Cuánto se bajan las demás aplicaciones	How much other apps are lowered	Quanto baixar os outros apps
+Dejar de silenciar	Unmute	Reativar som
+Desconocido es quien no está en tu lista de amigos. La imagen nítida no se descarga hasta que la pulsas.	A stranger is anyone not on your friends list. The sharp image isn't downloaded until you click it.	Desconhecido é quem não está na sua lista de amigos. A imagem nítida só é baixada quando você clica.
+Difuminar las imágenes del chat hasta pulsarlas	Blur chat images until clicked	Desfocar as imagens do chat até clicar
+DisCol no conoce esta web. Mira que sea la que esperas.	DisCol doesn't know this site. Check that it's the one you expect.	O DisCol não conhece este site. Confira se é o que você espera.
+Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor optimización carpeta reiniciar	App layout title bar system density text size zoom compact message bubbles columns channels members width drag hide sidebar edge delay two chats parallel side by side split tray startup Windows RAM CPU monitor optimization folder restart	Layout do app barra de título sistema densidade tamanho texto zoom compacto balões mensagens colunas canais membros largura arrastar esconder barra lateral borda atraso dois chats paralelo ao lado dividir bandeja início Windows RAM CPU monitor otimização pasta reiniciar
+Dominios en los que confías:	Domains you trust:	Domínios em que você confia:
+Dos chats en paralelo	Two chats side by side	Dois chats lado a lado
+Ecualizador de voces	Voice equalizer	Equalizador de vozes
+Ecualizador solo para su voz	Equalizer just for their voice	Equalizador só para a voz desta pessoa
+Editar Juego	Edit Game	Editar Jogo
+Editar Noche	Edit Night	Editar Noite
+Editar Trabajo	Edit Work	Editar Trabalho
+El archivo pesa más de 1 MB.	The file is larger than 1 MB.	O arquivo tem mais de 1 MB.
+El estado lo ven tus amigos: cambia en tu cuenta de Discord.	Your friends see your status: it changes on your Discord account.	Seus amigos veem o status: ele muda na sua conta do Discord.
+El idioma de Windows	Windows language	O idioma do Windows
+El que tengo puesto ahora	The one I'm using now	O que estou usando agora
+El sonido dura más de 5 segundos.	The sound is longer than 5 seconds.	O som dura mais de 5 segundos.
+El texto del enlace dice una dirección y lleva a otra.	The link text shows one address but leads to another.	O texto do link mostra um endereço e leva a outro.
+Elegir sonido	Choose sound	Escolher som
+Elige un canal de la lista.	Pick a channel from the list.	Escolha um canal da lista.
+Enviar así	Send anyway	Enviar assim mesmo
+Es el corrector de Windows y no manda nada fuera de tu equipo. Clic derecho en una palabra subrayada para corregirla o añadirla al diccionario.	It's the Windows spell checker and sends nothing outside your PC. Right-click an underlined word to fix it or add it to the dictionary.	É o corretor do Windows e não envia nada para fora do seu PC. Clique com o botão direito em uma palavra sublinhada para corrigi-la ou adicioná-la ao dicionário.
+Esconder sola la lista de miembros	Auto-hide the member list	Ocultar a lista de membros sozinha
+Esconder solos los servidores y canales	Auto-hide servers and channels	Ocultar servidores e canais sozinhos
+Escuchar	Listen	Ouvir
+Este enlace parece peligroso	This link looks dangerous	Este link parece perigoso
+Fluidez del fondo	Background smoothness	Fluidez do fundo
+Fondo en movimiento	Moving background	Fundo em movimento
+Idioma del corrector	Spell checker language	Idioma do corretor
+Ignorar por ahora	Ignore for now	Ignorar por enquanto
+Imagen difuminada: pulsa para verla	Blurred image: click to view	Imagem desfocada: clique para ver
+Imágenes y fotos	Images and photos	Imagens e fotos
+Intercambiar los lados	Swap sides	Trocar os lados
+Juego	Game	Jogo
+Limpiar la caché al cerrar	Clear the cache on exit	Limpar o cache ao fechar
+Lleva a una dirección numérica, sin nombre.	It leads to a numeric address with no name.	Leva a um endereço numérico, sem nome.
+Lo que hay delante de la @ no es la web: solo está para confundir.	What comes before the @ isn't the site: it's only there to mislead.	O que vem antes do @ não é o site: só está ali para confundir.
+Media (30)	Medium (30)	Média (30)
+Menos graves	Less bass	Menos graves
+Mezcla letras de varios alfabetos para parecer otra dirección.	It mixes letters from several alphabets to look like another address.	Mistura letras de vários alfabetos para parecer outro endereço.
+Moverlo aunque Windows no anime	Move it even if Windows doesn't animate	Mover mesmo sem animações no Windows
+Más cuerpo	Fuller	Mais corpo
+Nada	Nothing	Nada
+No abrir	Don't open	Não abrir
+No cambiarlo	Don't change	Não mudar
+No enviar	Don't send	Não enviar
+No escribas ahí tu contraseña ni escanees un código QR.	Don't type your password or scan a QR code there.	Não digite sua senha nem escaneie um código QR nele.
+No hay nada con ese nombre.	Nothing with that name.	Não há nada com esse nome.
+No hay sugerencias.	No suggestions.	Sem sugestões.
+No se entiende ese archivo. Vale un WAV, OGG o MP3.	Can't read that file. Use a WAV, OGG or MP3.	Não foi possível ler o arquivo. Use WAV, OGG ou MP3.
+No se pudieron borrar los datos de una foto. Puede llevar el lugar donde la hiciste.	Couldn't remove a photo's data. It may include where you took it.	Não foi possível apagar os dados de uma foto. Ela pode conter o local onde foi tirada.
+No se pudieron cambiar los avisos	Couldn't change the notifications	Não foi possível mudar as notificações
+No se pudo copiar el archivo.	Couldn't copy the file.	Não foi possível copiar o arquivo.
+No volver a preguntar con esta persona	Don't ask again for this person	Não perguntar de novo para esta pessoa
+Noche	Night	Noite
+Para una sola persona: clic derecho sobre ella en la llamada, «Sonidos y voz».	For one person only: right-click them in the call, “Sounds and voice”.	Para uma só pessoa: clique com o botão direito nela na chamada, “Sons e voz”.
+Perfil de ajustes	Settings profile	Perfil de configurações
+Perfiles de ajustes	Settings profiles	Perfis de configurações
+Poner o quitar el perfil Juego	Toggle the Game profile	Ativar ou desativar o perfil Jogo
+Poner o quitar el perfil Noche	Toggle the Night profile	Ativar ou desativar o perfil Noite
+Poner o quitar el perfil Trabajo	Toggle the Work profile	Ativar ou desativar o perfil Trabalho
+Preguntar antes	Ask first	Perguntar antes
+Pulsa para ver	Click to view	Clique para ver
+Quita el lugar, la cámara y la fecha de las fotos jpg, png y webp que adjuntas, sin perder calidad. No cambia tu archivo. Los vídeos se envían como están.	Removes the location, camera and date from the jpg, png and webp photos you attach, without losing quality. Your file isn't changed. Videos are sent as they are.	Remove o local, a câmera e a data das fotos jpg, png e webp que você anexa, sem perder qualidade. Não muda o seu arquivo. Os vídeos são enviados como estão.
+Quitar el perfil y volver a lo de antes	Turn off the profile and restore what you had	Desativar o perfil e voltar ao que era
+Qué aplicación se baja	Which app to lower	Qual app baixar
+Qué cambia cada uno	What each one changes	O que cada um muda
+Qué se baja	What to lower	O que baixar
+Reparto entre los dos chats	Split between the two chats	Divisão entre os dois chats
+Restablecer los anchos	Reset widths	Redefinir larguras
+Retardo al esconderse	Hide delay	Atraso ao ocultar
+Se lee: {}	Reads as: {}	Lê-se: {}
+Se les llama sin preguntar:	Called without asking:	Ligar sem perguntar para:
+Servidor	Server	Servidor
+Silenciado hasta que lo actives	Muted until you turn it back on	Silenciado até você reativar
+Silenciar el servidor	Mute server	Silenciar servidor
+Solo de desconocidos	Only from strangers	Só de desconhecidos
+Solo menciones	Only mentions	Só menções
+Son los ajustes de tu cuenta: valen también en Discord.	These are your account settings: they also apply in Discord.	São as configurações da sua conta: valem também no Discord.
+Sonido cuando entra en tu llamada	Sound when they join your call	Som quando entra na sua chamada
+Sonido de sus avisos	Notification sound	Som das notificações
+Sonidos	Sounds	Sons
+Sonidos y voz…	Sounds and voice…	Sons e voz…
+Streamer traductor privacidad local analíticas datos difuminar imágenes foto GPS lugar EXIF limpiar caché confirmar antes de llamar enlace desconocido dominios confianza	Streamer translator local privacy analytics data blur images photo GPS location EXIF clear cache confirm before calling unknown link trusted domains	Streamer tradutor privacidade local análises dados desfocar imagens foto GPS local EXIF limpar cache confirmar antes de ligar link desconhecido domínios confiança
+Suave (60)	Smooth (60)	Suave (60)
+Subrayar las palabras mal escritas	Underline misspelled words	Sublinhar palavras com erro
+Sugerencias de ortografía	Spelling suggestions	Sugestões de ortografia
+Todas las aplicaciones	All apps	Todos os apps
+Todos: español, inglés y portugués	All: Spanish, English and Portuguese	Todos: espanhol, inglês e português
+Trabajo	Work	Trabalho
+Tu archivo: {}	Your file: {}	Seu arquivo: {}
+Tu estado	Your status	Seu status
+Tu estado con este perfil	Your status with this profile	Seu status com este perfil
+Un archivo WAV, OGG o MP3 de 5 segundos y 1 MB como mucho.	A WAV, OGG or MP3 file, 5 seconds and 1 MB at most.	Um arquivo WAV, OGG ou MP3 de até 5 segundos e 1 MB.
+Un servidor que ya no ves	A server you no longer see	Um servidor que você não vê mais
+Un sonido distinto para cada servidor o persona, y otro para cuando esa persona entra en tu llamada. También con clic derecho sobre ellos.	A different sound for each server or person, and another for when that person joins your call. You can also right-click them.	Um som diferente para cada servidor ou pessoa, e outro para quando essa pessoa entra na sua chamada. Também com o botão direito neles.
+Usa el nombre de una web conocida, o uno parecido, pero no es esa. Suele ser una trampa para robar cuentas.	It uses the name of a well-known site, or a similar one, but it isn't that site. It's usually a trap to steal accounts.	Usa o nome de um site conhecido, ou um parecido, mas não é ele. Costuma ser uma armadilha para roubar contas.
+Vas a salir a otra web	You're leaving for another site	Você vai sair para outro site
+Ver el otro chat	Show the other chat	Ver o outro chat
+Volver a lo de antes	Restore what I had	Voltar ao que era
+Voz clara	Clear voice	Voz clara
+Windows no tiene diccionarios de español, inglés ni portugués. Instálalos en Configuración > Hora e idioma.	Windows has no Spanish, English or Portuguese dictionaries. Install them in Settings > Time & language.	O Windows não tem dicionários de espanhol, inglês nem português. Instale em Configurações > Hora e idioma.
+Windows tiene apagadas las animaciones, pero este fondo se mueve. Para pararlo, usa la velocidad «Quieta».	Windows has animations turned off, but this background moves. To stop it, use the “Still” speed.	As animações do Windows estão desligadas, mas este fundo se move. Para pará-lo, use a velocidade “Parada”.
+Windows tiene apagadas las animaciones: DisCol tampoco se anima.	Windows has animations turned off: DisCol doesn't animate either.	As animações do Windows estão desligadas: o DisCol também não anima.
+«Como siempre» es el sonido de Windows, o el de entrada de la llamada.	“Default” is the Windows sound, or the call's join sound.	“Padrão” é o som do Windows, ou o de entrada da chamada.
+¿Llamar ahora?	Call now?	Ligar agora?
+Campanita	Little bell	Sininho
+Gota	Drop	Gota
+Marimba	Marimba	Marimba
+Cristal	Crystal	Cristal
+Arpa	Harp	Harpa
+Burbujas	Bubbles	Bolhas
+Timbre suave	Soft chime	Toque suave
+Madera	Wood	Madeira
+Amanecer	Sunrise	Amanhecer
+Toque grave	Low tone	Toque grave

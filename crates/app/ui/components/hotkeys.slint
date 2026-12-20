@@ -1,0 +1,77 @@
+import { Slider } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Action, Card, Heading, Hint, Toggle } from "settings-controls.slint";
+
+export struct HotkeyRow {
+    title: string,
+    combo: string,
+    assigned: bool,
+    outside: bool,
+    warning: string,
+}
+
+export global Hotkeys {
+    in property <[HotkeyRow]> rows;
+    in property <int> recording: -1;
+    in property <int> delay: 200;
+    in property <bool> save-error;
+    in property <bool> ptt;
+    in property <bool> blocked;
+    in property <bool> invalid;
+    callback edit(string, int);
+}
+
+export component HotkeyEditor inherits VerticalLayout {
+    spacing: 12px;
+    Card {
+        HorizontalLayout {
+            Heading { text: @tr("Atajos de llamada"); horizontal-stretch: 1; }
+            Action { width: 118px; label: @tr("Restablecer"); clicked => { Hotkeys.edit("reset", 0); } }
+        }
+        Hint { text: @tr("Pulsa Grabar y luego la combinación. Esc cancela. Para hablar o silenciar también puedes usar los botones laterales del ratón."); }
+        Hint { text: @tr("Con «Pulsar para hablar» el micrófono permanece cerrado hasta que mantienes pulsado el atajo. El silencio manual tiene prioridad."); }
+        if Hotkeys.ptt: Hint { text: @tr("El punto del micrófono indica el estado. Gris cuando espera, verde al hablar y rojo con silencio manual."); }
+        HorizontalLayout {
+            spacing: 10px;
+            Hint { text: @tr("Retardo al soltar"); vertical-alignment: center; }
+            Slider {
+                horizontal-stretch: 1;
+                minimum: 0;
+                maximum: 500;
+                step: 1;
+                value: Hotkeys.delay;
+                accessible-label: @tr("Retardo al soltar en milisegundos");
+                changed(v) => { Hotkeys.edit("delay", Math.round(v)); }
+            }
+            Hint { width: 60px; text: Hotkeys.delay + " ms"; vertical-alignment: center; }
+        }
+        if Hotkeys.save-error: Hint { text: @tr("No se pudieron guardar los atajos."); color: Theme.danger; }
+    }
+    for row[i] in Hotkeys.rows: Card {
+        Heading { text: row.title; }
+        HorizontalLayout {
+            spacing: 8px;
+            Hint {
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                text: Hotkeys.recording == i ? @tr("Pulsa una combinación… (Esc cancela)") : row.combo;
+                color: Hotkeys.recording == i ? Theme.accent : Theme.text;
+            }
+            Action {
+                width: 90px;
+                primary: Hotkeys.recording == i;
+                label: Hotkeys.recording == i ? @tr("Cancelar") : @tr("Grabar");
+                clicked => { Hotkeys.edit(Hotkeys.recording == i ? "cancel" : "record", i); }
+            }
+            Action { width: 76px; label: @tr("Quitar"); clicked => { Hotkeys.edit("remove", i); } }
+        }
+        Toggle {
+            label: @tr("Funciona fuera de DisCol");
+            checked: row.outside;
+            locked: !row.assigned;
+            toggled => { Hotkeys.edit("global", i); }
+        }
+        if Hotkeys.recording == i && Hotkeys.invalid: Hint { text: @tr("Esta tecla o botón no está disponible para la acción. Prueba otra combinación."); color: Theme.danger; }
+        if row.warning != "": Hint { text: row.warning; color: Theme.danger; }
+    }
+}

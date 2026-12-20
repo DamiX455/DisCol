@@ -49,9 +49,9 @@ pub fn label(b: Badge) -> &'static str {
 pub fn description(b: Badge) -> String {
     match b {
         Badge::None => String::new(),
-        Badge::Dot => "Mensajes sin leer".into(),
-        Badge::Count(1) => "1 mención sin leer".into(),
-        Badge::Count(n) => format!("{n} menciones sin leer"),
+        Badge::Dot => t!("Mensajes sin leer").into(),
+        Badge::Count(1) => t!("1 mención sin leer").into(),
+        Badge::Count(n) => tf!("{} menciones sin leer", n),
     }
 }
 

@@ -152,7 +152,7 @@ impl<T: Clone + Default + 'static> Model for Lazy<T> {
 pub(super) fn avatar_image(c: &Controller, user: u64, hash: Option<&str>) -> Image {
     cached(
         c,
-        hash.and_then(|h| voice_avatar_req(user, h, AVATAR, c.scale())),
+        hash.and_then(|h| voice_avatar_req(user, h, super::visual::list(AVATAR), c.scale())),
     )
 }
 
@@ -179,9 +179,9 @@ fn cached(c: &Controller, req: Option<ImageReq>) -> Image {
 /// Icono de un grupo en la lista de MD. La clave lleva el id del canal, que
 /// nunca coincide con el de una persona.
 pub(super) fn group_icon_req(channel: u64, hash: &str, scale: f32) -> Option<ImageReq> {
-    let side = scaled(LIST_AVATAR_SIDE, scale);
+    let side = scaled(super::visual::list(LIST_AVATAR_SIDE), scale);
     Some(ImageReq {
-        url: cdn::group_icon(channel, hash, 64.max(side))?,
+        url: cdn::group_icon(channel, hash, side)?,
         key: ImageKey::ListAvatar(channel, hash.into(), side_key(side)),
         w: side,
         h: side,
@@ -315,19 +315,19 @@ pub(super) fn refresh_friends(c: &Controller) {
     let (tab, query) = (g.get_tab(), g.get_query());
     let ids = friend_ids(&lock(&c.store), tab, &query);
     let title = match tab {
-        TAB_ONLINE => "En línea",
-        TAB_ALL => "Todos los amigos",
-        TAB_PENDING => "Pendientes",
-        _ => "Bloqueados",
+        TAB_ONLINE => t!("En línea"),
+        TAB_ALL => t!("Todos los amigos"),
+        TAB_PENDING => t!("Pendientes"),
+        _ => t!("Bloqueados"),
     };
     g.set_heading(format!("{title} — {}", ids.len()).into());
     g.set_empty(
         match tab {
-            _ if !query.trim().is_empty() => "Nadie coincide con la búsqueda.",
-            TAB_ONLINE => "No hay amigos en línea ahora mismo.",
-            TAB_ALL => "Aún no tienes amigos. Pulsa «Añadir amigo» para enviar una solicitud.",
-            TAB_PENDING => "No hay solicitudes pendientes.",
-            _ => "No has bloqueado a nadie.",
+            _ if !query.trim().is_empty() => t!("Nadie coincide con la búsqueda."),
+            TAB_ONLINE => t!("No hay amigos en línea ahora mismo."),
+            TAB_ALL => t!("Aún no tienes amigos. Pulsa «Añadir amigo» para enviar una solicitud."),
+            TAB_PENDING => t!("No hay solicitudes pendientes."),
+            _ => t!("No has bloqueado a nadie."),
         }
         .into(),
     );
@@ -336,10 +336,10 @@ pub(super) fn refresh_friends(c: &Controller) {
 
 fn status_label(status: &str) -> &'static str {
     match status {
-        "online" | "streaming" => "En línea",
-        "idle" => "Ausente",
-        "dnd" => "No molestar",
-        _ => "Desconectado",
+        "online" | "streaming" => t!("En línea"),
+        "idle" => t!("Ausente"),
+        "dnd" => t!("No molestar"),
+        _ => t!("Desconectado"),
     }
 }
 
@@ -352,9 +352,9 @@ fn friend_row(c: &Controller, id: u64) -> FriendRow {
     let seen = s.peer(id).filter(|_| r.kind == RelKind::Friend);
     let status = seen.map_or("offline", |p| p.status);
     let detail = match r.kind {
-        RelKind::Incoming => "Solicitud de amistad recibida".to_owned(),
-        RelKind::Outgoing => "Solicitud de amistad enviada".to_owned(),
-        RelKind::Blocked => "Bloqueado".to_owned(),
+        RelKind::Incoming => t!("Solicitud de amistad recibida").to_owned(),
+        RelKind::Outgoing => t!("Solicitud de amistad enviada").to_owned(),
+        RelKind::Blocked => t!("Bloqueado").to_owned(),
         RelKind::Friend => seen
             .map(|p| display_line(&p.line))
             .filter(|t| !t.is_empty())
@@ -446,16 +446,16 @@ fn add_friend(c: &Controller) {
     let known = {
         let s = lock(&c.store);
         if tag.is_none() && s.me().username == name.as_str() {
-            Some("Ese eres tú.")
+            Some(t!("Ese eres tú."))
         } else {
             s.relations()
                 .all()
                 .iter()
                 .find(|r| tag.is_none() && r.username == name.as_str())
                 .and_then(|r| match r.kind {
-                    RelKind::Friend => Some("Ya sois amigos."),
-                    RelKind::Outgoing => Some("Ya le enviaste una solicitud."),
-                    RelKind::Blocked => Some("Le tienes bloqueado: desbloquéale primero."),
+                    RelKind::Friend => Some(t!("Ya sois amigos.")),
+                    RelKind::Outgoing => Some(t!("Ya le enviaste una solicitud.")),
+                    RelKind::Blocked => Some(t!("Le tienes bloqueado: desbloquéale primero.")),
                     RelKind::Incoming => None,
                 })
         }
@@ -521,7 +521,7 @@ pub(super) fn user_menu(c: &Controller, kind: &str, id: &str, name: &str) {
                 let name = match s.relations().get(user) {
                     Some(r) => display_line(r.name()),
                     None if name.is_empty() => {
-                        user_name(&s, guild, open, user).unwrap_or_else(|| "Alguien".into())
+                        user_name(&s, guild, open, user).unwrap_or_else(|| t!("Alguien").into())
                     }
                     None => name.to_owned(),
                 };
@@ -544,22 +544,23 @@ fn user_action(c: &Controller, what: &str) {
     };
     match what {
         "message" => message(c, user, false),
+        "sounds" => super::sounds_ui::open_person(c, user),
         "ask" => direct(
             SocialOp::Befriend {
                 user,
                 accept: false,
             },
-            format!("Solicitud de amistad enviada a {name}."),
+            tf!("Solicitud de amistad enviada a {}.", name),
         ),
         "accept" => direct(
             SocialOp::Befriend { user, accept: true },
-            format!("{name} y tú ya sois amigos."),
+            tf!("{} y tú ya sois amigos.", name),
         ),
         "remove" if kind != Some(RelKind::Friend) => direct(
             SocialOp::Remove(user),
             match kind {
-                Some(RelKind::Blocked) => format!("Desbloqueaste a {name}."),
-                _ => "Solicitud retirada.".into(),
+                Some(RelKind::Blocked) => tf!("Desbloqueaste a {}.", name),
+                _ => t!("Solicitud retirada.").into(),
             },
         ),
         "nick" => {
@@ -875,11 +876,11 @@ fn confirm(c: &Controller) {
     let fail = |text: &str| g.set_error(text.into());
     let page = g.get_page();
     if matches!(page, PAGE_CREATE | PAGE_EDIT) && text.chars().count() > ops::MAX_GROUP_NAME {
-        fail("El nombre admite 100 caracteres como máximo.");
+        fail(t!("El nombre admite 100 caracteres como máximo."));
         return;
     }
     if matches!(page, PAGE_TRANSFER | PAGE_KICK) && !owns(c, channel) {
-        fail("El grupo ya no es tuyo.");
+        fail(t!("El grupo ya no es tuyo."));
         return;
     }
     let op = match page {
@@ -887,7 +888,7 @@ fn confirm(c: &Controller) {
         PAGE_BLOCK => SocialOp::Block(user),
         PAGE_NICK => {
             if text.chars().count() > ops::MAX_NICK {
-                fail("El apodo admite 32 caracteres como máximo.");
+                fail(t!("El apodo admite 32 caracteres como máximo."));
                 return;
             }
             SocialOp::Nick { user, nick: text }
@@ -926,7 +927,7 @@ fn pick_icon(c: &Controller) {
     let preview = (ICON_PREVIEW * c.scale()).round().max(1.0) as u32;
     let generation = c.generation;
     let seq = STATE.with(|s| s.borrow().pick_seq);
-    let opened = crate::files::pick_image(owner, "Elegir icono del grupo", move |path| {
+    let opened = crate::files::pick_image(owner, t!("Elegir icono del grupo"), move |path| {
         let Some(path) = path else {
             return;
         };
@@ -940,7 +941,7 @@ fn pick_icon(c: &Controller) {
             });
         };
         here(Box::new(|c| {
-            ops_of(c).set_status("Preparando la imagen…".into());
+            ops_of(c).set_status(t!("Preparando la imagen…").into());
         }));
         let result = crate::profile_image::prepare_icon(&path, preview);
         here(Box::new(move |c| {
@@ -957,7 +958,7 @@ fn pick_icon(c: &Controller) {
         }));
     });
     if !opened {
-        ops_of(c).set_error("No se pudo abrir el selector de archivos.".into());
+        ops_of(c).set_error(t!("No se pudo abrir el selector de archivos.").into());
     }
 }
 
@@ -1026,7 +1027,7 @@ fn reply(c: &Controller, r: &SocialReply) {
             g.set_add_busy(false);
             g.set_add_ok(true);
             g.set_add_text("".into());
-            g.set_add_note(format!("Solicitud enviada a {name}.").into());
+            g.set_add_note(tf!("Solicitud enviada a {}.", name).into());
         }
         SocialReply::Captcha => {
             g.set_add_busy(false);
@@ -1130,17 +1131,17 @@ pub fn hide_rows(s: &Store, channel: u64, rows: &mut [RowData], revealed: &[u64]
                 .and_then(|m| find(m.referenced_id?))
                 .is_some_and(|m| s.is_blocked(m.author.id))
         {
-            r.reply_to = "Mensaje bloqueado".into();
+            r.reply_to = t!("Mensaje bloqueado").into();
         }
         if !s.is_blocked(r.author_id) {
             continue;
         }
         if revealed.contains(&id) {
             r.spans.push(("break", String::new()));
-            r.spans.push(link("Volver a ocultar", HIDE, &r.id));
+            r.spans.push(link(t!("Volver a ocultar"), HIDE, &r.id));
             continue;
         }
-        r.author = "Persona bloqueada".into();
+        r.author = t!("Persona bloqueada").into();
         r.initials = String::new();
         r.avatar = None;
         r.emojis = Vec::new();
@@ -1152,8 +1153,8 @@ pub fn hide_rows(s: &Store, channel: u64, rows: &mut [RowData], revealed: &[u64]
         r.reply_to = String::new();
         r.mentions_me = false;
         r.spans = vec![
-            ("system", "Mensaje bloqueado   ".into()),
-            link("Mostrar", SHOW, &r.id),
+            ("system", t!("Mensaje bloqueado   ").into()),
+            link(t!("Mostrar"), SHOW, &r.id),
         ];
     }
 }

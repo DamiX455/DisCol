@@ -114,7 +114,7 @@ fn name_of(s: &Store, t: Target) -> String {
             .unwrap_or_default()
     };
     match t {
-        Target::Dms => "Mensajes directos".into(),
+        Target::Dms => t!("Mensajes directos").into(),
         Target::Guild(g) => guild(g),
         Target::Category(_, id) | Target::Channel(_, id) => s
             .channel_ref(id)
@@ -187,9 +187,9 @@ pub fn until_text(end: Option<u64>, now: u64, offset_min: i32) -> String {
     };
     let when = format_time(end, now, offset_min, false);
     if when.contains('/') {
-        format!("Silenciado hasta el {when}")
+        tf!("Silenciado hasta el {}", when)
     } else {
-        format!("Silenciado hasta las {when}")
+        tf!("Silenciado hasta las {}", when)
     }
 }
 
@@ -215,6 +215,8 @@ fn open_menu(c: &Controller, id: &str, kind: &str) {
     super::guild_settings::menu_opened(c, target);
     super::social::menu_opened(c, target);
     super::threads::menu_opened(c, target);
+    let aside = matches!(target, Target::Channel(_, ch) if super::panes::can_open_aside(c, ch));
+    c.window.global::<crate::Panes>().set_menu_aside(aside);
     let w = &c.window;
     w.set_menu_kind(
         match target {
@@ -242,6 +244,13 @@ fn menu_action(c: &Controller, action: i32) {
         return;
     };
     c.window.set_menu_open(false);
+    // 71: abrir al lado.
+    if action == 71 {
+        if let Target::Channel(_, ch) = target {
+            super::panes::open_aside(c, ch);
+        }
+        return;
+    }
     // 30–39: roles y permisos.
     if (30..40).contains(&action) {
         super::roles::menu_action(c, target, action);
@@ -250,6 +259,22 @@ fn menu_action(c: &Controller, action: i32) {
     // 40–49: ajustes del servidor y perfil propio en él.
     if (40..50).contains(&action) {
         super::guild_settings::menu_action(c, target, action);
+        return;
+    }
+    // 70: avisos y sonidos propios.
+    if action == 70 {
+        match target {
+            Target::Guild(g) => super::sounds_ui::open_server(c, g),
+            Target::Channel(None, ch) => {
+                let person = lock(&c.store)
+                    .dm(ch)
+                    .and_then(|d| d.recipients().first().map(|u| u.id));
+                if let Some(person) = person {
+                    super::sounds_ui::open_person(c, person);
+                }
+            }
+            _ => {}
+        }
         return;
     }
     // 60–69: grupos de MD.
@@ -563,7 +588,7 @@ fn open_pins(c: &Controller) {
     w.set_pins_open(true);
     if !c.command(UiCommand::LoadPins(ch)) {
         w.set_pins_loading(false);
-        w.set_pins_error("No se pudieron pedir los fijados.".into());
+        w.set_pins_error(t!("No se pudieron pedir los fijados.").into());
     }
 }
 
@@ -613,7 +638,7 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
             MENU.with(|m| m.borrow_mut().pins = list.iter().map(|p| p.id).collect());
             w.set_pins(ModelRc::from(Rc::new(VecModel::from(rows))));
         }
-        None => w.set_pins_error("No se pudieron cargar los mensajes fijados.".into()),
+        None => w.set_pins_error(t!("No se pudieron cargar los mensajes fijados.").into()),
     }
     true
 }

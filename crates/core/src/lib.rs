@@ -1,3 +1,8 @@
+// Primero: sus macros t! y tf! valen para los módulos de abajo.
+#[macro_use]
+pub mod idioma;
+mod idioma_tabla;
+
 pub mod activity;
 pub mod audit_log;
 pub mod automod;
@@ -10,6 +15,7 @@ pub mod guild_profile;
 pub mod guild_roles;
 pub mod guild_settings;
 pub mod identity;
+pub mod invite_card;
 pub mod lru;
 pub mod markdown;
 pub mod media;

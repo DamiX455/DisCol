@@ -1,5 +1,5 @@
 import { LineEdit, Palette } from "std-widgets.slint";
-import { Theme } from "theme.slint";
+import { Theme, FadeIn } from "theme.slint";
 import { AccentButton } from "components/common.slint";
 
 export component LoginWindow inherits Window {
@@ -11,12 +11,13 @@ export component LoginWindow inherits Window {
     background: Theme.bg;
     default-font-family: Theme.font-family;
     default-font-size: Theme.font-size;
+    default-font-weight: Theme.weight;
 
     in-out property <string> error;
     // Código QR (inicio como la app de escritorio): imagen y estado.
     in property <image> qr;
     in property <bool> qr-ready;
-    in property <string> qr-status: "Generando código…";
+    in property <string> qr-status: @tr("Generando código…");
     // Página oficial de Discord abierta en su propia ventana.
     in property <bool> web-open;
     callback web();
@@ -29,13 +30,15 @@ export component LoginWindow inherits Window {
 
     init => { Palette.color-scheme = ColorScheme.dark; }
 
+    window-fade := FadeIn { }
     VerticalLayout {
+        opacity: window-fade.progress;
         padding: 20px;
         spacing: 12px;
         alignment: start;
 
         Text {
-            text: "Iniciar sesión";
+            text: @tr("Iniciar sesión");
             color: Theme.text;
             font-size: 22px;
             font-weight: Theme.weight-title;
@@ -44,10 +47,10 @@ export component LoginWindow inherits Window {
             wrap: word-wrap;
             color: Theme.text-muted;
             font-size: 13px;
-            text: "Con tu correo y contraseña, en la página oficial de Discord. DisCol no ve tu contraseña.";
+            text: @tr("Con tu correo y contraseña, en la página oficial de Discord. DisCol no ve tu contraseña.");
         }
         AccentButton {
-            text: root.web-open ? "Termina en la ventana de Discord…" : "Entrar con correo y contraseña";
+            text: root.web-open ? @tr("Termina en la ventana de Discord…") : @tr("Entrar con correo y contraseña");
             enabled: !root.web-open;
             clicked => { root.web(); }
         }
@@ -56,17 +59,17 @@ export component LoginWindow inherits Window {
             wrap: word-wrap;
             color: Theme.text-muted;
             font-size: 13px;
-            text: "O escanea el código con la app de Discord del móvil (Ajustes → Escanear código QR) y confirma el inicio.";
+            text: @tr("O escanea el código con la app de Discord del móvil (Ajustes → Escanear código QR) y confirma el inicio.");
         }
         HorizontalLayout {
             alignment: center;
             Rectangle {
                 width: 220px;
                 height: 220px;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: root.qr-ready ? Theme.qr-bg : Theme.surface-3;
                 accessible-role: AccessibleRole.image;
-                accessible-label: "Código QR para iniciar sesión";
+                accessible-label: @tr("Código QR para iniciar sesión");
                 if root.qr-ready: Image {
                     width: 204px;
                     height: 204px;
@@ -74,7 +77,7 @@ export component LoginWindow inherits Window {
                     image-rendering: pixelated;
                 }
                 if !root.qr-ready: Text {
-                    text: "Generando código…";
+                    text: @tr("Generando código…");
                     color: Theme.text-muted;
                 }
             }
@@ -91,13 +94,13 @@ export component LoginWindow inherits Window {
             wrap: word-wrap;
             color: Theme.text-muted;
             font-size: 13px;
-            text: "O pega un token. Cómo obtener el token: abre Discord en el navegador, abre las herramientas de desarrollo, ve a la pestaña Red y copia la cabecera Authorization de cualquier petición a /api/. Pégala aquí.";
+            text: @tr("O pega un token. Cómo obtener el token: abre Discord en el navegador, abre las herramientas de desarrollo, ve a la pestaña Red y copia la cabecera Authorization de cualquier petición a /api/. Pégala aquí.");
         }
         Text {
             wrap: word-wrap;
             color: Theme.warning;
             font-size: 13px;
-            text: "Aviso: usar un cliente de terceros puede hacer que Discord bloquee tu cuenta. Úsalo bajo tu responsabilidad.";
+            text: @tr("Aviso: usar un cliente de terceros puede hacer que Discord bloquee tu cuenta. Úsalo bajo tu responsabilidad.");
         }
         token-input := LineEdit {
             input-type: password;
@@ -111,7 +114,7 @@ export component LoginWindow inherits Window {
             wrap: word-wrap;
         }
         AccentButton {
-            text: "Entrar";
+            text: @tr("Entrar");
             clicked => { root.submit(token-input.text); }
         }
     }

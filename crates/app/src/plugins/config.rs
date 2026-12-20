@@ -56,7 +56,7 @@ impl Manifest {
             || self.hooks.len() != 1
             || self.permissions.len() != 1
         {
-            return Err("Manifiesto inválido. Se admite un gancho y su permiso.");
+            return Err(t!("Manifiesto inválido. Se admite un gancho y su permiso."));
         }
         let valid = match &self.hooks[0] {
             Hook::Command { command, response } => {
@@ -72,16 +72,18 @@ impl Manifest {
         if valid {
             Ok(())
         } else {
-            Err("Permiso o gancho no permitido. No hay acceso a red ni a archivos.")
+            Err(t!(
+                "Permiso o gancho no permitido. No hay acceso a red ni a archivos."
+            ))
         }
     }
     pub fn description(&self) -> String {
         let action = match &self.hooks[0] {
             Hook::Command { command, response } => {
-                format!("Al enviar {command} se envía «{response}».")
+                tf!("Al enviar {} se envía «{}».", command, response)
             }
             Hook::Row { contains, label } => {
-                format!("Etiqueta «{label}» si el texto contiene «{contains}».")
+                tf!("Etiqueta «{}» si el texto contiene «{}».", label, contains)
             }
         };
         format!(
@@ -139,7 +141,7 @@ impl Config {
         let file = path()?;
         if !file
             .try_exists()
-            .map_err(|_| "No se pudo abrir la configuración.")?
+            .map_err(|_| t!("No se pudo abrir la configuración."))?
         {
             return Ok(Self::default());
         }
@@ -195,7 +197,7 @@ impl Config {
                 .iter()
                 .any(|x| x.name.eq_ignore_ascii_case(&m.name))
         {
-            return Err("Ya instalado o límite de 16 plugins alcanzado.");
+            return Err(t!("Ya instalado o límite de 16 plugins alcanzado."));
         }
         self.installed.push(m);
         Ok(())
@@ -208,7 +210,7 @@ impl Config {
                 .iter()
                 .any(|s| s.len() > 1024 || !s.starts_with("https://"))
         {
-            return Err("Copia de DisCol no compatible.");
+            return Err(t!("Copia de DisCol no compatible."));
         }
         for m in std::mem::take(&mut self.installed) {
             self.install(m)?;
@@ -217,11 +219,11 @@ impl Config {
             if let Some(p) = registry::find(name) {
                 for (key, value) in &e.options {
                     if !p.options.iter().any(|o| o.0 == key && o.validate(value)) {
-                        return Err("Opción de plugin no válida.");
+                        return Err(t!("Opción de plugin no válida."));
                     }
                 }
             } else if !e.options.is_empty() || !self.installed.iter().any(|m| m.name == *name) {
-                return Err("Plugin desconocido en la copia.");
+                return Err(t!("Plugin desconocido en la copia."));
             }
         }
         self.plugins
@@ -230,27 +232,28 @@ impl Config {
         Ok(())
     }
     pub fn decode(s: &str) -> Result<Self> {
-        let mut cfg: Self = serde_json::from_str(s).map_err(|_| "JSON de DisCol inválido.")?;
+        let mut cfg: Self = serde_json::from_str(s).map_err(|_| t!("JSON de DisCol inválido."))?;
         cfg.validate()?;
         Ok(cfg)
     }
     pub fn import(&mut self, s: &str) -> Result<String> {
         let root: Value =
-            serde_json::from_str(s).map_err(|_| "El archivo no contiene JSON válido.")?;
+            serde_json::from_str(s).map_err(|_| t!("El archivo no contiene JSON válido."))?;
         if root.get("discol").is_some() {
             *self = Self::decode(s)?;
             for m in &self.installed {
                 self.plugins.remove(&m.name);
             }
-            return Ok(
-                "Copia restaurada. Revisa y activa los plugins de terceros manualmente.".into(),
-            );
+            return Ok(t!(
+                "Copia restaurada. Revisa y activa los plugins de terceros manualmente."
+            )
+            .into());
         }
         let settings = root.get("settings").unwrap_or(&root);
         let plugins = settings
             .get("plugins")
             .and_then(Value::as_object)
-            .ok_or("Falta settings.plugins.")?;
+            .ok_or(t!("Falta settings.plugins."))?;
         let mut unsupported = vec![];
         let mut count = 0;
         let mut ignored = 0;
@@ -334,15 +337,17 @@ impl Config {
             }
         }
         self.validate()?;
-        let mut msg = format!(
-            "{count} plugins reconocidos. Opciones o CSS omitidos: {ignored}. Enlaces en Temas: {}.",
+        let mut msg = tf!(
+            "{} plugins reconocidos. Opciones o CSS omitidos: {}. Enlaces en Temas: {}.",
+            count,
+            ignored,
             self.links.len()
         );
         if !files.is_empty() {
-            msg.push_str(&format!(" Importa manualmente: {}.", files.join(", ")));
+            msg.push_str(&tf!(" Importa manualmente: {}.", files.join(", ")));
         }
         if !unsupported.is_empty() {
-            msg.push_str(&format!(" Sin equivalente: {}.", unsupported.join(", ")));
+            msg.push_str(&tf!(" Sin equivalente: {}.", unsupported.join(", ")));
         }
         Ok(msg.chars().take(16000).collect())
     }
@@ -350,30 +355,30 @@ impl Config {
         self.validate()?;
         let path = path()?;
         std::fs::create_dir_all(path.parent().unwrap())
-            .map_err(|_| "No se pudo crear la carpeta.")?;
+            .map_err(|_| t!("No se pudo crear la carpeta."))?;
         let temp = path.with_extension("json.tmp");
         self.export(&temp)?;
-        std::fs::rename(temp, path).map_err(|_| "No se pudieron guardar los ajustes.")
+        std::fs::rename(temp, path).map_err(|_| t!("No se pudieron guardar los ajustes."))
     }
     pub fn export(&self, path: &Path) -> Result<()> {
-        let bytes = serde_json::to_vec_pretty(self).map_err(|_| "No se pudo crear el JSON.")?;
+        let bytes = serde_json::to_vec_pretty(self).map_err(|_| t!("No se pudo crear el JSON."))?;
         if bytes.len() > LIMIT {
-            return Err("Copia demasiado grande.");
+            return Err(t!("Copia demasiado grande."));
         }
-        std::fs::write(path, bytes).map_err(|_| "No se pudo escribir el archivo.")
+        std::fs::write(path, bytes).map_err(|_| t!("No se pudo escribir el archivo."))
     }
 }
 pub fn path() -> Result<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA").ok_or("No se encontró LOCALAPPDATA.")?;
+    let base = std::env::var_os("LOCALAPPDATA").ok_or(t!("No se encontró LOCALAPPDATA."))?;
     Ok(PathBuf::from(base).join("DiscordLigero/plugins.json"))
 }
 pub fn read(path: &Path, limit: usize) -> Result<String> {
     let mut s = String::new();
     std::fs::File::open(path)
         .and_then(|f| f.take(limit as u64 + 1).read_to_string(&mut s))
-        .map_err(|_| "No se pudo leer el archivo UTF-8.")?;
+        .map_err(|_| t!("No se pudo leer el archivo UTF-8."))?;
     if s.len() > limit {
-        return Err("El archivo supera el límite de tamaño.");
+        return Err(t!("El archivo supera el límite de tamaño."));
     }
     Ok(s.trim_start_matches('\u{feff}').into())
 }

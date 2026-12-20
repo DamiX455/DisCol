@@ -613,7 +613,7 @@ impl RawChannel {
             .flatten()
             .and_then(|u| Some((u.id, u.avatar?)));
         let name = match self.name {
-            Some(n) if !n.is_empty() => n,
+            Some(n) if !n.is_empty() && (!kind.is_private() || crate::text::visible(&n)) => n,
             _ if kind == ChannelKind::GroupDm && !recipients.is_empty() => group_name(&recipients),
             _ if kind.is_private() => first()
                 .map(|u| CompactString::from(u.display_name()))

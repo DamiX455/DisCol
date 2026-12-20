@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { GhostButton } from "common.slint";
 
 // Un mensaje fijado: `id` del mensaje, autor, fecha ya escrita y texto en
@@ -15,7 +15,7 @@ component PinRow inherits Rectangle {
     callback clicked();
 
     height: col.preferred-height + 16px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
@@ -65,25 +65,23 @@ export component PinsPanel inherits Rectangle {
     callback jump(string);
     callback closed();
 
-    property <float> appear: 0;
-    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    popup-fade := FadeIn { }
     init => {
-        self.appear = 1;
         focus.focus();
     }
 
     width: 360px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.surface;
     border-width: 1px;
     border-color: Theme.divider;
     drop-shadow-blur: 16px;
     drop-shadow-color: Theme.shadow;
     drop-shadow-offset-y: 4px;
-    opacity: root.appear;
+    opacity: popup-fade.progress;
     clip: true;
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Mensajes fijados";
+    accessible-label: @tr("Mensajes fijados");
 
     focus := FocusScope {
         key-pressed(event) => {
@@ -104,7 +102,7 @@ export component PinsPanel inherits Rectangle {
                 padding-right: 8px;
                 Text {
                     horizontal-stretch: 1;
-                    text: root.pins.length > 0 ? "Mensajes fijados (" + root.pins.length + ")" : "Mensajes fijados";
+                    text: root.pins.length > 0 ? @tr("Mensajes fijados ({})", root.pins.length) : @tr("Mensajes fijados");
                     color: Theme.text;
                     font-weight: Theme.weight-title;
                     vertical-alignment: center;
@@ -112,7 +110,7 @@ export component PinsPanel inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     GhostButton {
-                        text: "Cerrar";
+                        text: @tr("Cerrar");
                         clicked => { root.closed(); }
                     }
                 }
@@ -125,7 +123,7 @@ export component PinsPanel inherits Rectangle {
         }
         if root.loading || root.error-text != "" || root.pins.length == 0: Text {
             height: 80px;
-            text: root.loading ? "Cargando…" : root.error-text != "" ? root.error-text : "Este canal no tiene mensajes fijados.";
+            text: root.loading ? @tr("Cargando…") : root.error-text != "" ? root.error-text : @tr("Este canal no tiene mensajes fijados.");
             color: root.error-text != "" && !root.loading ? Theme.danger : Theme.text-faint;
             horizontal-alignment: center;
             vertical-alignment: center;

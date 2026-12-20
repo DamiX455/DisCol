@@ -2,7 +2,7 @@
 // vista: `ui/search.rs` sugiere, busca y pagina. Existe solo abierta.
 
 import { ListView } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { GhostButton } from "common.slint";
 import { Chip, Pager, ListNote } from "threads.slint";
 
@@ -100,7 +100,7 @@ component Hit inherits Rectangle {
             overflow: elide;
         }
         Rectangle {
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             border-width: 1px;
             border-color: touch.has-hover ? Theme.accent.with-alpha(0.5) : Theme.divider;
             background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
@@ -132,7 +132,7 @@ component Hit inherits Rectangle {
                         overflow: elide;
                     }
                     GhostButton {
-                        text: root.hit.waiting ? "Cargando…" : root.hit.around.length > 0 ? "Ocultar" : "Contexto";
+                        text: root.hit.waiting ? @tr("Cargando…") : root.hit.around.length > 0 ? @tr("Ocultar") : @tr("Contexto");
                         clicked => { SearchUi.action("context", root.index); }
                     }
                 }
@@ -166,14 +166,12 @@ export component SearchPanel inherits Rectangle {
     callback closed();
     background: Theme.surface;
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Buscar en " + SearchUi.place;
+    accessible-label: @tr("Buscar en {}", SearchUi.place);
     property <int> tick: SearchUi.focus-tick;
     changed tick => { input.focus(); }
-    property <float> appear: 0;
-    opacity: root.appear;
-    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     init => {
-        root.appear = 1;
         input.focus();
     }
     function move(d: int) {
@@ -195,27 +193,27 @@ export component SearchPanel inherits Rectangle {
             height: 26px;
             Text {
                 horizontal-stretch: 1;
-                text: "Buscar en " + SearchUi.place;
+                text: @tr("Buscar en {}", SearchUi.place);
                 color: Theme.text;
                 font-weight: Theme.weight-title;
                 vertical-alignment: center;
                 overflow: elide;
             }
             GhostButton {
-                text: "Cerrar";
+                text: @tr("Cerrar");
                 clicked => { root.closed(); }
             }
         }
         Rectangle {
             height: 38px;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             background: Theme.bg;
             border-width: 1px;
             border-color: input.has-focus ? Theme.accent : Theme.divider;
             if input.text == "" && input.preedit-text == "": Text {
                 x: 10px;
                 width: parent.width - 20px;
-                text: SearchUi.chips.length > 0 ? "Intro para buscar" : "Texto o filtros, como «de: ana»";
+                text: SearchUi.chips.length > 0 ? @tr("Intro para buscar") : @tr("Texto o filtros, como «de: ana»");
                 color: Theme.text-faint;
                 vertical-alignment: center;
                 overflow: elide;
@@ -229,7 +227,7 @@ export component SearchPanel inherits Rectangle {
                 vertical-alignment: center;
                 selection-background-color: Theme.accent.with-alpha(0.4);
                 accessible-role: AccessibleRole.text-input;
-                accessible-label: "Qué buscar";
+                accessible-label: @tr("Qué buscar");
                 edited => { SearchUi.edited(self.text); }
                 key-pressed(event) => {
                     if event.text == Key.Escape {
@@ -272,7 +270,7 @@ export component SearchPanel inherits Rectangle {
         }
         if SearchUi.hints.length > 0: Rectangle {
             height: list.preferred-height;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             background: Theme.surface-3;
             list := VerticalLayout {
                 padding: 4px;
@@ -295,12 +293,12 @@ export component SearchPanel inherits Rectangle {
                 overflow: elide;
             }
             Chip {
-                text: "Recientes";
+                text: @tr("Recientes");
                 selected: !SearchUi.oldest;
                 clicked => { SearchUi.action("sort", 0); }
             }
             Chip {
-                text: "Antiguos";
+                text: @tr("Antiguos");
                 selected: SearchUi.oldest;
                 clicked => { SearchUi.action("sort", 1); }
             }
@@ -313,7 +311,7 @@ export component SearchPanel inherits Rectangle {
                 y: 0px;
                 loading: SearchUi.loading;
                 failed: SearchUi.failed;
-                note: SearchUi.note != "" ? SearchUi.note : "Buscando…";
+                note: SearchUi.note != "" ? SearchUi.note : @tr("Buscando…");
                 retry => { SearchUi.action("retry", 0); }
             }
             if SearchUi.hits.length > 0: ListView {

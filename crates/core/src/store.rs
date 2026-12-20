@@ -217,10 +217,19 @@ pub struct ChannelRef<'a> {
 
 struct CachedChannel {
     id: u64,
+    arrivals: Arrivals,
     msgs: Arc<Vec<Message>>,
     /// Newest known message beyond the window while browsing old history.
     newer_until: Option<u64>,
     stale: bool,
+}
+
+/// Cambios en vivo entre dos refrescos. Una ráfaga nunca retiene mensajes,
+/// solo los últimos identificadores y la última reacción.
+#[derive(Default)]
+pub struct Arrivals {
+    pub messages: [u64; 8],
+    pub reaction: Option<(u64, CompactString)>,
 }
 
 #[derive(Default)]
@@ -239,6 +248,9 @@ pub struct Store {
     settings: Settings,
     /// Least recently used first.
     cache: Vec<CachedChannel>,
+    /// Los dos chats a la vista, cuando hay dos en paralelo: ninguno se
+    /// recorta ni se suelta, y los dos cargan historial.
+    viewed: [Option<u64>; 2],
     /// Channels Discord refused to open (403) in this session.
     denied: HashSet<u64>,
     /// Last read message and mention count per channel.
@@ -1122,6 +1134,13 @@ impl Store {
             self.incoming = Some((m.clone(), guild));
         }
         if let Some(cached) = self.cached_mut(ch) {
+            if from_gateway
+                && cached.newer_until.is_none()
+                && cached.msgs.last().is_none_or(|last| last.id < id)
+            {
+                cached.arrivals.messages.rotate_right(1);
+                cached.arrivals.messages[0] = id;
+            }
             cached.push_live(m);
             Some(Change::Messages(ch))
         } else {
@@ -1221,6 +1240,7 @@ impl Store {
         add: bool,
     ) -> Option<Change> {
         let m = self.message_mut(channel, id)?;
+        let added = add.then(|| key.clone());
         if let Some(i) = m.reactions.iter().position(|r| same_emoji(&r.emoji, &key)) {
             let r = &mut m.reactions[i];
             // REST success and the gateway echo can arrive in either order.
@@ -1248,7 +1268,19 @@ impl Store {
         } else {
             return None;
         }
+        if let Some(emoji) = added
+            && let Some(cached) = self.cached_mut(channel)
+        {
+            cached.arrivals.reaction = Some((id, emoji));
+        }
         Some(Change::Messages(channel))
+    }
+
+    /// Consume una vez las entradas del canal, sin marcar el historial REST.
+    pub fn take_arrivals(&mut self, channel: u64) -> Arrivals {
+        self.cached_mut(channel)
+            .map(|c| std::mem::take(&mut c.arrivals))
+            .unwrap_or_default()
     }
 
     /// Remove all reactions or all instances of one Unicode or custom key.
@@ -1675,17 +1707,41 @@ impl Store {
             };
         }
         if self.cache.len() >= CACHED_CHANNELS {
-            // Dropping the Vec frees its buffer.
-            drop(self.cache.remove(0));
+            // Dropping the Vec frees its buffer. Nunca un chat a la vista.
+            let oldest = self.cache.iter().position(|c| !self.is_viewed(c.id));
+            drop(self.cache.remove(oldest.unwrap_or(0)));
         }
         self.cache.push(CachedChannel {
             id,
+            arrivals: Arrivals::default(),
             msgs: Arc::default(),
             newer_until: None,
             stale: false,
         });
         self.trim_inactive();
         OpenResult::NeedsHistory
+    }
+
+    /// Dos chats en paralelo (`[None; 2]`: uno solo, como siempre).
+    pub fn set_viewed(&mut self, viewed: [Option<u64>; 2]) {
+        self.viewed = viewed;
+    }
+
+    /// Se cerró un chat de los dos: sus mensajes se sueltan enteros.
+    pub fn close_channel(&mut self, id: u64) {
+        self.viewed = [None; 2];
+        self.drop_cache(id);
+    }
+
+    fn is_viewed(&self, id: u64) -> bool {
+        self.viewed.contains(&Some(id))
+    }
+
+    /// Posición en `cache` de un canal a la vista: el último abierto o uno
+    /// de los dos en paralelo.
+    fn on_view(&self, channel: u64) -> Option<usize> {
+        let at = self.cache.iter().position(|c| c.id == channel)?;
+        (at + 1 == self.cache.len() || self.is_viewed(channel)).then_some(at)
     }
 
     /// Stores REST history (Discord sends newest first). Live messages that
@@ -1738,10 +1794,11 @@ impl Store {
     /// [`ACTIVE_CACHE`] messages. Returns how many were added.
     pub fn prepend_history(&mut self, channel: u64, mut older: Vec<Message>) -> usize {
         self.keep_valid(channel, &mut older);
-        let Some(c) = self.cache.last_mut().filter(|c| c.id == channel) else {
+        let Some(at) = self.on_view(channel) else {
             return 0;
         };
         older.sort_unstable_by_key(|m| m.id);
+        let c = &mut self.cache[at];
         let first = c.msgs.first().map(|m| m.id);
         older.retain(|m| first.is_none_or(|f| m.id < f));
         older.dedup_by_key(|m| m.id);
@@ -1774,9 +1831,9 @@ impl Store {
         page.truncate(MAX_HISTORY_PAGE);
         self.keep_valid(channel, &mut page);
         let Some(c) = self
-            .cache
-            .last_mut()
-            .filter(|c| c.id == channel && !c.stale)
+            .on_view(channel)
+            .map(|at| &mut self.cache[at])
+            .filter(|c| !c.stale)
         else {
             return 0;
         };
@@ -1887,8 +1944,8 @@ impl Store {
 
     /// Suelta los hilos que solo estaban aquí por haberlos abierto, menos
     /// `keep`. Si nos unimos entretanto a uno activo, se queda.
-    pub fn leave_threads(&mut self, keep: Option<u64>) {
-        let gone = |t: &Thread| t.visiting && Some(t.id) != keep && (t.archived || !t.joined);
+    pub fn leave_threads(&mut self, keep: &[u64]) {
+        let gone = |t: &Thread| t.visiting && !keep.contains(&t.id) && (t.archived || !t.joined);
         let guilds: SmallVec<[u64; 2]> = self
             .guilds
             .iter()
@@ -1913,7 +1970,11 @@ impl Store {
     /// [`CACHE_PER_CHANNEL`], dropping the oldest messages.
     fn trim_inactive(&mut self) {
         let n = self.cache.len();
+        let viewed = self.viewed;
         for c in self.cache.iter_mut().take(n.saturating_sub(1)) {
+            if viewed.contains(&Some(c.id)) {
+                continue;
+            }
             if c.newer_until.take().is_some() {
                 c.stale = true;
                 c.msgs = Arc::default();
@@ -3254,7 +3315,7 @@ mod tests {
             "THREAD_LIST_SYNC",
             json!({"guild_id":2,"threads":[{"id":20,"type":11,"parent_id":10}]}),
         );
-        store.leave_threads(Some(40));
+        store.leave_threads(&[40]);
         assert!(store.thread(40).is_some() && store.thread(41).is_none());
         // Ni una sesión nueva (volver de la suspensión).
         let fresh = with_threads(json!([{"id":20,"type":11,"parent_id":10}]));
@@ -3266,7 +3327,7 @@ mod tests {
             joined: true,
             ..archived(42)
         });
-        store.leave_threads(None);
+        store.leave_threads(&[]);
         assert!(store.thread(40).is_none());
         assert!(store.thread(42).is_some() && store.thread(20).is_some());
         // Con el cupo lleno sigue habiendo sitio para el que se lee.
@@ -3575,6 +3636,34 @@ mod tests {
     }
 
     #[test]
+    fn history_does_not_trigger_arrivals() {
+        let mut s = ready();
+        s.open_channel(GENERAL);
+        s.insert_history(GENERAL, page(1000, 1049));
+        s.prepend_history(GENERAL, page(950, 999));
+        assert_eq!(s.take_arrivals(GENERAL).messages, [0; 8]);
+        create(&mut s, 1050, GENERAL);
+        assert_eq!(s.take_arrivals(GENERAL).messages[0], 1050);
+    }
+
+    #[test]
+    fn arrivals_are_bounded_and_consumed_once() {
+        let mut s = ready();
+        s.open_channel(GENERAL);
+        for id in 1..=10 {
+            create(&mut s, id, GENERAL);
+        }
+        assert_eq!(s.take_arrivals(GENERAL).messages, [10, 9, 8, 7, 6, 5, 4, 3]);
+        create(&mut s, 10, GENERAL);
+        s.set_own_reaction(GENERAL, 10, "👍", true);
+        let batch = s.take_arrivals(GENERAL);
+        assert_eq!(batch.messages, [0; 8]);
+        assert_eq!(batch.reaction, Some((10, "👍".into())));
+        s.set_own_reaction(GENERAL, 10, "👍", false);
+        assert!(s.take_arrivals(GENERAL).reaction.is_none());
+    }
+
+    #[test]
     fn reactions_add_and_remove() {
         let mut s = ready();
         s.open_channel(GENERAL);
@@ -3829,6 +3918,31 @@ mod tests {
                 .join(",")
         );
         parse_messages(json.as_bytes(), ME).unwrap()
+    }
+
+    /// Dos chats en paralelo: los dos crecen hacia atrás, ninguno se
+    /// recorta al abrir otro, y al cerrar el segundo se suelta entero.
+    #[test]
+    fn two_viewed_channels_keep_their_history() {
+        let mut s = ready();
+        let (a, b) = (GENERAL, 5);
+        s.set_viewed([Some(a), Some(b)]);
+        s.open_channel(a);
+        s.insert_history(a, page(1000, 1049));
+        s.open_channel(b);
+        assert_eq!(s.prepend_history(a, page(950, 999)), 50);
+        assert_eq!(s.insert_before(a, 950, page(930, 949)), 20);
+        // Cambiar de canal en el otro lado: `a` sigue entera.
+        for other in [61, 62, 63, 64] {
+            s.set_viewed([Some(a), Some(other)]);
+            s.open_channel(other);
+        }
+        assert_eq!(s.messages(a).len(), 120);
+        assert!(s.cache.len() <= CACHED_CHANNELS);
+        s.close_channel(a);
+        assert!(s.messages(a).is_empty());
+        assert!(s.cache.iter().all(|c| c.id != a));
+        assert_eq!(s.viewed, [None; 2]);
     }
 
     #[test]

@@ -13,7 +13,7 @@ export component Skeleton inherits Rectangle {
     property <length> step: Theme.compact ? 34px : 66px;
 
     accessible-role: AccessibleRole.text;
-    accessible-label: "Cargando mensajes…";
+    accessible-label: @tr("Cargando mensajes…");
     clip: true;
 
     for i in min(16, ceil(root.height / root.step)): Rectangle {

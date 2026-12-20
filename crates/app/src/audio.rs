@@ -18,9 +18,10 @@ use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample, StreamConfig, StreamError};
+use dl_voice::eq::BANDS;
 use dl_voice::rtp::RtpHeader;
 use dl_voice::{
-    CaptureBuffer, Decoder, DeviceLost, E2ee, Encoder, FRAME_SAMPLES, JitterBuffer, LossWindow,
+    CaptureBuffer, Decoder, DeviceLost, E2ee, Encoder, Eq, FRAME_SAMPLES, JitterBuffer, LossWindow,
     Mixer, MonoFrame, Resampler, SeqLoss, StereoFrame, Transport, Vad,
 };
 use rtrb::{Consumer, Producer, RingBuffer};
@@ -174,7 +175,7 @@ pub fn settings_rows(
     entries: &[DeviceEntry],
     chosen: Option<&Choice>,
 ) -> (Vec<String>, Vec<Option<Choice>>, usize) {
-    let mut labels = vec!["Predeterminado".to_owned()];
+    let mut labels = vec![t!("Predeterminado").to_owned()];
     let mut choices = vec![None];
     for e in entries {
         labels.push(e.label.clone());
@@ -188,7 +189,7 @@ pub fn settings_rows(
         Some(c) => match entries.iter().position(|e| e.id == c.id) {
             Some(i) => i + 1,
             None => {
-                labels.push(format!("{} (no conectado)", c.label));
+                labels.push(tf!("{} (no conectado)", c.label));
                 choices.push(Some(c.clone()));
                 labels.len() - 1
             }
@@ -829,6 +830,8 @@ struct Peer {
     speaking: u8,
     /// This person's volume (feature 17).
     gain: f32,
+    /// Their equalizer (their own or the general one); `None` when flat.
+    eq: Option<Box<Eq>>,
     /// Packets lost on the way to us (gaps in the RTP sequence).
     loss: SeqLoss,
     /// Loudest frame since [`Incoming::take_levels`] (mean power).
@@ -853,6 +856,22 @@ pub struct Incoming {
     master: f32,
     /// Packet loss of everyone in the last 10 s.
     loss: LossWindow,
+    /// A Go Live's sound: the volume of its streamer's voice is not its own.
+    flat: bool,
+}
+
+/// Volume of the Go Live we watch, in % (0 while muted).
+static STREAM_VOLUME: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(100);
+
+pub fn set_stream_volume(percent: u16) {
+    STREAM_VOLUME.store(
+        percent.min(audio_prefs::MAX_VOLUME),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
+
+fn stream_gain() -> f32 {
+    f32::from(STREAM_VOLUME.load(std::sync::atomic::Ordering::Relaxed)) / 100.
 }
 
 impl Default for Incoming {
@@ -866,11 +885,39 @@ impl Default for Incoming {
             volumes: audio_prefs::generation(),
             master: audio_prefs::output_gain(),
             loss: LossWindow::default(),
+            flat: false,
         }
     }
 }
 
 impl Incoming {
+    /// The sound of a Go Live.
+    pub fn of_stream() -> Self {
+        Self {
+            flat: true,
+            ..Self::default()
+        }
+    }
+
+    fn gain_of(&self, user: u64) -> f32 {
+        if self.flat {
+            1.
+        } else {
+            audio_prefs::user_gain(user)
+        }
+    }
+
+    /// Adds the next 20 ms of a Go Live to the call, at its own volume.
+    pub fn mix_stream_into(&mut self, mix: &mut StereoFrame, deaf: bool) {
+        let sound = self.mix(deaf);
+        let gain = stream_gain();
+        if gain > 0. {
+            for (out, sample) in mix.iter_mut().zip(sound) {
+                *out = (*out + sample * gain).clamp(-1., 1.);
+            }
+        }
+    }
+
     /// Speaking (op 5) maps `ssrc` to `user`. Creates the decoder.
     pub fn add(&mut self, ssrc: u32, user: u64) {
         if self.peers.iter().any(|p| p.ssrc == ssrc && p.user == user) {
@@ -882,6 +929,7 @@ impl Incoming {
         if self.peers.len() >= MAX_PEERS {
             return;
         }
+        let gain = self.gain_of(user);
         if let Ok(decoder) = Decoder::new() {
             self.peers.push(Peer {
                 ssrc,
@@ -891,7 +939,8 @@ impl Incoming {
                 queued: 0,
                 playing: false,
                 speaking: 0,
-                gain: audio_prefs::user_gain(user),
+                gain,
+                eq: Eq::new(audio_prefs::user_bands(user)).map(Box::new),
                 loss: SeqLoss::default(),
                 power: 0.,
             });
@@ -977,8 +1026,13 @@ impl Incoming {
         if volumes != self.volumes {
             self.volumes = volumes;
             self.master = audio_prefs::output_gain();
-            for peer in &mut self.peers {
+            for peer in self.peers.iter_mut().filter(|_| !self.flat) {
                 peer.gain = audio_prefs::user_gain(peer.user);
+                // Kept when the bands are the same: its memory avoids a click.
+                let bands = audio_prefs::user_bands(peer.user);
+                if peer.eq.as_ref().map_or([0; BANDS], |e| e.bands()) != bands {
+                    peer.eq = Eq::new(bands).map(Box::new);
+                }
             }
         }
         for peer in &mut self.peers {
@@ -992,6 +1046,9 @@ impl Incoming {
                     if peer.decoder.decode(frame, &mut self.pcm).is_some() {
                         peer.power = peer.power.max(power(&self.pcm));
                         if !deaf {
+                            if let Some(eq) = &mut peer.eq {
+                                eq.process(&mut self.pcm);
+                            }
                             self.mixer.add(&self.pcm, peer.gain);
                         }
                     }
@@ -1241,6 +1298,33 @@ mod tests {
         inc.mix(true);
         assert!((inc.peers[0].gain - 2.0).abs() < 1e-6);
         audio_prefs::set_user_volume(USER, 100);
+    }
+
+    /// Muting a person does not mute their Go Live, which has a volume of
+    /// its own.
+    #[test]
+    fn stream_sound_ignores_the_voice_volume() {
+        const USER: u64 = 0xF17_0002;
+        let _guard = audio_prefs::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        audio_prefs::set_user_muted(USER, true);
+        let mut stream = Incoming::of_stream();
+        stream.add(1, USER);
+        assert_eq!(stream.peers[0].gain, 1.);
+        audio_prefs::set_user_muted(USER, false);
+        audio_prefs::set_user_volume(USER, 30);
+        stream.mix(false);
+        assert_eq!(stream.peers[0].gain, 1.);
+        audio_prefs::set_user_volume(USER, 100);
+        set_stream_volume(900);
+        assert_eq!(stream_gain(), 2.);
+        set_stream_volume(0);
+        // Muted or not, the call's own sound passes untouched.
+        let mut mix = [0.25; 2 * FRAME_SAMPLES];
+        stream.mix_stream_into(&mut mix, false);
+        assert!(mix.iter().all(|&s| s == 0.25));
+        set_stream_volume(100);
     }
 
     /// The ring of who speaks: the step is of the loudest frame and starts

@@ -336,7 +336,7 @@ fn show_section(c: &Controller, section: i32) {
         AUTOMOD => load(c, AdminOp::Rules),
         AUDIT => {
             let mut codes = vec![None];
-            let mut labels = vec!["Todas las acciones"];
+            let mut labels = vec![t!("Todas las acciones")];
             for (code, label) in audit_log::actions() {
                 codes.push(Some(code));
                 labels.push(label);
@@ -373,7 +373,7 @@ fn send(c: &Controller, op: AdminOp, waiting: Waiting) {
     let op = Box::new(op);
     if !c.command(UiCommand::Server(ServerOp::Admin { seq, guild, op })) {
         with(|s| s.waiting = Waiting::Nothing);
-        fail(c, QUEUE_BUSY);
+        fail(c, t!(QUEUE_BUSY));
     }
 }
 
@@ -426,9 +426,9 @@ fn leave(c: &Controller, next: Next) {
         ask(
             c,
             Confirm::Leave(next),
-            "¿Descartar los cambios?",
-            "Tienes cambios sin guardar; si sigues, se pierden.",
-            "Descartar",
+            t!("¿Descartar los cambios?"),
+            t!("Tienes cambios sin guardar; si sigues, se pierden."),
+            t!("Descartar"),
         );
     } else {
         go(c, next);
@@ -497,21 +497,21 @@ fn action(c: &Controller, what: &str, arg: &str) {
         }
         "unban" => {
             if let Ok(user) = arg.parse() {
-                let title = format!("¿Desbanear a {}?", row_title(c, arg));
-                let text = "Podrá volver a entrar en el servidor con una invitación.";
-                ask(c, Confirm::Unban(user), &title, text, "Desbanear");
+                let title = tf!("¿Desbanear a {}?", row_title(c, arg));
+                let text = t!("Podrá volver a entrar en el servidor con una invitación.");
+                ask(c, Confirm::Unban(user), &title, text, t!("Desbanear"));
             }
         }
         "revoke" => {
-            let title = format!("¿Revocar la invitación {arg}?");
-            let text = "El enlace dejará de funcionar para siempre.";
-            ask(c, Confirm::Revoke(arg.into()), &title, text, "Revocar");
+            let title = tf!("¿Revocar la invitación {}?", arg);
+            let text = t!("El enlace dejará de funcionar para siempre.");
+            ask(c, Confirm::Revoke(arg.into()), &title, text, t!("Revocar"));
         }
         "delete-rule" => {
             if let Ok(id) = arg.parse() {
-                let title = format!("¿Borrar la regla «{}»?", row_title(c, arg));
-                let text = "AutoMod dejará de aplicarla y no se puede recuperar.";
-                ask(c, Confirm::DeleteRule(id), &title, text, "Borrar regla");
+                let title = tf!("¿Borrar la regla «{}»?", row_title(c, arg));
+                let text = t!("AutoMod dejará de aplicarla y no se puede recuperar.");
+                ask(c, Confirm::DeleteRule(id), &title, text, t!("Borrar regla"));
             }
         }
         "toggle-rule" => {
@@ -648,7 +648,7 @@ fn save(c: &Controller) {
         Ok(Some(op)) => send(c, op, Waiting::Save),
         Ok(None) => {
             g.set_dirty(false);
-            g.set_status(NO_CHANGES.into());
+            g.set_status(t!(NO_CHANGES).into());
         }
         Err(text) => fail(c, &text),
     }
@@ -685,7 +685,7 @@ fn channel_choices(
     }
     if current.is_some() && !ids.contains(&current) {
         ids.push(current);
-        names.push("El canal actual (no puedes verlo)".into());
+        names.push(t!("El canal actual (no puedes verlo)").into());
     }
     let index = ids.iter().position(|&id| id == current).unwrap_or(0);
     (ids, names, index as i32)
@@ -695,10 +695,10 @@ const TEXT_KINDS: [ChannelKind; 2] = [ChannelKind::Text, ChannelKind::Announceme
 
 fn minutes(secs: u32) -> String {
     match secs {
-        60 => "1 minuto".into(),
-        3600 => "1 hora".into(),
-        s if s % 60 == 0 => format!("{} minutos", s / 60),
-        s => format!("{s} segundos"),
+        60 => t!("1 minuto").into(),
+        3600 => t!("1 hora").into(),
+        s if s % 60 == 0 => tf!("{} minutos", s / 60),
+        s => tf!("{} segundos", s),
     }
 }
 
@@ -717,7 +717,7 @@ fn fill_info(c: &Controller) {
             &s,
             info.id,
             &TEXT_KINDS,
-            "Ninguno: sin mensajes del sistema",
+            t!("Ninguno: sin mensajes del sistema"),
             info.system_channel,
         );
         g.set_channels(strings(names));
@@ -726,7 +726,7 @@ fn fill_info(c: &Controller) {
             &s,
             info.id,
             &[ChannelKind::Voice],
-            "Ninguno",
+            t!("Ninguno"),
             info.afk_channel,
         );
         g.set_voice_channels(strings(names));
@@ -753,11 +753,11 @@ fn fill_info(c: &Controller) {
     g.set_say_joins(!off(gs::SUPPRESS_JOINS));
     g.set_say_boosts(!off(gs::SUPPRESS_BOOSTS));
     g.set_say_tips(!off(gs::SUPPRESS_TIPS));
-    g.set_verification_levels(strings(gs::VERIFICATION_LEVELS));
+    g.set_verification_levels(strings(gs::VERIFICATION_LEVELS.map(|x| t!(x))));
     g.set_verification(info.verification as i32);
-    g.set_filters(strings(gs::CONTENT_FILTERS));
+    g.set_filters(strings(gs::CONTENT_FILTERS.map(|x| t!(x))));
     g.set_filter(info.filter as i32);
-    g.set_notification_levels(strings(gs::NOTIFICATION_LEVELS));
+    g.set_notification_levels(strings(gs::NOTIFICATION_LEVELS.map(|x| t!(x))));
     g.set_notifications(info.notifications as i32);
     g.set_community(info.community);
     // El icono que ya se ve en el carril (sin otra descarga).
@@ -837,7 +837,7 @@ fn open_rule(c: &Controller, id: Option<u64>, d: Draft) {
     let kind = d.kind;
     let (roles, channels) = {
         let s = lock(&c.store);
-        let (ids, names, at) = channel_choices(&s, guild, &TEXT_KINDS, "No avisar", d.alert);
+        let (ids, names, at) = channel_choices(&s, guild, &TEXT_KINDS, t!("No avisar"), d.alert);
         with(|s| s.page.channels = ids);
         g.set_alert_channels(strings(names));
         g.set_alert(at);
@@ -861,8 +861,8 @@ fn open_rule(c: &Controller, id: Option<u64>, d: Draft) {
             .map(|ch| {
                 let name = display_line(&ch.name);
                 let name = match ch.kind {
-                    ChannelKind::Category => format!("{name} (categoría)"),
-                    ChannelKind::Voice => format!("{name} (voz)"),
+                    ChannelKind::Category => tf!("{} (categoría)", name),
+                    ChannelKind::Voice => tf!("{} (voz)", name),
                     _ => format!("#{name}"),
                 };
                 pick(ch.id, name, &d.exempt_channels)
@@ -873,10 +873,10 @@ fn open_rule(c: &Controller, id: Option<u64>, d: Draft) {
     g.set_exempt_roles(list(roles));
     g.set_exempt_channels(list(channels));
     let mut secs = vec![0];
-    let mut labels = vec!["No aislar".to_owned()];
+    let mut labels = vec![t!("No aislar").to_owned()];
     for (t, label) in automod::TIMEOUTS {
         secs.push(t);
-        labels.push(label.to_owned());
+        labels.push(t!(label).to_owned());
     }
     if !secs.contains(&d.timeout) {
         secs.push(d.timeout);
@@ -991,7 +991,7 @@ fn fill_bans(c: &Controller, bans: &[Ban]) {
                 format!("{} (@{})", b.name, b.username).into()
             },
             detail: if b.reason.is_empty() {
-                "Sin motivo".into()
+                t!("Sin motivo").into()
             } else {
                 b.reason.as_str().into()
             },
@@ -1018,9 +1018,9 @@ fn set_pager(c: &Controller, last: Option<u64>, more: bool, shown: usize) {
     let first = (page - 1) * gs::PAGE + 1;
     g.set_page_label(
         if shown == 0 {
-            format!("Página {page}")
+            tf!("Página {}", page)
         } else {
-            format!("Página {page} · del {first} al {}", first + shown - 1)
+            tf!("Página {} · del {} al {}", page, first, first + shown - 1)
         }
         .into(),
     );
@@ -1029,15 +1029,15 @@ fn set_pager(c: &Controller, last: Option<u64>, more: bool, shown: usize) {
 /// «caduca dentro de 3 días».
 pub fn expires_in(expires: Option<u64>, now: u64) -> String {
     let Some(end) = expires else {
-        return "no caduca".into();
+        return t!("no caduca").into();
     };
     let mins = end.saturating_sub(now) / 60_000;
     let unit = |n: u64, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
     match mins {
-        0 => "caduca en menos de un minuto".into(),
-        1..60 => format!("caduca en {}", unit(mins, "minuto", "minutos")),
-        60..1440 => format!("caduca en {}", unit(mins / 60, "hora", "horas")),
-        _ => format!("caduca en {}", unit(mins / 1440, "día", "días")),
+        0 => t!("caduca en menos de un minuto").into(),
+        1..60 => tf!("caduca en {}", unit(mins, t!("minuto"), t!("minutos"))),
+        60..1440 => tf!("caduca en {}", unit(mins / 60, t!("hora"), t!("horas"))),
+        _ => tf!("caduca en {}", unit(mins / 1440, t!("día"), t!("días"))),
     }
 }
 
@@ -1047,10 +1047,10 @@ fn invite_row(i: &Invite, now: u64) -> AdminRow {
         detail.push(format!("#{}", i.channel));
     }
     if !i.inviter.is_empty() {
-        detail.push(format!("creada por {}", i.inviter));
+        detail.push(tf!("creada por {}", i.inviter));
     }
     if i.temporary {
-        detail.push("membresía temporal".into());
+        detail.push(t!("membresía temporal").into());
     }
     detail.push(expires_in(i.expires_ms, now));
     AdminRow {
@@ -1058,9 +1058,9 @@ fn invite_row(i: &Invite, now: u64) -> AdminRow {
         title: i.code.as_str().into(),
         detail: detail.join(" · ").into(),
         extra: match (i.uses, i.max_uses) {
-            (1, 0) => "1 uso".into(),
-            (n, 0) => format!("{n} usos").into(),
-            (n, max) => format!("{n} de {max} usos").into(),
+            (1, 0) => t!("1 uso").into(),
+            (n, 0) => tf!("{} usos", n).into(),
+            (n, max) => tf!("{} de {} usos", n, max).into(),
         },
         on: false,
     }
@@ -1152,21 +1152,21 @@ fn filter_by_text(c: &Controller, text: &str) {
     });
     let g = ui(c);
     g.set_error("".into());
-    g.set_status(SEARCHING.into());
+    g.set_status(t!(SEARCHING).into());
     if !c.command(UiCommand::SearchMembers {
         seq,
         query: wanted,
         guilds: vec![guild],
     }) {
         with(|s| s.searching = None);
-        fail(c, QUEUE_BUSY);
+        fail(c, t!(QUEUE_BUSY));
         return;
     }
     // Discord no responde nada si no encuentra a nadie.
     slint::Timer::single_shot(SEARCH_WAIT, move || {
         let waiting = with(|s| SEARCH_BASE + s.search == seq && s.searching.take().is_some());
         if waiting && let Some(c) = current() {
-            fail(&c, NOBODY);
+            fail(&c, t!(NOBODY));
         }
     });
 }
@@ -1291,9 +1291,9 @@ fn pick(c: &Controller, what: Picture) {
     let seq = with(|s| s.pick_seq);
     let scale = c.scale();
     let title = match what {
-        Picture::Icon => "Elegir icono del servidor",
-        Picture::Avatar => "Elegir avatar para este servidor",
-        Picture::Banner => "Elegir banner para este servidor",
+        Picture::Icon => t!("Elegir icono del servidor"),
+        Picture::Avatar => t!("Elegir avatar para este servidor"),
+        Picture::Banner => t!("Elegir banner para este servidor"),
     };
     let opened = crate::files::pick_image(owner, title, move |path| {
         if let Some(path) = path {
@@ -1301,7 +1301,7 @@ fn pick(c: &Controller, what: Picture) {
         }
     });
     if !opened {
-        fail(c, NO_PICKER);
+        fail(c, t!(NO_PICKER));
     }
 }
 
@@ -1316,7 +1316,7 @@ fn prepare_here(generation: u64, seq: u64, what: Picture, path: &std::path::Path
             }
         });
     };
-    on_ui(Box::new(|c| ui(c).set_status(PREPARING.into())));
+    on_ui(Box::new(|c| ui(c).set_status(t!(PREPARING).into())));
     let result = match what {
         Picture::Icon => {
             let side = (88.0 * scale).round().max(1.0) as u32;
@@ -1390,7 +1390,7 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
             let exact = found.iter().find(|f| f.1.to_lowercase() == wanted);
             match exact.or(found.first()) {
                 Some((id, name, _)) => filter_by(c, Some(*id), &display_line(name)),
-                None => fail(c, NOBODY),
+                None => fail(c, t!(NOBODY)),
             }
             true
         }
@@ -1408,9 +1408,9 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
                 if gone || lost {
                     close(c);
                     c.show_error(if gone {
-                        "Ya no estás en ese servidor."
+                        t!("Ya no estás en ese servidor.")
                     } else {
-                        "Ya no tienes permiso para ver esos ajustes."
+                        t!("Ya no tienes permiso para ver esos ajustes.")
                     });
                 }
             }
@@ -1439,7 +1439,7 @@ fn arrived(c: &Controller, reply: &AdminReply, waiting: Waiting) {
     let saved = waiting == Waiting::Save;
     if saved {
         g.set_dirty(false);
-        g.set_status(SAVED.into());
+        g.set_status(t!(SAVED).into());
     }
     match reply {
         AdminReply::Info(info) => {
@@ -1467,7 +1467,7 @@ fn arrived(c: &Controller, reply: &AdminReply, waiting: Waiting) {
             fill_rules(c);
             if saved {
                 go(c, Next::Rules);
-                g.set_status(SAVED.into());
+                g.set_status(t!(SAVED).into());
             }
         }
         AdminReply::Audit(page) => fill_audit(c, page),
@@ -1495,7 +1495,7 @@ fn removed(c: &Controller, id: &str) {
     if g.get_section() == AUTOMOD {
         with(|s| s.page.rules.retain(|r| r.id.to_string() != id));
         fill_rules(c);
-        g.set_status("Regla borrada.".into());
+        g.set_status(t!("Regla borrada.").into());
         return;
     }
     let rows = g.get_rows();
@@ -1503,7 +1503,7 @@ fn removed(c: &Controller, id: &str) {
     let empty = left.is_empty();
     g.set_rows(list(left));
     if g.get_section() == BANS {
-        g.set_status("Persona desbaneada.".into());
+        g.set_status(t!("Persona desbaneada.").into());
         if empty && (g.get_has_prev() || g.get_has_next()) {
             with(|s| {
                 if s.page.cursors.len() > 1 {
@@ -1513,7 +1513,7 @@ fn removed(c: &Controller, id: &str) {
             load_bans(c);
         }
     } else {
-        g.set_status("Invitación revocada.".into());
+        g.set_status(t!("Invitación revocada.").into());
     }
 }
 

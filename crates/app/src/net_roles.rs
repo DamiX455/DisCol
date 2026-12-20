@@ -57,7 +57,7 @@ pub(super) async fn run(
         } => (
             ops::kick(guild, user),
             reason,
-            "No se pudo expulsar",
+            t!("No se pudo expulsar"),
             RoleDone::Kicked,
         ),
         RoleOp::Ban {
@@ -68,7 +68,7 @@ pub(super) async fn run(
         } => (
             ops::ban(guild, user, delete_seconds),
             reason,
-            "No se pudo banear",
+            t!("No se pudo banear"),
             RoleDone::Banned,
         ),
         RoleOp::Timeout {
@@ -80,9 +80,9 @@ pub(super) async fn run(
             ops::timeout(guild, user, until_ms),
             reason,
             if until_ms.is_some() {
-                "No se pudo aislar"
+                t!("No se pudo aislar")
             } else {
-                "No se pudo quitar el aislamiento"
+                t!("No se pudo quitar el aislamiento")
             },
             RoleDone::Timeout(until_ms),
         ),
@@ -94,37 +94,37 @@ pub(super) async fn run(
         } => (
             ops::assign_role(guild, user, role, give),
             None,
-            "No se pudo cambiar el rol",
+            t!("No se pudo cambiar el rol"),
             RoleDone::Assigned { role, give },
         ),
         RoleOp::Create { guild, name } => (
             ops::create_role(guild, &name),
             None,
-            "No se pudo crear el rol",
+            t!("No se pudo crear el rol"),
             RoleDone::Created { guild, role: 0 },
         ),
         RoleOp::Edit { guild, role, req } => (
             *req,
             None,
-            "No se pudo guardar el rol",
+            t!("No se pudo guardar el rol"),
             RoleDone::Edited { guild, role },
         ),
         RoleOp::Delete { guild, role } => (
             ops::delete_role(guild, role),
             None,
-            "No se pudo borrar el rol",
+            t!("No se pudo borrar el rol"),
             RoleDone::Deleted { guild, role },
         ),
         RoleOp::Move { guild, positions } => (
             ops::set_positions(guild, &positions),
             None,
-            "No se pudieron ordenar los roles",
+            t!("No se pudieron ordenar los roles"),
             RoleDone::Moved(guild),
         ),
         RoleOp::Rule { channel, id, req } => (
             *req,
             None,
-            "No se pudieron guardar los permisos",
+            t!("No se pudieron guardar los permisos"),
             RoleDone::Rule { channel, id },
         ),
     };
@@ -149,15 +149,16 @@ fn finished(store: &Mutex<Store>, emit: Emit<'_>, done: RoleDone, body: &[u8]) -
             });
             match id {
                 Some(role) => RoleReply::Done(RoleDone::Created { guild, role }),
-                None => {
-                    RoleReply::Failed(failure("No se pudo crear el rol", NetError::BadResponse))
-                }
+                None => RoleReply::Failed(failure(
+                    t!("No se pudo crear el rol"),
+                    NetError::BadResponse,
+                )),
             }
         }
         RoleDone::Edited { guild, role } => {
             let Some(value) = json().filter(|v| valid_role(v) == Some(role)) else {
                 return RoleReply::Failed(failure(
-                    "No se pudo guardar el rol",
+                    t!("No se pudo guardar el rol"),
                     NetError::BadResponse,
                 ));
             };
@@ -173,7 +174,7 @@ fn finished(store: &Mutex<Store>, emit: Emit<'_>, done: RoleDone, body: &[u8]) -
             });
             let Some(positions) = positions else {
                 return RoleReply::Failed(failure(
-                    "No se pudieron ordenar los roles",
+                    t!("No se pudieron ordenar los roles"),
                     NetError::BadResponse,
                 ));
             };

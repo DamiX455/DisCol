@@ -6,16 +6,16 @@ import { Backdrop } from "backdrop.slint";
 
 // Efecto detrás del chat: tema, intensidad y velocidad (se guardan al pulsar).
 component BackdropPicker inherits Card {
-    Heading { text: "Efecto detrás del chat"; }
+    Heading { text: @tr("Efecto detrás del chat"); }
     Hint {
-        text: Backdrop.photo > 0 ? "En pausa mientras la ventana tenga un fondo."
-            : AppPrefs.reduce-motion ? "Con «Reducir movimiento» (Accesibilidad) el fondo se queda quieto."
-            : AppPrefs.system-reduce-motion && Backdrop.kind != 0 ? "Windows tiene apagadas las animaciones, pero este fondo se mueve. Para pararlo, usa la velocidad «Quieta»."
-            : "Se ve detrás del chat. Se detiene sin foco, minimizado o en la bandeja.";
+        text: Backdrop.photo > 0 ? @tr("En pausa mientras la ventana tenga un fondo.")
+            : AppPrefs.reduce-motion ? @tr("Con «Reducir movimiento» (Animaciones) el fondo se queda quieto.")
+            : AppPrefs.system-reduce-motion && Backdrop.kind != 0 ? @tr("Windows tiene apagadas las animaciones, pero este fondo se mueve. Para pararlo, usa la velocidad «Quieta».")
+            : @tr("Se ve detrás del chat. Se detiene sin foco, minimizado o en la bandeja.");
     }
     HorizontalLayout {
         spacing: 8px;
-        for name[i] in ["Ninguno", "Agujero negro", "Nebulosa", "Lluvia", "Aurora"]: Action {
+        for name[i] in [@tr("Ninguno"), @tr("Agujero negro"), @tr("Nebulosa"), @tr("Lluvia"), @tr("Aurora")]: Action {
             label: name;
             active: Backdrop.kind == i;
             clicked => { Backdrop.choose(i, Backdrop.intensity, Backdrop.speed, Backdrop.scope); }
@@ -23,8 +23,8 @@ component BackdropPicker inherits Card {
     }
     HorizontalLayout {
         spacing: 8px;
-        Hint { text: "Dónde se ve"; vertical-alignment: center; width: 96px; }
-        for name[i] in ["Solo MD", "En todas partes", "En ninguna"]: Action {
+        Hint { text: @tr("Dónde se ve"); vertical-alignment: center; width: 96px; }
+        for name[i] in [@tr("Solo MD"), @tr("En todas partes"), @tr("En ninguna")]: Action {
             label: name;
             active: Backdrop.scope == i;
             clicked => { Backdrop.choose(Backdrop.kind, Backdrop.intensity, Backdrop.speed, i); }
@@ -32,8 +32,8 @@ component BackdropPicker inherits Card {
     }
     if Backdrop.kind != 0: HorizontalLayout {
         spacing: 8px;
-        Hint { text: "Intensidad"; vertical-alignment: center; width: 84px; }
-        for name[i] in ["Suave", "Media", "Intensa"]: Action {
+        Hint { text: @tr("Intensidad"); vertical-alignment: center; width: 84px; }
+        for name[i] in [@tr("Suave"), @tr("Media"), @tr("Intensa")]: Action {
             label: name;
             active: Backdrop.intensity == i;
             clicked => { Backdrop.choose(Backdrop.kind, i, Backdrop.speed, Backdrop.scope); }
@@ -41,8 +41,8 @@ component BackdropPicker inherits Card {
     }
     if Backdrop.kind != 0: HorizontalLayout {
         spacing: 8px;
-        Hint { text: "Velocidad"; vertical-alignment: center; width: 84px; }
-        for name[i] in ["Quieta", "Lenta", "Normal", "Rápida"]: Action {
+        Hint { text: @tr("Velocidad"); vertical-alignment: center; width: 84px; }
+        for name[i] in [@tr("Quieta"), @tr("Lenta"), @tr("Normal"), @tr("Rápida")]: Action {
             label: name;
             active: Backdrop.speed == i;
             clicked => { Backdrop.choose(Backdrop.kind, Backdrop.intensity, i, Backdrop.scope); }
@@ -50,15 +50,66 @@ component BackdropPicker inherits Card {
     }
 }
 
+export component Backgrounds inherits VerticalLayout {
+    spacing: 14px;
+    Card {
+        Heading { text: @tr("Fondo vivo de la ventana"); }
+        Hint {
+            text: AppPrefs.reduce-motion ? @tr("Quieto por «Reducir movimiento» (Animaciones).")
+                : AppPrefs.system-reduce-motion && !Backdrop.force-motion ? @tr("Quieto: Windows tiene apagadas las animaciones.")
+                : @tr("Se mueve despacio y se para sin foco, minimizado o en la bandeja.");
+        }
+        if AppPrefs.system-reduce-motion && !AppPrefs.reduce-motion: Action {
+            label: @tr("Moverlo aunque Windows no anime");
+            active: Backdrop.force-motion;
+            clicked => { Backdrop.wallpaper-action("force", Backdrop.force-motion ? 0 : 1); }
+        }
+        for row in [0, 3]: HorizontalLayout {
+            spacing: 8px;
+            for col in [0, 1, 2]: Action {
+                property <[string]> names: [@tr("Agujero negro"), @tr("Agua nocturna"), @tr("Humo"), @tr("Brasas"), @tr("Niebla"), @tr("Aurora")];
+                label: self.names[row + col];
+                active: Backdrop.photo == row + col + 1;
+                clicked => { Backdrop.wallpaper-action("built", row + col); }
+            }
+        }
+        init => { Backdrop.wallpaper-action("list", 0); }
+        if Backdrop.loops.length > 0: Hint { text: @tr("De tu carpeta «fondos»"); }
+        for row in ceil(Backdrop.loops.length / 3): HorizontalLayout {
+            spacing: 8px;
+            for col in min(3, Backdrop.loops.length - row * 3): Action {
+                label: Backdrop.loops[row * 3 + col];
+                active: Backdrop.photo == 8 && Backdrop.loop-index == row * 3 + col;
+                clicked => { Backdrop.wallpaper-action("loop", row * 3 + col); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Action { label: @tr("Elegir archivo…"); active: Backdrop.photo == 7; clicked => { Backdrop.wallpaper-action("pick", 0); } }
+            Action { label: @tr("Sin fondo"); active: Backdrop.photo == 0; clicked => { Backdrop.wallpaper-action("none", 0); } }
+        }
+        if Backdrop.photo != 0: HorizontalLayout {
+            spacing: 8px;
+            Hint { text: @tr("Oscurecido"); vertical-alignment: center; }
+            for level in [50, 60, 70, 80, 90]: Action {
+                label: level + " %";
+                active: Backdrop.dim == level;
+                clicked => { Backdrop.wallpaper-action("dim", level); }
+            }
+        }
+    }
+    BackdropPicker { }
+}
+
 export component ThemesEditor inherits VerticalLayout {
     spacing: 14px;
     Card {
-        Heading { text: "Temas oscuros"; }
+        Heading { text: @tr("Temas oscuros"); }
         for row in [0, 3]: HorizontalLayout {
             spacing: 8px;
             for col in [0, 1, 2]: Action {
                 property <int> idx: row + col;
-                property <[string]> names: ["Medianoche", "Gótico rojo", "Aurora", "Cereza", "Bosque", "Neón"];
+                property <[string]> names: [@tr("Medianoche"), @tr("Gótico rojo"), @tr("Aurora"), @tr("Cereza"), @tr("Bosque"), @tr("Neón")];
                 label: self.names[self.idx];
                 height: 46px;
                 active: Theme.accent-fill == Settings.sample(self.idx);
@@ -74,7 +125,7 @@ export component ThemesEditor inherits VerticalLayout {
             }
         }
         picker := ColorPicker {
-            label: "Color de acento";
+            label: @tr("Color de acento");
             allow-none: false;
             to-color(h) => { return Settings.swatch(h); }
             normalize(h) => { return Settings.normalize-color(h); }
@@ -85,83 +136,36 @@ export component ThemesEditor inherits VerticalLayout {
         changed current => { picker.value = self.current; }
         HorizontalLayout {
             spacing: 8px;
-            Action { label: "Guardar acento"; primary: true; clicked => { Settings.action("css", Settings.css, ""); } }
-            Action { label: "Restablecer acento"; clicked => { Settings.action("accent", "", ""); } }
+            Action { label: @tr("Guardar acento"); primary: true; clicked => { Settings.action("css", Settings.css, ""); } }
+            Action { label: @tr("Restablecer acento"); clicked => { Settings.action("accent", "", ""); } }
         }
-        Hint { text: "El tema se guarda al elegirlo. Prueba el acento antes de guardarlo."; }
+        Hint { text: @tr("El tema se guarda al elegirlo. Prueba el acento antes de guardarlo."); }
     }
-    Card {
-        Heading { text: "Fondo vivo de la ventana"; }
-        Hint {
-            text: AppPrefs.reduce-motion ? "Quieto por «Reducir movimiento» (Accesibilidad)."
-                : AppPrefs.system-reduce-motion && !Backdrop.force-motion ? "Quieto: Windows tiene apagadas las animaciones."
-                : "Se mueve despacio y se para sin foco, minimizado o en la bandeja.";
-        }
-        if AppPrefs.system-reduce-motion && !AppPrefs.reduce-motion: Action {
-            label: "Moverlo aunque Windows no anime";
-            active: Backdrop.force-motion;
-            clicked => { Backdrop.wallpaper-action("force", Backdrop.force-motion ? 0 : 1); }
-        }
-        for row in [0, 3]: HorizontalLayout {
-            spacing: 8px;
-            for col in [0, 1, 2]: Action {
-                property <[string]> names: ["Agujero negro", "Agua nocturna", "Humo", "Brasas", "Niebla", "Aurora"];
-                label: self.names[row + col];
-                active: Backdrop.photo == row + col + 1;
-                clicked => { Backdrop.wallpaper-action("built", row + col); }
-            }
-        }
-        init => { Backdrop.wallpaper-action("list", 0); }
-        if Backdrop.loops.length > 0: Hint { text: "De tu carpeta «fondos»"; }
-        for row in ceil(Backdrop.loops.length / 3): HorizontalLayout {
-            spacing: 8px;
-            for col in min(3, Backdrop.loops.length - row * 3): Action {
-                label: Backdrop.loops[row * 3 + col];
-                active: Backdrop.photo == 8 && Backdrop.loop-index == row * 3 + col;
-                clicked => { Backdrop.wallpaper-action("loop", row * 3 + col); }
-            }
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            Action { label: "Elegir archivo…"; active: Backdrop.photo == 7; clicked => { Backdrop.wallpaper-action("pick", 0); } }
-            Action { label: "Sin fondo"; active: Backdrop.photo == 0; clicked => { Backdrop.wallpaper-action("none", 0); } }
-        }
-        if Backdrop.photo != 0: HorizontalLayout {
-            spacing: 8px;
-            Hint { text: "Oscurecido"; vertical-alignment: center; }
-            for level in [50, 60, 70, 80, 90]: Action {
-                label: level + " %";
-                active: Backdrop.dim == level;
-                clicked => { Backdrop.wallpaper-action("dim", level); }
-            }
-        }
-    }
-    BackdropPicker { }
-    Hint { text: "Importa colores de Vencord o BetterDiscord. Solo se leen variables de color HEX, RGB y HSL. Se ignoran reglas, imágenes, fuentes e importaciones."; }
+    Hint { text: @tr("Importa colores de Vencord o BetterDiscord. Solo se leen variables de color HEX, RGB y HSL. Se ignoran reglas, imágenes, fuentes e importaciones."); }
     HorizontalLayout {
         spacing: 8px;
-        link := Field { hint: "Enlace HTTPS al CSS"; horizontal-stretch: 1; }
-        Action { width: 108px; label: Settings.loading ? "Leyendo…" : "Leer enlace"; clicked => { Settings.action("url",link.value,""); } }
-        Action { width: 94px; label: "Abrir .css"; clicked => { Settings.action("file","",""); } }
+        link := Field { hint: @tr("Enlace HTTPS al CSS"); horizontal-stretch: 1; }
+        Action { width: 108px; label: Settings.loading ? @tr("Leyendo…") : @tr("Leer enlace"); clicked => { Settings.action("url",link.value,""); } }
+        Action { width: 94px; label: @tr("Abrir .css"); clicked => { Settings.action("file","",""); } }
     }
     for url in Settings.links: Action { label: url; clicked => { link.value = url; } }
     Heading { text: "QuickCSS"; }
-    Hint { text: "Prueba --background-primary: #142332; o --brand-experiment: #3469cd;"; }
+    Hint { text: @tr("Prueba --background-primary: #142332; o --brand-experiment: #3469cd;"); }
     TextEdit {
         height: 160px;
         text <=> Settings.css;
-        accessible-label: "Variables de color";
+        accessible-label: @tr("Variables de color");
     }
     HorizontalLayout {
         spacing: 8px;
-        Action { label: "Vista previa"; clicked => { Settings.action("preview",Settings.css,""); } }
-        Action { label: "Guardar colores"; primary: true; clicked => { Settings.action("css",Settings.css,""); } }
-        Action { label: "Restablecer OLED"; clicked => { Settings.action("css","",""); } }
+        Action { label: @tr("Vista previa"); clicked => { Settings.action("preview",Settings.css,""); } }
+        Action { label: @tr("Guardar colores"); primary: true; clicked => { Settings.action("css",Settings.css,""); } }
+        Action { label: @tr("Restablecer OLED"); clicked => { Settings.action("css","",""); } }
     }
     Card {
         background: Theme.surface-2;
-        Heading { text: "Vista previa"; }
-        Hint { text: "Así se verá el chat. Al salir de Temas se descartan los cambios sin guardar."; }
+        Heading { text: @tr("Vista previa"); }
+        Hint { text: @tr("Así se verá el chat. Al salir de Temas se descartan los cambios sin guardar."); }
         HorizontalLayout {
             spacing: 8px;
             for c in [Theme.bg, Theme.surface, Theme.surface-3, Theme.text, Theme.text-muted, Theme.accent, Theme.accent-fill]: Rectangle {

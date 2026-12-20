@@ -1,14 +1,23 @@
 import { ScrollView, ComboBox, Slider } from "std-widgets.slint";
-import { Backdrop } from "backdrop.slint";
+import { Backdrop, BackdropFluency } from "backdrop.slint";
 import { Theme } from "../theme.slint";
 import { AudioSettings } from "voice-panel.slint";
 import { Settings, AppPrefs, Action, Field, Toggle, Hint, Heading, Card } from "settings-controls.slint";
+import { LanguageCard } from "language.slint";
 import { UpdateCard } from "updates.slint";
 import { PluginsList } from "plugins-list.slint";
-import { ThemesEditor } from "themes-editor.slint";
+import { ColumnsCard } from "columns-card.slint";
+import { HotkeyEditor } from "hotkeys.slint";
+import { Visual } from "visual.slint";
+import { Motion } from "motion.slint";
+import { ThemesEditor, Backgrounds } from "themes-editor.slint";
 import { Avatar } from "common.slint";
+import { SpellCard } from "spell.slint";
+import { PrivacyCard, TrustCard } from "privacy.slint";
+import { ModesCard } from "modes.slint";
+import { EqualizerCard, DuckCard, SoundsCard } from "sounds.slint";
 import { FontCard, MyNameCard } from "name-style.slint";
-import { SecretCover, StreamerCard, TranslatorCard, ActivityCard, MonitorCard } from "extras.slint";
+import { Extras, SecretCover, StreamerCard, TranslatorCard, ActivityCard, MonitorCard } from "extras.slint";
 
 component AppSection inherits Card {
     // Punto de integración con las preferencias del agente app.
@@ -16,7 +25,7 @@ component AppSection inherits Card {
     if root.page == 3: VerticalLayout {
         spacing: 10px;
         init => { AudioSettings.opened(); }
-        Heading { text: "Micrófono"; }
+        Heading { text: @tr("Micrófono"); }
         ComboBox {
             model: AudioSettings.inputs;
             current-index: AudioSettings.input-index;
@@ -25,7 +34,7 @@ component AppSection inherits Card {
                 AudioSettings.pick-input(self.current-index);
             }
         }
-        Heading { text: "Altavoces"; }
+        Heading { text: @tr("Altavoces"); }
         ComboBox {
             model: AudioSettings.outputs;
             current-index: AudioSettings.output-index;
@@ -34,28 +43,28 @@ component AppSection inherits Card {
                 AudioSettings.pick-output(self.current-index);
             }
         }
-        if AudioSettings.in-call: Hint { text: "Los cambios se aplicarán en la próxima llamada."; }
+        if AudioSettings.in-call: Hint { text: @tr("Los cambios se aplicarán en la próxima llamada."); }
         Rectangle { height: 1px; background: Theme.divider; }
-        Heading { text: "Supresión de ruido"; }
+        Heading { text: @tr("Supresión de ruido"); }
         ComboBox {
             model: AudioSettings.noise-levels;
             current-index: AudioSettings.noise-level;
-            accessible-label: "Supresión de ruido";
+            accessible-label: @tr("Supresión de ruido");
             selected => {
                 AudioSettings.noise-level = self.current-index;
                 AudioSettings.noise-changed(self.current-index, AudioSettings.voice-threshold);
             }
         }
         Hint {
-            text: AudioSettings.noise-level == 0 ? "Se transmite el micrófono tal cual."
-                : AudioSettings.noise-level == 1 ? "Quita parte del ruido y deja la voz muy natural."
-                : AudioSettings.noise-level == 2 ? "Quita ventiladores, teclado y ruido de fondo (RNNoise)."
-                : "Lo más silencioso entre palabras; puede comerse susurros.";
+            text: AudioSettings.noise-level == 0 ? @tr("Se transmite el micrófono tal cual.")
+                : AudioSettings.noise-level == 1 ? @tr("Quita parte del ruido y deja la voz muy natural.")
+                : AudioSettings.noise-level == 2 ? @tr("Quita ventiladores, teclado y ruido de fondo (RNNoise).")
+                : @tr("Lo más silencioso entre palabras; puede comerse susurros.");
         }
         HorizontalLayout {
             spacing: 8px;
             Text {
-                text: "Umbral de voz";
+                text: @tr("Umbral de voz");
                 width: 140px;
                 color: Theme.text;
                 vertical-alignment: center;
@@ -66,7 +75,7 @@ component AppSection inherits Card {
                 maximum: -10;
                 step: 1;
                 value: AudioSettings.voice-threshold;
-                accessible-label: "Umbral de voz: por debajo no se transmite";
+                accessible-label: @tr("Umbral de voz: por debajo no se transmite");
                 released(value) => {
                     AudioSettings.voice-threshold = Math.round(value);
                     AudioSettings.noise-changed(AudioSettings.noise-level, AudioSettings.voice-threshold);
@@ -81,7 +90,7 @@ component AppSection inherits Card {
             }
         }
         Rectangle { height: 1px; background: Theme.divider; }
-        Heading { text: "Volumen de la llamada"; }
+        Heading { text: @tr("Volumen de la llamada"); }
         HorizontalLayout {
             spacing: 8px;
             master := Slider {
@@ -90,7 +99,7 @@ component AppSection inherits Card {
                 maximum: 200;
                 step: 5;
                 value: AudioSettings.output-volume;
-                accessible-label: "Volumen de la llamada";
+                accessible-label: @tr("Volumen de la llamada");
                 changed(value) => {
                     AudioSettings.output-volume = Math.round(value);
                     AudioSettings.set-output-volume(Math.round(value));
@@ -104,10 +113,10 @@ component AppSection inherits Card {
                 vertical-alignment: center;
             }
         }
-        Hint { text: "Lo que oyes de todos. El volumen de cada persona, con clic derecho sobre ella en la llamada."; }
+        Hint { text: @tr("Lo que oyes de todos. El volumen de cada persona, con clic derecho sobre ella en la llamada."); }
         Rectangle { height: 1px; background: Theme.divider; }
         Toggle {
-            label: "Sonidos de la llamada";
+            label: @tr("Sonidos de la llamada");
             checked: AudioSettings.cues-on;
             toggled => {
                 AudioSettings.cues-on = !AudioSettings.cues-on;
@@ -117,7 +126,7 @@ component AppSection inherits Card {
         if AudioSettings.cues-on: HorizontalLayout {
             spacing: 8px;
             Text {
-                text: "Volumen de los sonidos";
+                text: @tr("Volumen de los sonidos");
                 width: 170px;
                 color: Theme.text;
                 vertical-alignment: center;
@@ -128,7 +137,7 @@ component AppSection inherits Card {
                 maximum: 100;
                 step: 5;
                 value: AudioSettings.cue-volume;
-                accessible-label: "Volumen de los sonidos de la llamada";
+                accessible-label: @tr("Volumen de los sonidos de la llamada");
                 changed(value) => {
                     AudioSettings.cue-volume = Math.round(value);
                     AudioSettings.cues-changed(AudioSettings.cues-on, AudioSettings.cue-volume);
@@ -142,19 +151,19 @@ component AppSection inherits Card {
                 vertical-alignment: center;
             }
         }
-        Hint { text: "Al silenciar o activar el micrófono, ensordecer, entrar o salir de la llamada y cuando alguien entra o sale."; }
+        Hint { text: @tr("Al silenciar o activar el micrófono, ensordecer, entrar o salir de la llamada y cuando alguien entra o sale."); }
         Rectangle { height: 1px; background: Theme.divider; }
-        Heading { text: "Ventana flotante de la llamada"; }
+        Heading { text: @tr("Ventana flotante de la llamada"); }
         Toggle {
-            label: "Mostrarla al salir de DisCol";
+            label: @tr("Mostrarla al salir de DisCol");
             checked: AudioSettings.overlay-on;
             toggled => { AudioSettings.toggle-overlay(); }
         }
-        Hint { text: "Durante una llamada queda encima de las demás ventanas: quién habla, la duración y los botones de silenciar, colgar y volver. Arrástrala a donde quieras."; }
+        Hint { text: @tr("Durante una llamada queda encima de las demás ventanas: quién habla, la duración y los botones de silenciar, colgar y volver. Arrástrala a donde quieras."); }
     }
-    if root.page == 4: VerticalLayout {
+    if root.page == 9: VerticalLayout {
         spacing: 8px;
-        Heading { text: "Tamaño del texto"; }
+        Heading { text: @tr("Tamaño del texto"); }
         HorizontalLayout {
             spacing: 8px;
             Action { width: 40px; label: "−"; clicked => { AppPrefs.zoom-step(-1); } }
@@ -165,52 +174,69 @@ component AppSection inherits Card {
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 accessible-role: text;
-                accessible-label: "Tamaño " + AppPrefs.zoom + " por ciento";
+                accessible-label: @tr("Tamaño {} por ciento", AppPrefs.zoom);
             }
             Action { width: 40px; label: "+"; clicked => { AppPrefs.zoom-step(1); } }
-            Action { width: 110px; label: "Restablecer"; clicked => { AppPrefs.zoom-step(0); } }
+            Action { width: 110px; label: @tr("Restablecer"); clicked => { AppPrefs.zoom-step(0); } }
             Rectangle { horizontal-stretch: 1; }
         }
-        Hint { text: "Ctrl + y Ctrl − cambian el tamaño; Ctrl 0 lo restablece."; }
+        Hint { text: @tr("Ctrl + y Ctrl − cambian el tamaño; Ctrl 0 lo restablece."); }
         Rectangle { height: 1px; background: Theme.divider; }
         Toggle {
-            label: "Mensajes compactos";
+            label: @tr("Mensajes compactos");
             checked: AppPrefs.compact;
             toggled => { AppPrefs.toggle("compact"); }
         }
-        Hint { text: "Hora a la izquierda, sin avatares y menos espacio entre mensajes."; }
+        Hint { text: @tr("Hora a la izquierda, sin avatares y menos espacio entre mensajes."); }
         Toggle {
-            label: "Burbujas de mensaje";
+            label: @tr("Burbujas de mensaje");
             checked: AppPrefs.bubbles;
             toggled => { AppPrefs.toggle("bubbles"); }
         }
-        Hint { text: "Los mensajes seguidos de una persona van juntos en una burbuja redonda."; }
+        Hint { text: @tr("Los mensajes seguidos de una persona van juntos en una burbuja redonda."); }
         Rectangle { height: 1px; background: Theme.divider; }
-        Heading { text: "Tema OLED"; }
-        Hint { text: "Negro puro para pantallas OLED. Cambia los colores en Temas."; }
-        Action { label: "Abrir Temas"; clicked => { Settings.go(11); } }
+        ColumnsCard { }
+    }
+    if root.page == 4: VerticalLayout {
+        spacing: 8px;
+        Visual { }
+        Heading { text: @tr("Fondos"); }
+        Action { label: @tr("Elegir fondo y movimiento"); clicked => { Settings.go(5); } }
+        Heading { text: @tr("Tema OLED"); }
+        Hint { text: @tr("Negro puro para pantallas OLED. Cambia los colores en Temas."); }
+        Action { label: @tr("Abrir Temas"); clicked => { Settings.go(11); } }
     }
     if root.page == 5: VerticalLayout {
         spacing: 8px;
         Toggle {
-            label: "Reducir movimiento";
+            label: @tr("Reducir movimiento");
             checked: AppPrefs.reduce-motion || AppPrefs.system-reduce-motion;
             locked: AppPrefs.system-reduce-motion;
             toggled => { AppPrefs.toggle("motion"); }
         }
-        Hint { text: AppPrefs.system-reduce-motion ? "Windows ya lo tiene activado: la app no anima nada." : "Quita las animaciones de la interfaz."; }
+        Hint { text: AppPrefs.system-reduce-motion ? @tr("Windows tiene apagadas las animaciones: DisCol tampoco se anima.") : @tr("Quita las animaciones de la interfaz."); }
+        if AppPrefs.windows-still: Toggle {
+            label: @tr("Animar DisCol aunque Windows no se anime");
+            checked: AppPrefs.always-animate;
+            toggled => { AppPrefs.toggle("animate"); }
+        }
+        Motion { }
+        BackdropFluency { }
+        Toggle { label: @tr("Reproducir GIF en el chat"); checked: Extras.gifs; toggled => { Extras.toggle("gifs"); } }
+        Toggle { label: @tr("Animar avatares y banners del perfil"); checked: Extras.avatars; toggled => { Extras.toggle("avatars"); } }
+        Toggle { label: @tr("Animaciones al pasar el ratón"); checked: Extras.hover; toggled => { Extras.toggle("hover"); } }
     }
     if root.page == 6: VerticalLayout {
         spacing: 8px;
         Toggle {
-            label: "Notificaciones de escritorio";
+            label: @tr("Notificaciones de escritorio");
             checked: AppPrefs.notify-desktop;
             toggled => { AppPrefs.toggle("desktop"); }
         }
-        Hint { text: "Avisos de Windows con menciones y mensajes directos."; }
+        Hint { text: @tr("Avisos de Windows con menciones y mensajes directos."); }
         Rectangle { height: 1px; background: Theme.divider; }
         Toggle {
-            label: "Sonido de notificaciones";
+            label: @tr("Sonido de notificaciones");
             checked: AppPrefs.notify-sound && AppPrefs.notify-desktop;
             locked: !AppPrefs.notify-desktop;
             toggled => { AppPrefs.toggle("sound"); }
@@ -218,17 +244,15 @@ component AppSection inherits Card {
     }
     if root.page == 7: VerticalLayout {
         spacing: 6px;
-        Hint { text: "Solo con la ventana de DisCol activa."; }
+        Hint { text: @tr("Solo con la ventana de DisCol activa."); }
         for row in [
-            ["Ctrl K", "Buscador rápido"],
-            ["Ctrl F", "Buscar en el canal"],
-            ["Ctrl ,", "Abrir o cerrar ajustes"],
-            ["Alt ↑ / Alt ↓", "Canal anterior / siguiente"],
-            ["Alt Mayús ↑ / ↓", "Canal sin leer anterior / siguiente"],
-            ["Esc", "Marcar el canal como leído"],
-            ["Ctrl Mayús M", "Silenciar el micrófono"],
-            ["Ctrl Mayús D", "Ensordecer"],
-            ["Ctrl + / − / 0", "Tamaño del texto"],
+            ["Ctrl K", @tr("Buscador rápido")],
+            ["Ctrl F", @tr("Buscar en el canal")],
+            ["Ctrl ,", @tr("Abrir o cerrar ajustes")],
+            ["Alt ↑ / Alt ↓", @tr("Canal anterior / siguiente")],
+            [@tr("Alt Mayús ↑ / ↓"), @tr("Canal sin leer anterior / siguiente")],
+            ["Esc", @tr("Marcar el canal como leído")],
+            ["Ctrl + / − / 0", @tr("Tamaño del texto")],
         ]: HorizontalLayout {
             spacing: 12px;
             Text {
@@ -241,54 +265,47 @@ component AppSection inherits Card {
             Hint { horizontal-stretch: 1; text: row[1]; }
         }
     }
-    if root.page == 8: VerticalLayout {
-        spacing: 8px;
-        Heading { text: "Español"; }
-        Hint { text: "Es el único idioma de la interfaz por ahora. Las fechas y horas siguen la zona horaria de Windows."; }
-    }
+    if root.page == 8: LanguageCard { }
 }
 
 component DisColPage inherits VerticalLayout {
     spacing: 16px;
     Card {
         Heading { text: "DisCol   ·   " + Settings.version; }
-        Hint { text: "Cliente nativo de Discord con renderizado por software. Los plugins de DisCol funcionan en Rust, sin JavaScript."; }
+        Hint { text: @tr("Cliente nativo de Discord con renderizado por software. Los plugins de DisCol funcionan en Rust, sin JavaScript."); }
     }
-    Heading { text: "Acciones rápidas"; }
+    Heading { text: @tr("Acciones rápidas"); }
     HorizontalLayout {
         spacing: 8px;
-        Action { label: "Carpeta de ajustes"; clicked => { Settings.action("open","",""); } }
-        Action { label: "Editar QuickCSS"; clicked => { Settings.go(11); } }
-        Action { label: "Reiniciar DisCol"; clicked => { Settings.action("restart","",""); } }
+        Action { label: @tr("Carpeta de ajustes"); clicked => { Settings.action("open","",""); } }
+        Action { label: @tr("Editar QuickCSS"); clicked => { Settings.go(11); } }
+        Action { label: @tr("Reiniciar DisCol"); clicked => { Settings.action("restart","",""); } }
     }
     Card {
-        Heading { text: "Inicio"; }
+        Heading { text: @tr("Inicio"); }
         Toggle {
-            label: "Iniciar con Windows";
+            label: @tr("Iniciar con Windows");
             checked: AppPrefs.autostart;
             toggled => { AppPrefs.toggle("autostart"); }
         }
         Toggle {
-            label: "Arrancar en la bandeja";
+            label: @tr("Arrancar en la bandeja");
             checked: AppPrefs.start-in-tray;
             toggled => { AppPrefs.toggle("tray"); }
         }
-        Hint { text: "Al abrirse, DisCol se queda junto al reloj sin mostrar la ventana."; }
+        Hint { text: @tr("Al abrirse, DisCol se queda junto al reloj sin mostrar la ventana."); }
         if AppPrefs.notice != "": Hint { text: AppPrefs.notice; color: Theme.danger; }
     }
     Card {
-        Toggle { label: "Bloquear analíticas de Discord"; checked: true; locked: true; }
-        Hint { text: "Siempre activo. DisCol no envía eventos de analíticas."; }
-        Rectangle { height: 1px; background: Theme.divider; }
         Toggle {
-            label: "Desactivar optimización en segundo plano";
+            label: @tr("Desactivar optimización en segundo plano");
             checked: Settings.no-trim;
             toggled => { Settings.action("trim","",""); }
         }
-        Hint { text: "Evita el recorte de memoria al ocultar la ventana en la bandeja."; }
+        Hint { text: @tr("Evita el recorte de memoria al ocultar la ventana en la bandeja."); }
         Rectangle { height: 1px; background: Theme.divider; }
-        Toggle { label: "Usar barra de título del sistema"; checked: !Settings.frameless; toggled => { Settings.action("frame","",""); } }
-        Toggle { label: "Sin tamaño mínimo de ventana"; checked: Settings.no-min; toggled => { Settings.action("min","",""); } }
+        Toggle { label: @tr("Usar barra de título del sistema"); checked: !Settings.frameless; toggled => { Settings.action("frame","",""); } }
+        Toggle { label: @tr("Sin tamaño mínimo de ventana"); checked: Settings.no-min; toggled => { Settings.action("min","",""); } }
     }
 }
 
@@ -340,26 +357,26 @@ export component SettingsTitle inherits Rectangle {
             padding-left: 8px;
             padding-right: 8px;
             property <bool> near: red.hovered || yellow.hovered || green.hovered;
-            red := WindowDot {
-                tint: #ff5f57;
-                glyph: "M1.5 1.5L6.5 6.5M6.5 1.5L1.5 6.5";
-                label: "Cerrar";
+            green := WindowDot {
+                tint: #28c840;
+                glyph: "M1.5 1.5H6.5V6.5H1.5Z";
+                label: @tr("Maximizar o restaurar");
                 reveal: parent.near;
-                clicked => { Settings.action("close","",""); }
+                clicked => { Settings.action("maximize","",""); }
             }
             yellow := WindowDot {
                 tint: #febc2e;
                 glyph: "M1 4H7";
-                label: "Minimizar";
+                label: @tr("Minimizar");
                 reveal: parent.near;
                 clicked => { Settings.action("minimize","",""); }
             }
-            green := WindowDot {
-                tint: #28c840;
-                glyph: "M1.5 1.5H6.5V6.5H1.5Z";
-                label: "Maximizar o restaurar";
+            red := WindowDot {
+                tint: #ff5f57;
+                glyph: "M1.5 1.5L6.5 6.5M6.5 1.5L1.5 6.5";
+                label: @tr("Cerrar");
                 reveal: parent.near;
-                clicked => { Settings.action("maximize","",""); }
+                clicked => { Settings.action("close","",""); }
             }
         }
     }
@@ -371,7 +388,25 @@ export component SettingsPanel inherits Rectangle {
     in property <string> initials;
     callback profile();
     callback closed();
-    property <[string]> sections: ["Mi cuenta", "Perfiles", "Privacidad", "Voz y vídeo", "Apariencia", "Accesibilidad", "Notificaciones", "Atajos", "Idioma", "DisCol", "Plugins", "Temas", "Actualizador", "Copia y restauración"];
+    property <[string]> sections: [@tr("Mi cuenta"), @tr("Perfiles"), @tr("Privacidad"), @tr("Voz y vídeo"), @tr("Apariencia"), @tr("Animaciones"), @tr("Notificaciones"), @tr("Atajos"), @tr("Idioma"), @tr("Distribución y DisCol"), @tr("Plugins"), @tr("Temas"), @tr("Actualizador"), @tr("Copia y restauración")];
+    // Orden visual independiente de los identificadores usados por Rust y los plugins.
+    property <[string]> icons: ["\u{E77B}", "\u{E8D4}", "\u{E72E}", "\u{E720}", "\u{E790}", "\u{E768}", "\u{EA8F}", "\u{E765}", "\u{E774}", "\u{E8A1}", "\u{E74C}", "\u{E771}", "\u{E895}", "\u{E896}"];
+    property <[string]> keywords: [
+        @tr("Configuración usuario correo cuenta"),
+        @tr("Configuración actividad juego Spotify perfil perfiles de ajustes modo trabajo noche"),
+        @tr("Streamer traductor privacidad local analíticas datos difuminar imágenes foto GPS lugar EXIF limpiar caché confirmar antes de llamar enlace desconocido dominios confianza"),
+        @tr("Configuración audio entrada salida micrófono microfono altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones"),
+        @tr("Diseño visual letras tipografía fuentes estilo nombre fondos OLED transparencia paneles servidores canales chat miembros cabecera editor llamada avatares forma tamaño redondeo esquinas grosor roles gris daltonismo protanopia deuteranopia tritanopia"),
+        @tr("Accesibilidad reducir movimiento fondo en movimiento fondo vivo efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre"),
+        @tr("Configuración avisos escritorio sonido propio por servidor por amigo entrada a la llamada archivo wav ogg mp3 menciones silenciar"),
+        @tr("Configuración teclas teclado combinaciones globales grabar quitar restablecer ratón pulsar para hablar pulsar para silenciar activar micrófono microfono ensordecer colgar contestar cámara camara compartir pantalla mostrar ocultar DisCol ventana flotante volumen llamada supresión de ruido retardo perfil juego trabajo noche"),
+        @tr("Configuración español idiomas corrector ortográfico ortografía diccionario faltas"),
+        @tr("Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor optimización carpeta reiniciar"),
+        @tr("Diseño de la app extensiones complementos"),
+        @tr("Diseño visual colores paleta acento QuickCSS"),
+        @tr("Configuración actualizaciones versión"),
+        @tr("Configuración exportar importar JSON copia seguridad restaurar Vencord")
+    ];
     background: Theme.surface-2;
     TouchArea {}
     FocusScope {
@@ -386,41 +421,51 @@ export component SettingsPanel inherits Rectangle {
         }
         HorizontalLayout {
             Rectangle {
-                width: max(218px, (root.width - 820px) / 2 + 180px);
+                width: max(232px, (root.width - 820px) / 2 + 194px);
                 background: Theme.surface;
                 VerticalLayout {
-                    padding-left: max(12px, parent.width - 222px);
+                    padding-left: max(12px, parent.width - 236px);
                     padding-right: 12px;
                     padding-top: 26px;
                     padding-bottom: 14px;
                     spacing: 12px;
-                    search := Field { hint: "Buscar ajustes"; }
+                    search := Field { hint: @tr("Buscar ajustes"); }
                     ScrollView {
                         horizontal-scrollbar-policy: always-off;
                         VerticalLayout {
                             alignment: start;
-                            for section[i] in root.sections: VerticalLayout {
-                                if (i == 0 || i == 3 || i == 9) && search.value == "": Text {
-                                    height: 36px;
-                                    text: i == 0 ? "  AJUSTES DE USUARIO" : i == 3 ? "  AJUSTES DE LA APP" : "  AJUSTES DE DISCOL";
+                            for i in [0, 1, 3, 6, 7, 8, 13, 12, 11, 4, 9, 10, 2, 5]: VerticalLayout {
+                                if (i == 0 || i == 11 || i == 9 || i == 2 || i == 5) && search.value == "": Text {
+                                    height: 38px;
+                                    text: i == 0 ? @tr("Configuración") : i == 11 ? @tr("Diseño visual") : i == 9 ? @tr("Diseño de la app") : i == 2 ? @tr("Privacidad") : @tr("Animaciones");
                                     color: Theme.text-faint;
                                     font-size: 11px;
                                     font-weight: Theme.weight-bold;
                                     vertical-alignment: center;
                                 }
-                                if Settings.matches(section, search.value): Rectangle {
-                                    height: 34px;
-                                    border-radius: 6px;
+                                if Settings.matches(root.sections[i] + " " + root.keywords[i], search.value): Rectangle {
+                                    height: 37px;
+                                    border-radius: Theme.corner(7px);
                                     background: Settings.page == i ? Theme.selected : hit.has-hover ? Theme.hover : transparent;
                                     accessible-role: button;
-                                    accessible-label: section;
+                                    animate background { duration: Theme.hover-duration; }
+                                    Text {
+                                        x: 8px;
+                                        width: 20px;
+                                        text: root.icons[i];
+                                        font-family: "Segoe MDL2 Assets";
+                                        font-size: 15px;
+                                        vertical-alignment: center;
+                                        color: Settings.page == i ? Theme.accent : Theme.text-muted;
+                                    }
+                                    accessible-label: root.sections[i];
                                     accessible-action-default => { Settings.go(i); }
                                     Text {
-                                        x: 10px;
-                                        width: parent.width - 18px;
+                                        x: 36px;
+                                        width: parent.width - 40px;
                                         vertical-alignment: center;
                                         color: Settings.page == i || hit.has-hover ? Theme.text : Theme.text-muted;
-                                        text: section;
+                                        text: root.sections[i];
                                         overflow: elide;
                                     }
                                     hit := TouchArea { mouse-cursor: pointer; clicked => { Settings.go(i); } }
@@ -471,26 +516,37 @@ export component SettingsPanel inherits Rectangle {
                                 }
                             }
                             Rectangle { height: 1px; background: Theme.divider; }
-                            Hint { text: "Correo electrónico"; }
+                            Hint { text: @tr("Correo electrónico"); }
                             Heading {
                                 text: Settings.email;
                                 SecretCover { text: Settings.email; always: true; }
                             }
-                            Action { label: "Editar perfil"; clicked => { root.profile(); } }
+                            Action { label: @tr("Editar perfil"); clicked => { root.profile(); } }
                         }
                         if Settings.page == 1: Card {
-                            Heading { text: "Tu perfil de Discord"; }
-                            Hint { text: "Cambia el nombre visible, el avatar, los pronombres o la biografía."; }
-                            Action { label: "Abrir editor de perfil"; primary: true; clicked => { root.profile(); } }
+                            Heading { text: @tr("Tu perfil de Discord"); }
+                            Hint { text: @tr("Cambia el nombre visible, el avatar, los pronombres o la biografía."); }
+                            Action { label: @tr("Abrir editor de perfil"); primary: true; clicked => { root.profile(); } }
                         }
                         if Settings.page == 1: ActivityCard { }
+                        if Settings.page == 1: ModesCard { }
+                        if Settings.page == 2: PrivacyCard { }
+                        if Settings.page == 2: TrustCard { }
                         if Settings.page == 2: StreamerCard { }
                         if Settings.page == 2: TranslatorCard { }
                         if Settings.page == 2: Card {
-                            Heading { text: "Privacidad local"; }
-                            Hint { text: "DisCol no envía analíticas. La dirección de correo se enmascara antes de mostrarla. Las preferencias de privacidad de la cuenta no están disponibles aquí."; }
+                            Heading { text: @tr("Privacidad local"); }
+                            Toggle { label: @tr("Bloquear analíticas de Discord"); checked: true; locked: true; }
+                            Hint { text: @tr("Siempre activo. DisCol no envía eventos de analíticas."); }
+                            Hint { text: @tr("La dirección de correo se enmascara antes de mostrarla. Las preferencias de privacidad de la cuenta no están disponibles aquí."); }
                         }
-                        if Settings.page >= 3 && Settings.page <= 8: AppSection { page: Settings.page; }
+                        if Settings.page == 7: HotkeyEditor {}
+                        if Settings.page >= 3 && Settings.page <= 9: AppSection { page: Settings.page; }
+                        if Settings.page == 8: SpellCard { }
+                        if Settings.page == 3: EqualizerCard { }
+                        if Settings.page == 3: DuckCard { }
+                        if Settings.page == 6: SoundsCard { }
+                        if Settings.page == 5: Backgrounds {}
                         if Settings.page == 4: FontCard { }
                         if Settings.page == 4: MyNameCard { name: root.name; }
                         if Settings.page == 9: DisColPage {}
@@ -499,11 +555,11 @@ export component SettingsPanel inherits Rectangle {
                         if Settings.page == 11: ThemesEditor {}
                         if Settings.page == 12: UpdateCard { }
                         if Settings.page == 13: Card {
-                            Heading { text: "Copia de seguridad y restauración"; }
-                            Hint { text: "Exporta los ajustes de DisCol, los plugins y los colores. La copia no contiene credenciales."; }
-                            Action { label: "Exportar JSON de DisCol"; primary: true; clicked => { Settings.action("export","",""); } }
-                            Hint { text: "La copia de DisCol sustituye estos ajustes. La de Vencord importa solo las equivalencias disponibles. Los enlaces de temas se revisan en Temas."; }
-                            Action { label: "Importar JSON de DisCol o Vencord"; clicked => { Settings.action("import","",""); } }
+                            Heading { text: @tr("Copia de seguridad y restauración"); }
+                            Hint { text: @tr("Exporta los ajustes de DisCol, los plugins y los colores. La copia no contiene credenciales."); }
+                            Action { label: @tr("Exportar JSON de DisCol"); primary: true; clicked => { Settings.action("export","",""); } }
+                            Hint { text: @tr("La copia de DisCol sustituye estos ajustes. La de Vencord importa solo las equivalencias disponibles. Los enlaces de temas se revisan en Temas."); }
+                            Action { label: @tr("Importar JSON de DisCol o Vencord"); clicked => { Settings.action("import","",""); } }
                         }
                     }
                 }

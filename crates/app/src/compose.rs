@@ -116,6 +116,11 @@ impl Mentions {
         self.0.push((shown.to_owned(), token.to_owned()));
     }
 
+    /// Las formas que se ven en el editor.
+    pub fn forms(&self) -> Vec<String> {
+        self.0.iter().map(|m| m.0.clone()).collect()
+    }
+
     #[cfg(test)]
     pub fn len(&self) -> usize {
         self.0.len()

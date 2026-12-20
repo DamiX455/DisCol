@@ -89,7 +89,7 @@ fn load(w: &AppWindow, id: &str, name: &str, me: u64) {
     let user = id.parse::<u64>().ok();
     let saved = user.map(audio_prefs::user);
     g.set_id(id.into());
-    g.set_name(if name.is_empty() { "Alguien" } else { name }.into());
+    g.set_name(if name.is_empty() { t!("Alguien") } else { name }.into());
     g.set_is_me(user.is_none_or(|u| u == me));
     g.set_volume(saved.map_or(100, |u| i32::from(u.volume)));
     g.set_muted(saved.is_some_and(|u| u.muted));

@@ -1,0 +1,145 @@
+// Corrector ortográfico del editor: el subrayado, el menú de sugerencias y
+// su interruptor en Ajustes. Rust (`ui/spell_ui.rs`) rellena `Spell`.
+
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Toggle, Hint, Heading, Card } from "settings-controls.slint";
+
+// Debajo de una palabra, en coordenadas del texto del editor.
+export struct SpellMark {
+    x: length,
+    y: length,
+    width: length,
+}
+
+export global Spell {
+    in-out property <bool> on: true;
+    in-out property <[SpellMark]> marks;
+    // La palabra del menú abierto; "" cerrado.
+    in-out property <string> word;
+    in-out property <[string]> options;
+    in-out property <bool> looking;
+    // Ajustes.
+    in-out property <[string]> langs;
+    in-out property <[string]> tags;
+    in-out property <int> lang;
+    in-out property <bool> none;
+    callback changed(string, int);
+    callback moved(int);
+    callback layout();
+    callback menu(length, length);
+    callback close();
+    // Sugerencia (0…), −1 añadir al diccionario, −2 ignorar → el cursor.
+    callback choose(int) -> int;
+    callback set-on(bool);
+    callback set-lang(int);
+    callback look();
+}
+
+// Va dentro del editor, en el mismo sitio que su texto.
+export component SpellMarks inherits Rectangle {
+    for m in Spell.marks: Rectangle {
+        x: m.x;
+        y: m.y;
+        width: m.width;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.danger;
+    }
+}
+
+component MenuLine inherits Rectangle {
+    in property <string> text;
+    in property <bool> strong;
+    callback clicked();
+    height: 32px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        x: 8px;
+        width: parent.width - 16px;
+        text: root.text;
+        color: root.strong ? Theme.text : Theme.text-muted;
+        font-weight: root.strong ? Theme.weight-title : 400;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Encima del editor, como las sugerencias de menciones.
+export component SpellMenu inherits Rectangle {
+    callback chosen(int);
+    height: list.preferred-height;
+    border-radius: 8px;
+    background: Theme.surface-3;
+    border-width: 1px;
+    border-color: Theme.divider;
+    opacity: 0;
+    init => { self.opacity = 1; }
+    animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: AccessibleRole.list;
+    accessible-label: @tr("Sugerencias de ortografía");
+    list := VerticalLayout {
+        padding: 6px;
+        spacing: 1px;
+        Rectangle {
+            height: 22px;
+            Text {
+                x: 8px;
+                width: parent.width - 16px;
+                text: "«" + Spell.word + "»";
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+        }
+        for option[i] in Spell.options: MenuLine {
+            text: option;
+            strong: true;
+            clicked => { root.chosen(i); }
+        }
+        if Spell.options.length == 0 && !Spell.looking: Text {
+            height: 26px;
+            text: @tr("No hay sugerencias.");
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+        }
+        Rectangle { height: 1px; background: Theme.divider; }
+        MenuLine { text: @tr("Añadir al diccionario"); clicked => { root.chosen(-1); } }
+        MenuLine { text: @tr("Ignorar por ahora"); clicked => { root.chosen(-2); } }
+    }
+}
+
+export component SpellCard inherits Card {
+    init => { if Spell.on { Spell.look(); } }
+    Heading { text: @tr("Corrector ortográfico"); }
+    Toggle {
+        label: @tr("Subrayar las palabras mal escritas");
+        checked: Spell.on;
+        toggled => {
+            Spell.set-on(!Spell.on);
+            if Spell.on {
+                Spell.look();
+            }
+        }
+    }
+    Hint { text: @tr("Es el corrector de Windows y no manda nada fuera de tu equipo. Clic derecho en una palabra subrayada para corregirla o añadirla al diccionario."); }
+    if Spell.on && Spell.langs.length > 0: ComboBox {
+        model: Spell.langs;
+        current-index: Spell.lang;
+        accessible-label: @tr("Idioma del corrector");
+        selected => { Spell.set-lang(self.current-index); }
+    }
+    if Spell.on && Spell.none: Hint {
+        text: @tr("Windows no tiene diccionarios de español, inglés ni portugués. Instálalos en Configuración > Hora e idioma.");
+        color: Theme.warning;
+    }
+}

@@ -185,7 +185,7 @@ const ACTIONS: [(u32, &str, &str, Target); 66] = [
 
 /// Acciones para el filtro: (código, nombre).
 pub fn actions() -> impl Iterator<Item = (u32, &'static str)> {
-    ACTIONS.iter().map(|a| (a.0, a.1))
+    ACTIONS.iter().map(|a| (a.0, t!(a.1)))
 }
 
 /// Nombre en español de una clave de `changes`.
@@ -383,9 +383,9 @@ impl Side<'_> {
         match (kind, name) {
             (Channel, Some(n)) => format!("#{n}"),
             (_, Some(n)) => n,
-            (User, None) => format!("un usuario ({id})"),
-            (Channel, None) => format!("un canal borrado ({id})"),
-            (Role, None) => format!("un rol borrado ({id})"),
+            (User, None) => tf!("un usuario ({})", id),
+            (Channel, None) => tf!("un canal borrado ({})", id),
+            (Role, None) => tf!("un rol borrado ({})", id),
             _ => id.to_string(),
         }
     }
@@ -451,8 +451,9 @@ fn entry(e: &Value, side: &Side) -> Option<Entry> {
     let target = id_of(&e["target_id"]);
     let options = &e["options"];
     let what = match ACTIONS.iter().find(|a| a.0 == code) {
-        None => format!("hizo algo que DisCol aún no conoce (acción {code})"),
+        None => tf!("hizo algo que DisCol aún no conoce (acción {})", code),
         Some(&(_, _, phrase, kind)) => {
+            let phrase = t!(phrase);
             let name = match kind {
                 No => None,
                 _ => match target.and_then(|t| side.name(kind, t)) {
@@ -472,7 +473,7 @@ fn entry(e: &Value, side: &Side) -> Option<Entry> {
             };
             match name {
                 Some(n) => format!("{phrase} {n}"),
-                None if kind == User => format!("{phrase} alguien"),
+                None if kind == User => tf!("{} alguien", phrase),
                 None => phrase.to_owned(),
             }
         }
@@ -486,7 +487,7 @@ fn entry(e: &Value, side: &Side) -> Option<Entry> {
             .take(MAX_CHANGES),
     );
     if changes.len() > MAX_CHANGES {
-        details.push(format!("y {} cambios más", changes.len() - MAX_CHANGES));
+        details.push(tf!("y {} cambios más", changes.len() - MAX_CHANGES));
     }
     Some(Entry {
         id,
@@ -509,32 +510,32 @@ fn extra(code: u32, o: &Value, side: &Side) -> Vec<String> {
     };
     if let Some(n) = num("count") {
         let what = match code {
-            26 | 27 => "Miembros",
-            _ => "Mensajes",
+            26 | 27 => t!("Miembros"),
+            _ => t!("Mensajes"),
         };
         out.push(format!("{what}: {n}"));
     }
     if let Some(n) = num("members_removed") {
-        out.push(format!("Miembros expulsados: {n}"));
+        out.push(tf!("Miembros expulsados: {}", n));
     }
     if let Some(n) = num("delete_member_days") {
-        out.push(format!("Días sin conectarse: {n}"));
+        out.push(tf!("Días sin conectarse: {}", n));
     }
     if let Some(c) = id_of(&o["channel_id"]) {
-        out.push(format!("Canal: {}", side.name_or_id(Channel, c)));
+        out.push(tf!("Canal: {}", side.name_or_id(Channel, c)));
     }
     let rule = shown(&o["auto_moderation_rule_name"]);
     if !rule.is_empty() {
-        out.push(format!("Regla: {rule}"));
+        out.push(tf!("Regla: {}", rule));
     }
     if let Some(id) = id_of(&o["id"]) {
         // Permisos de un canal: para un rol ("0") o un miembro ("1").
         let role = o["type"] == "0" || o["type"] == 0;
         let name = shown(&o["role_name"]);
         out.push(match (role, name.is_empty()) {
-            (true, false) => format!("Para el rol {name}"),
-            (true, true) => format!("Para el rol {}", side.name_or_id(Role, id)),
-            (false, _) => format!("Para {}", side.name_or_id(User, id)),
+            (true, false) => tf!("Para el rol {}", name),
+            (true, true) => tf!("Para el rol {}", side.name_or_id(Role, id)),
+            (false, _) => tf!("Para {}", side.name_or_id(User, id)),
         });
     }
     out
@@ -543,10 +544,10 @@ fn extra(code: u32, o: &Value, side: &Side) -> Vec<String> {
 /// «Nombre: antes → después».
 fn change(c: &Value, side: &Side) -> Option<String> {
     let key = c["key"].as_str()?;
-    let label = KEYS.iter().find(|k| k.0 == key).map(|k| k.1);
+    let label = KEYS.iter().find(|k| k.0 == key).map(|k| t!(k.1));
     let (old, new) = (&c["old_value"], &c["new_value"]);
     if matches!(key, "permissions" | "allow" | "deny") {
-        return permissions_change(label.unwrap_or("Permisos"), key, old, new);
+        return permissions_change(label.unwrap_or(t!("Permisos")), key, old, new);
     }
     let label = match label {
         Some(l) => l.to_owned(),
@@ -555,9 +556,9 @@ fn change(c: &Value, side: &Side) -> Option<String> {
     };
     if key.ends_with("_hash") {
         let what = match (old.is_null(), new.is_null()) {
-            (true, false) => "puesto",
-            (false, true) => "quitado",
-            _ => "cambiado",
+            (true, false) => t!("puesto"),
+            (false, true) => t!("quitado"),
+            _ => t!("cambiado"),
         };
         return Some(format!("{label}: {what}"));
     }
@@ -565,7 +566,7 @@ fn change(c: &Value, side: &Side) -> Option<String> {
     Some(match (a, b) {
         (Some(a), Some(b)) => format!("{label}: {a} → {b}"),
         (None, Some(b)) => format!("{label}: {b}"),
-        (Some(a), None) => format!("{label}: {a} → nada"),
+        (Some(a), None) => tf!("{}: {} → nada", label, a),
         (None, None) => label,
     })
 }
@@ -573,7 +574,7 @@ fn change(c: &Value, side: &Side) -> Option<String> {
 fn value(key: &str, v: &Value, side: &Side) -> Option<String> {
     let level = |names: &[&str]| {
         let i = v.as_u64()? as usize;
-        names.get(i).map(|s| (*s).to_owned())
+        names.get(i).map(|s| t!(s).to_owned())
     };
     let named = match key {
         "verification_level" => level(&VERIFICATION_LEVELS),
@@ -581,7 +582,7 @@ fn value(key: &str, v: &Value, side: &Side) -> Option<String> {
         "default_message_notifications" => level(&NOTIFICATION_LEVELS),
         "color" => v.as_u64().map(|c| {
             if c == 0 {
-                "sin color".into()
+                t!("sin color").into()
             } else {
                 format!("#{c:06X}")
             }
@@ -597,8 +598,8 @@ fn value(key: &str, v: &Value, side: &Side) -> Option<String> {
     }
     let text = match v {
         Value::Null => return None,
-        Value::Bool(true) => "sí".into(),
-        Value::Bool(false) => "no".into(),
+        Value::Bool(true) => t!("sí").into(),
+        Value::Bool(false) => t!("no").into(),
         Value::Number(n) => n.to_string(),
         Value::String(s) if s.is_empty() => return None,
         Value::String(_) => shown(v),
@@ -619,11 +620,18 @@ fn value(key: &str, v: &Value, side: &Side) -> Option<String> {
                 .filter(|s| !s.is_empty())
                 .collect();
             if items.is_empty() {
-                return Some(if a.is_empty() { "ninguno" } else { "cambiado" }.into());
+                return Some(
+                    if a.is_empty() {
+                        t!("ninguno")
+                    } else {
+                        t!("cambiado")
+                    }
+                    .into(),
+                );
             }
             items.join(", ")
         }
-        Value::Object(_) => "cambiado".into(),
+        Value::Object(_) => t!("cambiado").into(),
     };
     Some(cut(&text, MAX_VALUE))
 }
@@ -639,7 +647,7 @@ fn permissions_change(label: &str, key: &str, old: &Value, new: &Value) -> Optio
         PERMISSIONS
             .iter()
             .filter(|p| mask & (1 << p.0) != 0)
-            .map(|p| p.1)
+            .map(|p| t!(p.1))
             .collect()
     };
     let (added, removed) = (list(new & !old), list(old & !new));
@@ -647,11 +655,12 @@ fn permissions_change(label: &str, key: &str, old: &Value, new: &Value) -> Optio
         return None;
     }
     let mut parts = Vec::new();
-    for (names, word) in [(added, "añadidos"), (removed, "quitados")] {
+    for (names, gone) in [(added, false), (removed, true)] {
         if !names.is_empty() {
             let word = if key == "permissions" {
+                let word = if gone { "quitados" } else { t!("añadidos") };
                 format!("{label} {word}")
-            } else if word == "quitados" {
+            } else if gone {
                 format!("Ya no {}", label.to_lowercase())
             } else {
                 label.to_owned()
@@ -660,7 +669,7 @@ fn permissions_change(label: &str, key: &str, old: &Value, new: &Value) -> Optio
         }
     }
     Some(if parts.is_empty() {
-        format!("{label}: cambiados")
+        tf!("{}: cambiados", label)
     } else {
         cut(&parts.join(". "), MAX_VALUE * 2)
     })

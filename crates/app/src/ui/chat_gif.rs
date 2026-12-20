@@ -20,7 +20,7 @@ use image::{AnimationDecoder, Frames, ImageDecoder, RgbaImage};
 use slint::{ComponentHandle, Image, Rgb8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode};
 
 use super::voice_notes::next_tag;
-use super::{Controller, attachment_box, current};
+use super::{Controller, attachment_box, current, panes};
 use crate::ChatGif as Ui;
 use crate::bridge::{UiCommand, UiUpdate};
 use crate::images;
@@ -461,10 +461,10 @@ fn here(c: &Controller, key: &str, hovered: bool) {
 fn sources_of(c: &Controller, key: &str) -> Option<Vec<String>> {
     let (id, index) = key.rsplit_once('/')?;
     let index: usize = index.parse().ok()?;
-    let st = c.state.borrow();
-    let row = st.data.iter().find(|r| r.id == id)?;
-    let gif = &row.attachments.get(index)?.gif;
-    (!gif.is_empty()).then(|| gif.clone())
+    panes::any_row(c, &|r| {
+        let gif = &(r.id == id).then(|| r.attachments.get(index))??.gif;
+        (!gif.is_empty()).then(|| gif.clone())
+    })
 }
 
 /// Pide la dirección siguiente del hueco; sin ninguna, el GIF se queda

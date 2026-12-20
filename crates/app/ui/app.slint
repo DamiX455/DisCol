@@ -2,13 +2,15 @@
 // mensajes. Solo vista: Rust rellena los modelos y atiende los callbacks.
 
 import { Settings, AppPrefs, PluginRow, PluginOption } from "components/settings-controls.slint";
+import { Hotkeys } from "components/hotkeys.slint";
+export { Hotkeys, HotkeyRow } from "components/hotkeys.slint";
 import { SettingsPanel, SettingsTitle } from "components/settings-panel.slint";
 export { Settings, AppPrefs, PluginRow, PluginOption }
 import { Palette } from "std-widgets.slint";
 import { FadeIn } from "theme.slint";
 import { Backdrop } from "components/backdrop.slint";
 import { Theme } from "theme.slint";
-import { ServerItem, MiniServer, ChannelItem, SpanItem, ReactionItem, MessageItem, AttachmentItem, EmbedItem, VoiceMember, VideoTile, FileChip, SuggestItem, ProfileView, MemberRow } from "types.slint";
+import { ServerItem, MiniServer, ChannelItem, SpanItem, ReactionItem, MessageItem, AttachmentItem, EmbedItem, VoiceMember, FileChip, SuggestItem, ProfileView, MemberRow, InviteItem } from "types.slint";
 import { MemberList } from "components/member-list.slint";
 import { EmojiPicker, Selector, PickCell, PickTitle } from "components/selector.slint";
 import { VoiceNotes } from "components/media.slint";
@@ -17,16 +19,17 @@ export { Selector, PickCell, PickTitle, VoiceNotes, Soundboard, SoundCell }
 import { PeoplePicker } from "components/people-picker.slint";
 import { ServerRail } from "components/server-rail.slint";
 import { ChannelList } from "components/channel-list.slint";
-import { Sidebar } from "components/sidebar.slint";
+import { Sidebar, Splitter } from "components/sidebar.slint";
 export { Sidebar }
-import { MessageList, RowProbe } from "components/message-list.slint";
-import { Composer, BigFiles } from "components/composer.slint";
+import { RowProbe } from "components/message-list.slint";
+import { Panes, PaneView, PaneBar, ChatColumn } from "components/panes.slint";
+export { Panes, PaneView }
+import { BigFiles } from "components/composer.slint";
 export { BigFiles }
-import { TypingIndicator } from "components/typing-indicator.slint";
 import { Toast } from "components/toast.slint";
 import { ChatVideo, ClipControls } from "components/chat-video.slint";
 export { ChatVideo }
-import { VideoStage, VideoFullscreen } from "components/video-stage.slint";
+import { VideoFullscreen } from "components/video-stage.slint";
 import { ShareDialog, ShareBar, ShareOps, ShareCard } from "components/share-dialog.slint";
 export { ShareOps, ShareCard }
 import { GhostButton, IconButton, Glyphs } from "components/common.slint";
@@ -44,18 +47,27 @@ export { Activity, RichItem, FriendItem }
 import { Person, PersonBadge, PersonLine, PersonRole, PersonLink, PersonRow } from "components/person.slint";
 import { PersonLayer } from "components/person-card.slint";
 export { Person, PersonBadge, PersonLine, PersonRole, PersonLink, PersonRow }
-import { CallScreen, CallBanner, CallTile } from "components/call-screen.slint";
+import { CallView, CallBanner, CallTile, CallCard, CallUi } from "components/call-screen.slint";
 import { FindBar, DropOverlay } from "components/find-bar.slint";
 import { Lightbox } from "components/lightbox.slint";
 import { ServerDialog, ServerOps } from "components/add-server-dialog.slint";
 export { ServerOps }
 import { ModOps, MemberRoleRow, UserMenu, ModerationDialog } from "components/moderation.slint";
 export { ModOps, MemberRoleRow }
+import { SoundOps, SoundRow, Equalizer, Ducking, SoundDialog } from "components/sounds.slint";
+import { Modes, ModeRow } from "components/modes.slint";
+import { Privacy, TrustRow, PrivacyAsk } from "components/privacy.slint";
+export { Privacy, TrustRow }
+export { Modes, ModeRow }
+import { Spell, SpellMark } from "components/spell.slint";
+export { Spell, SpellMark }
+export { SoundOps, SoundRow, Equalizer, Ducking }
 import { NameArt, NamePicture, NameDialog } from "components/name-style.slint";
 export { NameArt, NamePicture }
 import { RolesOps, RoleRow, PermRow, RolesEditor } from "components/roles-editor.slint";
 export { RolesOps, RoleRow, PermRow }
 import { AnimatedBackdrop } from "components/backdrop.slint";
+import { SnowState, Welcome } from "components/welcome.slint";
 import { GuildSettings, GuildAdmin, AdminRow, AuditRow, PickRow } from "components/guild-settings.slint";
 export { GuildAdmin, AdminRow, AuditRow, PickRow }
 import { SocialOps, PickPerson, SocialDialog } from "components/social.slint";
@@ -71,15 +83,18 @@ export { ForumUi, PostRow }
 import { SearchUi, SearchHint, SearchHit, SearchPanel } from "components/search-panel.slint";
 export { SearchUi, SearchHint, SearchHit }
 
-export { Theme, ServerItem, MiniServer, ChannelItem, SpanItem, ReactionItem, MessageItem, AttachmentItem, EmbedItem, VoiceMember, VideoTile, FileChip, SuggestItem, ProfileView, MemberRow }
+export { Theme, ServerItem, MiniServer, ChannelItem, SpanItem, ReactionItem, MessageItem, AttachmentItem, EmbedItem, VoiceMember, FileChip, SuggestItem, ProfileView, MemberRow, InviteItem }
 export { LoginWindow } from "login.slint";
 export { RingWindow } from "ring.slint";
 import { Replies } from "components/message-item.slint";
 export { Replies }
+import { Invites } from "components/invite-card.slint";
+export { Invites }
 import { Updates, UpdateNotice } from "components/updates.slint";
 export { Updates }
 export { CallOverlay } from "call-overlay.slint";
-export { CallTile }
+export { CallTile, CallCard, CallUi }
+export { CallPopout } from "call-popout.slint";
 export { RowProbe }
 export { ChatGif } from "components/gif.slint";
 export { QuickReact, QuickEmoji } from "components/quick-bar.slint";
@@ -90,7 +105,7 @@ export { CallStats } from "components/call-stats.slint";
 export { Backdrop, Mote } from "components/backdrop.slint";
 
 export component AppWindow inherits Window {
-    title: (ShareOps.live ? "● Compartiendo · " : "") + root.window-title;
+    title: (ShareOps.live ? @tr("● Compartiendo · ") : "") + root.window-title;
     icon: @image-url("assets/discol.png");
     preferred-width: 1100px;
     preferred-height: 700px;
@@ -103,7 +118,7 @@ export component AppWindow inherits Window {
     property <length> title-height: Settings.frameless ? 34px : 0px;
     property <length> bar-height: ShareOps.live ? ShareOps.bar-height : 0px;
     // Hay algo encima del chat: Windows no debe pintar la vista previa ahí.
-    property <bool> covered: Soundboard.shown || root.status-open || root.profile-open || Person.open
+    out property <bool> covered: Soundboard.shown || root.status-open || root.profile-open || Person.open
         || root.people-open || root.lightbox-open || root.switcher-open || ChatVideo.full || root.video-full
         || root.share-dialog-open || ServerOps.page != 0 || RolesOps.open || ModOps.menu-open || ModOps.page != 0
         || GuildAdmin.page != 0 || root.menu-open || root.pins-open || InboxOps.open || SocialOps.page != 0
@@ -119,9 +134,73 @@ export component AppWindow inherits Window {
         Settings.shown = true;
         Settings.go(0);
     }
+    // --- Columnas. Los anchos elegidos están en `Sidebar`; aquí, lo que cabe.
+    // Canales y miembros encima del chat, si se esconden solos. Con la
+    // llamada solo en el panel de voz, la columna se queda fija.
+    property <bool> left-over: Sidebar.auto-left && (root.voice-title == ""
+        || (CallUi.shown && (!Panes.split || root.dual || Panes.active == 0)));
+    property <bool> members-want: root.members-open && root.members-available && !(SearchUi.open && root.width < 1290px);
+    property <length> search-width: SearchUi.open ? max(280px, min(400px, root.width - 660px)) : 0px;
+    // Dos chats a la vista; con la ventana estrecha, solo el activo.
+    out property <bool> dual: Panes.split && root.width >= 900px;
+    property <length> chat-need: root.search-width + (root.dual ? 2 * Sidebar.pane-min + Sidebar.handle : Sidebar.chat-min);
+    property <length> panes-width: body.width - root.search-width - (Sidebar.auto-right ? 0px : member-list.width);
+    property <length> main-width: root.dual ? Sidebar.split-fit(root.panes-width - Sidebar.handle) : root.panes-width;
+    property <length> side-width: root.dual ? root.panes-width - Sidebar.handle - root.main-width : root.panes-width;
+    property <length> side-x: root.dual && !Panes.flipped ? root.main-width + Sidebar.handle : 0px;
+    // La columna del lado activo, para lo que se pone encima de ella.
+    property <length> active-x: Panes.active == 1 ? root.side-x : main-col.x;
+    property <length> active-width: Panes.active == 1 ? root.side-width : root.main-width;
+    // Lado bajo el punto (x, y) de la ventana; -1: ninguno.
+    public pure function pane-at(x: length, y: length) -> int {
+        if !Panes.split || root.covered || FriendsOps.open {
+            return -1;
+        }
+        if !root.dual {
+            return Panes.active;
+        }
+        let px = x - body.absolute-position.x;
+        let py = y - body.absolute-position.y;
+        if py < 0px || py > body.height || (Sidebar.shown-left && x < left.width) || (Sidebar.shown-right && x > root.right-zone) {
+            return -1;
+        }
+        if px >= main-col.x && px <= main-col.x + main-col.width {
+            return 0;
+        }
+        return px >= root.side-x && px <= root.side-x + root.side-width ? 1 : -1;
+    }
+    property <length> channels-fit: Sidebar.channels-fit(root.width - rail.width, root.left-over ? 0px : root.chat-need,
+        root.members-want && !Sidebar.auto-right && !root.left-over);
+    property <length> channels-now: root.channels-fit;
+    animate channels-now { duration: Sidebar.dragging ? 0ms : Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    property <length> members-fit: Sidebar.auto-right ? min(Sidebar.members-width, root.width - 80px)
+        : Sidebar.members-fit(root.width - (root.left-over ? 0px : rail.width + root.channels-fit), root.chat-need);
+    // Dónde cuenta el ratón como «sobre la barra»: un borde estrecho cuando
+    // está escondida (a la derecha menos, por la barra de desplazamiento).
+    out property <length> left-zone: !root.left-over ? 0px : Sidebar.shown-left ? left.width : 10px;
+    out property <length> right-zone: !Sidebar.auto-right || !root.members-want ? root.width
+        : root.width - (Sidebar.shown-right ? root.members-fit : 6px);
+    property <bool> hold-left: Sidebar.hot-left || Sidebar.dragging || root.menu-open || root.status-open || Soundboard.shown || ModOps.menu-open;
+    property <bool> hold-right: Sidebar.hot-right || Sidebar.dragging || ModOps.menu-open || Person.open;
+    property <bool> hot-left: Sidebar.hot-left;
+    property <bool> hot-right: Sidebar.hot-right;
+    changed hot-left => { if root.hot-left && root.left-over { Sidebar.shown-left = true; } }
+    changed hot-right => { if root.hot-right { Sidebar.shown-right = true; } }
+    Timer {
+        interval: Sidebar.auto-delay;
+        running: root.left-over && Sidebar.shown-left && !root.hold-left;
+        triggered => { if !Sidebar.busy(false) { Sidebar.shown-left = false; } }
+    }
+    Timer {
+        interval: Sidebar.auto-delay;
+        running: Sidebar.auto-right && Sidebar.shown-right && !root.hold-right;
+        triggered => { if !Sidebar.busy(true) { Sidebar.shown-right = false; } }
+    }
+
     background: Theme.bg;
     default-font-family: Theme.font-family;
     default-font-size: Theme.font-size;
+    default-font-weight: Theme.weight;
 
     in property <[ServerItem]> servers;
     in property <[ChannelItem]> channels;
@@ -177,7 +256,6 @@ export component AppWindow inherits Window {
     in-out property <int> older-epoch;
     in property <bool> history-start;
     in property <bool> has-newer;
-    callback load-newer();
     // Lista de MD abierta: «+» y diálogo para escribir a alguien nuevo.
     in property <bool> dms-selected;
     in-out property <bool> people-open;
@@ -200,16 +278,31 @@ export component AppWindow inherits Window {
     in property <string> channel-title;
     // La conversación abierta es un MD: la cabecera lleva «@» y no «#».
     in property <bool> dm-open;
+    // Conversación de grupo: su nombre va sin «@» en el editor.
+    in property <bool> group-open;
     in property <string> server-title;
     in property <string> typing-text;
     in property <string> error-text;
     // Estado vacío amable cuando no hay canal que abrir.
     in property <string> empty-text;
     in property <bool> reduce-motion;
+    in property <bool> season-awake;
+    in property <bool> december;
+    in property <string> greeting;
+    in property <bool> greeting-open;
+    property <bool> low-power: Theme.low-power;
+    changed low-power => {
+        Theme.reduce-motion = root.reduce-motion || Theme.low-power;
+        root.power-changed();
+    }
+    callback power-changed();
+    property <bool> snow-active: root.season-awake && !root.video-full && !ChatVideo.full;
+    changed snow-active => { SnowState.active = root.snow-active; }
+    out property <bool> snowing: root.snow-active
+        && !Theme.reduce-motion && !Settings.shown
+        && (Theme.snow-mode == 1 || (Theme.snow-mode == 0 && root.december));
     // Conversación a la que pertenece el borrador del editor.
     in property <string> composer-channel;
-    // Texto del editor, para guardar y recuperar el borrador de cada canal.
-    in-out property <string> draft <=> composer.text;
     // Hilo archivado o bloqueado: aviso en lugar del editor.
     in property <string> composer-locked;
     // Archivos elegidos para el próximo envío, y el estado de la subida de
@@ -249,6 +342,8 @@ export component AppWindow inherits Window {
     in property <string> voice-privacy;
     // El MD abierto es la llamada en curso (el botón de llamar se oculta).
     in property <bool> call-here;
+    // Es el MD del lado activo: no se ofrece llamar otra vez.
+    in property <bool> call-open;
     callback join-voice(string);
     callback toggle-mute();
     callback toggle-deaf();
@@ -257,25 +352,19 @@ export component AppWindow inherits Window {
     callback start-call();
     // Pantalla de llamada (con `call-here`) y aviso de llamada en curso en
     // el MD abierto (`call-banner` no vacío).
-    in property <[CallTile]> call-tiles;
     in property <string> call-duration;
     in property <bool> call-overlay-enabled;
-    in-out property <bool> call-collapsed;
     in property <string> call-banner;
     callback join-call();
     callback toggle-call-overlay();
 
-    // Vídeo de la llamada: el escenario se muestra con `video-visible`.
-    in property <bool> video-visible;
-    in property <[VideoTile]> video-tiles;
+    // Vídeo de la llamada que se ve en grande.
     in property <image> video-frame;
     in property <string> video-focus-name;
     in property <bool> video-focus-stream;
     in property <string> video-notice;
     in property <bool> sharing-screen;
     in property <bool> sharing-camera;
-    callback focus-camera(string);
-    callback watch-stream(string);
     callback join-stream(string, string);
     callback stop-watching();
     callback toggle-screen();
@@ -360,7 +449,6 @@ export component AppWindow inherits Window {
     callback member-clicked(int);
     callback delete(string);
     callback react(string, string);
-    callback load-older();
     callback typing();
     // Clic en un adjunto o en un embed: Rust comprueba la URL y abre el navegador.
     callback open-url(string);
@@ -404,16 +492,154 @@ export component AppWindow inherits Window {
     // bloqueado, a la ventana, para que Ctrl+K siga funcionando.
     function refocus() {
         keys.focus();
-        composer.focus-input();
+        root.focus-pane(-1);
+    }
+
+    // Foco al editor del lado activo (ver `ChatColumn.take-focus`).
+    property <int> side-tick;
+    property <int> side-pos;
+    property <int> side-cursor;
+    property <length> side-composer-y;
+    function focus-pane(pos: int) {
+        if Panes.active == 0 {
+            main.take-focus(pos);
+        } else {
+            root.side-pos = pos;
+            root.side-tick += 1;
+        }
+    }
+    pure function draft() -> string {
+        return Panes.active == 0 ? Panes.draft-main : Panes.draft-side;
+    }
+    function put-draft(text: string) {
+        if Panes.active == 0 {
+            Panes.draft-main = text;
+        } else {
+            Panes.draft-side = text;
+        }
+    }
+
+    // Lo que enseña el lado activo.
+    property <PaneView> current: {
+        messages: root.messages,
+        older-epoch: root.older-epoch,
+        history-start: root.history-start,
+        has-newer: root.has-newer,
+        unread-index: root.unread-index,
+        title: root.channel-title,
+        dm: root.dm-open,
+        group: root.group-open,
+        thread: root.thread-open,
+        locked: root.composer-locked,
+        typing: root.typing-text,
+        empty: root.empty-text,
+        channel: root.composer-channel,
+        reply-id: root.reply-id,
+        reply-author: root.reply-author,
+        editing-id: root.editing-id,
+        files: root.files,
+        upload: root.upload-status,
+    };
+    // El salto a un mensaje va a la lista del lado activo.
+    property <string> jump-main;
+    property <string> jump-side;
+    changed jump-to-message => {
+        if root.jump-to-message != "" {
+            if Panes.active == 0 {
+                root.jump-main = root.jump-to-message;
+            } else {
+                root.jump-side = root.jump-to-message;
+            }
+            root.jump-to-message = "";
+        }
+    }
+    function pane-focused(side: int) {
+        if Panes.split && side != Panes.active {
+            Panes.activate(side);
+        }
+    }
+    callback load-older();
+    callback load-newer();
+    function pane-load(side: int, older: bool) {
+        if side != Panes.active {
+            Panes.load(side, older);
+        } else if older {
+            root.load-older();
+        } else {
+            root.load-newer();
+        }
+    }
+    // Lo que se pulsa en un lado: primero pasa a ser el activo.
+    function pane-act(side: int, what: string, id: string, data: string) {
+        root.pane-focused(side);
+        if what == "react" {
+            root.react(id, data);
+        } else if what == "react-pick" {
+            root.open-picker(id);
+        } else if what == "retry" {
+            root.retry(id);
+        } else if what == "recover" {
+            root.recover(id);
+        } else if what == "discard" {
+            root.discard(id);
+        } else if what == "delete" {
+            root.delete(id);
+        } else if what == "open-url" {
+            root.open-url(id);
+        } else if what == "open-image" {
+            root.open-image(id, data);
+        } else if what == "refocus" {
+            root.refocus();
+        } else if what == "reply" {
+            root.editing-id = "";
+            root.reply-id = id;
+            root.reply-author = data;
+            root.focus-pane(-1);
+        } else if what == "edit" {
+            root.reply-id = "";
+            root.reply-author = "";
+            root.editing-id = id;
+            root.put-draft(root.message-content(id));
+            root.focus-pane(-1);
+        } else if what == "close-suggestions" {
+            root.close-suggestions();
+        } else if what == "pick-files" {
+            root.pick-files();
+        } else if what == "remove-file" {
+            root.remove-file(data.to-float());
+        } else if what == "emoji" {
+            root.open-picker("");
+        } else if what == "send-note" {
+            if VoiceNotes.send(root.reply-id) {
+                root.reply-id = "";
+                root.reply-author = "";
+            }
+        } else if what == "edit-last" {
+            root.edit-last();
+        } else if what == "typing" {
+            root.typing();
+        } else if what == "cancel" {
+            root.reset-composer();
+        } else if what == "submit" {
+            if root.editing-id != "" {
+                if root.edit(root.editing-id, data, root.composer-channel) {
+                    root.put-draft("");
+                    root.reset-composer();
+                }
+            } else if root.send(data, root.reply-id, root.composer-channel) {
+                root.put-draft("");
+                root.reset-composer();
+            }
+        }
     }
 
     public function focus-composer() {
-        composer.focus-input();
+        root.focus-pane(-1);
     }
 
     // Foco al editor con el cursor en `pos` (bytes).
     public function focus-composer-at(pos: int) {
-        composer.focus-at(pos);
+        root.focus-pane(pos);
     }
 
     // Muestra el aviso aunque el texto no haya cambiado y reinicia los 4 s.
@@ -424,9 +650,9 @@ export component AppWindow inherits Window {
     }
 
     // Estado local del composer.
-    property <string> reply-id;
-    property <string> reply-author;
-    property <string> editing-id;
+    in-out property <string> reply-id;
+    in-out property <string> reply-author;
+    in-out property <string> editing-id;
 
     // ↑ con el editor vacío: edita el último mensaje propio del canal.
     public function edit-last() {
@@ -435,8 +661,8 @@ export component AppWindow inherits Window {
             root.reply-id = "";
             root.reply-author = "";
             root.editing-id = id;
-            composer.text = root.message-content(id);
-            composer.focus-end();
+            root.put-draft(root.message-content(id));
+            root.focus-pane(-2);
         }
     }
 
@@ -449,29 +675,23 @@ export component AppWindow inherits Window {
 
     init => {
         Palette.color-scheme = ColorScheme.dark;
-        Theme.reduce-motion = root.reduce-motion;
+        Theme.reduce-motion = root.reduce-motion || Theme.low-power;
         toast.shown = root.error-text != "";
     }
     changed reduce-motion => {
-        Theme.reduce-motion = root.reduce-motion;
+        Theme.reduce-motion = root.reduce-motion || Theme.low-power;
+        root.power-changed();
     }
     changed error-text => {
         toast.shown = root.error-text != "";
     }
 
-    wallpaper := Image {
-        source: Backdrop.wallpaper;
-        image-fit: cover;
-        visible: Backdrop.photo > 0;
-        width: root.width;
-        height: root.height;
-    }
-    public function release-wallpaper() -> int { return wallpaper.source.width; }
-
     // Ctrl+K desde cualquier sitio de la ventana (también desde el editor):
     // se captura antes de que llegue al elemento con el foco.
     if Settings.frameless: SettingsTitle { y: 0; title: root.title; }
+    main-fade := FadeIn { }
     keys := FocusScope {
+        opacity: main-fade.progress;
         y: root.title-height + root.bar-height;
         height: root.height - self.y - (Extras.monitor ? 22px : 0px);
         enabled: !Settings.shown;
@@ -529,9 +749,17 @@ export component AppWindow inherits Window {
             return reject;
         }
 
-    HorizontalLayout {
-        ServerRail {
-            background: Backdrop.panel(Theme.bg);
+    columns := Rectangle {
+        left := Rectangle {
+            z: 1;
+            x: !root.left-over || Sidebar.shown-left ? 0px : -self.width - 1px;
+            animate x { duration: root.left-over ? Theme.normal : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+            width: rail.width + root.channels-now;
+            // Encima del chat no se transparenta, tampoco con foto de fondo.
+            if root.left-over: Rectangle { background: Theme.bg; }
+        HorizontalLayout {
+        rail := ServerRail {
+            background: Backdrop.layer(Theme.bg, Theme.servers-alpha);
             servers: root.servers;
             select-server(id) => { root.select-server(id); }
             muted-ids: root.muted-servers;
@@ -544,11 +772,13 @@ export component AppWindow inherits Window {
 
         channel-column := VerticalLayout {
             ChannelList {
-                background: Backdrop.panel(Theme.surface);
+                width: root.channels-now;
+                background: Backdrop.layer(Theme.surface, Theme.channels-alpha);
                 vertical-stretch: 1;
                 channels: root.channels;
                 title: root.server-title;
                 select-channel(id) => { root.select-channel(id); }
+                open-aside(id) => { Panes.open-aside(id); }
                 join-voice(id) => { root.join-voice(id); }
                 join-stream(channel, id) => { root.join-stream(channel, id); }
                 muted-ids: root.muted-channels;
@@ -576,7 +806,7 @@ export component AppWindow inherits Window {
 
             if Activity.mine.length > 0 && !Sidebar.folded: MyActivity { }
             UserPanel {
-                background: Backdrop.panel(Theme.bg);
+                background: Backdrop.layer(Theme.bg, Theme.channels-alpha);
                 avatar: root.me-avatar;
                 initials: root.me-initials;
                 name: root.me-name;
@@ -593,14 +823,25 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        }
+            if root.left-over: Rectangle {
+                x: parent.width;
+                width: 1px;
+                background: Theme.divider;
+            }
+            if !Sidebar.folded: Splitter {
+                x: parent.width - 3px;
+                value: root.channels-fit;
+                label: @tr("Ancho de la lista de canales");
+                drag(w) => { Sidebar.channels-width = max(Sidebar.channels-min, min(Sidebar.column-max, w)); }
+                reset => { Sidebar.channels-width = Sidebar.factory; }
+            }
+        }
 
         Rectangle {
-            background: Theme.surface-2;
-            states [
-                photo when Backdrop.photo > 0 : { background: Backdrop.panel(Theme.surface-2); }
-            ]
-            channel-fade := FadeIn { channel: root.composer-channel; }
-
+            x: root.left-over ? 0px : left.width;
+            width: parent.width - self.x;
+            background: Backdrop.active ? Theme.surface-2 : transparent;
             // Fondo animado de Temas, detrás de todo el chat.
             backdrop := AnimatedBackdrop { dm: root.dm-open; }
 
@@ -609,6 +850,7 @@ export component AppWindow inherits Window {
                 // Cabecera
                 Rectangle {
                     height: 48px;
+                    background: Backdrop.active && Theme.header-alpha < 0 ? transparent : Backdrop.layer(Theme.surface-2, Theme.header-alpha);
                     HorizontalLayout {
                         padding-left: 16px;
                         padding-right: 16px;
@@ -633,7 +875,9 @@ export component AppWindow inherits Window {
                         }
                         Text {
                             horizontal-stretch: 1;
-                            text: ForumUi.open ? ForumUi.name : root.channel-title;
+                            text: ForumUi.open && Panes.page-side == Panes.active ? ForumUi.name : root.channel-title;
+                            stroke: Theme.header-outline;
+                            stroke-width: Theme.header-outline == transparent ? 0px : 1px;
                             color: Theme.text;
                             font-size: Theme.font-size-title;
                             font-weight: Theme.weight-title;
@@ -647,11 +891,11 @@ export component AppWindow inherits Window {
                                 clicked => { Person.show("dm", "", self.absolute-position.x, self.absolute-position.y + 44px); }
                             }
                         }
-                        if root.channel-title != "" || ForumUi.open: VerticalLayout {
+                        if root.channel-title != "" || (ForumUi.open && Panes.page-side == Panes.active): VerticalLayout {
                             alignment: center;
                             IconButton {
                                 glyph: "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
-                                label: "Buscar mensajes (Ctrl+Mayús+F)";
+                                label: @tr("Buscar mensajes (Ctrl+Mayús+F)");
                                 active: SearchUi.open;
                                 slashed: false;
                                 active-tint: Theme.text;
@@ -669,7 +913,7 @@ export component AppWindow inherits Window {
                             alignment: center;
                             IconButton {
                                 glyph: "M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 4v2h12V7H6zm0 4v2h8v-2H6z";
-                                label: "Hilos de este canal";
+                                label: @tr("Hilos de este canal");
                                 active: ThreadOps.open;
                                 slashed: false;
                                 active-tint: Theme.text;
@@ -680,7 +924,7 @@ export component AppWindow inherits Window {
                             alignment: center;
                             IconButton {
                                 glyph: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z";
-                                label: root.members-open ? "Ocultar la lista de miembros" : "Mostrar la lista de miembros";
+                                label: root.members-open ? @tr("Ocultar la lista de miembros") : @tr("Mostrar la lista de miembros");
                                 active: root.members-open;
                                 slashed: false;
                                 active-tint: Theme.text;
@@ -691,7 +935,7 @@ export component AppWindow inherits Window {
                             alignment: center;
                             IconButton {
                                 glyph: "M16 3l5 5-2 .8-3.2 3.2.7 4.5-1.5 1.5-4.2-4.2L5 19.6 4.4 19l5.8-5.8L6 9l1.5-1.5 4.5.7L15.2 5z";
-                                label: root.pins-open ? "Ocultar los mensajes fijados" : "Mensajes fijados";
+                                label: root.pins-open ? @tr("Ocultar los mensajes fijados") : @tr("Mensajes fijados");
                                 active: root.pins-open;
                                 slashed: false;
                                 active-tint: Theme.text;
@@ -704,11 +948,11 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        if root.dm-open && root.channel-title != "" && !root.call-here: VerticalLayout {
+                        if root.dm-open && root.channel-title != "" && !root.call-open: VerticalLayout {
                             alignment: center;
                             IconButton {
                                 glyph: Glyphs.phone;
-                                label: "Llamar";
+                                label: @tr("Llamar");
                                 slashed: false;
                                 clicked => { root.start-call(); }
                             }
@@ -720,7 +964,7 @@ export component AppWindow inherits Window {
                         VerticalLayout {
                             alignment: center;
                             GhostButton {
-                                text: "Cerrar sesión";
+                                text: @tr("Cerrar sesión");
                                 clicked => { root.logout(); }
                             }
                         }
@@ -732,13 +976,24 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                body := HorizontalLayout {
+                body := Rectangle {
                 vertical-stretch: 1;
-                msg-col := VerticalLayout {
-                horizontal-stretch: 1;
-                if ThreadOps.bar: ThreadBar { }
-                if root.call-here: CallScreen {
-                    tiles: root.call-tiles;
+                main-col := VerticalLayout {
+                x: root.dual && Panes.flipped ? root.side-width + Sidebar.handle : 0px;
+                width: root.main-width;
+                visible: root.dual || Panes.active == 0;
+                if Panes.split: PaneBar {
+                    view: main.view;
+                    page: ForumUi.open && Panes.page-side == 0 ? ForumUi.name : "";
+                    active: main.active;
+                    alone: !root.dual;
+                    other => { Panes.activate(1); }
+                    flip => { Panes.flip(); }
+                    close => { Panes.close(0); }
+                }
+                if main.active && ThreadOps.bar: ThreadBar { }
+                if CallUi.shown: CallView {
+                    background: Theme.call-alpha < 0 ? transparent : Backdrop.layer(Theme.bg, Theme.call-alpha);
                     title: root.voice-title;
                     status: root.voice-status;
                     duration: root.call-duration;
@@ -747,157 +1002,144 @@ export component AppWindow inherits Window {
                     deafened: root.voice-deafened;
                     sharing-screen: root.sharing-screen;
                     sharing-camera: root.sharing-camera;
-                    video-active: root.video-visible;
                     overlay-enabled: root.call-overlay-enabled;
-                    collapsed <=> root.call-collapsed;
+                    frame: root.video-frame;
+                    focus-name: root.video-focus-name;
+                    focus-stream: root.video-focus-stream;
+                    notice: root.video-notice;
+                    full: root.video-full;
+                    room: root.height - root.title-height - root.bar-height - 48px;
                     toggle-mute => { root.toggle-mute(); }
                     toggle-deaf => { root.toggle-deaf(); }
                     toggle-camera => { root.toggle-camera(); }
                     toggle-screen => { root.toggle-screen(); }
                     hang-up => { root.hang-up(); }
                     toggle-overlay => { root.toggle-call-overlay(); }
-                }
-                if !root.call-here && root.call-banner != "": CallBanner {
-                    text: root.call-banner;
-                    join => { root.join-call(); }
-                }
-
-                if root.video-visible: VideoStage {
-                    tiles: root.video-tiles;
-                    frame: root.video-frame;
-                    focus-name: root.video-focus-name;
-                    focus-stream: root.video-focus-stream;
-                    notice: root.video-notice;
-                    select-camera(id) => { root.focus-camera(id); }
-                    watch(id) => { root.watch-stream(id); }
                     stop-watching => { root.stop-watching(); }
                     fullscreen => { root.video-fullscreen(true); }
                     panel-resized(w, h) => { root.video-panel(w, h); }
                 }
+                if main.active && !root.call-here && root.call-banner != "": CallBanner {
+                    text: root.call-banner;
+                    join => { root.join-call(); }
+                }
 
-                if root.empty-text != "": Text {
+                main := ChatColumn {
                     vertical-stretch: 1;
-                    text: root.empty-text;
-                    color: Theme.text-faint;
-                    font-size: Theme.font-size-title;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    wrap: word-wrap;
-                }
-
-                if root.empty-text == "": MessageList {
-                    opacity: channel-fade.progress;
-                    vertical-stretch: 1;
-                    messages: root.messages;
-                    older-epoch: root.older-epoch;
-                    history-start: root.history-start;
-                    has-newer: root.has-newer;
-                    load-newer => { root.load-newer(); }
-                    load-older => { root.load-older(); }
-                    react(id, emoji) => { root.react(id, emoji); }
-                    react-pick(id) => { root.open-picker(id); }
-                    retry(id) => { root.retry(id); }
-                    recover(id) => { root.recover(id); }
-                    discard(id) => { root.discard(id); }
-                    delete(id) => { root.delete(id); }
-                    open-url(url) => { root.open-url(url); }
-                    shown(id) => { root.message-shown(id); }
-                    unread-index: root.unread-index;
-                    find-current-id: root.find-current-id;
-                    find-query: root.find-query;
-                    jump-to-message <=> root.jump-to-message;
-                    index-of(id) => { return root.message-index(id); }
-                    open-image(id, url) => { root.open-image(id, url); }
-                    copy-text-of(what, id) => { return root.message-copy(what, id); }
-                    refocus => { root.refocus(); }
-                    reply(id, author) => {
-                        root.editing-id = "";
-                        root.reply-id = id;
-                        root.reply-author = author;
-                        composer.focus-input();
-                    }
-                    edit-request(id) => {
-                        root.reply-id = "";
-                        root.reply-author = "";
-                        root.editing-id = id;
-                        composer.text = root.message-content(id);
-                        composer.focus-input();
-                    }
-                }
-
-                // Hueco fijo para el indicador: así la lista no salta.
-                Rectangle {
-                    height: 20px;
-                    if root.typing-text != "": TypingIndicator {
-                        text: root.typing-text;
-                    }
-                }
-
-                composer := Composer {
-                    channel-name: root.channel-title;
-                    dm: root.dm-open;
-                    reply-author: root.reply-author;
-                    editing: root.editing-id != "";
-                    locked-text: root.composer-locked;
-                    files: root.files;
-                    upload-status: root.upload-status;
-                    thread: root.thread-open;
-                    pick-files => { root.pick-files(); }
-                    remove-file(i) => { root.remove-file(i); }
+                    view: Panes.active == 0 ? root.current : Panes.idle;
+                    active: Panes.active == 0;
+                    text <=> Panes.draft-main;
+                    jump-to <=> root.jump-main;
+                    find-id: self.active ? root.find-current-id : "";
+                    find-query: self.active ? root.find-query : "";
+                    snowing: root.snowing && !FriendsOps.open;
                     suggestions: root.suggestions;
                     suggest-index <=> root.suggest-index;
-                    query(text, cursor) => { root.composer-query(text, cursor); }
-                    close-suggestions => { root.close-suggestions(); }
-                    accept-suggestion(i, text, cursor) => { return root.accept-suggestion(i, text, cursor); }
-                    open-emoji => { root.open-picker(""); }
-                    send-note => {
-                        if VoiceNotes.send(root.reply-id) {
-                            root.reply-id = "";
-                            root.reply-author = "";
-                        }
-                    }
                     max-chars: root.max-message-chars;
+                    focused => { root.pane-focused(0); }
+                    act(what, id, data) => { root.pane-act(0, what, id, data); }
+                    load(older) => { root.pane-load(0, older); }
+                    shown(id) => { root.message-shown(id); }
+                    index-of(id) => { return root.message-index(id); }
+                    copy-text-of(what, id) => { return root.message-copy(what, id); }
+                    query(text, cursor) => { root.composer-query(text, cursor); }
+                    accept-suggestion(i, text, cursor) => { return root.accept-suggestion(i, text, cursor); }
                     paste => { return root.paste-files(); }
-                    edit-last => { root.edit-last(); }
-                    typing => { root.typing(); }
-                    cancel => {
-                        root.reply-id = "";
-                        root.reply-author = "";
-                        root.editing-id = "";
+                }
+                }
+
+                // El segundo chat: el mismo componente con el otro estado.
+                if Panes.split: VerticalLayout {
+                    x: root.side-x;
+                    width: root.side-width;
+                    visible: root.dual || Panes.active == 1;
+                    PaneBar {
+                        view: side.view;
+                        page: ForumUi.open && Panes.page-side == 1 ? ForumUi.name : "";
+                        active: side.active;
+                        alone: !root.dual;
+                        other => { Panes.activate(0); }
+                        flip => { Panes.flip(); }
+                        close => { Panes.close(1); }
                     }
-                    submit(text) => {
-                        if root.editing-id != "" {
-                            if root.edit(root.editing-id, text, root.composer-channel) {
-                                self.text = "";
-                                root.reset-composer();
-                            }
-                        } else if root.send(text, root.reply-id, root.composer-channel) {
-                            self.text = "";
-                            root.reset-composer();
-                        }
+                    if side.active && ThreadOps.bar: ThreadBar { }
+                    if side.active && !root.call-here && root.call-banner != "": CallBanner {
+                        text: root.call-banner;
+                        join => { root.join-call(); }
+                    }
+                    side := ChatColumn {
+                        vertical-stretch: 1;
+                        view: Panes.active == 1 ? root.current : Panes.idle;
+                        active: Panes.active == 1;
+                        text <=> Panes.draft-side;
+                        jump-to <=> root.jump-side;
+                        find-id: self.active ? root.find-current-id : "";
+                        find-query: self.active ? root.find-query : "";
+                        snowing: root.snowing && !FriendsOps.open;
+                        suggestions: root.suggestions;
+                        suggest-index <=> root.suggest-index;
+                        max-chars: root.max-message-chars;
+                        focus-tick: root.side-tick;
+                        focus-pos: root.side-pos;
+                        property <length> editor-y: self.y + self.composer-y;
+                        init => { root.side-composer-y = self.editor-y; }
+                        changed editor-y => { root.side-composer-y = self.editor-y; }
+                        changed cursor => { root.side-cursor = self.cursor; }
+                        focused => { root.pane-focused(1); }
+                        act(what, id, data) => { root.pane-act(1, what, id, data); }
+                        load(older) => { root.pane-load(1, older); }
+                        shown(id) => { root.message-shown(id); }
+                        index-of(id) => { return root.message-index(id); }
+                        copy-text-of(what, id) => { return root.message-copy(what, id); }
+                        query(text, cursor) => { root.composer-query(text, cursor); }
+                        accept-suggestion(i, text, cursor) => { return root.accept-suggestion(i, text, cursor); }
+                        paste => { return root.paste-files(); }
                     }
                 }
+                if root.dual: Splitter {
+                    x: max(main-col.x, root.side-x) - self.width;
+                    value: main-col.width;
+                    mirrored: Panes.flipped;
+                    label: @tr("Reparto entre los dos chats");
+                    drag(w) => { Sidebar.split = max(0.1, min(0.9, w / root.panes-width)); }
+                    reset => { Sidebar.split = 0.5; }
+                    Rectangle {
+                        width: 1px;
+                        background: Theme.divider;
+                    }
                 }
 
                 if SearchUi.open: SearchPanel {
-                    width: max(280px, min(400px, root.width - 660px));
+                    x: root.panes-width;
+                    width: root.search-width;
                     closed => {
                         SearchUi.action("close", 0);
                         root.refocus();
                     }
                 }
 
-                MemberList {
+                member-list := MemberList {
+                    background: Theme.members-alpha < 0 ? Theme.surface : Backdrop.layer(Theme.surface, Theme.members-alpha);
                     // La búsqueda ocupa su sitio si no caben las dos.
-                    open: root.members-open && root.members-available && !(SearchUi.open && root.width < 1290px);
+                    x: parent.width - self.width;
+                    open: root.members-want && root.members-fit > 0px && (!Sidebar.auto-right || Sidebar.shown-right);
+                    panel-width: root.members-fit;
                     rows: root.member-rows;
                     title: root.members-title;
                     scrolled(first, last) => { root.members-scrolled(first, last); }
                     clicked(i, y) => {
-                        Person.x = root.width - 240px - 328px;
+                        Person.x = max(8px, root.width - root.members-fit - 328px);
                         Person.y = y;
                         root.member-clicked(i);
                     }
+                }
+                if member-list.open: Splitter {
+                    x: member-list.x - 2px;
+                    mirrored: true;
+                    value: root.members-fit;
+                    label: @tr("Ancho de la lista de miembros");
+                    drag(w) => { Sidebar.members-width = max(Sidebar.members-min, min(Sidebar.column-max, w)); }
+                    reset => { Sidebar.members-width = Sidebar.factory; }
                 }
                 }
             }
@@ -909,10 +1151,12 @@ export component AppWindow inherits Window {
 
             // Un foro tapa los mensajes y el editor; la búsqueda queda al lado.
             if ForumUi.open: ForumView {
-                x: 0px;
-                y: body.y;
-                width: msg-col.width;
-                height: body.height;
+                x: Panes.page-side == 1 ? root.side-x : main-col.x;
+                // Con dos chats, por debajo de su barra.
+                y: body.y + (Panes.split ? 32px : 0px);
+                visible: root.dual || Panes.page-side == Panes.active;
+                width: Panes.page-side == 1 ? root.side-width : root.main-width;
+                height: body.y + body.height - self.y;
             }
 
             // Selector de emojis sobre el editor; un clic fuera lo cierra.
@@ -920,27 +1164,27 @@ export component AppWindow inherits Window {
                 clicked => { root.close-picker(); }
             }
             if root.picker-open: picker := EmojiPicker {
-                x: body.x + msg-col.width - self.width - 16px;
-                y: body.y + composer.y - self.height - 4px;
+                x: max(4px, body.x + root.active-x + root.active-width - self.width - 16px);
+                y: max(4px, body.y + (Panes.active == 1 ? root.side-composer-y : main.y + main.composer-y) - self.height - 4px);
                 closed => {
                     root.close-picker();
-                    composer.focus-input();
+                    root.focus-pane(-1);
                 }
                 picked(i) => {
                     if Selector.tab == 2 {
-                        let pos = root.picker-chosen(i, composer.text, composer.cursor);
-                        composer.focus-at(pos);
+                        let pos = root.picker-chosen(i, root.draft(), Panes.active == 0 ? main.cursor : root.side-cursor);
+                        root.focus-pane(pos);
                     } else if Selector.send(i, root.reply-id, root.composer-channel) {
                         root.close-picker();
                         root.reset-composer();
-                        composer.focus-input();
+                        root.focus-pane(-1);
                     }
                 }
             }
 
             // Buscar en el canal, arriba a la derecha de los mensajes.
             if root.find-open: FindBar {
-                x: body.x + msg-col.width - self.width - 16px;
+                x: max(4px, body.x + root.active-x + root.active-width - self.width - 16px);
                 y: body.y + 8px;
                 status: root.find-status;
                 focus-tick: root.find-focus-tick;
@@ -949,7 +1193,7 @@ export component AppWindow inherits Window {
                 step(d) => { root.find-step(d); }
                 closed => {
                     root.close-find();
-                    composer.focus-input();
+                    root.focus-pane(-1);
                 }
             }
 
@@ -963,11 +1207,11 @@ export component AppWindow inherits Window {
 
     // Lista de canales plegada: el nombre del canal bajo el ratón.
     if Sidebar.folded && Sidebar.tip != "": Rectangle {
-        x: channel-column.x + channel-column.width + 6px;
+        x: left.x + left.width + 6px;
         y: Sidebar.tip-y + 4px;
         width: tip-text.preferred-width + 16px;
         height: 26px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         border-width: 1px;
         border-color: Theme.divider;
         background: Theme.surface-3;
@@ -983,7 +1227,7 @@ export component AppWindow inherits Window {
         clicked => { Soundboard.toggle(); }
     }
     if Soundboard.shown: SoundboardPanel {
-        x: channel-column.x + 8px;
+        x: left.x + channel-column.x + 8px;
         y: root.height - self.height - 60px - Theme.voice-panel-height;
     }
 
@@ -992,7 +1236,7 @@ export component AppWindow inherits Window {
         clicked => { root.status-open = false; }
     }
     if root.status-open: status-menu := StatusMenu {
-        x: channel-column.x + 8px;
+        x: left.x + channel-column.x + 8px;
         y: root.height - self.height - 60px + (1 - self.appear) * Theme.enter-offset;
         status: root.me-status;
         custom-text: root.me-custom-text;
@@ -1112,6 +1356,11 @@ export component AppWindow inherits Window {
         focus-name: root.video-focus-name;
         focus-stream: root.video-focus-stream;
         notice: root.video-notice;
+        label: CallUi.label;
+        volume: CallUi.stream-volume;
+        silent: CallUi.stream-silent;
+        set-volume(v) => { CallUi.set-stream-volume(v); }
+        toggle-silent => { CallUi.toggle-stream-silent(); }
         exit => { root.video-fullscreen(false); }
         panel-resized(w, h) => { root.video-panel(w, h); }
     }
@@ -1237,6 +1486,19 @@ export component AppWindow inherits Window {
         height: root.height;
     }
 
+    // Avisos y sonidos de un servidor o de una persona.
+    if SoundOps.open != "": SoundDialog {
+        width: root.width;
+        height: root.height;
+    }
+
+    // Antes de llamar o de abrir un enlace desconocido.
+    if Privacy.ask != "": PrivacyAsk {
+        width: root.width;
+        height: root.height;
+        done => { root.refocus(); }
+    }
+
     // Hilos del canal bajo su botón y diálogo de crear.
     if ThreadOps.open: TouchArea {
         clicked => {
@@ -1279,6 +1541,15 @@ export component AppWindow inherits Window {
         y: root.height - self.height - 84px;
     }
 
+    property <bool> hotkeys-open: Settings.shown && Settings.page == 7;
+    out property <bool> greeting-visible: root.greeting-open && root.greeting != "" && !root.covered;
+    if root.greeting-visible: Welcome {
+        name: root.greeting;
+        x: (root.width - self.width) / 2;
+        y: root.title-height + root.bar-height + 54px;
+        width: min(root.width - 24px, self.ideal-width);
+    }
+    changed hotkeys-open => { Hotkeys.edit(root.hotkeys-open ? "open" : "close", 0); }
     if Settings.shown: SettingsPanel {
         settings-fade := FadeIn { }
         opacity: settings-fade.progress;

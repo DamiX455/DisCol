@@ -98,7 +98,7 @@ unsafe fn window() -> Result<HWND> {
         let window = CreateWindowExW(
             WINDOW_EX_STYLE::default(),
             class.lpszClassName,
-            w!("Iniciar sesión en discord.com · DisCol"),
+            w!("discord.com · DisCol"),
             WS_OVERLAPPEDWINDOW,
             (screen.0 - w) / 2,
             (screen.1 - h) / 2,

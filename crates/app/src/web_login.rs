@@ -57,7 +57,7 @@ async fn session() -> WebEvent {
     // Soltar el Job cierra el auxiliar y todos los procesos de WebView2.
     match crate::share::open_helper(&["--source", "login"]).await {
         Ok((_job, mut pipe)) => read(&mut pipe).await,
-        Err(_) => WebEvent::Failed(NO_HELPER),
+        Err(_) => WebEvent::Failed(t!(NO_HELPER)),
     }
 }
 
@@ -65,19 +65,19 @@ async fn session() -> WebEvent {
 async fn read(pipe: &mut (impl AsyncRead + Unpin)) -> WebEvent {
     match pipe.read_u8().await {
         Ok(1) => {}
-        Ok(_) => return WebEvent::Failed(NO_BROWSER),
+        Ok(_) => return WebEvent::Failed(t!(NO_BROWSER)),
         Err(_) => return WebEvent::Closed,
     }
     let Ok(len @ 1..=512) = pipe.read_u16_le().await else {
-        return WebEvent::Failed(NO_HELPER);
+        return WebEvent::Failed(t!(NO_HELPER));
     };
     let mut value = Zeroizing::new(vec![0; usize::from(len)]);
     if pipe.read_exact(&mut value).await.is_err() {
-        return WebEvent::Failed(NO_HELPER);
+        return WebEvent::Failed(t!(NO_HELPER));
     }
     match std::str::from_utf8(&value) {
         Ok(s) if s.bytes().all(|b| b.is_ascii_graphic()) => WebEvent::Token(Token::new(s)),
-        _ => WebEvent::Failed(NO_HELPER),
+        _ => WebEvent::Failed(t!(NO_HELPER)),
     }
 }
 

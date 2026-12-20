@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { SuggestItem } from "../types.slint";
 import { Avatar } from "common.slint";
 
@@ -11,7 +11,7 @@ component PersonRow inherits Rectangle {
     callback hovered();
 
     height: 44px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
@@ -25,7 +25,7 @@ component PersonRow inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Avatar {
-                size: 32px;
+                size: Theme.list-size * 1px;
                 source: root.item.image;
                 initials: root.item.insert;
             }
@@ -36,7 +36,7 @@ component PersonRow inherits Rectangle {
             Text {
                 text: root.item.label;
                 color: Theme.text;
-                font-weight: root.active ? Theme.weight-title : 400;
+                font-weight: root.active ? Theme.weight-title : Theme.weight;
                 overflow: elide;
             }
             if root.item.detail != "": Text {
@@ -73,13 +73,11 @@ export component PeoplePicker inherits Rectangle {
     callback closed();
 
     property <int> index: 0;
-    property <float> appear: 0;
+    popup-fade := FadeIn { }
 
     background: Theme.scrim;
-    opacity: root.appear;
-    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    opacity: popup-fade.progress;
     init => {
-        root.appear = 1;
         query.focus();
     }
 
@@ -92,7 +90,7 @@ export component PeoplePicker inherits Rectangle {
         y: max(24px, (parent.height - self.height) / 2 - 40px);
         width: min(440px, parent.width - 48px);
         height: min(460px, parent.height - 48px);
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         background: Theme.surface-3;
         border-width: 1px;
         border-color: Theme.divider;
@@ -100,7 +98,7 @@ export component PeoplePicker inherits Rectangle {
         drop-shadow-color: Theme.shadow.with-alpha(0.7);
         drop-shadow-offset-y: 6px;
         accessible-role: AccessibleRole.groupbox;
-        accessible-label: "Nuevo mensaje directo";
+        accessible-label: @tr("Nuevo mensaje directo");
 
         // Los clics dentro no cierran.
         TouchArea { }
@@ -112,7 +110,7 @@ export component PeoplePicker inherits Rectangle {
             HorizontalLayout {
                 Text {
                     horizontal-stretch: 1;
-                    text: "Nuevo mensaje directo";
+                    text: @tr("Nuevo mensaje directo");
                     color: Theme.text;
                     font-size: Theme.font-size-title;
                     font-weight: Theme.weight-title;
@@ -121,10 +119,10 @@ export component PeoplePicker inherits Rectangle {
                 Rectangle {
                     width: 28px;
                     height: 28px;
-                    border-radius: 6px;
+                    border-radius: Theme.corner(6px);
                     background: close.has-hover ? Theme.hover : transparent;
                     accessible-role: button;
-                    accessible-label: "Cerrar";
+                    accessible-label: @tr("Cerrar");
                     accessible-action-default => { root.closed(); }
                     Text {
                         text: "×";
@@ -142,7 +140,7 @@ export component PeoplePicker inherits Rectangle {
 
             Rectangle {
                 height: 38px;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: Theme.bg;
                 border-width: 1px;
                 border-color: query.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
@@ -150,7 +148,7 @@ export component PeoplePicker inherits Rectangle {
                 if query.text == "": Text {
                     x: 12px;
                     height: parent.height;
-                    text: "Busca a alguien por su nombre";
+                    text: @tr("Busca a alguien por su nombre");
                     color: Theme.text-faint;
                     vertical-alignment: center;
                 }
@@ -162,7 +160,7 @@ export component PeoplePicker inherits Rectangle {
                     single-line: true;
                     color: Theme.text;
                     vertical-alignment: center;
-                    accessible-label: "Buscar persona";
+                    accessible-label: @tr("Buscar persona");
                     edited => {
                         root.index = 0;
                         root.search(self.text);
@@ -205,9 +203,9 @@ export component PeoplePicker inherits Rectangle {
             }
 
             Text {
-                text: root.searching ? "Buscando en tus servidores…"
-                    : root.people.length == 0 && query.text != "" ? "Nadie coincide. Prueba con otro nombre."
-                    : "Busca entre tus mensajes directos y en tus servidores.";
+                text: root.searching ? @tr("Buscando en tus servidores…")
+                    : root.people.length == 0 && query.text != "" ? @tr("Nadie coincide. Prueba con otro nombre.")
+                    : @tr("Busca entre tus mensajes directos y en tus servidores.");
                 color: Theme.text-faint;
                 font-size: Theme.font-size-small;
                 wrap: word-wrap;

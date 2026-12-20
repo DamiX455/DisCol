@@ -28,6 +28,7 @@ use tokio::{
 };
 
 use crate::video::FrameRef;
+pub use dipc::rotate;
 use slint::SharedPixelBuffer;
 
 /// Unidades de acceso en cola hacia el auxiliar. Si se llena, el receptor
@@ -48,8 +49,11 @@ pub enum Decoded {
     Failed(String),
 }
 
+/// Los cuartos de vuelta para verla derecha y la unidad de acceso.
+type Unit = (u8, Vec<u8>);
+
 pub struct DecodeClient {
-    input: mpsc::Sender<Vec<u8>>,
+    input: mpsc::Sender<Unit>,
     output: mpsc::Receiver<Decoded>,
     /// Panel en píxeles físicos: `ancho << 16 | alto`.
     panel: Arc<AtomicU32>,
@@ -89,7 +93,7 @@ impl DecodeClient {
     /// Lanza el auxiliar en segundo plano; las AU que lleguen mientras
     /// arranca esperan en la cola.
     pub fn start(panel: (u32, u32)) -> io::Result<Self> {
-        let (input, rx) = mpsc::channel::<Vec<u8>>(QUEUE);
+        let (input, rx) = mpsc::channel::<Unit>(QUEUE);
         let (tx, output) = mpsc::channel(2);
         let panel = Arc::new(AtomicU32::new(pack(panel)));
         let size = panel.clone();
@@ -104,7 +108,7 @@ impl DecodeClient {
                     Err(e) => Err(e),
                 };
                 let reason = match reason {
-                    Ok(()) => "el auxiliar de vídeo terminó".to_string(),
+                    Ok(()) => t!("el auxiliar de vídeo terminó").to_string(),
                     Err(e) => e.to_string(),
                 };
                 let _ = tx.try_send(Decoded::Failed(reason));
@@ -123,13 +127,13 @@ impl DecodeClient {
 
     /// Encola una AU descifrada. `false` si la cola está llena (o el
     /// auxiliar ya no está): el receptor espera un IDR.
-    pub fn push(&self, au: &[u8]) -> bool {
+    pub fn push(&self, au: &[u8], turn: u8) -> bool {
         if au.is_empty() || au.len() > dipc::MAX_AU {
             return false;
         }
         match self.input.try_reserve() {
             Ok(slot) => {
-                slot.send(au.to_vec());
+                slot.send((turn, au.to_vec()));
                 true
             }
             Err(_) => false,
@@ -149,14 +153,14 @@ impl DecodeClient {
             Some(other) => other,
             None => {
                 self.failed = true;
-                Decoded::Failed("el auxiliar de vídeo terminó".into())
+                Decoded::Failed(t!("el auxiliar de vídeo terminó").into())
             }
         }
     }
 }
 
 async fn run(
-    input: mpsc::Receiver<Vec<u8>>,
+    input: mpsc::Receiver<Unit>,
     output: mpsc::Sender<Decoded>,
     panel: Arc<AtomicU32>,
 ) -> io::Result<()> {
@@ -170,13 +174,13 @@ async fn run(
 
 async fn write_aus(
     mut writer: impl AsyncWrite + Unpin,
-    mut input: mpsc::Receiver<Vec<u8>>,
+    mut input: mpsc::Receiver<Unit>,
     panel: &AtomicU32,
 ) -> io::Result<()> {
-    while let Some(au) = input.recv().await {
+    while let Some((turn, au)) = input.recv().await {
         let size = panel.load(Ordering::Relaxed);
         let head = dipc::Header {
-            kind: dipc::AU,
+            kind: dipc::au(turn),
             w: (size >> 16) as u16,
             h: size as u16,
             len: au.len(),

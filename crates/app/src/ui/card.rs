@@ -118,7 +118,8 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
     g.on_call(move || on(&|c| after_dm(c, After::Call)));
     let on = with.clone();
     g.on_save_note(move || on(&save_note));
-    g.on_link(move |url| link(&url));
+    let on = with.clone();
+    g.on_link(move |url| on(&|c| link(c, &url)));
     let on = with.clone();
     g.on_server_clicked(move |id| {
         on(&|c| {
@@ -205,7 +206,13 @@ fn entry_of(c: &Controller, s: &Store, user: u64, guild: Option<u64>, open: Opti
         Some(f) => Entry::person(user, &f.name, "", f.avatar.map(Into::into), None),
         None => {
             let name = user_name(s, guild, open, user);
-            Entry::person(user, name.as_deref().unwrap_or("Usuario"), "", None, None)
+            Entry::person(
+                user,
+                name.as_deref().unwrap_or(t!("Usuario")),
+                "",
+                None,
+                None,
+            )
         }
     }
 }
@@ -278,7 +285,7 @@ fn load(c: &Controller) {
                 o.loading = false;
             }
         });
-        global(c).set_notice("No se pudo pedir el perfil.".into());
+        global(c).set_notice(t!("No se pudo pedir el perfil.").into());
     }
     fill(c);
 }
@@ -384,8 +391,8 @@ fn count(n: usize, one: &str, many: &str) -> String {
 /// «2 servidores y 1 amigo en común».
 fn common(guilds: usize, friends: usize) -> String {
     let parts: Vec<String> = [
-        (guilds > 0).then(|| count(guilds, "servidor", "servidores")),
-        (friends > 0).then(|| count(friends, "amigo", "amigos")),
+        (guilds > 0).then(|| count(guilds, t!("servidor"), t!("servidores"))),
+        (friends > 0).then(|| count(friends, t!("amigo"), t!("amigos"))),
     ]
     .into_iter()
     .flatten()
@@ -393,7 +400,7 @@ fn common(guilds: usize, friends: usize) -> String {
     if parts.is_empty() {
         String::new()
     } else {
-        format!("{} en común", parts.join(" y "))
+        tf!("{} en común", parts.join(t!(" y ")))
     }
 }
 
@@ -626,7 +633,7 @@ fn fill(c: &Controller) {
     let total = p.map_or(0, |p| p.friends_total);
     g.set_common(common(guilds.len(), total).into());
     g.set_friends_text(if total > 0 {
-        format!("AMIGOS EN COMÚN — {total}").into()
+        tf!("AMIGOS EN COMÚN — {}", total).into()
     } else {
         SharedString::new()
     });
@@ -640,7 +647,7 @@ fn fill(c: &Controller) {
             detail: if nick.is_empty() {
                 SharedString::new()
             } else {
-                format!("Apodo: {nick}").into()
+                tf!("Apodo: {}", nick).into()
             },
             image: ask(pic(icon.filter(|_| full), ROW, scale)),
             name: name.into(),
@@ -675,7 +682,9 @@ fn fill(c: &Controller) {
             o.keys = keys;
         }
     });
-    if !c.window.get_reduce_motion() {
+    if !c.window.global::<crate::Theme>().get_reduce_motion()
+        && c.window.global::<crate::Extras>().get_avatars()
+    {
         wanted.extend(moving.into_iter().flatten());
     }
     let list = e.rich.as_deref().unwrap_or(&[]);
@@ -823,25 +832,26 @@ pub(super) fn dm_opened(c: &Controller, channel: u64) {
     }
     close(c);
     match what {
+        // Pregunta antes, igual que el botón de la cabecera.
         After::Call => c.window.invoke_start_call(),
         After::Say(text) if text.is_empty() => {}
         After::Say(text) => {
             // Lo que no sale se queda en el editor del MD.
             if !c.send(&text, "", &channel.to_string()) {
-                c.window.set_draft(text.into());
+                c.set_draft(text);
             }
         }
     }
 }
 
 /// Solo lo que la ficha enseña.
-fn link(url: &str) {
+fn link(c: &Controller, url: &str) {
     let known = STATE.with_borrow(|s| {
         let o = s.open.as_ref();
         o.is_some_and(|o| o.links.iter().any(|l| l == url))
     });
     if known && web_url_ok(url) {
-        crate::system::open_url(url);
+        super::privacy_ui::open_link(c, url, "");
     }
 }
 
@@ -935,7 +945,9 @@ pub(super) fn clip_arrived(c: &Controller, hash: u32) {
 /// Muestra los fotogramas que tocan y arma el siguiente. Sin foco, sin
 /// ventana o sin ficha, se para en el que esté.
 pub(super) fn animate(c: &Controller) {
-    if !(c.visible.get() && extras::focused()) {
+    if !(c.visible.get() && extras::focused() && c.window.global::<crate::Extras>().get_avatars())
+        || c.window.global::<crate::Theme>().get_reduce_motion()
+    {
         ANIM.with(Timer::stop);
         return;
     }

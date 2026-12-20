@@ -3,6 +3,10 @@
 //! app se compila para ocupar poco (`[profile.release]` del Cargo.toml raíz).
 
 pub mod hole;
+pub mod scene;
+pub mod still;
+pub mod tiles;
+pub mod video;
 
 /// Una fila I420 a RGB (BT.601, rango limitado) por el vecino más cercano:
 /// el píxel `i` de `out` sale de la columna `xs[i]` de `y` y de la mitad de
@@ -23,24 +27,9 @@ pub fn i420_row(y: &[u8], u: &[u8], v: &[u8], xs: &[u16], out: &mut [[u8; 3]]) {
     }
 }
 
-/// Cambia cada canal por su valor en `table` (el oscurecido del fondo).
-#[inline(never)]
-pub fn tone(table: &[u8; 256], rgb: &mut [u8]) {
-    for v in rgb {
-        *v = table[usize::from(*v)];
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn tone_maps_every_channel() {
-        let mut px = [0, 1, 128, 255];
-        tone(&std::array::from_fn(|i| 255 - i as u8), &mut px);
-        assert_eq!(px, [255, 254, 127, 0]);
-    }
 
     #[test]
     fn i420_row_picks_columns_and_converts() {

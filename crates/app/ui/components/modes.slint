@@ -1,0 +1,104 @@
+// Perfiles de ajustes: Juego, Trabajo y Noche. Rust (`ui/modes_ui.rs`)
+// rellena `Modes` y pone o quita cada perfil.
+
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Action, Toggle, Hint, Heading, Card } from "settings-controls.slint";
+
+export struct ModeRow {
+    desktop: bool,
+    sound: bool,
+    cues: bool,
+    moving: bool,
+    animations: bool,
+    // 0 no cambiarlo · 1–6 uno incluido · 7 el que había puesto al elegirlo.
+    theme: int,
+    // 0 no cambiarlo · 1 en línea · 2 ausente · 3 no molestar · 4 invisible.
+    status: int,
+}
+
+export global Modes {
+    in property <[string]> names;
+    in property <[ModeRow]> rows;
+    // El perfil puesto; −1: ninguno.
+    in property <int> active: -1;
+    // (qué, perfil, valor): "press" | "back" | "desktop" | "sound" | "cues" |
+    // "moving" | "animations" | "theme" | "status"
+    callback action(string, int, int);
+}
+
+// Los tres botones: uno lo pone, otra vez lo quita.
+export component ModeButtons inherits HorizontalLayout {
+    spacing: 6px;
+    for name[i] in Modes.names: Action {
+        horizontal-stretch: 1;
+        label: name;
+        primary: Modes.active == i;
+        clicked => { Modes.action("press", i, 0); }
+    }
+}
+
+export component ModesCard inherits Card {
+    property <int> editing: -1;
+    Heading { text: @tr("Perfiles de ajustes"); }
+    Hint { text: @tr("Cambian varios ajustes de golpe. Al quitarlos vuelve lo que tenías. Nunca cambian solos; puedes darles un atajo en Atajos."); }
+    ModeButtons { }
+    if Modes.active >= 0: Action {
+        label: @tr("Volver a lo de antes");
+        clicked => { Modes.action("back", 0, 0); }
+    }
+    Rectangle { height: 1px; background: Theme.divider; }
+    Hint { text: @tr("Qué cambia cada uno"); }
+    HorizontalLayout {
+        spacing: 6px;
+        for name[i] in [@tr("Editar Juego"), @tr("Editar Trabajo"), @tr("Editar Noche")]: Action {
+            horizontal-stretch: 1;
+            height: 30px;
+            label: name;
+            active: root.editing == i;
+            clicked => { root.editing = root.editing == i ? -1 : i; }
+        }
+    }
+    if root.editing >= 0: form := VerticalLayout {
+        property <ModeRow> mode: Modes.rows[root.editing];
+        spacing: 8px;
+        Toggle { label: @tr("Notificaciones de escritorio"); checked: form.mode.desktop; toggled => { Modes.action("desktop", root.editing, 0); } }
+        Toggle { label: @tr("Sonido de notificaciones"); checked: form.mode.sound; toggled => { Modes.action("sound", root.editing, 0); } }
+        Toggle { label: @tr("Sonidos de la llamada"); checked: form.mode.cues; toggled => { Modes.action("cues", root.editing, 0); } }
+        Toggle { label: @tr("Fondo en movimiento"); checked: form.mode.moving; toggled => { Modes.action("moving", root.editing, 0); } }
+        Toggle { label: @tr("Animaciones"); checked: form.mode.animations; toggled => { Modes.action("animations", root.editing, 0); } }
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                width: 140px;
+                text: @tr("Tema");
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            ComboBox {
+                horizontal-stretch: 1;
+                model: [@tr("No cambiarlo"), @tr("Medianoche"), @tr("Gótico rojo"), @tr("Aurora"), @tr("Cereza"), @tr("Bosque"), @tr("Neón"), @tr("El que tengo puesto ahora")];
+                current-index: form.mode.theme;
+                accessible-label: @tr("Tema del perfil");
+                selected => { Modes.action("theme", root.editing, self.current-index); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                width: 140px;
+                text: @tr("Tu estado");
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            ComboBox {
+                horizontal-stretch: 1;
+                model: [@tr("No cambiarlo"), @tr("En línea"), @tr("Ausente"), @tr("No molestar"), @tr("Invisible")];
+                current-index: form.mode.status;
+                accessible-label: @tr("Tu estado con este perfil");
+                selected => { Modes.action("status", root.editing, self.current-index); }
+            }
+        }
+        Hint { text: @tr("El estado lo ven tus amigos: cambia en tu cuenta de Discord."); }
+    }
+}

@@ -774,6 +774,50 @@ fn invites_preview_join_and_captcha() {
 }
 
 #[test]
+fn invite_cards_answer_with_their_link() {
+    use crate::bridge::{ServerOp, ServerReply};
+    use dl_core::invite_card::InviteLink;
+    let (api, heads) = fake_http(vec![
+        http(
+            "200 OK",
+            r#"{"code":"abc","guild":{"id":"5","name":"Rust ES"}}"#,
+        ),
+        http(
+            "404 Not Found",
+            r#"{"message":"Unknown Invite","code":10006}"#,
+        ),
+        http("403 Forbidden", "{}"),
+    ]);
+    let c = start(NO_GATEWAY.into(), api);
+    let ask = |code: &str, event: Option<u64>| {
+        let link = InviteLink {
+            code: code.into(),
+            event,
+        };
+        let op = ServerOp::Card(link.clone());
+        c.commands.try_send(UiCommand::Server(op)).unwrap();
+        match server_reply(&c) {
+            ServerReply::Card { link: l, card } => {
+                assert_eq!(l, link);
+                card
+            }
+            other => panic!("{other:?}"),
+        }
+    };
+    let card = ask("abc", Some(7)).unwrap().unwrap();
+    assert_eq!((card.id, card.name.as_str()), (Some(5), "Rust ES"));
+    assert_eq!(ask("gone", None), Ok(None));
+    assert_eq!(ask("no", None), Err(()));
+    let head = heads.recv_timeout(WAIT).unwrap();
+    assert!(
+        head.starts_with("get /invites/abc?") && head.contains("guild_scheduled_event_id=7"),
+        "{head}"
+    );
+    c.stop.shutdown();
+    c.thread.join().unwrap();
+}
+
+#[test]
 fn channel_invite_and_leave_requests() {
     use crate::bridge::{ServerOp, ServerReply};
     use dl_core::guild_ops::{IconChange, NewChannel};

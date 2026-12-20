@@ -9,6 +9,8 @@
 //! sonidos=1
 //! volumen_sonidos=60
 //! usuario=<id>,<volumen>,<silenciado 0|1>
+//! eq=-4,-2,1,4,2
+//! eq_usuario=<id>,-4,-2,1,4,2
 //! ```
 //!
 //! Solo se guardan las personas con algo distinto de lo normal (100 %, sin
@@ -19,6 +21,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
+use dl_voice::Bands;
+use dl_voice::eq::{BANDS, MAX_DB};
+
 /// Volumen máximo (general o de una persona), en %.
 pub const MAX_VOLUME: u16 = 200;
 /// Personas con volumen propio guardadas como mucho (las más antiguas se
@@ -26,6 +31,17 @@ pub const MAX_VOLUME: u16 = 200;
 pub const MAX_USERS: usize = 256;
 /// Volumen de los sonidos por defecto, en % (0–100).
 pub const DEFAULT_CUE_VOLUME: u8 = 60;
+
+/// Personas con ecualizador propio guardadas como mucho.
+pub const MAX_EQ_USERS: usize = 64;
+/// Preajustes del ecualizador de voces: nombre y bandas (120 Hz, 300 Hz,
+/// 1 kHz, 3 kHz y 8 kHz, en dB).
+pub const EQ_PRESETS: [(&str, Bands); 4] = [
+    ("Normal", [0; BANDS]),
+    ("Voz clara", [-4, -2, 1, 4, 2]),
+    ("Menos graves", [-9, -4, 0, 0, 0]),
+    ("Más cuerpo", [4, 3, 0, -1, -1]),
+];
 
 /// Lo que una persona tiene distinto de lo normal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +65,10 @@ pub struct Prefs {
     pub board: bool,
     pub board_volume: u8,
     pub users: Vec<UserAudio>,
+    /// Ecualizador de todas las voces; plano, no se usa.
+    pub eq: Bands,
+    /// Personas con el suyo, que sustituye al general (puede ser plano).
+    pub eq_users: Vec<(u64, Bands)>,
 }
 
 impl Default for Prefs {
@@ -60,8 +80,25 @@ impl Default for Prefs {
             board: true,
             board_volume: DEFAULT_CUE_VOLUME,
             users: Vec::new(),
+            eq: [0; BANDS],
+            eq_users: Vec::new(),
         }
     }
+}
+
+/// «-4,-2,1,4,2» → bandas, dentro de ±[`MAX_DB`].
+pub fn parse_bands(s: &str) -> Option<Bands> {
+    let mut bands = [0; BANDS];
+    let mut parts = s.split(',');
+    for b in &mut bands {
+        let db: i8 = parts.next()?.trim().parse().ok()?;
+        *b = db.clamp(-MAX_DB, MAX_DB);
+    }
+    parts.next().is_none().then_some(bands)
+}
+
+pub fn bands_text(bands: Bands) -> String {
+    bands.map(|b| b.to_string()).join(",")
 }
 
 impl Prefs {
@@ -112,6 +149,18 @@ impl Prefs {
                         });
                     }
                 }
+                "eq" => {
+                    if let Some(b) = parse_bands(value) {
+                        p.eq = b;
+                    }
+                }
+                "eq_usuario" => {
+                    if let Some((user, bands)) = value.split_once(',')
+                        && let (Ok(user), Some(bands)) = (user.trim().parse(), parse_bands(bands))
+                    {
+                        p.put_eq(user, Some(bands));
+                    }
+                }
                 _ => {}
             }
         }
@@ -135,6 +184,12 @@ impl Prefs {
                 u8::from(u.muted)
             ));
         }
+        if self.eq != [0; BANDS] {
+            s.push_str(&format!("eq={}\n", bands_text(self.eq)));
+        }
+        for (user, bands) in &self.eq_users {
+            s.push_str(&format!("eq_usuario={user},{}\n", bands_text(*bands)));
+        }
         s
     }
 
@@ -149,6 +204,25 @@ impl Prefs {
                 volume: 100,
                 muted: false,
             })
+    }
+
+    /// Las bandas con que suena una persona: las suyas o las generales.
+    pub fn bands_of(&self, user: u64) -> Bands {
+        self.own_bands(user).unwrap_or(self.eq)
+    }
+
+    pub fn own_bands(&self, user: u64) -> Option<Bands> {
+        self.eq_users.iter().find(|e| e.0 == user).map(|e| e.1)
+    }
+
+    /// `None`: vuelve al general.
+    fn put_eq(&mut self, user: u64, bands: Option<Bands>) {
+        self.eq_users.retain(|e| e.0 != user);
+        let Some(bands) = bands else { return };
+        if self.eq_users.len() >= MAX_EQ_USERS {
+            self.eq_users.remove(0);
+        }
+        self.eq_users.push((user, bands));
     }
 
     /// Guarda lo de una persona; lo normal se borra de la lista.
@@ -310,6 +384,21 @@ pub fn user_gain(user: u64) -> f32 {
     }
 }
 
+/// Ecualizador de todas las voces.
+pub fn set_eq(bands: Bands) {
+    update(|p| p.eq = bands.map(|b| b.clamp(-MAX_DB, MAX_DB)));
+}
+
+/// Ecualizador de una persona (`None`: el general).
+pub fn set_user_eq(user: u64, bands: Option<Bands>) {
+    update(|p| p.put_eq(user, bands));
+}
+
+/// Las bandas con que suena una persona.
+pub fn user_bands(user: u64) -> Bands {
+    lock().as_ref().map_or([0; BANDS], |p| p.bands_of(user))
+}
+
 /// Ganancia general de la salida (0–2).
 pub fn output_gain() -> f32 {
     f32::from(get().output) / 100.
@@ -345,8 +434,11 @@ mod tests {
             cue_volume: 30,
             board: false,
             board_volume: 25,
-            users: Vec::new(),
+            eq: [-4, 0, 12, -12, 3],
+            ..Prefs::default()
         };
+        p.put_eq(42, Some([1, 2, 3, 4, 5]));
+        p.put_eq(43, Some([0; 5]));
         p.put(UserAudio {
             user: 42,
             volume: 80,
@@ -398,6 +490,23 @@ mod tests {
         // Las más antiguas se olvidan.
         assert_eq!(p.user(0).volume, 100);
         assert_eq!(p.user(MAX_USERS as u64 + 9).volume, 50);
+    }
+
+    #[test]
+    fn own_bands_replace_the_general_ones() {
+        let mut p = Prefs::parse("eq=-4,-2,1,4,2\neq_usuario=7,0,0,0,0,0\neq_usuario=8,99,1,1,1,1");
+        assert_eq!(p.bands_of(1), EQ_PRESETS[1].1);
+        assert_eq!(p.bands_of(7), [0; 5]);
+        assert_eq!(p.bands_of(8), [MAX_DB, 1, 1, 1, 1]);
+        p.put_eq(7, None);
+        assert_eq!(p.bands_of(7), p.eq);
+        for bad in ["", "1,2,3,4", "1,2,3,4,5,6", "a,0,0,0,0", "999,0,0,0,0"] {
+            assert_eq!(parse_bands(bad), None, "{bad}");
+        }
+        for user in 0..200 {
+            p.put_eq(user, Some([1; 5]));
+        }
+        assert_eq!(p.eq_users.len(), MAX_EQ_USERS);
     }
 
     #[test]

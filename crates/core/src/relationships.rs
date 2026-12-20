@@ -135,7 +135,8 @@ impl Relation {
 
     fn set_user(&mut self, u: User) {
         self.username = u.username;
-        self.global = u.global_name.unwrap_or_default();
+        let global = u.global_name.filter(|n| crate::text::visible(n));
+        self.global = global.unwrap_or_default();
         self.avatar = u.avatar.as_deref().map(PackedHash::new).unwrap_or_default();
     }
 }
@@ -175,7 +176,7 @@ impl RawRelation {
 }
 
 fn boxed(nick: Option<CompactString>) -> Option<Box<str>> {
-    nick.filter(|n| !n.trim().is_empty())
+    nick.filter(|n| crate::text::visible(n))
         .map(|n| n.as_str().into())
 }
 

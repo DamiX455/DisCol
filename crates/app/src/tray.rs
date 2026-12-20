@@ -129,8 +129,8 @@ impl BalloonQueue {
             return Some(latest);
         }
         Some(Note {
-            title: format!("{} mensajes nuevos", held.len() + 1),
-            body: format!("Último: {}", latest.title),
+            title: tf!("{} mensajes nuevos", held.len() + 1),
+            body: tf!("Último: {}", latest.title),
             ..latest
         })
     }
@@ -228,7 +228,7 @@ pub fn active() -> bool {
     false
 }
 #[cfg(not(windows))]
-pub fn balloon_for(_title: &str, _body: &str, _on_click: impl FnOnce() + 'static) {}
+pub fn balloon_for(_title: &str, _body: &str, _sound: bool, _on_click: impl FnOnce() + 'static) {}
 #[cfg(not(windows))]
 pub fn remove() {}
 #[cfg(not(windows))]
@@ -534,29 +534,34 @@ mod imp {
             }
             let prefs = crate::notify::prefs();
             let check = |on: bool| if on { MF_CHECKED } else { 0 };
-            AppendMenuW(menu, MF_STRING, CMD_OPEN, wide("Abrir").as_ptr());
+            AppendMenuW(menu, MF_STRING, CMD_OPEN, wide(t!("Abrir")).as_ptr());
             AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
             AppendMenuW(
                 menu,
                 MF_STRING | check(prefs.desktop),
                 CMD_DESKTOP,
-                wide("Notificaciones de escritorio").as_ptr(),
+                wide(t!("Notificaciones de escritorio")).as_ptr(),
             );
             AppendMenuW(
                 menu,
                 MF_STRING | check(prefs.sound) | if prefs.desktop { 0 } else { MF_GRAYED },
                 CMD_SOUND,
-                wide("Sonido de notificaciones").as_ptr(),
+                wide(t!("Sonido de notificaciones")).as_ptr(),
             );
             AppendMenuW(
                 menu,
                 MF_STRING,
                 CMD_SETTINGS,
-                wide("Ajustes de DisCol…").as_ptr(),
+                wide(t!("Ajustes de DisCol…")).as_ptr(),
             );
             AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
-            AppendMenuW(menu, MF_STRING, CMD_LOGOUT, wide("Cerrar sesión").as_ptr());
-            AppendMenuW(menu, MF_STRING, CMD_QUIT, wide("Salir").as_ptr());
+            AppendMenuW(
+                menu,
+                MF_STRING,
+                CMD_LOGOUT,
+                wide(t!("Cerrar sesión")).as_ptr(),
+            );
+            AppendMenuW(menu, MF_STRING, CMD_QUIT, wide(t!("Salir")).as_ptr());
             // Without this the menu does not close when clicking elsewhere.
             SetForegroundWindow(hwnd);
             let cmd = TrackPopupMenu(
@@ -845,7 +850,7 @@ mod imp {
             CreateWindowExW(
                 0,
                 class.as_ptr(),
-                wide(super::TITLE).as_ptr(),
+                wide(t!(super::TITLE)).as_ptr(),
                 0,
                 0,
                 0,
@@ -1224,7 +1229,7 @@ mod imp {
         start_instance().unwrap_or_else(|err| {
             // The release binary has no console. A genuine instance that
             // did not acknowledge the request is an explicit failure.
-            let text = wide(&format!("No se pudo iniciar DisCol.\n{err}"));
+            let text = wide(&tf!("No se pudo iniciar DisCol.\n{}", err));
             // SAFETY: both NUL-terminated strings live through the call.
             unsafe {
                 MessageBoxW(
@@ -1248,7 +1253,8 @@ mod imp {
     /// The shell identifies the icon, not the text of a balloon. A distinct
     /// hidden registration per notification keeps one visible tray icon and
     /// lets a delayed click find its original destination.
-    pub fn balloon_for(title: &str, body: &str, on_click: impl FnOnce() + 'static) {
+    /// `sound`: with the Windows sound, unless the user turned it off.
+    pub fn balloon_for(title: &str, body: &str, sound: bool, on_click: impl FnOnce() + 'static) {
         TRAY.with(|t| {
             let t = t.borrow();
             let Some(inner) = t.as_ref().filter(|i| i.added.get()) else {
@@ -1267,7 +1273,7 @@ mod imp {
             // The app's own 32×32 icon in the balloon; silent if the user said so.
             nid.hBalloonIcon = inner.icon;
             nid.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON | NIIF_RESPECT_QUIET_TIME;
-            if !crate::notify::prefs().sound {
+            if !sound || !crate::notify::prefs().sound {
                 nid.dwInfoFlags |= NIIF_NOSOUND;
             }
             fill_wide(&mut nid.szInfoTitle, title);

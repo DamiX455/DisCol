@@ -6,7 +6,7 @@
 // animaciones que repinten sin motivo. La lista de personas es la misma de
 // la pantalla de llamada, sin copia.
 
-import { Theme } from "theme.slint";
+import { Theme, FadeIn } from "theme.slint";
 import { Avatar, Glyphs } from "components/common.slint";
 import { CallTile } from "components/call-screen.slint";
 
@@ -54,7 +54,7 @@ component MiniButton inherits Rectangle {
 }
 
 export component CallOverlay inherits Window {
-    title: "DisCol · llamada";
+    title: @tr("DisCol · llamada");
     width: 272px;
     height: 56px;
     no-frame: true;
@@ -62,6 +62,7 @@ export component CallOverlay inherits Window {
     background: Theme.surface;
     default-font-family: Theme.font-family;
     default-font-size: Theme.font-size;
+    default-font-weight: Theme.weight;
 
     // Quién habla (o el nombre de la llamada si nadie) y, debajo, la
     // duración o el estado.
@@ -91,14 +92,15 @@ export component CallOverlay inherits Window {
         double-clicked => { root.back(); }
     }
 
+    window-fade := FadeIn { }
     for person[i] in root.people: Rectangle {
         visible: i < root.faces;
         x: 10px + i * 26px;
         width: 36px;
         height: 36px;
-        border-radius: 18px;
+        border-radius: Theme.avatar-radius(36px);
         background: person.speaking ? Theme.voice : Theme.surface;
-        opacity: person.pending ? 0.45 : 1;
+        opacity: window-fade.progress * (person.pending ? 0.45 : 1);
         Avatar {
             size: 31px;
             source: person.avatar;
@@ -106,6 +108,7 @@ export component CallOverlay inherits Window {
         }
     }
     if root.people.length > root.faces: Rectangle {
+        opacity: window-fade.progress;
         x: 10px + root.faces * 26px;
         width: 36px;
         height: 36px;
@@ -126,6 +129,7 @@ export component CallOverlay inherits Window {
     }
 
     VerticalLayout {
+        opacity: window-fade.progress;
         x: 18px + (root.people.length > 3 ? 88px : max(1, root.faces) * 26px + 10px);
         width: root.width - self.x - (root.near ? 122px : 12px);
         alignment: center;
@@ -138,7 +142,7 @@ export component CallOverlay inherits Window {
             overflow: elide;
         }
         Text {
-            text: (root.muted ? "Silenciado · " : "") + root.detail;
+            text: (root.muted ? @tr("Silenciado · ") : "") + root.detail;
             color: root.muted ? Theme.danger : root.speaking ? Theme.voice : Theme.text-muted;
             font-size: 12px;
             overflow: elide;
@@ -147,6 +151,7 @@ export component CallOverlay inherits Window {
 
     // Los botones, solo con el ratón encima.
     HorizontalLayout {
+        opacity: window-fade.progress;
         visible: root.near;
         x: root.width - self.width - 10px;
         y: 12px;
@@ -155,20 +160,20 @@ export component CallOverlay inherits Window {
         spacing: 6px;
         mute := MiniButton {
             glyph: Glyphs.mic;
-            label: root.muted ? "Activar micrófono" : "Silenciar";
+            label: root.muted ? @tr("Activar micrófono") : @tr("Silenciar");
             active: root.muted;
             slashed: root.muted;
             clicked => { root.toggle-mute(); }
         }
         leave := MiniButton {
             glyph: Glyphs.hang-up;
-            label: "Colgar";
+            label: @tr("Colgar");
             active: true;
             clicked => { root.hang-up(); }
         }
         open := MiniButton {
             glyph: "M5 5h6v2H8.4l5.3 5.3-1.4 1.4L7 8.4V11H5z M13 5h6v14H5v-6h2v4h10V7h-4z";
-            label: "Volver a DisCol";
+            label: @tr("Volver a DisCol");
             clicked => { root.back(); }
         }
     }

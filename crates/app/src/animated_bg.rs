@@ -369,6 +369,8 @@ impl Driver {
         self.should_show(w)
             && self.prefs.get().speed > 0
             && !w.global::<AppPrefs>().get_reduce_motion()
+            && !w.global::<Theme>().get_low_power()
+            && !w.global::<Backdrop>().get_still()
             && (self.focused.get() || self.ignore_focus.get())
     }
 
@@ -877,6 +879,7 @@ mod tests {
         w.global::<Theme>().set_reduce_motion(true);
         d.tick();
         assert!(d.timer.running());
+        w.global::<Theme>().set_reduce_motion(false);
         w.global::<AppPrefs>().set_reduce_motion(true);
         d.tick();
         assert!(!d.timer.running());

@@ -103,7 +103,7 @@ fn prepare_sized(
 ) -> Result<Prepared, &'static str> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
-        .map_err(|_| UNREADABLE)?;
+        .map_err(|_| t!(UNREADABLE))?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_SIDE);
     limits.max_image_height = Some(MAX_SIDE);
@@ -111,8 +111,8 @@ fn prepare_sized(
     reader.limits(limits);
     // Un GIF animado se queda en su primer fotograma.
     let img = crate::images::catch_decode(|| reader.decode())
-        .map_err(|_| UNREADABLE)?
-        .map_err(|_| UNREADABLE)?;
+        .map_err(|_| t!(UNREADABLE))?
+        .map_err(|_| t!(UNREADABLE))?;
     let cropped = crop_to(&img, uw, uh);
     drop(img);
     let upload = cropped.resize_exact(uw, uh, FilterType::Triangle);
@@ -123,13 +123,13 @@ fn prepare_sized(
     let mime = if png {
         upload
             .write_to(&mut Cursor::new(&mut encoded), ImageFormat::Png)
-            .map_err(|_| UNREADABLE)?;
+            .map_err(|_| t!(UNREADABLE))?;
         "image/png"
     } else {
         // JPEG no lleva canal alfa.
         DynamicImage::ImageRgb8(upload.to_rgb8())
             .write_to(&mut Cursor::new(&mut encoded), ImageFormat::Jpeg)
-            .map_err(|_| UNREADABLE)?;
+            .map_err(|_| t!(UNREADABLE))?;
         "image/jpeg"
     };
     let data_uri = format!("data:{mime};base64,{}", STANDARD.encode(&encoded));
@@ -144,21 +144,21 @@ pub fn prepare(path: &Path, kind: Kind, preview: (u32, u32)) -> Result<Prepared,
 
 /// Lee el archivo entero si no pasa de [`MAX_FILE`].
 fn read_file(path: &Path) -> Result<Vec<u8>, &'static str> {
-    let meta = std::fs::metadata(path).map_err(|_| UNREADABLE)?;
+    let meta = std::fs::metadata(path).map_err(|_| t!(UNREADABLE))?;
     if !meta.is_file() {
-        return Err(UNREADABLE);
+        return Err(t!(UNREADABLE));
     }
     if meta.len() > MAX_FILE {
-        return Err(TOO_LARGE);
+        return Err(t!(TOO_LARGE));
     }
     let mut bytes = Vec::with_capacity(meta.len() as usize);
     std::fs::File::open(path)
-        .map_err(|_| UNREADABLE)?
+        .map_err(|_| t!(UNREADABLE))?
         .take(MAX_FILE + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| UNREADABLE)?;
+        .map_err(|_| t!(UNREADABLE))?;
     if bytes.len() as u64 > MAX_FILE {
-        return Err(TOO_LARGE);
+        return Err(t!(TOO_LARGE));
     }
     Ok(bytes)
 }

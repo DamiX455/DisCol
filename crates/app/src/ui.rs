@@ -36,15 +36,21 @@ use crate::token::{self, Token};
 use crate::tray::{self, BalloonQueue, Note, Offer, TrayEvent};
 use crate::{
     AppWindow, AttachmentItem, BigFiles, ChannelItem, EmbedItem, FileChip, LoginWindow,
-    MessageItem, ReactionItem, RingWindow, ServerItem, SpanItem, VideoTile, VoiceMember,
+    MessageItem, ReactionItem, RingWindow, ServerItem, SpanItem, VoiceMember,
 };
 
+#[path = "ui/arrivals.rs"]
+mod arrivals;
 #[path = "ui/audio_ui.rs"]
 mod audio_ui;
 #[path = "ui/auto_camera.rs"]
 mod auto_camera;
 #[path = "ui/avatar_tint.rs"]
 mod avatar_tint;
+#[path = "ui/call_cards.rs"]
+mod call_cards;
+#[path = "ui/call_popout.rs"]
+mod call_popout;
 #[path = "ui/call_view.rs"]
 mod call_view;
 #[path = "ui/card.rs"]
@@ -63,10 +69,16 @@ mod forum;
 mod gallery;
 #[path = "ui/guild_settings.rs"]
 mod guild_settings;
+#[path = "ui/hotkeys.rs"]
+mod hotkeys;
+#[path = "ui/idioma.rs"]
+pub mod idioma;
 #[path = "ui/image_rest.rs"]
 mod image_rest;
 #[path = "ui/inbox.rs"]
 mod inbox;
+#[path = "ui/invites.rs"]
+mod invites;
 #[path = "ui/members.rs"]
 mod members;
 #[path = "ui/menu.rs"]
@@ -75,12 +87,18 @@ mod menu;
 mod messages;
 #[path = "ui/moderation.rs"]
 mod moderation;
+#[path = "ui/modes_ui.rs"]
+mod modes_ui;
 #[path = "ui/names.rs"]
 mod names;
+#[path = "ui/panes.rs"]
+mod panes;
 #[path = "ui/people.rs"]
 mod people;
 #[path = "ui/picker.rs"]
 mod picker;
+#[path = "ui/privacy_ui.rs"]
+mod privacy_ui;
 #[path = "ui/profile.rs"]
 mod profile;
 #[path = "ui/quick.rs"]
@@ -89,6 +107,8 @@ mod quick;
 mod rich;
 #[path = "ui/roles.rs"]
 mod roles;
+#[path = "ui/scroll.rs"]
+mod scroll;
 #[path = "ui/search.rs"]
 mod search;
 #[path = "ui/selector.rs"]
@@ -103,14 +123,20 @@ mod sidebar;
 mod social;
 #[path = "ui/soundboard.rs"]
 mod soundboard;
+#[path = "ui/sounds_ui.rs"]
+mod sounds_ui;
+#[path = "ui/spell_ui.rs"]
+mod spell_ui;
 #[path = "ui/threads.rs"]
 mod threads;
 #[path = "ui/video_ui.rs"]
 mod video_ui;
+#[path = "ui/visual.rs"]
+mod visual;
 #[path = "ui/voice_notes.rs"]
 mod voice_notes;
 #[allow(unused_imports)] // the app mock folds the call screen
-pub use call_view::call_script;
+pub use call_view::{call_script, size_script};
 #[cfg(feature = "mock")]
 #[allow(unused_imports)] // el app mock abre la ficha de alguien
 pub use card::{CardScript, card_script};
@@ -125,6 +151,9 @@ pub use editor::{EditorScript, editor_script};
 pub use extras::{ExtrasScript, extras_script};
 #[allow(unused_imports)] // solo la app falsa
 pub use guild_settings::{AdminScript, admin_script};
+#[cfg(feature = "mock")]
+#[allow(unused_imports)] // el app mock pulsa una tarjeta
+pub use invites::invite_script;
 #[allow(unused_imports)] // the app mock scripts the member list
 pub use members::{MembersScript, members_script};
 #[allow(unused_imports)] // el app mock abre el menú, los ajustes y los fijados
@@ -136,6 +165,15 @@ pub use messages::lightbox_script;
 pub use messages::{MsgsScript, msgs_script};
 #[allow(unused_imports)] // el app mock abre la moderación y los roles
 pub use moderation::{ModScript, mod_script};
+#[cfg(feature = "mock")]
+#[allow(unused_imports)] // solo la app falsa
+pub use modes_ui::modes_script;
+#[cfg(feature = "mock")]
+#[allow(unused_imports)] // el app mock abre dos chats
+pub use panes::{PaneScript, pane_script};
+#[cfg(feature = "mock")]
+#[allow(unused_imports)] // solo la app falsa
+pub use privacy_ui::privacy_script;
 #[allow(unused_imports)] // the app mock scripts the profile editor
 pub use profile::{ProfileScript, profile_script};
 #[allow(unused_imports)] // the app mock scripts the quick switcher
@@ -156,6 +194,12 @@ pub use social::{SocialScript, social_script};
 #[cfg(feature = "mock")]
 #[allow(unused_imports)] // solo la app falsa
 pub use soundboard::{BoardScript, board_script};
+#[cfg(feature = "mock")]
+#[allow(unused_imports)] // solo la app falsa
+pub use sounds_ui::sounds_script;
+#[cfg(feature = "mock")]
+#[allow(unused_imports)] // solo la app falsa
+pub use spell_ui::spell_script;
 #[allow(unused_imports)] // el app mock abre hilos, foros y la búsqueda
 pub use threads::{ThreadScript, thread_script};
 #[cfg(feature = "mock")]
@@ -235,13 +279,13 @@ pub fn sanitize_token(raw: &str) -> Result<&str, &'static str> {
         s = t;
     }
     if s.is_empty() {
-        return Err("Pega el token antes de entrar.");
+        return Err(t!("Pega el token antes de entrar."));
     }
     if s.chars().count() > MAX_TOKEN_CHARS {
-        return Err("Ese texto es demasiado largo para ser un token.");
+        return Err(t!("Ese texto es demasiado largo para ser un token."));
     }
     if s.chars().any(char::is_control) {
-        return Err("El token contiene caracteres no válidos.");
+        return Err(t!("El token contiene caracteres no válidos."));
     }
     Ok(s)
 }
@@ -251,7 +295,7 @@ pub fn sanitize_token(raw: &str) -> Result<&str, &'static str> {
 pub fn check_message(text: &str) -> Result<(), &'static str> {
     let text = dl_core::rest::split_silent(text).1;
     if text.trim().is_empty() {
-        return Err("El mensaje está vacío.");
+        return Err(t!("El mensaje está vacío."));
     }
     too_long(text)
 }
@@ -262,9 +306,9 @@ fn too_long(text: &str) -> Result<(), &'static str> {
     if text.chars().nth(max).is_none() {
         Ok(())
     } else if max > MAX_MESSAGE_CHARS {
-        Err("El mensaje supera los 4000 caracteres.")
+        Err(t!("El mensaje supera los 4000 caracteres."))
     } else {
-        Err("El mensaje supera los 2000 caracteres.")
+        Err(t!("El mensaje supera los 2000 caracteres."))
     }
 }
 
@@ -321,10 +365,10 @@ pub fn format_time(ms: u64, now: u64, offset_min: i32, short: bool) -> String {
     if short || day == today {
         hm
     } else if day == today - 1 {
-        format!("ayer {hm}")
+        tf!("ayer {}", hm)
     } else {
         let (y, m, d) = civil(day);
-        format!("{d:02}/{m:02}/{y} {hm}")
+        format!("{} {hm}", dl_core::idioma::fecha(y, m.into(), d.into()))
     }
 }
 
@@ -380,8 +424,8 @@ fn channel_item(c: &Channel, parent: Option<u64>, open: Option<u64>, read: ReadO
     };
     ChannelItem {
         id: c.id.to_string().into(),
-        name: if name.is_empty() {
-            "sin nombre".into()
+        name: if !dl_core::text::visible(&name) {
+            t!("sin nombre").into()
         } else {
             name.into()
         },
@@ -487,8 +531,8 @@ fn thread_item(s: &Store, t: &Thread, parent: &ChannelItem, open: Option<u64>) -
     let name = display_line(&t.name);
     ChannelItem {
         id: t.id.to_string().into(),
-        name: if name.is_empty() {
-            "sin nombre".into()
+        name: if !dl_core::text::visible(&name) {
+            t!("sin nombre").into()
         } else {
             name.into()
         },
@@ -514,9 +558,9 @@ const THREAD_LOCKED: &str = "Este hilo está bloqueado";
 pub fn composer_lock(s: &Store, ch: u64) -> Option<&'static str> {
     let t = s.thread(ch)?;
     if t.archived {
-        Some(THREAD_ARCHIVED)
+        Some(t!(THREAD_ARCHIVED))
     } else if t.locked {
-        Some(THREAD_LOCKED)
+        Some(t!(THREAD_LOCKED))
     } else {
         None
     }
@@ -548,8 +592,8 @@ pub fn denied_action(ch: u64, open: Option<u64>, auto_open: Option<u64>) -> Deni
 /// Text shown instead of the message list when nothing can be opened.
 fn empty_text(sel: Option<Selection>) -> &'static str {
     match sel {
-        Some(Selection::Dms) => NO_DMS,
-        _ => NO_TEXT_CHANNELS,
+        Some(Selection::Dms) => t!(NO_DMS),
+        _ => t!(NO_TEXT_CHANNELS),
     }
 }
 
@@ -617,7 +661,7 @@ pub fn server_items(
     out.push(ServerItem {
         id: DMS_ID.into(),
         initials: "MD".into(),
-        name: "Mensajes directos".into(),
+        name: t!("Mensajes directos").into(),
         unread,
         mentions: count(mentions),
         selected: selected == Some(Selection::Dms),
@@ -657,7 +701,7 @@ pub fn spans_from_markdown(
 
 /// Shown for a message with nothing this client can draw.
 fn placeholder() -> (&'static str, String) {
-    ("emoji", "(contenido no compatible)".into())
+    ("emoji", t!("(contenido no compatible)").into())
 }
 
 /// Like [`spans_from_markdown`] without the placeholder; the ids of the
@@ -738,14 +782,11 @@ impl TypingThrottle {
 
 // ------------------------------------------------------------------ images
 
-/// Sides in logical pixels: message avatar, server icon, DM list avatar
+/// Sides in logical pixels: server icon, DM list avatar
 /// and inline custom emoji.
-const AVATAR_SIDE: u32 = 40;
 const SERVER_ICON_SIDE: u32 = 48;
 const LIST_AVATAR_SIDE: u32 = 28;
 const VOICE_AVATAR_SIDE: u32 = 20;
-/// Avatar of a participant in the video grid.
-const TILE_AVATAR_SIDE: u32 = 36;
 const RING_AVATAR_SIDE: u32 = 48;
 /// Voice member names remembered between two message updates.
 const MAX_NAMES: usize = 512;
@@ -808,10 +849,10 @@ fn side_key(side: u32) -> u16 {
 }
 
 pub fn avatar_req(user: u64, hash: Option<&str>, scale: f32) -> Option<ImageReq> {
-    let side = scaled(AVATAR_SIDE, scale);
+    let side = scaled(visual::chat(), scale);
     let hash = hash?;
     Some(ImageReq {
-        url: cdn::avatar(user, hash, AVATAR_URL_SIZE.max(side))?,
+        url: cdn::avatar(user, hash, side)?,
         key: ImageKey::Avatar(user, hash.into(), side_key(side)),
         w: side,
         h: side,
@@ -819,9 +860,9 @@ pub fn avatar_req(user: u64, hash: Option<&str>, scale: f32) -> Option<ImageReq>
 }
 
 fn list_avatar_req(user: u64, hash: &str, scale: f32) -> Option<ImageReq> {
-    let side = scaled(LIST_AVATAR_SIDE, scale);
+    let side = scaled(visual::list(LIST_AVATAR_SIDE), scale);
     Some(ImageReq {
-        url: cdn::avatar(user, hash, AVATAR_URL_SIZE.max(side))?,
+        url: cdn::avatar(user, hash, side)?,
         key: ImageKey::ListAvatar(user, hash.into(), side_key(side)),
         w: side,
         h: side,
@@ -832,7 +873,7 @@ fn list_avatar_req(user: u64, hash: &str, scale: f32) -> Option<ImageReq> {
 fn voice_avatar_req(user: u64, hash: &str, side: u32, scale: f32) -> Option<ImageReq> {
     let side = scaled(side, scale);
     Some(ImageReq {
-        url: cdn::avatar(user, hash, AVATAR_URL_SIZE.max(side))?,
+        url: cdn::avatar(user, hash, side)?,
         key: ImageKey::VoiceAvatar(user, hash.into(), side_key(side)),
         w: side,
         h: side,
@@ -898,12 +939,15 @@ fn boxed_req(
     max: (u32, u32),
     allowed: fn(&str) -> bool,
 ) -> Option<ImageReq> {
+    if !allowed(proxy_url) {
+        return None;
+    }
     let (bw, bh) = attachment_box(w, h, max);
     let url = match (w, h) {
         (Some(w), Some(h)) => cdn::resized(proxy_url, bw, bh, w, h),
         _ => None,
     }
-    .or_else(|| allowed(proxy_url).then(|| proxy_url.to_owned()))?;
+    .unwrap_or_else(|| proxy_url.to_owned());
     Some(ImageReq {
         key: key(side_key(bw), side_key(bh)),
         url,
@@ -960,12 +1004,14 @@ pub struct AttachmentData {
     pub natural: Option<(u32, u32)>,
     /// Its place in the mosaic (`gallery`).
     pub tile: Option<gallery::Tile>,
+    /// `image` is the blurred one until it is clicked (`privacy_ui`).
+    pub blurred: bool,
 }
 
 impl AttachmentData {
-    /// The GIF of a link, not a file of the message.
-    fn is_embed_gif(&self) -> bool {
-        !self.gif.is_empty() && self.natural.is_none()
+    /// The GIF or the picture of a link, not a file of the message.
+    fn is_link_picture(&self) -> bool {
+        self.image.is_some() && self.clip.is_none() && self.natural.is_none()
     }
 }
 
@@ -1044,6 +1090,24 @@ pub struct EmbedData {
     /// never has both, a components v2 container may.
     pub thumb: Option<ImageReq>,
     pub big: Option<ImageReq>,
+    /// Those two are blurred until they are clicked (`privacy_ui`).
+    pub blurred: bool,
+}
+
+/// A link preview whose only picture goes big under the text, as Discord
+/// shows a page with `twitter:card = summary_large_image`. It arrives as
+/// `article`; a plain `link` keeps its thumbnail unless it is clearly a
+/// banner. A bot's embed (`rich`) says itself which one it wants.
+fn large_thumbnail(e: &Embed) -> bool {
+    let Some((w, h)) = e.thumbnail.as_ref().and_then(|t| t.width.zip(t.height)) else {
+        return false;
+    };
+    let (w, h) = (u64::from(w), u64::from(h));
+    match e.kind.as_deref() {
+        Some("article") => w >= 300 && w * 3 >= h * 4,
+        Some("link") => w >= 600 && w * 2 >= h * 3,
+        _ => false,
+    }
 }
 
 pub fn embed_data(
@@ -1074,7 +1138,10 @@ pub fn embed_data(
             cdn::allowed_embed_image,
         )
     };
-    let big = picture(&e.image, IMAGE_BOX);
+    let mut big = picture(&e.image, IMAGE_BOX);
+    if big.is_none() && large_thumbnail(e) {
+        big = picture(&e.thumbnail, IMAGE_BOX);
+    }
     let thumb = if big.is_some() {
         None
     } else {
@@ -1100,6 +1167,7 @@ pub fn embed_data(
         emojis: ids.into_iter().map(|id| emoji_req(id, scale)).collect(),
         thumb,
         big,
+        blurred: false,
     }
 }
 
@@ -1428,6 +1496,8 @@ pub struct RowData {
     pub new_marker: bool,
     /// Bot buttons and menus, under the attachments and embeds.
     pub controls: Vec<(&'static str, String)>,
+    /// Invitaciones de su texto, con su tarjeta (`invites::dress`).
+    pub invites: Vec<invites::InviteData>,
 }
 
 /// A reaction as the UI shows it. `key` is Discord's (unicode or
@@ -1529,6 +1599,7 @@ impl RowData {
                     .chain(e.big.iter())
             }))
             .chain(self.reactions.iter().filter_map(|r| r.image.as_ref()))
+            .chain(self.invites.iter().flat_map(|i| i.images()))
     }
 
     /// Links a click on this row may open.
@@ -1549,6 +1620,26 @@ impl RowData {
             .chain(self.embeds.iter().map(|e| e.url.as_str()))
             .chain(text_links)
             .filter(|u| !u.is_empty())
+    }
+
+    /// What a click on a blurred picture uncovers: this message.
+    fn reveal(&self, blurred: bool) -> SharedString {
+        if blurred {
+            self.id.as_str().into()
+        } else {
+            SharedString::default()
+        }
+    }
+
+    /// The text a link is shown with, when it is not the address itself.
+    fn link_label(&self, url: &str) -> Option<&str> {
+        self.spans
+            .iter()
+            .chain(self.controls.iter())
+            .chain(self.embeds.iter().flat_map(|e| e.spans.iter()))
+            .filter(|(k, _)| *k == "button-link")
+            .filter_map(|(_, t)| t.split_once(messages::LINK_SEP))
+            .find_map(|(label, u)| (u == url).then_some(label))
     }
 
     /// Fills `loaded` from what `cached` has.
@@ -1595,6 +1686,7 @@ impl RowData {
                             chat_video::clock(v.duration).into()
                         }),
                     spoiler: a.spoiler,
+                    reveal: self.reveal(a.blurred),
                     w: a.tile
                         .map_or_else(|| side(a.image.as_ref(), |r| r.w), |t| i32::from(t.w)),
                     h: a.tile
@@ -1645,6 +1737,7 @@ impl RowData {
                     big: image_of(e.big.as_ref(), img),
                     big_w: side(e.big.as_ref(), |r| r.w),
                     big_h: side(e.big.as_ref(), |r| r.h),
+                    reveal: self.reveal(e.blurred),
                 })
                 .collect();
             ModelRc::new(VecModel::from(v))
@@ -1698,6 +1791,12 @@ impl RowData {
                 ModelRc::new(VecModel::from(gallery))
             },
             gallery_h,
+            invites: if self.invites.is_empty() {
+                ModelRc::default()
+            } else {
+                let v: Vec<_> = self.invites.iter().map(|i| i.item(img)).collect();
+                ModelRc::new(VecModel::from(v))
+            },
         }
     }
 }
@@ -1708,6 +1807,19 @@ fn channel_name(store: &Store, id: u64) -> Option<String> {
         return Some(HIDDEN_CHANNEL.into());
     }
     store.channel_ref(id).map(|c| display_line(c.name))
+}
+
+/// Name of the open conversation, for its header and the editor. A DM whose
+/// name draws nothing goes by the other person's `display_name`.
+fn open_title(store: &Store, id: u64) -> String {
+    let name = channel_name(store, id).unwrap_or_default();
+    if dl_core::text::visible(&name) {
+        return name;
+    }
+    store
+        .dm(id)
+        .and_then(|d| d.recipients().first())
+        .map_or(name, |u| display_line(u.display_name()))
 }
 
 /// Display name of user `id` as seen from channel `open` (in `guild`):
@@ -1978,9 +2090,9 @@ fn reply_line(
     use crate::compose::{Mentions, Named, collapse};
     let (author, text) = match (msgs.iter().find(|x| x.id == id), quoted) {
         (Some(x), _) => (&x.author, dl_core::message_extra::quote(x)),
-        (None, Some(q)) if store.is_blocked(q.author.id) => return "Mensaje bloqueado".into(),
+        (None, Some(q)) if store.is_blocked(q.author.id) => return t!("Mensaje bloqueado").into(),
         (None, Some(q)) => (&q.author, q.text.clone()),
-        (None, None) => return "El mensaje original no está disponible".into(),
+        (None, None) => return t!("El mensaje original no está disponible").into(),
     };
     let name = |n: Named| match n {
         Named::User(id) => user(id),
@@ -2087,6 +2199,7 @@ pub fn build_rows(
             time_full: messages::full_time(ms, offset_min),
             new_marker: false,
             controls,
+            invites: Vec::new(),
             spans,
             edited: m.edited,
             reply_to,
@@ -2136,6 +2249,7 @@ pub fn build_rows(
             time_full: messages::full_time(p.sent_ms, offset_min),
             new_marker: false,
             controls: Vec::new(),
+            invites: Vec::new(),
             spans,
             edited: false,
             reply_to: match p.reply_to {
@@ -2265,6 +2379,8 @@ pub struct Inbox {
     upload: Option<u8>,
     /// Only the newest picture: an older one is dropped with its lease.
     video: Option<UiUpdate>,
+    /// Our own camera, small: the newest only.
+    preview: Option<UiUpdate>,
     notes: Vec<UiUpdate>,
     /// Apart from `urgent`, so images never crowd out an error.
     images: VecDeque<UiUpdate>,
@@ -2288,6 +2404,7 @@ impl Inbox {
             UiUpdate::Typing { .. } => self.typing = Some(u),
             UiUpdate::UploadProgress(p) => self.upload = Some(p),
             UiUpdate::VideoFrame { .. } => self.video = Some(u),
+            UiUpdate::CameraPreview(_) => self.preview = Some(u),
             UiUpdate::Notify { .. } => {
                 if self.notes.len() < MAX_NOTES {
                     self.notes.push(u);
@@ -2386,6 +2503,7 @@ impl Inbox {
         out.extend(self.typing.take());
         out.extend(self.upload.take().map(UiUpdate::UploadProgress));
         out.extend(self.video.take());
+        out.extend(self.preview.take());
         out.append(&mut self.notes);
         out.extend(self.dropped.drain(..).map(UiUpdate::ImageDropped));
         out.extend(self.images.drain(..));
@@ -2412,7 +2530,7 @@ const FILES_KEPT: &str = "Los archivos quedaron en la conversación donde los el
 /// answers, or empty; it must already be sent).
 pub fn files_send_check(text: &str, reply: &str) -> Result<(), &'static str> {
     if is_pending_id(reply) {
-        return Err(NOT_SENT_YET);
+        return Err(t!(NOT_SENT_YET));
     }
     too_long(dl_core::rest::split_silent(text).1)
 }
@@ -2520,7 +2638,7 @@ impl Attach {
     /// Moves the chips into a new upload `seq`, unless one is in flight.
     pub fn start(&mut self, seq: u64, channel: u64, text: &str) -> Result<(), &'static str> {
         if self.upload.is_some() {
-            return Err(UPLOAD_WAIT);
+            return Err(t!(UPLOAD_WAIT));
         }
         self.percent = None;
         self.upload = Some(InFlight {
@@ -2564,7 +2682,7 @@ impl Attach {
             } else {
                 // The chips are now other files: nothing to offer for these.
                 self.returned = false;
-                notice = Some(FILES_DROPPED);
+                notice = Some(t!(FILES_DROPPED));
             }
         } else {
             let i = self.parked.iter().position(|p| p.0 == up.channel);
@@ -2574,7 +2692,7 @@ impl Attach {
             let files = if files::check(&all).is_ok() {
                 all
             } else {
-                notice = Some(FILES_DROPPED);
+                notice = Some(t!(FILES_DROPPED));
                 up.files
             };
             if self.parked.len() == MAX_PARKED {
@@ -2605,18 +2723,48 @@ impl Attach {
                 let n = up.files.len();
                 let bytes: u64 = up.files.iter().map(|f| f.size).sum();
                 let size = format_size(u32::try_from(bytes).unwrap_or(u32::MAX));
-                let noun = if n == 1 { "archivo" } else { "archivos" };
+                let noun = if n == 1 {
+                    t!("archivo")
+                } else {
+                    t!("archivos")
+                };
                 match self.percent {
-                    Some(p) => format!("Enviando {n} {noun} ({size}): {p} %"),
-                    None => format!("Enviando {n} {noun} ({size})…"),
+                    Some(p) => tf!("Enviando {} {} ({}): {} %", n, noun, size, p),
+                    None => tf!("Enviando {} {} ({})…", n, noun, size),
                 }
             }
             _ => String::new(),
         }
     }
 
+    /// The other chat side by side took over (`panes`): its files wait for
+    /// `from` instead of going, and those of `to` come back.
+    pub fn moved(&mut self, from: Option<u64>, to: Option<u64>) {
+        let files = std::mem::take(&mut self.files);
+        if let Some(i) = self.parked.iter().position(|p| Some(p.0) == to) {
+            self.files = self.parked.remove(i).1;
+        }
+        if let Some(from) = from.filter(|_| !files.is_empty()) {
+            if self.parked.len() == MAX_PARKED {
+                self.parked.remove(0);
+            }
+            self.parked.push((from, files));
+        }
+        self.returned = false;
+    }
+
     pub fn chips(&self) -> Vec<FileChip> {
-        self.files
+        Self::chips_of(&self.files)
+    }
+
+    /// The chips of a conversation that is not the active one.
+    pub fn parked_chips(&self, open: Option<u64>) -> Vec<FileChip> {
+        let found = self.parked.iter().find(|p| Some(p.0) == open);
+        found.map(|p| Self::chips_of(&p.1)).unwrap_or_default()
+    }
+
+    fn chips_of(files: &[Picked]) -> Vec<FileChip> {
+        files
             .iter()
             .map(|f| FileChip {
                 name: display_line(&f.name).into(),
@@ -2691,8 +2839,11 @@ struct Controller {
     looks: Cell<u32>,
     servers: Rc<VecModel<ServerItem>>,
     channels: Rc<VecModel<ChannelItem>>,
-    messages: Rc<VecModel<MessageItem>>,
-    typing_timer: Timer,
+    /// Rows of the active chat (`panes` swaps it with the other side's).
+    messages: RefCell<Rc<VecModel<MessageItem>>>,
+    typing_timer: RefCell<Timer>,
+    /// The second chat, when there are two side by side.
+    panes: panes::Sides,
     /// Runs only while there are pending rows.
     pending_timer: Timer,
     offset_min: i32,
@@ -2732,6 +2883,7 @@ struct Controller {
     ring_player: RefCell<Option<RingPlayer>>,
     ring_timer: Timer,
     /// Focus and modifiers of the main window, for the shortcuts.
+    hotkeys: RefCell<hotkeys::State>,
     keys: RefCell<ShortcutKeys>,
     /// Names and avatar hashes of voice members. Emptied when messages,
     /// the DM list or READY change what can be found.
@@ -2739,10 +2891,9 @@ struct Controller {
     /// The call's video: what we watch, the picture on screen and what we
     /// send.
     video: RefCell<VideoView>,
-    video_tiles: Rc<VecModel<VideoTile>>,
     /// Files chosen for the next message (chips above the composer).
     attach: RefCell<Attach>,
-    file_chips: Rc<VecModel<FileChip>>,
+    file_chips: RefCell<Rc<VecModel<FileChip>>>,
     /// Autocompletion under the editor and the emoji picker.
     suggest_model: Rc<VecModel<crate::SuggestItem>>,
     people_model: Rc<VecModel<crate::SuggestItem>>,
@@ -2830,6 +2981,13 @@ pub(crate) fn refresh_call_colors() {
 
 fn current() -> Option<Rc<Controller>> {
     CURRENT.with(|c| c.borrow().clone())
+}
+
+#[cfg(windows)]
+pub(crate) fn season_changed() {
+    if let Some(c) = current() {
+        crate::season::refresh(&c.window);
+    }
 }
 
 fn lock(store: &Mutex<Store>) -> MutexGuard<'_, Store> {
@@ -3026,12 +3184,12 @@ pub fn text_script(action: TextScript) {
             }
         }
         TextScript::Type(text) => {
-            c.window.set_draft(text.into());
+            c.set_draft(text);
             c.window.invoke_focus_composer_at(text.len() as i32);
             c.composer_query(text, text.len());
         }
         TextScript::AcceptSuggestion => {
-            let text = c.window.get_draft().to_string();
+            let text = c.draft().to_string();
             let pos = c.accept_suggestion(0, &text, text.len());
             let _ = pos;
         }
@@ -3089,9 +3247,9 @@ pub fn send_draft() {
     let Some(open) = c.state.borrow().open else {
         return;
     };
-    let text = c.window.get_draft();
+    let text = c.draft();
     if c.send(&text, "", &open.to_string()) {
-        c.window.set_draft(SharedString::new());
+        c.set_draft(SharedString::new());
     }
 }
 
@@ -3120,6 +3278,8 @@ pub enum VoiceScript {
     ShareQuality(i32),
     /// The focused video over the whole window, or back.
     Fullscreen(bool),
+    /// The focused video in its own window, or back.
+    Popout(bool),
 }
 
 // Only the mock example scripts voice; the app has buttons.
@@ -3180,6 +3340,8 @@ pub fn voice_script(action: VoiceScript) {
             c.share_pick(q);
         }
         VoiceScript::Fullscreen(on) => c.set_video_full(on),
+        VoiceScript::Popout(true) => call_view::detach(&c),
+        VoiceScript::Popout(false) => call_view::attach(&c),
     }
 }
 
@@ -3248,6 +3410,9 @@ impl Drop for CleanupGuard {
         }
         // Pasted pictures not sent are temporary files.
         crate::clipboard::clean_up();
+        crate::guard::clean_on_exit();
+        // Las aplicaciones bajadas recuperan su volumen.
+        crate::duck::shutdown();
     }
 }
 
@@ -3292,7 +3457,7 @@ fn symbol_fallback() {
     let mut fonts = shared_collection();
     // Primero la de Windows: lo que no tengan las letras de la app (flechas,
     // otros alfabetos) sale como siempre.
-    let ids = ["Segoe UI", "Segoe UI Symbol"].map(|name| fonts.family_id(name));
+    let ids = ["Segoe UI", t!("Segoe UI Symbol")].map(|name| fonts.family_id(name));
     let ids: Vec<_> = ids.into_iter().flatten().collect();
     if ids.is_empty() {
         return;
@@ -3316,7 +3481,7 @@ pub fn start(spawner: Spawner) -> Result<(), slint::PlatformError> {
                 token::clear_logout_pending();
                 show_login(spawner, "")
             }
-            Err(_) => show_login(spawner, LOGOUT_NOT_DELETED),
+            Err(_) => show_login(spawner, t!(LOGOUT_NOT_DELETED)),
         };
     }
     match token::load_checked() {
@@ -3332,7 +3497,9 @@ pub fn start(spawner: Spawner) -> Result<(), slint::PlatformError> {
 /// Shows the login window with an optional notice.
 pub fn show_login(spawner: Spawner, notice: &str) -> Result<(), slint::PlatformError> {
     let login = LoginWindow::new()?;
+    idioma::bundle();
     names::apply_font(&login.global::<crate::Theme>());
+    visual::login(&login.global::<crate::Theme>());
     login.set_error(notice.into());
     start_qr(Rc::clone(&spawner));
     let weak = login.as_weak();
@@ -3383,7 +3550,7 @@ pub fn show_login(spawner: Spawner, notice: &str) -> Result<(), slint::PlatformE
 fn enter(spawner: Spawner, token: Token, login: &LoginWindow) {
     if let Err(e) = open_app(spawner, token) {
         eprintln!("ui: no se pudo abrir la ventana principal: {e}");
-        login.set_error("No se pudo abrir la ventana principal.".into());
+        login.set_error(t!("No se pudo abrir la ventana principal.").into());
         return;
     }
     QR.with(|q| q.borrow_mut().take());
@@ -3406,7 +3573,7 @@ fn start_web(spawner: Spawner, login: &LoginWindow) {
             WEB.with(|w| *w.borrow_mut() = Some((handle, spawner)));
             login.set_web_open(true);
         }
-        Err(_) => login.set_error("No se pudo abrir la ventana de inicio de sesión.".into()),
+        Err(_) => login.set_error(t!("No se pudo abrir la ventana de inicio de sesión.").into()),
     }
 }
 
@@ -3456,18 +3623,22 @@ fn on_qr(event: crate::qr_login::QrEvent) {
             Some(buf) => {
                 login.set_qr(slint::Image::from_rgb8(buf));
                 login.set_qr_ready(true);
-                login.set_qr_status("Escanéalo con la app de Discord del móvil.".into());
+                login.set_qr_status(t!("Escanéalo con la app de Discord del móvil.").into());
             }
-            None => login.set_qr_status("No se pudo dibujar el código.".into()),
+            None => login.set_qr_status(t!("No se pudo dibujar el código.").into()),
         },
         QrEvent::Scanned(user) => {
             let who = if user.is_empty() {
-                "tu cuenta".to_owned()
+                t!("tu cuenta").to_owned()
             } else {
                 user
             };
             login.set_qr_status(
-                format!("Escaneado ({who}). Confirma «Iniciar sesión» en el móvil.").into(),
+                tf!(
+                    "Escaneado ({}). Confirma «Iniciar sesión» en el móvil.",
+                    who
+                )
+                .into(),
             );
         }
         QrEvent::Waiting(text) => {
@@ -3478,7 +3649,7 @@ fn on_qr(event: crate::qr_login::QrEvent) {
             let Some(spawner) = QR.with(|q| q.borrow().as_ref().map(|(_, s)| Rc::clone(s))) else {
                 return;
             };
-            login.set_qr_status("Entrando…".into());
+            login.set_qr_status(t!("Entrando…").into());
             enter(spawner, token, &login);
         }
     }
@@ -3488,6 +3659,7 @@ fn on_qr(event: crate::qr_login::QrEvent) {
 pub fn open_app(spawner: Spawner, token: Token) -> Result<(), slint::PlatformError> {
     select_backend();
     let window = AppWindow::new()?;
+    idioma::bundle();
     let generation = GENERATION.with(|g| {
         g.set(g.get() + 1);
         g.get()
@@ -3530,8 +3702,9 @@ pub fn open_app(spawner: Spawner, token: Token) -> Result<(), slint::PlatformErr
         looks: Cell::new(0),
         servers,
         channels,
-        messages,
-        typing_timer: Timer::default(),
+        messages: RefCell::new(messages),
+        typing_timer: RefCell::default(),
+        panes: panes::Sides::default(),
         pending_timer: Timer::default(),
         offset_min: crate::system::utc_offset_minutes(),
         spawner,
@@ -3554,12 +3727,12 @@ pub fn open_app(spawner: Spawner, token: Token) -> Result<(), slint::PlatformErr
         ring_window: RefCell::new(None),
         ring_player: RefCell::new(None),
         ring_timer: Timer::default(),
+        hotkeys: RefCell::default(),
         keys: RefCell::default(),
         names: RefCell::default(),
         video: RefCell::default(),
-        video_tiles: Rc::new(VecModel::default()),
         attach: RefCell::default(),
-        file_chips: Rc::new(VecModel::default()),
+        file_chips: RefCell::default(),
         suggest_model: Rc::new(VecModel::default()),
         people_model: Rc::new(VecModel::default()),
         members: RefCell::default(),
@@ -3575,24 +3748,32 @@ pub fn open_app(spawner: Spawner, token: Token) -> Result<(), slint::PlatformErr
         let weak = Rc::downgrade(&ctrl);
         move || {
             if let Some(c) = weak.upgrade() {
-                c.state.borrow_mut().rows.clear();
-                c.messages.set_vec(Vec::new());
+                let empty = || {
+                    c.state.borrow_mut().rows.clear();
+                    c.messages.borrow().set_vec(Vec::new());
+                };
+                empty();
+                panes::in_idle(&c, empty);
                 c.refresh_messages();
             }
         }
     });
     // «Arrancar en la bandeja»: la ventana se abre desde el icono.
-    if settings::take_start_hidden() {
+    let start_hidden = settings::take_start_hidden();
+    if start_hidden {
         ctrl.visible.set(false);
     } else {
         ctrl.window.show()?;
+        crate::season::shown(&ctrl.window);
         ctrl.window.global::<crate::Backdrop>().invoke_wake();
     }
+    crate::season::first_open(&ctrl.window, start_hidden);
     // Replacing a previous controller (should not happen) stops it first.
     if let Some(old) = CURRENT.with(|c| c.borrow_mut().replace(Rc::clone(&ctrl))) {
         old.stop.shutdown();
         let _ = old.window.hide();
     }
+    hotkeys::connect(&ctrl);
     Ok(())
 }
 
@@ -3607,6 +3788,8 @@ impl Controller {
             }
         };
         let cb = with.clone();
+        w.on_power_changed(move || cb(&visual::power_changed));
+        let cb = with.clone();
         w.on_select_server(move |id| cb(&|c| c.select_server(&id)));
         let cb = with.clone();
         w.on_select_channel(move |id| {
@@ -3619,7 +3802,7 @@ impl Controller {
                 }
             })
         });
-        w.set_files(ModelRc::from(Rc::clone(&self.file_chips)));
+        w.set_files(ModelRc::from(Rc::clone(&*self.file_chips.borrow())));
         let cb = with.clone();
         w.on_pick_files(move || cb(&|c| c.pick_files()));
         let cb = with.clone();
@@ -3742,30 +3925,9 @@ impl Controller {
         audio.on_pick_output(move |i| cb(&|c| c.pick_audio_device(false, i)));
         // Volumes, local mutes, noise levels and call sounds: `audio_ui`.
         let cb = with.clone();
-        w.on_focus_camera(move |id| {
-            cb(&|c| {
-                if let Ok(user) = id.parse() {
-                    auto_camera::chosen(user);
-                    c.set_focus(Some(Focus {
-                        user,
-                        stream: false,
-                    }));
-                }
-            })
-        });
-        let cb = with.clone();
         w.on_join_stream(move |channel, id| {
             cb(&|c| {
                 if let (Ok(ch), Ok(user)) = (channel.parse(), id.parse()) {
-                    c.join_stream(ch, user);
-                }
-            })
-        });
-        let cb = with.clone();
-        w.on_watch_stream(move |id| {
-            cb(&|c| {
-                let channel = c.panel.borrow().channel;
-                if let (Some(ch), Ok(user)) = (channel, id.parse()) {
                     c.join_stream(ch, user);
                 }
             })
@@ -3798,18 +3960,8 @@ impl Controller {
         let cb = with.clone();
         w.on_start_call(move || {
             cb(&|c| {
-                let open = c.state.borrow().open;
-                let Some(ch) = open else {
-                    return;
-                };
-                let joined = c.panel.borrow().channel == Some(ch);
-                if !joined && !c.join_voice(ch) {
-                    return;
-                }
-                // Rings now in an open call, else on `VoiceConnected`.
-                let ring = c.panel.borrow_mut().ring(ch);
-                if let Some(cmd) = ring {
-                    c.command(cmd);
+                if !privacy_ui::ask_call(c) {
+                    c.start_call();
                 }
             })
         });
@@ -3832,7 +3984,10 @@ impl Controller {
         w.on_message_index(move |id| {
             weak_c
                 .upgrade()
-                .and_then(|c| row_index(&c.state.borrow().data, &id))
+                .and_then(|c| {
+                    let here = row_index(&c.state.borrow().data, &id);
+                    here.or_else(|| panes::idle_index(&c, &id))
+                })
                 .unwrap_or(-1)
         });
         // Called while Slint builds the list: only noted here, the
@@ -3873,12 +4028,21 @@ impl Controller {
         // Ctrl+Shift+M / Ctrl+Shift+D: winit only sends keys to the focused
         // window, so they never act outside it (no global hook).
         let weak_c: Weak<Controller> = Rc::downgrade(self);
+        let mut wheel = scroll::Wheel::default();
         w.window().on_winit_window_event(move |_, event| {
             let Some(c) = weak_c.upgrade() else {
                 return EventResult::Propagate;
             };
+            if wheel.input(&c.window, event) {
+                return EventResult::PreventDefault;
+            }
+            if crate::season::input(&c.window, event) || hotkeys::input(&c, event) {
+                return EventResult::PreventDefault;
+            }
+            sidebar::input(&c, event);
             match event {
                 WindowEvent::Focused(focused) => {
+                    hotkeys::focus(&c, *focused);
                     c.keys.borrow_mut().focus(*focused);
                     crate::animated_bg::set_focused(*focused);
                     call_view::main_focus(&c, *focused);
@@ -3919,6 +4083,9 @@ impl Controller {
                         PhysicalKey::Code(KeyCode::KeyD) => 'd',
                         _ => return EventResult::Propagate,
                     };
+                    if !hotkeys::factory(&c, key) {
+                        return EventResult::Propagate;
+                    }
                     let action = c.keys.borrow().key(key);
                     if let Some(action) = action {
                         let weak = weak_c.clone();
@@ -3957,10 +4124,13 @@ impl Controller {
         card::connect(self);
         menu::connect(self);
         servers::connect(self);
+        invites::connect(self);
         moderation::connect(self);
         roles::connect(self);
         guild_settings::connect(self);
         settings::connect(self);
+        idioma::connect(self);
+        visual::connect(self);
         call_view::connect(self);
         audio_ui::connect(self);
         image_rest::connect(self);
@@ -3978,7 +4148,12 @@ impl Controller {
         chat_gif::connect(self);
         messages::connect(self);
         soundboard::connect(self);
+        sounds_ui::connect(self);
+        privacy_ui::connect(self);
+        modes_ui::connect(self);
+        spell_ui::connect(self);
         sidebar::connect(self);
+        panes::connect(self);
     }
 
     /// C4: hidden, nothing is captured or watched (see [`hide_commands`]).
@@ -3997,6 +4172,8 @@ impl Controller {
 
     /// Frees the message rows while hidden; the Store keeps the data.
     fn release_rows(&self) {
+        crate::season::hidden(&self.window);
+        hotkeys::focus(self, false);
         crate::system::remember_window(self.window.window());
         self.visible.set(false);
         crate::animated_bg::hidden();
@@ -4016,6 +4193,7 @@ impl Controller {
         social::hidden(self);
         let open = self.state.borrow().open;
         self.clear_messages(open);
+        panes::in_idle(self, || self.clear_rows());
         self.images.borrow_mut().clear();
         self.owners.borrow_mut().clear();
         self.state.borrow_mut().images = ImageTracker::default();
@@ -4050,6 +4228,8 @@ impl Controller {
             crate::system::bring_to_front(h);
         }
         if was_hidden {
+            arrivals::discard(self, self.state.borrow().open);
+            crate::season::shown(&self.window);
             names::shown(self);
             self.window.global::<crate::Backdrop>().invoke_wake();
             self.refresh_servers();
@@ -4058,6 +4238,23 @@ impl Controller {
             members::refresh_images(self);
         }
         true
+    }
+
+    /// `ch` is in front of the user: open in the focused window, in either
+    /// side when both fit.
+    fn watching(&self, ch: u64) -> bool {
+        if self.focused() == Some(ch) {
+            return !panes::visiting(self) || self.window.get_dual();
+        }
+        panes::idle_open(self) == Some(ch)
+            && !panes::visiting(self)
+            && self.window.get_dual()
+            && self.focused_window()
+    }
+
+    fn focused_window(&self) -> bool {
+        self.visible.get()
+            && crate::system::is_foreground(crate::system::native_hwnd(self.window.window()))
     }
 
     fn focused(&self) -> Option<u64> {
@@ -4102,7 +4299,7 @@ impl Controller {
     /// Checked again right before a balloon: not the focused channel, the
     /// channel still known and visible, and the settings still allow it.
     fn still_wanted(&self, note: &Note) -> bool {
-        if self.focused() == Some(note.channel) {
+        if self.watching(note.channel) {
             return false;
         }
         let s = lock(&self.store);
@@ -4144,16 +4341,24 @@ impl Controller {
     }
 
     fn show_balloon(&self, note: Note) {
-        self.channel_balloon(note.channel, &note.title, &note.body);
+        // Un aviso con sonido propio va sin el de Windows.
+        let own = crate::sounds::notice(note.guild, note.author);
+        self.channel_balloon(note.channel, &note.title, &note.body, own.is_none());
+        if let Some(choice) = own
+            && crate::notify::prefs().sound
+            && crate::sounds::may_sound()
+        {
+            crate::sounds::play(&choice);
+        }
     }
 
-    fn channel_balloon(&self, channel: u64, title: &str, body: &str) {
+    fn channel_balloon(&self, channel: u64, title: &str, body: &str, sound: bool) {
         let (title, body) = extras::balloon(self, title, body);
         let destination = tray::Destination {
             generation: self.generation,
             channel,
         };
-        tray::balloon_for(title, body, move || {
+        tray::balloon_for(title, body, sound, move || {
             match destination.live_channel(current().map(|c| c.generation)) {
                 Some(ch) => show_channel(ch),
                 None => show_main(),
@@ -4168,6 +4373,7 @@ impl Controller {
             || profile::on_update(self, &update)
             || menu::on_update(self, &update)
             || guild_settings::on_update(self, &update)
+            || invites::on_update(self, &update)
             || servers::on_update(self, &update)
             || moderation::on_update(self, &update)
             || threads::on_update(self, &update)
@@ -4180,6 +4386,7 @@ impl Controller {
             return;
         }
         forum::on_update(self, &update);
+        sounds_ui::on_update(self, &update);
         match update {
             UiUpdate::Ready => {
                 crate::plugins::account(&self.window, &lock(&self.store).me().username);
@@ -4190,6 +4397,7 @@ impl Controller {
                 self.refresh_servers();
                 let sel = self.state.borrow().selection;
                 match sel {
+                    None if panes::restore(self) => {}
                     None => {
                         let first = lock(&self.store).guilds().first().map(|g| g.id);
                         self.select(first.map_or(Selection::Dms, Selection::Guild));
@@ -4199,9 +4407,12 @@ impl Controller {
                         // channel again so new messages keep showing.
                         self.enforce_access();
                         self.refresh_channels();
+                        // The active one last: its pictures go first.
                         let open = self.state.borrow().open;
-                        if let Some(cmd) = reopen_command(open, |ch| self.can_open(ch)) {
-                            self.command(cmd);
+                        for open in [panes::idle_open(self), open] {
+                            if let Some(cmd) = reopen_command(open, |ch| self.can_open(ch)) {
+                                self.command(cmd);
+                            }
                         }
                     }
                 }
@@ -4261,15 +4472,15 @@ impl Controller {
                 self.refresh_servers();
             }
             UiUpdate::Messages(ch) => {
-                if self.state.borrow().open != Some(ch) {
+                if self.state.borrow().open != Some(ch) && panes::idle_open(self) != Some(ch) {
                     rich::wrote(self, ch);
                 }
                 self.names.borrow_mut().clear();
                 self.release_emptied();
-                if self.state.borrow().open == Some(ch) {
-                    self.refresh_messages();
+                panes::on_channel(self, ch, || {
+                    self.refresh_rows();
                     self.maybe_ack(ch);
-                }
+                });
                 // Unread marks may have changed.
                 self.refresh_channels();
                 self.refresh_servers();
@@ -4280,21 +4491,24 @@ impl Controller {
                 user,
             } => {
                 rich::typing(self, channel);
-                let mut st = self.state.borrow_mut();
-                if st.open == Some(channel) {
-                    st.typing_user = Some(user_id);
-                    drop(st);
+                panes::on_channel(self, channel, || {
+                    self.state.borrow_mut().typing_user = Some(user_id);
                     let who = display_line(&user);
                     self.window
-                        .set_typing_text(format!("{who} está escribiendo…").into());
-                    let weak = self.window.as_weak();
-                    self.typing_timer
-                        .start(TimerMode::SingleShot, TYPING_INTERVAL, move || {
-                            if let Some(w) = weak.upgrade() {
-                                w.set_typing_text(SharedString::new());
+                        .set_typing_text(tf!("{} está escribiendo…", who).into());
+                    let generation = self.generation;
+                    self.typing_timer.borrow().start(
+                        TimerMode::SingleShot,
+                        TYPING_INTERVAL,
+                        move || {
+                            if let Some(c) = current().filter(|c| c.generation == generation) {
+                                panes::on_channel(&c, channel, || {
+                                    c.window.set_typing_text(SharedString::new());
+                                });
                             }
-                        });
-                }
+                        },
+                    );
+                });
             }
             UiUpdate::Notify {
                 channel,
@@ -4321,7 +4535,9 @@ impl Controller {
                 if self.attach.borrow().returned {
                     self.window.global::<BigFiles>().set_offer(true);
                 } else {
-                    self.show_error("Los archivos pasan de tu límite de Discord y no se enviaron.");
+                    self.show_error(t!(
+                        "Los archivos pasan de tu límite de Discord y no se enviaron."
+                    ));
                 }
             }
             UiUpdate::Sent { seq, message } => {
@@ -4340,21 +4556,19 @@ impl Controller {
             }
             UiUpdate::ChannelDenied(ch) => self.channel_denied(ch),
             UiUpdate::NewerLoaded { channel } => {
-                if self.state.borrow().open == Some(channel) {
-                    self.refresh_has_newer();
-                }
+                panes::on_channel(self, channel, || self.refresh_has_newer());
             }
             UiUpdate::DmOpened(ch) => self.dm_opened(ch),
             UiUpdate::Members { seq, found } => self.members_found(seq, found),
             UiUpdate::OlderLoaded { channel, start } => {
-                if self.state.borrow().open == Some(channel) {
+                panes::on_channel(self, channel, || {
                     // M1: the list may ask again (failed or empty page).
                     let n = self.window.get_older_epoch();
                     self.window.set_older_epoch(n.wrapping_add(1));
                     if start {
                         self.window.set_history_start(true);
                     }
-                }
+                });
             }
             UiUpdate::Image { key, pixels } => self.image_arrived(key, pixels),
             UiUpdate::ImageFailed(key) => self.state.borrow_mut().images.failed(&key),
@@ -4439,7 +4653,8 @@ impl Controller {
                     v.unsupported = false;
                     v.screen = false;
                     v.camera = false;
-                    v.shown.clear(|image| self.window.set_video_frame(image));
+                    v.shown
+                        .clear(|image| call_popout::show(&self.window, image));
                 }
                 self.refresh_voice();
                 if let Some(text) = notice {
@@ -4449,8 +4664,10 @@ impl Controller {
             UiUpdate::VideoFrame {
                 user,
                 stream,
+                info,
                 frame,
-            } => self.video_frame(Focus { user, stream }, frame.0),
+            } => self.video_frame(Focus { user, stream }, info, frame.0),
+            UiUpdate::CameraPreview(rgb) => call_view::camera_preview(self, &rgb),
             UiUpdate::VideoUnsupported { user, stream } => {
                 let focused = self.video.borrow().focus == Some(Focus { user, stream });
                 if focused {
@@ -4462,7 +4679,7 @@ impl Controller {
                 let watching = self.video.borrow().focus == Some(Focus { user, stream: true });
                 if watching {
                     self.clear_focus();
-                    self.show_error("La transmisión terminó.");
+                    self.show_error(t!("La transmisión terminó."));
                 }
             }
             UiUpdate::Sharing { target, on } => {
@@ -4497,13 +4714,13 @@ impl Controller {
                 requested,
                 token_deleted,
             } => self.logged_out(match (requested, token_deleted) {
-                (_, false) => LOGOUT_NOT_DELETED,
-                (true, true) => LOGOUT_DONE,
-                (false, true) => LOGGED_OUT_NOTICE,
+                (_, false) => t!(LOGOUT_NOT_DELETED),
+                (true, true) => t!(LOGOUT_DONE),
+                (false, true) => t!(LOGGED_OUT_NOTICE),
             }),
             UiUpdate::NetStopped => {
                 self.net_stopped.set(true);
-                self.show_error(NET_STOPPED);
+                self.show_error(t!(NET_STOPPED));
             }
             // Handled by `members::on_update`, `card::on_update` and `profile::on_update`.
             UiUpdate::MemberList | UiUpdate::UserCard { .. } | UiUpdate::UserNote { .. } => {}
@@ -4527,9 +4744,9 @@ impl Controller {
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(c) = current().filter(|c| c.generation == generation) {
                     c.logged_out(if deleted {
-                        LOGOUT_DONE
+                        t!(LOGOUT_DONE)
                     } else {
-                        LOGOUT_NOT_DELETED
+                        t!(LOGOUT_NOT_DELETED)
                     });
                 }
             });
@@ -4540,7 +4757,8 @@ impl Controller {
     /// has unread messages; the Store allows one ack per 3 s per channel,
     /// a held one is retried when the wait ends.
     fn maybe_ack(&self, ch: u64) {
-        if self.focused() != Some(ch) {
+        // Also the other side: each acknowledges with its own rows.
+        if !self.watching(ch) || self.state.borrow().open != Some(ch) {
             return;
         }
         let ack = view_ack(
@@ -4565,15 +4783,24 @@ impl Controller {
                 let generation = self.generation;
                 self.ack_timer.start(TimerMode::SingleShot, wait, move || {
                     if let Some(c) = current().filter(|c| c.generation == generation) {
-                        let open = c.state.borrow().open;
-                        if let Some(ch) = open {
-                            c.maybe_ack(ch);
-                        }
+                        c.ack_open();
                     }
                 });
             }
             Ack::Later(_) | Ack::No => {}
         }
+    }
+
+    /// Acknowledges what is open, in both sides.
+    fn ack_open(&self) {
+        let ack = || {
+            let open = self.state.borrow().open;
+            if let Some(ch) = open {
+                self.maybe_ack(ch);
+            }
+        };
+        ack();
+        panes::in_idle(self, ack);
     }
 
     /// A known, openable channel the user may see.
@@ -4584,6 +4811,7 @@ impl Controller {
     /// Closes the open channel if it became hidden, denied or unknown: its
     /// rows, title and draft go, and «No tienes acceso» shows instead.
     fn enforce_access(&self) {
+        panes::enforce_idle(self);
         let Some(ch) = self.state.borrow().open else {
             return;
         };
@@ -4595,24 +4823,17 @@ impl Controller {
         self.drafts.borrow_mut().retain(|d| d.0 != ch);
         self.state.borrow_mut().auto_open = None;
         self.window.set_channel_title(SharedString::new());
-        self.window.set_empty_text(NO_ACCESS.into());
+        self.window.set_empty_text(t!(NO_ACCESS).into());
         self.refresh_channels();
     }
 
     /// Keeps the editor's text for `from` and loads `to`'s draft; reply and
     /// edit state never carry over to another conversation.
     fn switch_draft(&self, from: Option<u64>, to: Option<u64>) {
-        let mut drafts = self.drafts.borrow_mut();
         if let Some(from) = from {
-            drafts.retain(|d| d.0 != from);
-            let text = self.window.get_draft();
-            if !text.trim().is_empty() {
-                if drafts.len() == MAX_DRAFTS {
-                    drafts.remove(0);
-                }
-                drafts.push((from, text.to_string()));
-            }
+            self.keep_draft(from, &self.draft());
         }
+        let mut drafts = self.drafts.borrow_mut();
         let text = to
             .and_then(|to| {
                 let i = drafts.iter().position(|d| d.0 == to)?;
@@ -4626,9 +4847,48 @@ impl Controller {
         self.refresh_files();
         self.window.invoke_reset_composer();
         editor::switched(self);
-        self.window.set_draft(text.into());
+        self.set_draft(text);
         self.window
             .set_composer_channel(to.map(|c| c.to_string()).unwrap_or_default().into());
+    }
+
+    /// Keeps `text` as the unsent draft of `ch`.
+    fn keep_draft(&self, ch: u64, text: &str) {
+        let mut drafts = self.drafts.borrow_mut();
+        drafts.retain(|d| d.0 != ch);
+        if !text.trim().is_empty() {
+            if drafts.len() == MAX_DRAFTS {
+                drafts.remove(0);
+            }
+            drafts.push((ch, text.to_owned()));
+        }
+    }
+
+    /// The editor's text in the side the state describes.
+    fn draft(&self) -> SharedString {
+        let g = self.window.global::<crate::Panes>();
+        if panes::side(self) == 0 {
+            g.get_draft_main()
+        } else {
+            g.get_draft_side()
+        }
+    }
+
+    fn set_draft(&self, text: impl Into<SharedString>) {
+        let g = self.window.global::<crate::Panes>();
+        if panes::side(self) == 0 {
+            g.set_draft_main(text.into());
+        } else {
+            g.set_draft_side(text.into());
+        }
+    }
+
+    /// Stops the clip that plays in the chat if its message is one of these.
+    fn stop_clip_of(&self, mine: &dyn Fn(&str) -> bool) {
+        let playing = self.window.global::<crate::ChatVideo>().get_message();
+        if mine(&playing) {
+            chat_video::stop(self);
+        }
     }
 
     fn logged_out(&self, notice: &str) {
@@ -4658,12 +4918,17 @@ impl Controller {
     /// on to the next readable channel; a channel the user chose gets a
     /// notice; a late answer for a channel already left is ignored.
     fn channel_denied(&self, ch: u64) {
+        if panes::idle_open(self) == Some(ch) {
+            self.show_error(t!(NO_ACCESS));
+            panes::enforce_idle(self);
+            return;
+        }
         let mut st = self.state.borrow_mut();
         match denied_action(ch, st.open, st.auto_open) {
             Denied::Ignore => {}
             Denied::Notice => {
                 drop(st);
-                self.show_error(NO_ACCESS);
+                self.show_error(t!(NO_ACCESS));
                 // The network thread marked it denied: close it.
                 self.enforce_access();
             }
@@ -4696,7 +4961,7 @@ impl Controller {
         match crate::net::route(&self.stop, &self.commands, cmd) {
             crate::net::Routed::Sent => true,
             crate::net::Routed::Full => {
-                self.show_error(QUEUE_FULL);
+                self.show_error(t!(QUEUE_FULL));
                 false
             }
             crate::net::Routed::Closed => false,
@@ -4743,6 +5008,7 @@ impl Controller {
             let st = self.state.borrow();
             (st.selection, st.open)
         };
+        let page = forum::shown().filter(|_| panes::page_here(self));
         let s = lock(&self.store);
         let read = |c: &Channel| read_of(&s, c);
         let items = match sel {
@@ -4751,15 +5017,10 @@ impl Controller {
                 .guilds()
                 .iter()
                 .find(|x| x.id == g)
-                .map(|x| guild_rows(&s, &x.channels, open.or_else(forum::shown), &read))
+                .map(|x| guild_rows(&s, &x.channels, open.or(page), &read))
                 .unwrap_or_default(),
             None => Vec::new(),
         };
-        let title = open.and_then(|ch| channel_name(&s, ch)).unwrap_or_default();
-        let lock_text = open
-            .and_then(|ch| composer_lock(&s, ch))
-            .unwrap_or_default();
-        let is_thread = open.is_some_and(|ch| s.thread(ch).is_some());
         let mut items = items;
         let mut wanted = Vec::new();
         if sel == Some(Selection::Dms) {
@@ -4800,103 +5061,48 @@ impl Controller {
         drop(s);
         sync_model(&self.channels, items);
         self.request(wanted);
-        self.window.set_channel_title(title.into());
-        self.window.set_composer_locked(lock_text.into());
-        self.window.set_thread_open(is_thread);
+        self.refresh_title();
+        panes::in_idle(self, || self.refresh_title());
         threads::refresh_bar(self);
-        self.window.set_dm_open(sel == Some(Selection::Dms));
+        // The call screen is in the main side, whichever shows its DM.
         let in_call = self.panel.borrow().channel;
-        self.window
-            .set_call_here(sel == Some(Selection::Dms) && open.is_some() && open == in_call);
+        let here = sel == Some(Selection::Dms) && open.is_some() && open == in_call;
+        let aside = in_call.filter(|_| panes::idle_open(self) == in_call);
+        let aside = aside.is_some_and(|ch| lock(&self.store).dm(ch).is_some());
+        self.window.set_call_open(here);
+        self.window.set_call_here(here || aside);
         self.refresh_stage();
-        call_view::refresh(self);
         social::sync(self);
+    }
+
+    /// Title and kind of the open conversation.
+    fn refresh_title(&self) {
+        let (sel, open) = {
+            let st = self.state.borrow();
+            (st.selection, st.open)
+        };
+        let s = lock(&self.store);
+        let title = open.map(|ch| open_title(&s, ch)).unwrap_or_default();
+        let group = open
+            .and_then(|ch| s.dm(ch))
+            .is_some_and(|d| d.kind == ChannelKind::GroupDm);
+        let lock_text = open
+            .and_then(|ch| composer_lock(&s, ch))
+            .unwrap_or_default();
+        let is_thread = open.is_some_and(|ch| s.thread(ch).is_some());
+        drop(s);
+        let w = &self.window;
+        w.set_channel_title(title.into());
+        w.set_group_open(group);
+        w.set_composer_locked(lock_text.into());
+        w.set_thread_open(is_thread);
+        w.set_dm_open(sel == Some(Selection::Dms));
     }
 
     /// The video stage: who is in the call, with camera or Go Live, and
     /// the stream shown big.
     fn refresh_stage(&self) {
-        let (channel, connected) = {
-            let p = self.panel.borrow();
-            (p.channel, p.connected)
-        };
-        let me = lock(&self.store).me().id;
-        let (focus, unsupported, sharing) = {
-            let v = self.video.borrow();
-            (v.focus, v.unsupported, v.screen || v.camera)
-        };
-        let mut tiles = Vec::new();
-        let mut wanted = Vec::new();
-        let mut focus_name = String::new();
-        let mut any_video = false;
-        if let (Some(ch), true) = (channel, connected) {
-            let s = lock(&self.store);
-            let guild = s.channel_ref(ch).and_then(|c| c.guild);
-            let speaking = self.speaking.borrow();
-            let mut names = self.names.borrow_mut();
-            let mut cache = self.images.borrow_mut();
-            let scale = self.scale();
-            for v in s.voice().in_channel(ch) {
-                let info = match guild {
-                    Some(g) => names.get(&s, g, v.user),
-                    None => user_info(&s, v.user, None),
-                };
-                let (name, hash) = info.unwrap_or_else(|| ("Alguien".into(), None));
-                let mut avatar = slint::Image::default();
-                let mut tint = None;
-                if let Some(req) = hash
-                    .as_deref()
-                    .and_then(|h| voice_avatar_req(v.user, h, TILE_AVATAR_SIDE, scale))
-                {
-                    match cache.get(&req.key) {
-                        Some(px) => {
-                            avatar = px.image();
-                            tint = avatar_tint::of(&req.key, px);
-                        }
-                        None => wanted.push(req),
-                    }
-                }
-                let focused = focus.is_some_and(|f| f.user == v.user);
-                if focused {
-                    focus_name.clone_from(&name);
-                }
-                any_video |= v.video || v.stream;
-                tiles.push(VideoTile {
-                    id: v.user.to_string().into(),
-                    initials: initials(&name).chars().take(2).collect::<String>().into(),
-                    name: name.into(),
-                    avatar,
-                    speaking: speaking.is(ch, v.user),
-                    level: call_view::level_of(v.user, speaking.is(ch, v.user)),
-                    tinted: tint.is_some(),
-                    tint: tint.unwrap_or_default(),
-                    camera: v.video,
-                    stream: v.stream,
-                    focused,
-                    me: v.user == me,
-                });
-            }
-        }
-        let visible = connected && (any_video || focus.is_some() || sharing);
-        sync_model(&self.video_tiles, tiles);
-        self.request(wanted);
-        let w = &self.window;
-        w.set_video_tiles(ModelRc::from(Rc::clone(&self.video_tiles)));
-        w.set_video_visible(visible);
-        // Nothing focused any more: leave full screen.
-        if !visible || focus.is_none() {
-            self.set_video_full(false);
-        }
-        w.set_video_focus_name(focus_name.into());
-        w.set_video_focus_stream(focus.is_some_and(|f| f.stream));
-        w.set_video_notice(
-            if unsupported {
-                "Códec no soportado"
-            } else {
-                ""
-            }
-            .into(),
-        );
+        call_view::refresh(self);
         auto_camera::check(self);
     }
 
@@ -4904,7 +5110,7 @@ impl Controller {
     fn join_stream(&self, ch: u64, user: u64) {
         let joining = self.panel.borrow().channel == Some(ch);
         if !joining && !self.join_voice(ch) {
-            self.show_error("No se pudo entrar al canal para ver el directo.");
+            self.show_error(t!("No se pudo entrar al canal para ver el directo."));
             return;
         }
         let ready = self.panel.borrow_mut().watch(user);
@@ -4918,9 +5124,9 @@ impl Controller {
                 if let Some(c) = current().filter(|c| c.generation == generation)
                     && c.panel.borrow_mut().cancel_watch()
                 {
-                    c.show_error(
-                        "No se abrió el directo. La conexión de voz tardó más de 15 segundos.",
-                    );
+                    c.show_error(t!(
+                        "No se abrió el directo. La conexión de voz tardó más de 15 segundos."
+                    ));
                 }
             });
     }
@@ -4953,7 +5159,8 @@ impl Controller {
             v.focus = focus;
             v.unsupported = false;
             // The old stream's picture goes, and with it its lease.
-            v.shown.clear(|image| self.window.set_video_frame(image));
+            v.shown
+                .clear(|image| call_popout::show(&self.window, image));
         }
         self.refresh_stage();
     }
@@ -4964,12 +5171,18 @@ impl Controller {
             let mut v = self.video.borrow_mut();
             v.focus = None;
             v.unsupported = false;
-            v.shown.clear(|image| self.window.set_video_frame(image));
+            v.shown
+                .clear(|image| call_popout::show(&self.window, image));
         }
         self.refresh_stage();
     }
 
-    fn video_frame(&self, from: Focus, frame: crate::video::FrameRef) {
+    fn video_frame(
+        &self,
+        from: Focus,
+        info: crate::video::StreamInfo,
+        frame: crate::video::FrameRef,
+    ) {
         let mut v = self.video.borrow_mut();
         if v.focus != Some(from) {
             // A late picture of the previous focus (also the same user's
@@ -4980,8 +5193,9 @@ impl Controller {
         v.unsupported = false;
         // Property first, then the old lease (H3: no copy on write).
         v.shown
-            .replace(frame, |image| self.window.set_video_frame(image));
+            .replace(frame, |image| call_popout::show(&self.window, image));
         drop(v);
+        call_view::stream_label(self, info);
         if first {
             self.refresh_stage();
         }
@@ -5089,12 +5303,11 @@ impl Controller {
                 .map(|v| {
                     let (name, hash) = names
                         .get(s, g, v.user)
-                        .unwrap_or_else(|| ("Alguien".into(), None));
+                        .unwrap_or_else(|| (t!("Alguien").into(), None));
                     let mut avatar = slint::Image::default();
-                    if let Some(req) = hash
-                        .as_deref()
-                        .and_then(|h| voice_avatar_req(v.user, h, VOICE_AVATAR_SIDE, scale))
-                    {
+                    if let Some(req) = hash.as_deref().and_then(|h| {
+                        voice_avatar_req(v.user, h, visual::list(VOICE_AVATAR_SIDE), scale)
+                    }) {
                         match cache.get(&req.key) {
                             Some(px) => avatar = px.image(),
                             None => wanted.push(req),
@@ -5126,11 +5339,12 @@ impl Controller {
 
     /// The voice panel and the call highlights, after a voice change.
     fn refresh_voice(&self) {
+        hotkeys::sync(self);
         let (title, status, connected, muted, deaf, privacy) = {
             let p = self.panel.borrow();
             let title = p.channel.map(|ch| {
                 let s = lock(&self.store);
-                let name = channel_name(&s, ch).unwrap_or_else(|| "Llamada".into());
+                let name = channel_name(&s, ch).unwrap_or_else(|| t!("Llamada").into());
                 match s.channel_ref(ch).and_then(|c| c.guild) {
                     Some(g) => {
                         let guild = s
@@ -5141,7 +5355,7 @@ impl Controller {
                             .unwrap_or_default();
                         format!("{name} / {guild}")
                     }
-                    None => format!("Llamada con {name}"),
+                    None => tf!("Llamada con {}", name),
                 }
             });
             (
@@ -5188,6 +5402,7 @@ impl Controller {
         }
         let before = self.panel.borrow().clone();
         let cmd = self.panel.borrow_mut().join(guild, ch);
+        hotkeys::sync(self);
         let queued = self.command(cmd);
         if !queued {
             // A2-02: the old call goes on; keep its panel and hang-up.
@@ -5217,7 +5432,7 @@ impl Controller {
                     .map(|v| crate::UserVolume {
                         id: v.user.to_string().into(),
                         name: user_info(&s, v.user, guild)
-                            .map_or_else(|| "Alguien".into(), |(name, _)| name)
+                            .map_or_else(|| t!("Alguien").into(), |(name, _)| name)
                             .into(),
                         percent: i32::from(crate::audio_prefs::user(v.user).volume),
                         muted: crate::audio_prefs::user(v.user).muted,
@@ -5295,6 +5510,9 @@ impl Controller {
     /// Mute or deafen (buttons or keyboard), also outside a call: the
     /// network thread keeps the flags for the next one.
     fn shortcut(&self, action: Shortcut) {
+        if action == Shortcut::Mute && hotkeys::manual(self) {
+            return;
+        }
         let cmds = match action {
             Shortcut::Mute => self.panel.borrow_mut().toggle_mute(),
             Shortcut::Deaf => self.panel.borrow_mut().toggle_deaf(),
@@ -5324,8 +5542,9 @@ impl Controller {
         let name = self.caller_name(channel, from);
         self.channel_balloon(
             channel,
-            "Llamada entrante",
-            &format!("{name} te está llamando"),
+            t!("Llamada entrante"),
+            &tf!("{} te está llamando", name),
+            true,
         );
         // Shown without taking the focus from whatever the user is in.
         NO_ACTIVATE.set(true);
@@ -5334,7 +5553,7 @@ impl Controller {
         match window {
             Ok(w) => {
                 // Before showing: the window animates nothing with reduce-motion.
-                w.set_reduce_motion(crate::system::reduce_motion());
+                w.set_reduce_motion(self.window.global::<crate::Theme>().get_reduce_motion());
                 crate::plugins::inherit(&self.window, &w.global::<crate::Theme>());
                 w.set_caller(name.into());
                 w.set_subtitle(call_view::ring_subtitle(&lock(&self.store), channel).into());
@@ -5414,7 +5633,7 @@ impl Controller {
         from.and_then(|u| user_info(&s, u, None))
             .map(|(name, _)| name)
             .or_else(|| channel_name(&s, channel))
-            .unwrap_or_else(|| "Alguien".into())
+            .unwrap_or_else(|| t!("Alguien").into())
     }
 
     /// The caller's avatar in the ring window, once it is loaded.
@@ -5488,7 +5707,7 @@ impl Controller {
         self.window.set_dms_selected(sel == Selection::Dms);
         self.refresh_servers();
         let title = match sel {
-            Selection::Dms => "Mensajes directos".to_owned(),
+            Selection::Dms => t!("Mensajes directos").to_owned(),
             Selection::Guild(g) => lock(&self.store)
                 .guilds()
                 .iter()
@@ -5524,6 +5743,9 @@ impl Controller {
         if sel == Selection::Dms {
             readable.clear();
         }
+        // Nor what the other side already shows.
+        let aside = panes::idle_open(self);
+        readable.retain(|ch| Some(*ch) != aside);
         let first = (!readable.is_empty()).then(|| readable.remove(0));
         {
             let mut st = self.state.borrow_mut();
@@ -5541,7 +5763,13 @@ impl Controller {
     }
 
     fn clear_messages(&self, open: Option<u64>) {
-        chat_video::stop(self);
+        arrivals::discard(self, open);
+        let two = panes::split(self);
+        if two {
+            self.stop_clip_of(&|id| self.state.borrow().data.iter().any(|r| r.id == id));
+        } else {
+            chat_video::stop(self);
+        }
         chat_gif::stop(self);
         let previous = self.state.borrow().open;
         if previous != open {
@@ -5549,8 +5777,14 @@ impl Controller {
             // The picker and the suggestions belong to the old conversation.
             self.close_picker();
             menu::conversation_changed(self);
-            extras::conversation_changed(self);
-            social::conversation_changed();
+            // Translations, revealed messages and invite cards: the other
+            // side may be using them.
+            if !two {
+                extras::conversation_changed(self);
+                social::conversation_changed();
+                invites::conversation_changed();
+                privacy_ui::conversation_changed();
+            }
             voice_notes::conversation_changed(self, open);
             self.clear_suggestions();
         }
@@ -5561,6 +5795,23 @@ impl Controller {
                 st.images.new_channel();
             }
             st.open = open;
+        }
+        self.clear_rows();
+        // The upload status belongs to its own conversation.
+        self.refresh_files();
+        members::context_changed(self);
+        forum::left(self);
+        if previous != open {
+            panes::changed(self);
+            threads::conversation_changed(self);
+            search::conversation_changed(self);
+        }
+    }
+
+    /// The rows of the open conversation go; it stays open.
+    fn clear_rows(&self) {
+        {
+            let mut st = self.state.borrow_mut();
             st.unread_mark = None;
             st.rows.clear();
             st.data.clear();
@@ -5568,18 +5819,10 @@ impl Controller {
             st.aliases.clear();
             st.typing_user = None;
         }
-        self.messages.set_vec(Vec::new());
+        self.messages.borrow().set_vec(Vec::new());
         self.window.set_history_start(false);
-        self.typing_timer.stop();
+        self.typing_timer.borrow().stop();
         self.window.set_typing_text(SharedString::new());
-        // The upload status belongs to its own conversation.
-        self.refresh_files();
-        members::context_changed(self);
-        forum::left(self);
-        if previous != open {
-            threads::conversation_changed(self, open);
-            search::conversation_changed(self);
-        }
     }
 
     fn open(&self, ch: u64) {
@@ -5587,6 +5830,11 @@ impl Controller {
             return;
         }
         quick::visited(ch);
+        // Already in the other side: that one becomes the active.
+        if panes::idle_open(self) == Some(ch) {
+            panes::activate(self, 1 - panes::side(self));
+            return;
+        }
         if self.state.borrow().open != Some(ch) {
             self.clear_messages(Some(ch));
             messages::remember_unread(self, ch);
@@ -5601,16 +5849,19 @@ impl Controller {
     /// The window got the keyboard focus back: the open channel may have
     /// unread messages the user now sees.
     fn focus_gained(&self) {
-        let open = self.state.borrow().open;
-        if let Some(ch) = open {
-            self.maybe_ack(ch);
-        }
+        self.ack_open();
         // Minimizada no se enfocaba ninguna cámara ni se movían los aros.
         auto_camera::check(self);
         call_view::arm_levels(self);
     }
 
+    /// Rows of what is open, in both sides.
     fn refresh_messages(&self) {
+        self.refresh_rows();
+        panes::in_idle(self, || self.refresh_rows());
+    }
+
+    fn refresh_rows(&self) {
         // Hidden in the tray: no rows; `show_window` rebuilds them.
         if !self.visible.get() {
             return;
@@ -5619,8 +5870,10 @@ impl Controller {
         let Some(ch) = st.open else {
             return;
         };
+        let batch;
         let rows = {
-            let s = lock(&self.store);
+            let mut s = lock(&self.store);
+            batch = s.take_arrivals(ch);
             let me = s.me().id;
             let st = &mut *st;
             let taken: Vec<u64> = st.aliases.iter().map(|a| a.0).collect();
@@ -5640,11 +5893,14 @@ impl Controller {
                 self.scale(),
             )
         };
+        arrivals::present(&self.window, batch);
         let mut rows = rows;
         threads::decorate(self, ch, &mut rows);
         extras::decorate(self, ch, &mut rows);
         social::hide_blocked(self, ch, &mut rows);
+        invites::dress(self, &mut rows);
         gallery::arrange(&mut rows);
+        privacy_ui::blur_rows(self, &mut rows);
         let unread = messages::mark_unread(&mut rows, st.unread_mark);
         self.window
             .set_unread_index(unread.map_or(-1, |i| i32::try_from(i).unwrap_or(-1)));
@@ -5663,7 +5919,7 @@ impl Controller {
         }
         drop(owners);
         let last_before = st.rows.last().map(|k| k.0.clone());
-        reconcile(&self.messages, &mut st.rows, &rows, &mut |k| {
+        reconcile(&self.messages.borrow(), &mut st.rows, &rows, &mut |k| {
             cache.get(k).map(|px| px.image())
         });
         drop(cache);
@@ -5673,12 +5929,14 @@ impl Controller {
         if is_new && st.typing_user.is_some() && last.map(|r| r.author_id) == st.typing_user {
             st.typing_user = None;
             rich::wrote(self, ch);
-            self.typing_timer.stop();
+            self.typing_timer.borrow().stop();
             self.window.set_typing_text(SharedString::new());
         }
         st.data = rows;
         drop(st);
-        editor::rows_changed(self);
+        if !panes::visiting(self) {
+            editor::rows_changed(self);
+        }
         self.refresh_has_newer();
     }
 
@@ -5742,8 +6000,7 @@ impl Controller {
         if !self.visible.get() {
             return;
         }
-        let ids: Vec<String> = self.state.borrow().shown.iter().cloned().collect();
-        self.request_rows(&ids);
+        self.reask_rows();
         self.refresh_servers();
         self.refresh_channels();
         social::refresh_images(self);
@@ -5753,12 +6010,33 @@ impl Controller {
         }
     }
 
+    /// Asks again for what is missing in the rows on screen.
+    fn reask_rows(&self) {
+        let ask = || {
+            let ids: Vec<String> = self.state.borrow().shown.iter().cloned().collect();
+            self.request_rows(&ids);
+        };
+        ask();
+        panes::in_idle(self, ask);
+    }
+
     /// Rows that came on screen since the last call.
     fn rows_shown(&self) {
         let ids = std::mem::take(&mut *self.shown_queue.borrow_mut());
+        let (aside, ids): (Vec<String>, Vec<String>) = ids
+            .into_iter()
+            .partition(|id| panes::idle_index(self, id).is_some());
+        if !aside.is_empty() {
+            panes::in_idle(self, || self.side_shown(&aside));
+        }
+        self.side_shown(&ids);
+        image_rest::arm(self);
+    }
+
+    fn side_shown(&self, ids: &[String]) {
         {
             let mut st = self.state.borrow_mut();
-            for id in &ids {
+            for id in ids {
                 st.shown.retain(|x| x != id);
                 if st.shown.len() >= MAX_SHOWN {
                     st.shown.pop_front();
@@ -5766,8 +6044,8 @@ impl Controller {
                 st.shown.push_back(id.clone());
             }
         }
-        self.request_rows(&ids);
-        image_rest::arm(self);
+        self.request_rows(ids);
+        invites::rows_shown(self, ids);
     }
 
     /// Requests the missing images of these rows (only rows on screen get
@@ -5826,7 +6104,7 @@ impl Controller {
             | ImageKey::Activity(..) => DIRTY_CHANNELS,
             _ => DIRTY_MESSAGES,
         };
-        if let Some(ch) = open {
+        for ch in [open, panes::idle_open(self)].into_iter().flatten() {
             self.owners.borrow_mut().add(&key, ch);
         }
         if !self.images.borrow_mut().insert(key, pixels) {
@@ -5861,8 +6139,7 @@ impl Controller {
             self.refresh_people_images();
         }
         if dirty & DIRTY_REASK != 0 {
-            let ids: Vec<String> = self.state.borrow().shown.iter().cloned().collect();
-            self.request_rows(&ids);
+            self.reask_rows();
             // Icons and DM avatars are asked again by their lists.
             self.refresh_servers();
             self.refresh_channels();
@@ -5872,17 +6149,34 @@ impl Controller {
 
     /// M6: frees the images of channels whose messages left the Store.
     fn release_emptied(&self) {
-        let open = self.state.borrow().open;
+        let open = [self.state.borrow().open, panes::idle_open(self)];
         let freed = {
             let s = lock(&self.store);
             let cache = self.images.borrow();
             let mut owners = self.owners.borrow_mut();
             owners.prune(&|k| cache.contains(k));
-            owners.release(&|ch| Some(ch) != open && s.messages(ch).is_empty())
+            owners.release(&|ch| !open.contains(&Some(ch)) && s.messages(ch).is_empty())
         };
         let mut cache = self.images.borrow_mut();
         for key in &freed {
             cache.remove(key);
+        }
+    }
+
+    /// Calls the open conversation («Llamar»), already confirmed.
+    fn start_call(&self) {
+        let open = self.state.borrow().open;
+        let Some(ch) = open else {
+            return;
+        };
+        let joined = self.panel.borrow().channel == Some(ch);
+        if !joined && !self.join_voice(ch) {
+            return;
+        }
+        // Rings now in an open call, else on `VoiceConnected`.
+        let ring = self.panel.borrow_mut().ring(ch);
+        if let Some(cmd) = ring {
+            self.command(cmd);
         }
     }
 
@@ -5892,15 +6186,20 @@ impl Controller {
         if threads::own_link(self, url) || extras::own_link(self, url) || !web_url_ok(url) {
             return;
         }
-        let known = self
-            .state
-            .borrow()
-            .data
-            .iter()
-            .any(|r| r.links().any(|l| l == url));
-        if known {
-            crate::system::open_url(url);
-        }
+        let label = {
+            let st = self.state.borrow();
+            let mut rows = st.data.iter().filter(|r| r.links().any(|l| l == url));
+            let Some(first) = rows.next() else {
+                return;
+            };
+            // The click does not say which row: any misleading label counts.
+            let labels = std::iter::once(first).chain(rows);
+            labels
+                .filter_map(|r| r.link_label(url))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        privacy_ui::open_link(self, url, &label);
     }
 
     /// The editor's channel must be the open one: a draft never goes to
@@ -5908,7 +6207,7 @@ impl Controller {
     fn draft_target(&self, draft_channel: &str) -> Option<u64> {
         let open = self.state.borrow().open?;
         if draft_channel != open.to_string() {
-            self.show_error(OTHER_DRAFT);
+            self.show_error(t!(OTHER_DRAFT));
             return None;
         }
         Some(open)
@@ -5945,7 +6244,7 @@ impl Controller {
             return false;
         }
         if is_pending_id(reply) {
-            self.show_error(NOT_SENT_YET);
+            self.show_error(t!(NOT_SENT_YET));
             return false;
         }
         let reply_to = reply.parse().ok();
@@ -5993,6 +6292,10 @@ impl Controller {
         };
         let files = self.attach.borrow().files.clone();
         let big = self.window.global::<BigFiles>();
+        if !big.get_photo_ok() && crate::guard::strip_photos() && crate::exif::any_dirty(&files) {
+            big.set_photo_offer(true);
+            return false;
+        }
         let outside = big.get_accepted();
         big.set_accepted(false);
         if let Err(e) = self.attach.borrow_mut().start(seq, ch, text) {
@@ -6031,10 +6334,8 @@ impl Controller {
         } = done
         {
             if !text.is_empty() {
-                if open == Some(channel) {
-                    let draft = self.window.get_draft();
-                    self.window.set_draft(join_draft(&draft, &text).into());
-                } else {
+                let back = || self.set_draft(join_draft(&self.draft(), &text));
+                if !panes::on_channel(self, channel, back) {
                     let mut drafts = self.drafts.borrow_mut();
                     if let Some(d) = drafts.iter_mut().find(|d| d.0 == channel) {
                         d.1 = join_draft(&d.1, &text);
@@ -6087,7 +6388,7 @@ impl Controller {
         });
         if !opened {
             self.attach.borrow_mut().picking = false;
-            self.show_error("No se pudo abrir el selector de archivos.");
+            self.show_error(t!("No se pudo abrir el selector de archivos."));
         }
     }
 
@@ -6099,7 +6400,7 @@ impl Controller {
         let added = chosen.and_then(|new| self.attach.borrow_mut().add_for(origin, open, new));
         match added {
             Err(notice) => self.show_error(notice),
-            Ok(true) => self.show_error(FILES_KEPT),
+            Ok(true) => self.show_error(t!(FILES_KEPT)),
             Ok(false) => {}
         }
         self.refresh_files();
@@ -6107,6 +6408,13 @@ impl Controller {
 
     fn refresh_files(&self) {
         let open = self.state.borrow().open;
+        // The other side's files wait with its conversation.
+        panes::in_idle(self, || {
+            let open = self.state.borrow().open;
+            let a = self.attach.borrow();
+            sync_model(&self.file_chips.borrow(), a.parked_chips(open));
+            self.window.set_upload_status(a.status(open).into());
+        });
         let (chips, status) = {
             let a = self.attach.borrow();
             (a.chips(), a.status(open))
@@ -6114,9 +6422,10 @@ impl Controller {
         let big = self.window.global::<BigFiles>();
         if chips.is_empty() {
             big.set_offer(false);
+            big.set_photo_offer(false);
         }
         big.set_cancellable(self.attach.borrow().percent.is_some());
-        sync_model(&self.file_chips, chips);
+        sync_model(&self.file_chips.borrow(), chips);
         self.window.set_upload_status(status.into());
     }
 
@@ -6176,7 +6485,7 @@ impl Controller {
             // The first try may still arrive: never send it twice.
             if !can_retry(p) {
                 drop(st);
-                self.show_error(RETRY_WAIT);
+                self.show_error(t!(RETRY_WAIT));
                 return;
             }
             (p.content.clone(), p.reply_to)
@@ -6220,8 +6529,7 @@ impl Controller {
             st.pending.remove(i).content
         };
         let text = self.editor_form(&content);
-        let draft = self.window.get_draft();
-        self.window.set_draft(join_draft(&draft, &text).into());
+        self.set_draft(join_draft(&self.draft(), &text));
         self.window.invoke_focus_composer();
         self.refresh_messages();
     }
@@ -6237,7 +6545,7 @@ impl Controller {
 
     fn edit(&self, id: &str, text: &str, draft_channel: &str) -> bool {
         if is_pending_id(id) {
-            self.show_error(NOT_SENT_YET);
+            self.show_error(t!(NOT_SENT_YET));
             return false;
         }
         let Some(ch) = self.draft_target(draft_channel) else {
@@ -6260,7 +6568,7 @@ impl Controller {
 
     fn delete(&self, id: &str) {
         if is_pending_id(id) {
-            self.show_error(NOT_SENT_YET);
+            self.show_error(t!(NOT_SENT_YET));
             return;
         }
         let (Some(ch), Ok(message)) = (self.state.borrow().open, id.parse()) else {
@@ -6276,7 +6584,7 @@ impl Controller {
     /// `id`; `only_add` (the picker) never removes one already ours.
     fn react(&self, id: &str, key: &str, only_add: bool) {
         if is_pending_id(id) {
-            self.show_error(NOT_SENT_YET);
+            self.show_error(t!(NOT_SENT_YET));
             return;
         }
         let (Some(ch), Ok(message)) = (self.state.borrow().open, id.parse::<u64>()) else {
@@ -6641,7 +6949,7 @@ mod tests {
         assert!(pending.is_empty());
     }
 
-    fn row(key: &str, text: &str) -> RowData {
+    pub(super) fn row(key: &str, text: &str) -> RowData {
         RowData {
             key: key.into(),
             id: key.into(),
@@ -6667,6 +6975,7 @@ mod tests {
             time_full: String::new(),
             new_marker: false,
             controls: Vec::new(),
+            invites: Vec::new(),
         }
     }
 
@@ -8085,6 +8394,42 @@ mod tests {
             a,
             thumb("https://images-ext-1.discordapp.net/external/a/https/x.org/a.png")
         );
+    }
+
+    #[test]
+    fn wide_link_pictures_go_big_under_the_text() {
+        let none = |_: u64| None;
+        let shown = |kind: &str, w: u32, h: u32| {
+            let json = format!(
+                r#"{{"type": "{kind}", "title": "t", "thumbnail": {{"proxy_url":
+                "https://images-ext-1.discordapp.net/external/a/https/x.org/a.png",
+                "width": {w}, "height": {h}}}}}"#
+            );
+            let e: Embed = serde_json::from_str(&json).unwrap();
+            let d = embed_data(4, 0, &e, &none, &none, 1.0);
+            (d.big.map(|r| (r.w, r.h)), d.thumb.map(|r| (r.w, r.h)))
+        };
+        assert_eq!(shown("article", 1200, 600), (Some((400, 200)), None));
+        assert_eq!(shown("link", 1200, 630), (Some((400, 210)), None));
+        // Pequeña o cuadrada: a la derecha. La de un bot, siempre.
+        assert_eq!(shown("article", 512, 512), (None, Some((80, 80))));
+        assert_eq!(shown("article", 200, 100), (None, Some((80, 40))));
+        assert_eq!(shown("link", 400, 300), (None, Some((80, 60))));
+        assert_eq!(shown("rich", 1200, 600), (None, Some((80, 40))));
+    }
+
+    #[test]
+    fn a_dm_with_an_invisible_name_goes_by_the_username() {
+        let mut s = Store::new();
+        let ready = serde_json::json!({
+            "user": {"id": "1", "username": "yo"}, "session_id": "s",
+            "resume_gateway_url": "wss://x.invalid", "guilds": [],
+            "private_channels": [{"id": "20", "type": 1, "name": "\u{3164}",
+                "recipients": [{"id": "2", "username": "faro", "global_name": "\u{3164}"}]}]
+        });
+        let raw = serde_json::value::to_raw_value(&ready).unwrap();
+        s.apply_ready(&raw).unwrap();
+        assert_eq!(open_title(&s, 20), "faro");
     }
 
     #[test]

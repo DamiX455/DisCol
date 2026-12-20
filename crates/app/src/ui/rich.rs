@@ -116,11 +116,18 @@ pub(super) fn clock(c: &Controller) {
 fn texts(r: &Rich) -> (String, &str, String, &str) {
     let (details, state) = (r.details.as_str(), r.state.as_str());
     let verb = match r.kind {
-        0 => return ("Jugando a".into(), &r.name, details.to_owned(), state),
-        5 => return ("Compitiendo en".into(), &r.name, details.to_owned(), state),
-        1 => "En directo en",
-        2 => "Escuchando",
-        3 => "Viendo",
+        0 => return (t!("Jugando a").into(), &r.name, details.to_owned(), state),
+        5 => {
+            return (
+                t!("Compitiendo en").into(),
+                &r.name,
+                details.to_owned(),
+                state,
+            );
+        }
+        1 => t!("En directo en"),
+        2 => t!("Escuchando"),
+        3 => t!("Viendo"),
         _ => "",
     };
     // Los artistas llegan separados por «; ».
@@ -184,8 +191,8 @@ fn own(c: &Controller, side: u32, wanted: &mut Vec<ImageReq>) -> Vec<RichItem> {
     if let Some(at) = STATE.with_borrow(|s| s.share) {
         out.push(RichItem {
             kind: SCREEN,
-            head: "En directo".into(),
-            title: "Compartiendo pantalla".into(),
+            head: t!("En directo").into(),
+            title: t!("Compartiendo pantalla").into(),
             sub: c.window.get_voice_title(),
             timed: true,
             start: rel(at),
@@ -271,7 +278,7 @@ fn dress(s: &Store, row: &mut ChannelItem) {
         return;
     };
     if dm.kind != ChannelKind::Dm {
-        row.detail = format!("{} miembros", dm.recipients().len() + 1).into();
+        row.detail = tf!("{} miembros", dm.recipients().len() + 1).into();
         return;
     }
     let peer = dm.dm_avatar().and_then(|(user, _)| s.peer(*user));
@@ -395,7 +402,8 @@ fn refresh_active(c: &Controller) {
             let rich = p.rich.as_ref()?.first()?;
             let name = display_line(f.name());
             let hash = f.avatar().filter(|_| seen);
-            let avatar = hash.and_then(|h| voice_avatar_req(f.id, &h, AVATAR, scale));
+            let avatar =
+                hash.and_then(|h| voice_avatar_req(f.id, &h, super::visual::list(AVATAR), scale));
             Some(FriendItem {
                 id: f.id.to_string().into(),
                 status: dot(p.status).into(),

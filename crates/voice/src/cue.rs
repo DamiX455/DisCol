@@ -25,7 +25,72 @@ pub enum Cue {
     PeerJoin,
     /// Otra persona sale.
     PeerLeave,
+    /// Uno de [`CHIMES`]: avisos y entradas a elegir. Por índice; uno que no
+    /// existe suena como el primero.
+    Chime(u8),
 }
+
+/// Sonidos de fábrica para avisos y entradas: nombre y notas.
+pub struct Chime {
+    pub name: &'static str,
+    notes: &'static [Note],
+    /// Nivel del segundo y del tercer armónico: el timbre.
+    tone: [f32; 2],
+}
+
+const MARIMBA: [f32; 2] = [0.28, 0.08];
+
+const fn chime(name: &'static str, notes: &'static [Note], tone: [f32; 2]) -> Chime {
+    Chime { name, notes, tone }
+}
+
+/// El orden es el que se guarda en disco: añadir solo al final.
+pub static CHIMES: [Chime; 10] = [
+    chime(
+        "Campanita",
+        &[n(E6, 90, 0.8), n(C6, 320, 0.9)],
+        [0.05, 0.22],
+    ),
+    chime("Gota", &[n(G5, 45, 0.9), n(D6, 130, 0.8)], [0.02, 0.]),
+    chime(
+        "Marimba",
+        &[n(C5, 90, 1.), n(G5, 90, 0.9), n(E5, 220, 0.9)],
+        MARIMBA,
+    ),
+    chime("Cristal", &[n(A5, 70, 0.7), n(E6, 380, 0.7)], [0., 0.35]),
+    chime(
+        "Arpa",
+        &[
+            n(C5, 70, 0.8),
+            n(E5, 70, 0.8),
+            n(G5, 70, 0.85),
+            n(C6, 300, 0.9),
+        ],
+        [0.35, 0.12],
+    ),
+    chime(
+        "Burbujas",
+        &[n(D5, 50, 0.9), n(A5, 50, 0.8), n(D6, 120, 0.7)],
+        [0.02, 0.],
+    ),
+    chime(
+        "Timbre suave",
+        &[n(G5, 220, 0.8), n(E5, 320, 0.9)],
+        [0.12, 0.05],
+    ),
+    chime("Madera", &[n(C5, 60, 1.), n(C5, 110, 0.8)], [0.5, 0.3]),
+    chime(
+        "Amanecer",
+        &[
+            n(G4, 120, 0.9),
+            n(C5, 120, 0.9),
+            n(E5, 120, 0.85),
+            n(G5, 360, 0.8),
+        ],
+        [0.18, 0.04],
+    ),
+    chime("Toque grave", &[n(G4, 90, 1.), n(C4, 240, 1.)], [0.3, 0.1]),
+];
 
 /// Una nota: frecuencia en Hz, duración en ms y nivel relativo.
 #[derive(Clone, Copy)]
@@ -40,12 +105,16 @@ const fn n(freq: f32, ms: u16, level: f32) -> Note {
 }
 
 // Pentatónica de Do: Do5, Re5, Mi5, Sol5, La5 y Do6.
+const C4: f32 = 261.63;
+const G4: f32 = 392.;
 const C5: f32 = 523.25;
 const D5: f32 = 587.33;
 const E5: f32 = 659.26;
 const G5: f32 = 783.99;
 const A5: f32 = 880.;
 const C6: f32 = 1046.5;
+const D6: f32 = 1174.66;
+const E6: f32 = 1318.51;
 
 const UNMUTE: [Note; 2] = [n(E5, 70, 0.9), n(A5, 110, 1.)];
 const MUTE: [Note; 2] = [n(A5, 70, 1.), n(E5, 110, 0.9)];
@@ -67,6 +136,14 @@ impl Cue {
             Cue::Leave => &LEAVE,
             Cue::PeerJoin => &PEER_JOIN,
             Cue::PeerLeave => &PEER_LEAVE,
+            Cue::Chime(i) => chime_of(i).notes,
+        }
+    }
+
+    fn tone(self) -> [f32; 2] {
+        match self {
+            Cue::Chime(i) => chime_of(i).tone,
+            _ => MARIMBA,
         }
     }
 
@@ -74,6 +151,10 @@ impl Cue {
     pub fn millis(self) -> u32 {
         self.notes().iter().map(|n| u32::from(n.ms)).sum()
     }
+}
+
+fn chime_of(i: u8) -> &'static Chime {
+    CHIMES.get(usize::from(i)).unwrap_or(&CHIMES[0])
 }
 
 /// Amplitud de pico de un sonido al 100 %: unos -12 dBFS, por debajo de la voz.
@@ -153,7 +234,7 @@ impl CuePlayer {
             let notes = cue.notes();
             let note = notes[self.note];
             let len = note_len(&note);
-            let x = self.sample(&note, len) * volume;
+            let x = self.sample(&note, len, cue.tone()) * volume;
             mix[2 * i] = (mix[2 * i] + x).clamp(-1., 1.);
             mix[2 * i + 1] = (mix[2 * i + 1] + x).clamp(-1., 1.);
             self.t += 1;
@@ -169,12 +250,12 @@ impl CuePlayer {
         self.playing()
     }
 
-    fn sample(&mut self, note: &Note, len: u32) -> f32 {
+    fn sample(&mut self, note: &Note, len: u32, [second, third]: [f32; 2]) -> f32 {
         let attack = (self.t as f32 / ATTACK as f32).min(1.);
         let release = (len.saturating_sub(self.t) as f32 / RELEASE as f32).min(1.);
         let p = self.phase;
-        let tone = p.sin() + 0.28 * (2. * p).sin() + 0.08 * (3. * p).sin();
-        let x = PEAK / 1.36 * note.level * self.env * attack * release * tone;
+        let tone = p.sin() + second * (2. * p).sin() + third * (3. * p).sin();
+        let x = PEAK / (1. + second + third) * note.level * self.env * attack * release * tone;
         self.phase += std::f32::consts::TAU * note.freq / SAMPLE_RATE as f32;
         if self.phase > std::f32::consts::TAU {
             self.phase -= std::f32::consts::TAU;
@@ -243,6 +324,25 @@ mod tests {
             // Empieza y acaba en silencio.
             assert!(x[0].abs() < 1e-3 && x.last().unwrap().abs() < 0.01);
         }
+    }
+
+    #[test]
+    fn every_chime_is_pleasant_and_different() {
+        let mut seen: Vec<Vec<f32>> = Vec::new();
+        for i in 0..CHIMES.len() as u8 {
+            let x = render(Cue::Chime(i), 1.);
+            let name = CHIMES[usize::from(i)].name;
+            assert!(Cue::Chime(i).millis() <= 800, "{name} es largo");
+            let peak = x.iter().fold(0f32, |m, v| m.max(v.abs()));
+            assert!(peak > 0.08 && peak <= PEAK, "{name} pico {peak}");
+            let jump = x.windows(2).fold(0f32, |m, w| m.max((w[1] - w[0]).abs()));
+            assert!(jump < 0.06, "{name} salto {jump}");
+            assert!(x[0].abs() < 1e-3 && x.last().unwrap().abs() < 0.01);
+            assert!(!seen.contains(&x), "{name} repetido");
+            seen.push(x);
+        }
+        // Un índice de una versión más nueva suena como el primero.
+        assert_eq!(render(Cue::Chime(250), 1.), seen[0]);
     }
 
     #[test]

@@ -16,7 +16,7 @@ use crate::bridge::{NewThread, SearchOp, SearchReply, ThreadOp, ThreadReply, UiU
 
 /// Respuesta a una orden que no cupo en la cola.
 pub(super) fn dropped(op: &ThreadOp) -> ThreadReply {
-    let text = QUEUE_DROPPED.to_owned();
+    let text = t!(QUEUE_DROPPED).to_owned();
     match op {
         ThreadOp::List { seq, .. } => ThreadReply::List {
             seq: *seq,
@@ -35,7 +35,7 @@ pub(super) fn search_dropped(op: &SearchOp) -> SearchReply {
     match op {
         SearchOp::Run { seq, .. } => SearchReply::Results {
             seq: *seq,
-            result: Err(QUEUE_DROPPED.into()),
+            result: Err(t!(QUEUE_DROPPED).into()),
         },
         SearchOp::Context { message, .. } => SearchReply::Context {
             message: *message,
@@ -87,7 +87,7 @@ pub(super) async fn run(
             };
             ThreadReply::List {
                 seq,
-                result: result.map_err(|e| failure("No se pudo cargar la lista", e)),
+                result: result.map_err(|e| failure(t!("No se pudo cargar la lista"), e)),
             }
         }
         ThreadOp::Forum(forum) => match rest.call(&threads::get_channel(forum)).await {
@@ -101,12 +101,13 @@ pub(super) async fn run(
         ThreadOp::Find(thread) => match rest.call(&threads::get_channel(thread)).await {
             Ok(body) => match threads::parse_card(&body) {
                 Some(card) => ThreadReply::Found(Box::new(card)),
-                None => {
-                    ThreadReply::Failed(failure("No se pudo abrir el hilo", NetError::BadResponse))
-                }
+                None => ThreadReply::Failed(failure(
+                    t!("No se pudo abrir el hilo"),
+                    NetError::BadResponse,
+                )),
             },
             Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-            Err(e) => ThreadReply::Failed(failure("No se pudo abrir el hilo", e)),
+            Err(e) => ThreadReply::Failed(failure(t!("No se pudo abrir el hilo"), e)),
         },
         ThreadOp::Create(new) => return create(rest, store, emit, *new).await,
         ThreadOp::Join(thread) => {
@@ -132,7 +133,7 @@ pub(super) async fn run(
                     ThreadReply::Done
                 }
                 Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-                Err(e) => ThreadReply::Failed(failure("No se pudo cambiar el hilo", e)),
+                Err(e) => ThreadReply::Failed(failure(t!("No se pudo cambiar el hilo"), e)),
             }
         }
     };
@@ -163,7 +164,7 @@ async fn member(
             ThreadReply::Done
         }
         Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-        Err(e) => ThreadReply::Failed(failure("No se pudo cambiar el hilo", e)),
+        Err(e) => ThreadReply::Failed(failure(t!("No se pudo cambiar el hilo"), e)),
     })
 }
 
@@ -175,9 +176,9 @@ async fn create(
 ) -> Result<(), NetError> {
     let guild = guild_of(store, new.channel);
     let what = if new.post {
-        "No se pudo publicar"
+        t!("No se pudo publicar")
     } else {
-        "No se pudo crear el hilo"
+        t!("No se pudo crear el hilo")
     };
     let req = if new.post {
         threads::create_post(new.channel, &new.name, &new.content, &new.tags, new.after)
@@ -236,7 +237,7 @@ pub(super) async fn search(rest: &mut Rest, emit: Emit<'_>, op: SearchOp) -> Res
             };
             SearchReply::Results {
                 seq,
-                result: result.map_err(|e| failure("No se pudo buscar", e)),
+                result: result.map_err(|e| failure(t!("No se pudo buscar"), e)),
             }
         }
         SearchOp::Context { channel, message } => {

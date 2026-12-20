@@ -2,7 +2,7 @@
 // el perfil completo en el centro. Rust (`ui/card.rs`) rellena el global al
 // abrir y lo vacía al cerrar.
 
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { Avatar, AccentButton, GhostButton, IconButton, Glyphs } from "common.slint";
 import { StatusAvatar } from "user-panel.slint";
 import { SecretCover } from "extras.slint";
@@ -39,7 +39,7 @@ component Line inherits Rectangle {
     callback left();
     property <length> caret;
     height: 34px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.divider;
     background: Theme.surface-2;
@@ -91,7 +91,7 @@ component Row inherits Rectangle {
     in property <image> picture;
     callback clicked();
     height: 40px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: touch.has-hover ? Theme.hover : transparent;
     accessible-role: button;
     accessible-label: root.name;
@@ -148,14 +148,14 @@ component Badges inherits VerticalLayout {
 
 component Connections inherits VerticalLayout {
     spacing: 4px;
-    Title { text: "CUENTAS CONECTADAS"; }
-    if Person.private: Small { text: "Ocultas por el modo streamer."; }
+    Title { text: @tr("CUENTAS CONECTADAS"); }
+    if Person.private: Small { text: @tr("Ocultas por el modo streamer."); }
     for a in Person.connections: Rectangle {
         height: 40px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: go.has-hover ? Theme.hover : Theme.surface-2;
         accessible-role: button;
-        accessible-label: a.service + ", " + a.name + (a.url != "" ? ". Abrir en el navegador" : "");
+        accessible-label: a.service + ", " + a.name + (a.url != "" ? @tr(". Abrir en el navegador") : "");
         accessible-action-default => { if a.url != "" { Person.link(a.url); } }
         HorizontalLayout {
             padding-left: 10px;
@@ -171,7 +171,7 @@ component Connections inherits VerticalLayout {
                     overflow: elide;
                 }
             }
-            if a.url != "": Small { text: "Abrir"; vertical-alignment: center; }
+            if a.url != "": Small { text: @tr("Abrir"); vertical-alignment: center; }
         }
         go := TouchArea {
             enabled: a.url != "";
@@ -214,7 +214,7 @@ component Body inherits VerticalLayout {
             overflow: elide;
         }
         if Person.bot: Text {
-            text: "BOT";
+            text: @tr("BOT");
             color: Theme.accent-hover;
             font-size: 10px;
             font-weight: Theme.weight-bold;
@@ -239,7 +239,7 @@ component Body inherits VerticalLayout {
     }
 
     if Person.bio.length > 0: Gap { }
-    if Person.bio.length > 0: Title { text: "SOBRE MÍ"; }
+    if Person.bio.length > 0: Title { text: @tr("SOBRE MÍ"); }
     for l in Person.bio: VerticalLayout {
         if l.spans.length == 0: Rectangle { height: 8px; }
         if l.spans.length > 0: SpanFlow {
@@ -247,10 +247,10 @@ component Body inherits VerticalLayout {
             open-url(url) => { Person.link(url); }
         }
     }
-    if Person.loading: Small { text: "Cargando perfil…"; color: Theme.text-faint; }
+    if Person.loading: Small { text: @tr("Cargando perfil…"); color: Theme.text-faint; }
     if Person.notice != "": Rectangle {
         height: warn.preferred-height;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: Theme.surface-2;
         warn := HorizontalLayout {
             padding: 8px;
@@ -265,7 +265,7 @@ component Body inherits VerticalLayout {
             VerticalLayout {
                 alignment: center;
                 GhostButton {
-                    text: "Reintentar";
+                    text: @tr("Reintentar");
                     text-color: Theme.accent-hover;
                     clicked => { Person.retry(); }
                 }
@@ -279,14 +279,14 @@ component Body inherits VerticalLayout {
     }
 
     if Person.since != "": Gap { }
-    if Person.since != "": Title { text: "MIEMBRO DESDE"; }
+    if Person.since != "": Title { text: @tr("MIEMBRO DESDE"); }
     if Person.since != "": Small {
         text: "Discord: " + Person.since + (Person.joined != "" ? "\n" + Person.server + ": " + Person.joined : "");
         color: Theme.text;
     }
 
     if Person.roles.length > 0: Gap { }
-    if Person.roles.length > 0: Title { text: Person.roles.length == 1 ? "ROL" : "ROLES"; }
+    if Person.roles.length > 0: Title { text: Person.roles.length == 1 ? @tr("ROL") : @tr("ROLES"); }
     if Person.roles.length > 0: FlexboxLayout {
         flex-direction: row;
         flex-wrap: wrap;
@@ -306,7 +306,7 @@ component Body inherits VerticalLayout {
                         width: 10px;
                         height: 10px;
                         border-radius: 5px;
-                        background: r.has-color ? r.color : Theme.text-faint;
+                        background: r.has-color ? Theme.role(r.color) : Theme.text-faint;
                     }
                 }
                 Text {
@@ -321,12 +321,12 @@ component Body inherits VerticalLayout {
     }
 
     if !Person.me: Gap { }
-    if !Person.me: Title { text: "NOTA (SOLO LA VES TÚ)"; }
-    if !Person.me && Person.private: Small { text: "Oculta por el modo streamer."; }
+    if !Person.me: Title { text: @tr("NOTA (SOLO LA VES TÚ)"); }
+    if !Person.me && Person.private: Small { text: @tr("Oculta por el modo streamer."); }
     if !Person.me && !Person.private: Line {
         text <=> Person.note;
-        hint: Person.note-ready ? "Pulsa para añadir una nota" : "Cargando nota…";
-        label: "Nota privada";
+        hint: Person.note-ready ? @tr("Pulsa para añadir una nota") : @tr("Cargando nota…");
+        label: @tr("Nota privada");
         ready: Person.note-ready;
         accepted => { Person.save-note(); }
         left => { Person.save-note(); }
@@ -342,7 +342,7 @@ component Body inherits VerticalLayout {
             vertical-alignment: center;
         }
         if !Person.loading && Person.notice == "": GhostButton {
-            text: "Ver perfil completo";
+            text: @tr("Ver perfil completo");
             text-color: Theme.accent-hover;
             clicked => {
                 Person.full = true;
@@ -354,7 +354,7 @@ component Body inherits VerticalLayout {
     if root.full && (Person.connections.length > 0 || Person.private): Gap { }
     if root.full && (Person.connections.length > 0 || Person.private): Connections { }
     if root.full && Person.guilds.length > 0: Gap { }
-    if root.full && Person.guilds.length > 0: Title { text: "SERVIDORES EN COMÚN — " + Person.guilds.length; }
+    if root.full && Person.guilds.length > 0: Title { text: @tr("SERVIDORES EN COMÚN — {}", Person.guilds.length); }
     if root.full: VerticalLayout {
         for g in Person.guilds: Row {
             name: g.name;
@@ -383,28 +383,28 @@ component Body inherits VerticalLayout {
         Line {
             horizontal-stretch: 1;
             text <=> Person.draft;
-            hint: "Mensaje para " + Person.name;
-            label: "Mensaje rápido para " + Person.name;
+            hint: @tr("Mensaje para {}", Person.name);
+            label: @tr("Mensaje rápido para {}", Person.name);
             accepted => { Person.message(); }
         }
         IconButton {
             y: 1px;
             glyph: "M2 21l21-9L2 3v7l15 2-15 2z";
-            label: Person.draft == "" ? "Abrir el mensaje directo" : "Enviar el mensaje";
+            label: Person.draft == "" ? @tr("Abrir el mensaje directo") : @tr("Enviar el mensaje");
             slashed: false;
             clicked => { Person.message(); }
         }
         if Person.can-call: IconButton {
             y: 1px;
             glyph: Glyphs.phone;
-            label: "Llamar";
+            label: @tr("Llamar");
             slashed: false;
             clicked => { Person.call(); }
         }
         IconButton {
             y: 1px;
             glyph: "M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
-            label: "Más opciones";
+            label: @tr("Más opciones");
             slashed: false;
             clicked => {
                 ModOps.load("member", Person.id, Person.name);
@@ -416,7 +416,7 @@ component Body inherits VerticalLayout {
         }
     }
     if Person.me: AccentButton {
-        text: "Editar perfil";
+        text: @tr("Editar perfil");
         clicked => { Person.edit(); }
     }
 }
@@ -433,10 +433,8 @@ export component PersonLayer inherits Rectangle {
     property <length> face: Person.full ? 104px : 80px;
     property <length> low: Person.left ? 60px : 8px;
 
-    property <float> appear: 0;
-    animate appear { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    popup-fade := FadeIn { }
     init => {
-        root.appear = 1;
         focus.focus();
     }
     focus := FocusScope {
@@ -454,14 +452,14 @@ export component PersonLayer inherits Rectangle {
         height: min(root.height - 16px, content.preferred-height);
         x: Person.full ? (root.width - self.width) / 2 : max(8px, min(Person.x, root.width - self.width - 8px));
         y: Person.full ? (root.height - self.height) / 2 : max(8px, min(Person.y, root.height - self.height - root.low));
-        opacity: root.appear;
-        border-radius: 10px;
+        opacity: popup-fade.progress;
+        border-radius: Theme.corner(10px);
         border-width: 1px;
         border-color: Person.themed ? Person.primary : Theme.divider;
         background: Theme.surface;
         clip: true;
         accessible-role: AccessibleRole.groupbox;
-        accessible-label: "Perfil de " + Person.name;
+        accessible-label: @tr("Perfil de {}", Person.name);
 
         // Colores del perfil (Nitro), oscurecidos para que se lea encima.
         if Person.themed: Rectangle {

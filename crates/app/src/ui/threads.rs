@@ -20,7 +20,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use super::menu::Target;
 use super::messages::LINK_SEP;
 use super::{
-    Controller, RowData, current, format_time, forum, lock, menu, now_ms, search, user_name,
+    Controller, RowData, current, format_time, forum, lock, menu, now_ms, panes, search, user_name,
 };
 use crate::bridge::{NewThread, ThreadOp, ThreadReply, UiCommand, UiUpdate};
 use crate::{TagRow, ThreadOps, ThreadRow};
@@ -93,7 +93,7 @@ impl Listing {
             return Next::Stale;
         }
         match result {
-            Ok(Answer::NotReady(_)) if self.tries >= MAX_TRIES => Next::Fail(INDEX_SLOW.into()),
+            Ok(Answer::NotReady(_)) if self.tries >= MAX_TRIES => Next::Fail(t!(INDEX_SLOW).into()),
             Ok(Answer::NotReady(ms)) => {
                 self.tries += 1;
                 Next::Wait(*ms)
@@ -189,7 +189,8 @@ struct State {
     panel: Option<(u64, Listing)>,
     create: Option<Create>,
     /// Resumen de los hilos del canal abierto, para saber si cambió algo.
-    summary: u64,
+    /// Una por lado (dos chats en paralelo).
+    summary: [u64; 2],
 }
 
 thread_local! {
@@ -479,7 +480,7 @@ fn ask(c: &Controller) {
         if sent {
             ""
         } else {
-            "No se pudo pedir la lista."
+            t!("No se pudo pedir la lista.")
         }
         .into(),
     );
@@ -492,9 +493,9 @@ fn retry(c: &Controller, seq: u64) {
 /// «Ana · 12 mensajes · 18/12/2026 21:05».
 pub(super) fn detail(author: &str, messages: u32, when: &str) -> String {
     let count = match messages {
-        0 => "sin mensajes".to_owned(),
-        1 => "1 mensaje".into(),
-        n => format!("{n} mensajes"),
+        0 => t!("sin mensajes").to_owned(),
+        1 => t!("1 mensaje").into(),
+        n => tf!("{} mensajes", n),
     };
     let mut parts = Vec::with_capacity(3);
     if !author.is_empty() {
@@ -555,8 +556,8 @@ fn show_panel(c: &Controller) {
     g.set_note(
         match (rows.is_empty(), archived) {
             (false, _) => "",
-            (true, false) => "No hay hilos activos en este canal.",
-            (true, true) => "No hay hilos archivados en este canal.",
+            (true, false) => t!("No hay hilos activos en este canal."),
+            (true, true) => t!("No hay hilos archivados en este canal."),
         }
         .into(),
     );
@@ -584,7 +585,7 @@ fn open_card(c: &Controller, id: u64) {
 pub(super) fn visit(c: &Controller, card: &Card) {
     lock(&c.store).visit_thread(card.thread());
     if !c.can_open(card.id) {
-        c.show_error("No puedes abrir ese hilo.");
+        c.show_error(t!("No puedes abrir ese hilo."));
         return;
     }
     menu::go_to(c, card.id);
@@ -703,7 +704,7 @@ fn create_from(c: &Controller, message: u64) {
     let text = super::extras::masked(c, &text);
     let name = cut(&text, 40);
     let quote = if text.is_empty() {
-        format!("{author}: (archivo adjunto)")
+        tf!("{}: (archivo adjunto)", author)
     } else {
         format!("{author}: {}", cut(&text, 160))
     };
@@ -740,7 +741,7 @@ pub(super) fn create_post(c: &Controller, channel: u64, tags: Vec<Tag>, require_
         },
         "",
         if require_tag {
-            "Este foro pide al menos una etiqueta."
+            t!("Este foro pide al menos una etiqueta.")
         } else {
             ""
         },
@@ -810,16 +811,16 @@ fn build(
     after: i32,
     max_chars: usize,
 ) -> Result<NewThread, &'static str> {
-    let name = ops::clean_name(name).ok_or(NAME_MISSING)?;
+    let name = ops::clean_name(name).ok_or(t!(NAME_MISSING))?;
     if create.post && text.trim().is_empty() {
-        return Err("Escribe el mensaje de la publicación.");
+        return Err(t!("Escribe el mensaje de la publicación."));
     }
     if text.chars().count() > max_chars {
-        return Err("El mensaje es demasiado largo.");
+        return Err(t!("El mensaje es demasiado largo."));
     }
     let tags: Vec<u64> = create.tags.iter().filter(|t| t.1).map(|t| t.0.id).collect();
     if create.require_tag && tags.is_empty() {
-        return Err("Elige al menos una etiqueta.");
+        return Err(t!("Elige al menos una etiqueta."));
     }
     Ok(NewThread {
         channel: create.channel,
@@ -862,7 +863,7 @@ fn confirm(c: &Controller) {
             g.set_create_error("".into());
             g.set_busy(true);
             if !c.command(UiCommand::Threads(ThreadOp::Create(Box::new(new)))) {
-                create_failed(c, "No se pudo enviar; prueba otra vez.");
+                create_failed(c, t!("No se pudo enviar; prueba otra vez."));
             }
         }
     }
@@ -901,17 +902,17 @@ pub(super) fn refresh_bar(c: &Controller) {
             let guild = s.channel_owner(id)?;
             let parent = s.channel_ref(t.parent_id)?;
             let mark = match (t.archived, t.locked) {
-                (true, true) => " · archivado y bloqueado",
-                (true, false) => " · archivado",
-                (false, true) => " · bloqueado",
+                (true, true) => t!(" · archivado y bloqueado"),
+                (true, false) => t!(" · archivado"),
+                (false, true) => t!(" · bloqueado"),
                 (false, false) => "",
             };
             let kind = if parent.kind == ChannelKind::Forum {
-                "Publicación de "
+                t!("Publicación de ")
             } else if t.private {
-                "Hilo privado de "
+                t!("Hilo privado de ")
             } else {
-                "Hilo de "
+                t!("Hilo de ")
             };
             Some((
                 format!("{kind}#{}", display_line(parent.name)),
@@ -937,9 +938,21 @@ pub(super) fn refresh_bar(c: &Controller) {
 }
 
 /// Cambió la conversación abierta: los hilos de visita se van con ella.
-pub(super) fn conversation_changed(c: &Controller, open: Option<u64>) {
-    lock(&c.store).leave_threads(open);
-    with(|s| s.summary = 0);
+pub(super) fn conversation_changed(c: &Controller) {
+    leave(c);
+    with(|s| s.summary[panes::side(c)] = 0);
+    pane_changed(c);
+}
+
+/// Suelta los hilos de visita, menos los que se ven en algún lado.
+pub(super) fn leave(c: &Controller) {
+    let open = [c.state.borrow().open, panes::idle_open(c)];
+    let keep: Vec<u64> = open.into_iter().flatten().collect();
+    lock(&c.store).leave_threads(&keep);
+}
+
+/// Otro lado pasó a ser el activo: la lista de hilos era del anterior.
+pub(super) fn pane_changed(c: &Controller) {
     if ui(c).get_open() {
         close_panel(c);
     }
@@ -965,7 +978,13 @@ pub(super) fn decorate(c: &Controller, channel: u64, rows: &mut [RowData]) {
             if m.kind == 21 {
                 r.controls.push((
                     "button-link",
-                    format!("Ver el mensaje original{LINK_SEP}{LINK_MESSAGE}{parent}/{channel}"),
+                    tf!(
+                        "Ver el mensaje original{}{}{}/{}",
+                        LINK_SEP,
+                        LINK_MESSAGE,
+                        parent,
+                        channel
+                    ),
                 ));
             }
             continue;
@@ -992,14 +1011,14 @@ pub fn summary(live: Option<&Thread>, seen: Option<(&str, u32)>) -> String {
     let (name, count) = seen.unwrap_or_default();
     let name = live.map_or(name, |t| t.name.as_str());
     let count = live.map_or(count, |t| count.max(u32::from(t.messages)));
-    let mut out = format!("Hilo: {}", cut(&display_line(name), 60));
+    let mut out = tf!("Hilo: {}", cut(&display_line(name), 60));
     match count {
         0 => {}
-        1 => out.push_str(" · 1 mensaje"),
-        n => out.push_str(&format!(" · {n} mensajes")),
+        1 => out.push_str(t!(" · 1 mensaje")),
+        n => out.push_str(&tf!(" · {} mensajes", n)),
     }
     if live.is_some_and(|t| t.archived) {
-        out.push_str(" · archivado");
+        out.push_str(t!(" · archivado"));
     }
     out
 }
@@ -1036,13 +1055,18 @@ fn threads_mark(s: &Store, channel: u64) -> u64 {
 }
 
 fn refresh_summaries(c: &Controller) {
-    let Some(open) = c.state.borrow().open else {
-        return;
+    let refresh = || {
+        let Some(open) = c.state.borrow().open else {
+            return;
+        };
+        let mark = threads_mark(&lock(&c.store), open);
+        let side = panes::side(c);
+        if with(|s| std::mem::replace(&mut s.summary[side], mark) != mark) {
+            c.refresh_rows();
+        }
     };
-    let mark = threads_mark(&lock(&c.store), open);
-    if with(|s| std::mem::replace(&mut s.summary, mark) != mark) {
-        c.refresh_messages();
-    }
+    refresh();
+    panes::in_idle(c, refresh);
 }
 
 // --------------------------------------------------------------- respuestas
@@ -1063,9 +1087,10 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
             false
         }
         UiUpdate::Messages(ch) => {
-            let in_open = lock(&c.store)
-                .thread(*ch)
-                .is_some_and(|t| c.state.borrow().open == Some(t.parent_id));
+            let in_open = lock(&c.store).thread(*ch).is_some_and(|t| {
+                let parent = Some(t.parent_id);
+                c.state.borrow().open == parent || panes::idle_open(c) == parent
+            });
             if in_open {
                 refresh_summaries(c);
             }
@@ -1093,7 +1118,7 @@ fn reply(c: &Controller, r: &ThreadReply) {
             match next {
                 Next::Stale => {}
                 Next::Wait(ms) => {
-                    ui(c).set_note(INDEXING.into());
+                    ui(c).set_note(t!(INDEXING).into());
                     later(c, ms, retry, *seq);
                 }
                 Next::Show => show_panel(c),
@@ -1114,7 +1139,9 @@ fn reply(c: &Controller, r: &ThreadReply) {
             close_create(c);
             menu::go_to(c, *thread);
             if *first_failed {
-                c.show_error("El hilo se creó, pero no se pudo enviar su primer mensaje.");
+                c.show_error(t!(
+                    "El hilo se creó, pero no se pudo enviar su primer mensaje."
+                ));
             }
         }
         ThreadReply::CreateFailed(e) => create_failed(c, e),

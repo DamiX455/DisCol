@@ -2,7 +2,8 @@
 // imágenes y guarda lo elegido; aquí solo se colocan. Todo es local: Discord
 // no se entera.
 
-import { Theme } from "../theme.slint";
+import { Extras } from "extras.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { Card, Heading, Hint, Action, AppPrefs } from "settings-controls.slint";
 
 // Un nombre pintado. `before` y `after` son lo que el estilo no sabe escribir
@@ -26,7 +27,7 @@ export global NameArt {
     in property <bool> awake: true;
     // Cambia al elegir un estilo: `look-of` se vuelve a preguntar.
     in property <int> version;
-    out property <[string]> looks: ["Sin estilo", "Eclipse", "Void", "Horizon", "Ashes", "Storm", "Blade", "Static", "Phantom"];
+    out property <[string]> looks: [@tr("Sin estilo"), "Eclipse", "Void", "Horizon", "Ashes", "Storm", "Blade", "Static", "Phantom"];
     // (nombre, estilo, alto de la letra, ancho máximo, paso de la animación)
     pure callback picture(string, int, length, length, int) -> NamePicture;
     // Id de una persona; "" soy yo.
@@ -61,7 +62,7 @@ export component StyledName inherits Rectangle {
     // ajuste de Windows, porque el estilo se elige a propósito.
     // `art` va primero: al vigilar `moving` también se recalcula con la
     // ventana oculta, y suelta la imagen.
-    property <bool> moving: root.art.width > 0px && (root.hot || root.live) && NameArt.awake && !AppPrefs.reduce-motion;
+    property <bool> moving: root.art.width > 0px && ((root.hot && Extras.hover) || root.live) && NameArt.awake && !AppPrefs.reduce-motion && !Theme.reduce-motion;
     property <NamePicture> art: NameArt.awake ? NameArt.picture(root.name, root.look, root.size, root.limit, root.frame) : { before: root.name };
 
     changed moving => {
@@ -129,7 +130,7 @@ component LookTile inherits Rectangle {
     in property <bool> selected;
     callback clicked();
     height: 62px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     border-width: root.selected || focus.has-focus ? 2px : 1px;
     border-color: root.selected || focus.has-focus ? Theme.accent : Theme.divider;
     background: root.selected ? Theme.accent.with-alpha(0.12) : area.has-hover ? Theme.surface-3 : Theme.bg;
@@ -208,11 +209,11 @@ export component LookPicker inherits VerticalLayout {
 
 // Ajustes › Apariencia: la letra de toda la app.
 export component FontCard inherits Card {
-    Heading { text: "Letra de la app"; }
-    Hint { text: "Se aplica al momento en toda la ventana, para leer y para escribir."; }
+    Heading { text: @tr("Letra de la app"); }
+    Hint { text: @tr("Se aplica al momento en toda la ventana, para leer y para escribir."); }
     for label[i] in NameArt.fonts: Rectangle {
         height: 50px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         border-width: NameArt.font == i || focus.has-focus ? 2px : 1px;
         border-color: NameArt.font == i || focus.has-focus ? Theme.accent : Theme.divider;
         background: NameArt.font == i ? Theme.accent.with-alpha(0.12) : area.has-hover ? Theme.surface-3 : Theme.bg;
@@ -236,7 +237,7 @@ export component FontCard inherits Card {
             x: 14px;
             y: 21px;
             width: parent.width - 28px;
-            text: "El pingüino Íñigo añadió 25 canciones. ¿Te gusta?";
+            text: @tr("El pingüino Íñigo añadió 25 canciones. ¿Te gusta?");
             font-family: "Segoe UI";
             font-size: 15px;
             color: Theme.text;
@@ -265,13 +266,15 @@ export component FontCard inherits Card {
 // Ajustes › Apariencia: mi nombre.
 export component MyNameCard inherits Card {
     in property <string> name;
-    Heading { text: "Estilo de tu nombre"; }
-    Hint { text: "Solo se ve en DisCol: en Discord tu nombre sigue igual. Pasa el ratón por un estilo para verlo moverse. El de otra persona se elige con clic derecho sobre ella."; }
+    Heading { text: @tr("Estilo de tu nombre"); }
+    Hint { text: @tr("Solo se ve en DisCol: en Discord tu nombre sigue igual. Pasa el ratón por un estilo para verlo moverse. El de otra persona se elige con clic derecho sobre ella."); }
     LookPicker { name: root.name; }
 }
 
 // El nombre de otra persona, desde su menú.
 export component NameDialog inherits Rectangle {
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     callback closed();
     function close() {
         NameArt.open-id = "";
@@ -293,13 +296,13 @@ export component NameDialog inherits Rectangle {
     Rectangle {
         width: root.box-width;
         height: min(box.preferred-height, root.height - 32px);
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         border-width: 1px;
         border-color: Theme.divider;
         background: Theme.surface;
         clip: true;
         accessible-role: AccessibleRole.groupbox;
-        accessible-label: "Estilo del nombre de " + NameArt.open-name;
+        accessible-label: @tr("Estilo del nombre de {}", NameArt.open-name);
         TouchArea { }
         Flickable {
             content-height: box.preferred-height;
@@ -307,13 +310,13 @@ export component NameDialog inherits Rectangle {
                 width: root.box-width;
                 padding: 18px;
                 spacing: 10px;
-                Heading { text: "Estilo del nombre de " + NameArt.open-name; }
-                Hint { text: "Solo lo ves tú, en DisCol. En Discord no cambia nada."; }
+                Heading { text: @tr("Estilo del nombre de {}", NameArt.open-name); }
+                Hint { text: @tr("Solo lo ves tú, en DisCol. En Discord no cambia nada."); }
                 LookPicker {
                     id: NameArt.open-id;
                     name: NameArt.open-name;
                 }
-                Action { label: "Listo"; primary: true; clicked => { root.close(); } }
+                Action { label: @tr("Listo"); primary: true; clicked => { root.close(); } }
             }
         }
     }

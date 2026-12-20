@@ -120,7 +120,7 @@ pub fn arrange(rows: &mut [RowData]) {
             [("link", url)] => r
                 .attachments
                 .iter()
-                .any(|a| a.is_embed_gif() && a.url == *url),
+                .any(|a| a.is_link_picture() && a.url == *url),
             _ => false,
         };
         if bare {

@@ -94,6 +94,7 @@ mod nowin {
     pub enum Extra {
         Audio { ts: u32, data: Vec<u8> },
         Note(Note),
+        Preview(Vec<u8>),
     }
     pub enum ShareNext {
         Frame(ShareFrame),
@@ -108,7 +109,7 @@ mod nowin {
     impl Sharing {
         pub fn start(_: ShareKind) -> impl Future<Output = Result<Self, StartFailed>> + 'static {
             std::future::ready(Err(StartFailed::Failed(
-                "el auxiliar de vídeo solo existe en Windows".into(),
+                t!("el auxiliar de vídeo solo existe en Windows").into(),
             )))
         }
         pub fn request_keyframe(&self) {}
@@ -138,7 +139,7 @@ const DAVE_PROGRESS: Duration = Duration::from_secs(15);
 
 /// The toast when the capture ends by itself (the helper's reason).
 fn stopped_text(reason: &str) -> String {
-    format!("Se dejó de compartir: {reason}.")
+    tf!("Se dejó de compartir: {}.", reason)
 }
 
 /// The toast while the shared window is minimized: Windows stops drawing
@@ -319,6 +320,11 @@ struct Call<'a> {
     /// Our camera (voice) or screen (own Go Live).
     out: Option<VideoOut>,
     starting: Option<Starting>,
+    /// The camera that is (or was last) sending, to notice another choice.
+    camera_used: u64,
+    /// Already in the log: the last announced source, and the sound.
+    announced: Option<(u64, usize)>,
+    heard: bool,
     rtcp: Vec<u8>,
     /// The beat whose op 6 we wait for (E08).
     beat_sent: Option<u64>,
@@ -331,7 +337,7 @@ struct Call<'a> {
     /// to the speakers.
     cues: CuePlayer,
     /// Other people in our channel at the last count (`None`: not yet).
-    peers_seen: Option<usize>,
+    peers_seen: Option<Vec<u64>>,
     /// 20 ms ticks since the volumes were last published.
     level_ticks: u8,
     /// The session ends to be started again (reconnect): no leave sound.
@@ -419,6 +425,9 @@ pub async fn run(
         decode,
         out: None,
         starting: None,
+        camera_used: 0,
+        announced: None,
+        heard: false,
         rtcp: Vec::new(),
         beat_sent: None,
         wants: None,
@@ -782,6 +791,9 @@ async fn connection(
             Wake::Share(ShareNext::Extra(Extra::Note(note))) => {
                 queue.extend(call.share_note(note, session));
             }
+            Wake::Share(ShareNext::Extra(Extra::Preview(rgb))) => {
+                (call.emit)(UiUpdate::CameraPreview(rgb));
+            }
             Wake::ShareChange => queue.extend(call.share_change()),
             Wake::Share(ShareNext::Stopped(reason)) => {
                 queue.extend(call.share_stopped(&reason, session));
@@ -873,8 +885,7 @@ async fn connection(
                     }
                 }
                 VoiceAction::Speaking { user, ssrc } => {
-                    call.e2ee.on_speaking(user, ssrc);
-                    call.incoming.add(ssrc, user);
+                    call.map_audio(ssrc, user);
                 }
                 VoiceAction::ClientDisconnect { user } => {
                     call.e2ee.on_client_disconnect(user);
@@ -883,7 +894,19 @@ async fn connection(
                     queue.extend(call.refocus(session, true));
                 }
                 // The session already updated its table of video sources.
-                VoiceAction::Video { .. } => queue.extend(call.refocus(session, true)),
+                VoiceAction::Video {
+                    user,
+                    audio,
+                    streams,
+                } => {
+                    // Whoever was already here does not repeat op 5: the
+                    // sound of a Go Live is only known from this.
+                    if let Some(ssrc) = audio {
+                        call.map_audio(ssrc, user);
+                    }
+                    call.log_source(user, streams.len());
+                    queue.extend(call.refocus(session, true));
+                }
                 VoiceAction::Dave(event) => {
                     call.dave_progress = Some(std::time::Instant::now());
                     queue.extend(call.e2ee.handle(event));
@@ -982,6 +1005,9 @@ fn keepalive_packet(counter: u32) -> [u8; 8] {
 
 impl Drop for Call<'_> {
     fn drop(&mut self) {
+        if self.kind == Kind::Voice {
+            crate::duck::speaking(false);
+        }
         if self.kind == Kind::Voice && self.shared.active.get() == self.channel {
             self.shared.active.set(0);
         }
@@ -990,6 +1016,16 @@ impl Drop for Call<'_> {
             call_stats::publish_levels(Vec::clear);
         }
         self.leave_sound();
+        if let Kind::Stream {
+            server_id,
+            watch: Some(_),
+        } = self.kind
+        {
+            let mut sound = self.shared.stream_sound.borrow_mut();
+            if sound.as_ref().is_some_and(|s| s.0 == server_id) {
+                *sound = None;
+            }
+        }
         // Dropping `out` stops the helper on another thread; a launch still
         // starting is dropped too (A1 review C4): either way it is off.
         let target = self
@@ -1032,6 +1068,13 @@ fn discovery_reply(
 impl Call<'_> {
     async fn on_connected(&mut self) {
         self.connected = true;
+        if let Kind::Stream {
+            server_id,
+            watch: Some(_),
+        } = self.kind
+        {
+            *self.shared.stream_sound.borrow_mut() = Some((server_id, Incoming::of_stream()));
+        }
         if self.kind != Kind::Voice {
             return;
         }
@@ -1040,6 +1083,40 @@ impl Call<'_> {
         self.announce();
         if ANNOUNCED.swap(self.channel, std::sync::atomic::Ordering::Relaxed) != self.channel {
             self.cue(Cue::Join);
+        }
+    }
+
+    /// `ssrc` is `user`'s sound, in the call or in the Go Live we watch.
+    fn map_audio(&mut self, ssrc: u32, user: u64) {
+        self.e2ee.on_speaking(user, ssrc);
+        match self.kind {
+            Kind::Voice => self.incoming.add(ssrc, user),
+            Kind::Stream { .. } => {
+                if let Some((_, sound)) = &mut *self.shared.stream_sound.borrow_mut() {
+                    sound.add(ssrc, user);
+                }
+            }
+        }
+    }
+
+    /// One line when the video we want is announced, changes or goes off.
+    fn log_source(&mut self, user: u64, layers: usize) {
+        if self.wanted_user() != Some(user) || self.announced == Some((user, layers)) {
+            return;
+        }
+        self.announced = Some((user, layers));
+        let what = self.video_kind();
+        vlog::line(&match layers {
+            0 => format!("vídeo ({what}): fuente apagada"),
+            n => format!("vídeo ({what}): fuente anunciada, {n} capas"),
+        });
+    }
+
+    fn video_kind(&self) -> &'static str {
+        if self.kind == Kind::Voice {
+            t!("cámara")
+        } else {
+            "directo"
         }
     }
 
@@ -1132,9 +1209,9 @@ impl Call<'_> {
             if let Err(lost) = open_input(&mut self.devices).await {
                 // A2-01: a chosen microphone that is gone is not replaced.
                 let text = if crate::audio::take_input_missing() {
-                    MIC_MISSING.to_owned()
+                    t!(MIC_MISSING).to_owned()
                 } else {
-                    lost.to_string()
+                    t!(&lost.to_string()).to_owned()
                 };
                 (self.emit)(UiUpdate::Error(text));
             }
@@ -1148,9 +1225,9 @@ impl Call<'_> {
         if want_output && self.devices.playback.is_none() {
             if let Err(lost) = open_output(&mut self.devices).await {
                 let text = if crate::audio::take_output_missing() {
-                    SPEAKERS_MISSING.to_owned()
+                    t!(SPEAKERS_MISSING).to_owned()
                 } else {
-                    lost.to_string()
+                    t!(&lost.to_string()).to_owned()
                 };
                 (self.emit)(UiUpdate::Error(text));
             }
@@ -1265,6 +1342,11 @@ impl Call<'_> {
             if self.kind == Kind::Voice {
                 self.incoming
                     .packet(packet, transport, Some(&mut self.e2ee));
+            } else if let Some((_, sound)) = &mut *self.shared.stream_sound.borrow_mut()
+                && sound.packet(packet, transport, Some(&mut self.e2ee))
+                && !std::mem::replace(&mut self.heard, true)
+            {
+                vlog::line("vídeo (directo): llega el sonido");
             }
             return;
         }
@@ -1277,6 +1359,7 @@ impl Call<'_> {
             Some(Received::Picture(frame)) => (self.emit)(UiUpdate::VideoFrame {
                 user,
                 stream,
+                info: rx.info(),
                 frame: VideoFrame(frame),
             }),
             Some(Received::Unsupported) => {
@@ -1296,6 +1379,7 @@ impl Call<'_> {
             (self.emit)(UiUpdate::VideoFrame {
                 user,
                 stream,
+                info: rx.info(),
                 frame: VideoFrame(frame),
             });
         }
@@ -1336,12 +1420,29 @@ impl Call<'_> {
                     self.video.panel,
                     self.decode.clone(),
                 )
+                .of_stream(self.kind != Kind::Voice)
             });
+            if let Some(rx) = &self.rx {
+                let rank = session
+                    .video_source(rx.stream.ssrc)
+                    .map_or(0, |source| source.rank);
+                vlog::line(&format!(
+                    "vídeo ({}): se pide la capa {} a {}×{}",
+                    self.video_kind(),
+                    rank + 1,
+                    self.video.panel.0,
+                    self.video.panel.1
+                ));
+            }
         }
         if same && !table {
             return Vec::new();
         }
-        let wants = session.focus_video(self.rx.as_ref().map(|rx| rx.stream.ssrc));
+        let (w, h) = self.video.panel;
+        let wants = session.focus_video(
+            self.rx.as_ref().map(|rx| rx.stream.ssrc),
+            w.saturating_mul(h),
+        );
         // E08: repeated op 12s or unknown leaves that change nothing send
         // nothing.
         if let VoiceAction::SendText(text) = &wants {
@@ -1375,7 +1476,8 @@ impl Call<'_> {
         {
             rx.set_panel(video.panel);
         }
-        let mut actions = self.refocus(session, false);
+        // A new size goes in op 15 too: the SFU picks the layer with it.
+        let mut actions = self.refocus(session, old.panel != video.panel);
         // Only a new wish from the user (re)starts or stops the camera.
         if self.kind == Kind::Voice
             && (old.camera != video.camera || old.camera_wish != video.camera_wish)
@@ -1386,7 +1488,13 @@ impl Call<'_> {
     }
 
     fn set_camera(&mut self, on: bool, session: &VoiceSession) -> Vec<VoiceAction> {
-        let active = self.out.is_some() || self.starting.is_some();
+        let mut active = self.out.is_some() || self.starting.is_some();
+        // Another camera was chosen: the helper opens it from scratch.
+        if on && active && self.camera_used != crate::cameras::chosen() {
+            self.starting = None;
+            self.out = None;
+            active = false;
+        }
         if on == active || !self.connected {
             return Vec::new();
         }
@@ -1411,13 +1519,16 @@ impl Call<'_> {
         }
         let Some(stream) = session.local_video() else {
             (self.emit)(UiUpdate::Error(
-                "Discord no asignó un canal de vídeo a esta llamada.".into(),
+                t!("Discord no asignó un canal de vídeo a esta llamada.").into(),
             ));
             return self.share_failed(target);
         };
         let kind = match target {
             ShareTarget::Screen => ShareKind::Screen,
-            ShareTarget::Camera => ShareKind::Camera,
+            ShareTarget::Camera => {
+                self.camera_used = crate::cameras::chosen();
+                ShareKind::Camera
+            }
         };
         self.starting = Some(Starting {
             target,
@@ -1452,11 +1563,11 @@ impl Call<'_> {
             Err(why) => {
                 let text = match why {
                     // I2: one capture at a time.
-                    StartFailed::Busy => "Solo se puede compartir una cosa a la vez: deja de \
-                                          compartir la pantalla o la cámara primero."
-                        .to_owned(),
+                    StartFailed::Busy => t!("Solo se puede compartir una cosa a la vez: deja de \
+                                          compartir la pantalla o la cámara primero.")
+                    .to_owned(),
                     StartFailed::Failed(reason) => {
-                        format!("No se pudo iniciar el auxiliar de vídeo: {reason}.")
+                        tf!("No se pudo iniciar el auxiliar de vídeo: {}.", reason)
                     }
                 };
                 vlog::line(&format!("vídeo: no arrancó ({text})"));
@@ -1622,12 +1733,12 @@ impl Call<'_> {
                 if switched {
                     return actions;
                 }
-                KEPT
+                t!(KEPT)
             }
-            Note::AudioFailed => AUDIO_FAILED,
-            Note::Black if vq::may_be_protected(out.shown.source, &out.shown.name) => PROTECTED,
+            Note::AudioFailed => t!(AUDIO_FAILED),
+            Note::Black if vq::may_be_protected(out.shown.source, &out.shown.name) => t!(PROTECTED),
             Note::Black => return actions,
-            Note::Hidden => HIDDEN,
+            Note::Hidden => t!(HIDDEN),
             Note::Border => {
                 vlog::line("vídeo: Windows no permitió quitar el borde de captura");
                 return actions;
@@ -1651,7 +1762,8 @@ impl Call<'_> {
             return Vec::new();
         };
         (self.emit)(UiUpdate::Error(
-            "La llamada cambió a un formato de vídeo no compatible; se dejó de compartir.".into(),
+            t!("La llamada cambió a un formato de vídeo no compatible; se dejó de compartir.")
+                .into(),
         ));
         let mut actions = self.share_failed(target);
         actions.extend(session.set_video(false));
@@ -1718,7 +1830,7 @@ impl Call<'_> {
             let now = crate::video_quality::minimized(hwnd, pid);
             if now && !std::mem::replace(&mut out.minimized, now) {
                 vlog::line("vídeo: la ventana compartida está minimizada");
-                (self.emit)(UiUpdate::Error(MINIMIZED.into()));
+                (self.emit)(UiUpdate::Error(t!(MINIMIZED).into()));
             }
             out.minimized = now;
         }
@@ -1736,7 +1848,7 @@ impl Call<'_> {
     fn tick(&mut self) -> Option<bool> {
         let mut changed = None;
         if let Some(lost) = self.devices.poll_lost() {
-            (self.emit)(UiUpdate::Error(lost.to_string()));
+            (self.emit)(UiUpdate::Error(t!(&lost.to_string()).to_owned()));
             if self.devices.playback.is_none() {
                 self.output = None;
             }
@@ -1773,6 +1885,9 @@ impl Call<'_> {
                     let mut mix = self.incoming.mix(deaf);
                     if self.kind == Kind::Voice {
                         crate::soundboard::mix_into(&mut mix, deaf);
+                        if let Some((_, sound)) = &mut *self.shared.stream_sound.borrow_mut() {
+                            sound.mix_stream_into(&mut mix, deaf);
+                        }
                     }
                     match cue_gain {
                         Some(gain) => {
@@ -1791,6 +1906,9 @@ impl Call<'_> {
             // No speakers: keep the jitter buffers moving.
             _ => {
                 self.incoming.mix(true);
+                if let Some((_, sound)) = &mut *self.shared.stream_sound.borrow_mut() {
+                    sound.mix(true);
+                }
                 self.cues.stop();
             }
         }
@@ -1825,25 +1943,51 @@ impl Call<'_> {
                 .map(|v| (v.user, self.speaking.contains(&v.user), v.mute, v.deaf))
                 .collect()
         };
-        self.count_peers(users.iter().filter(|u| u.0 != self.me).count());
+        let others = users.iter().map(|u| u.0).filter(|&u| u != self.me);
+        self.count_peers(others.collect());
+        crate::duck::speaking(!self.flags.deaf && self.speaking.iter().any(|&u| u != self.me));
         (self.emit)(UiUpdate::VoiceStates {
             channel: self.channel,
             users,
         });
     }
 
-    /// Someone else came in or left our channel: its sound. The first
+    /// Someone else came in (with their own sound, if they have one) or
+    /// left our channel: its sound. The first
     /// count after connecting only sets the baseline.
-    fn count_peers(&mut self, others: usize) {
+    fn count_peers(&mut self, others: Vec<u64>) {
         if !self.connected {
             return;
         }
-        match self.peers_seen {
-            Some(n) if others > n => self.cue(Cue::PeerJoin),
-            Some(n) if others < n => self.cue(Cue::PeerLeave),
-            _ => {}
+        if let Some(seen) = self.peers_seen.take() {
+            if let Some(&who) = others.iter().find(|u| !seen.contains(u)) {
+                self.peer_joined(who);
+            } else if others.len() < seen.len() {
+                self.cue(Cue::PeerLeave);
+            }
         }
         self.peers_seen = Some(others);
+    }
+
+    fn peer_joined(&mut self, who: u64) {
+        use crate::sounds::{Choice, Kind as Of};
+        match crate::sounds::get(Of::Join, who) {
+            None => self.cue(Cue::PeerJoin),
+            Some(Choice::Silent) => {}
+            Some(Choice::Factory(i)) => self.cue(Cue::Chime(i)),
+            Some(Choice::File(hash, _)) => {
+                if self.kind == Kind::Voice
+                    && let Some(gain) = audio_prefs::cue_gain()
+                {
+                    // Suena en la mezcla de la llamada, como el soundboard.
+                    tokio::task::spawn_blocking(move || {
+                        if let Some(data) = crate::sounds::data(hash) {
+                            crate::soundboard::play(hash, data, gain);
+                        }
+                    });
+                }
+            }
+        }
     }
 }
 
@@ -2467,16 +2611,27 @@ mod tests {
                     .iter()
                     .any(|u| matches!(u, UiUpdate::VideoUnsupported { .. }))
             );
-            assert_eq!(
-                wants(&stats),
-                Some(serde_json::json!({ CAMERA_SSRC.to_string(): 100 }))
-            );
+            assert_eq!(wants(&stats), Some(asked(CAMERA_SSRC, None)));
             eprintln!(
                 "cámara: {} fotogramas enviados, {} en la interfaz, {} PLI",
                 Stats::get(&stats.video_sent),
                 frames.len(),
                 Stats::get(&stats.plis_received)
             );
+        }
+
+        /// Op 15 for `on` at the default panel, with `off` muted and the
+        /// rest (the sound) untouched.
+        fn asked(on: u32, off: Option<u32>) -> serde_json::Value {
+            let mut d = serde_json::json!({
+                "any": 100,
+                on.to_string(): 100,
+                "pixelCounts": { on.to_string(): 1280 * 720 },
+            });
+            if let Some(off) = off {
+                d[off.to_string()] = 0.into();
+            }
+            d
         }
 
         /// Op 15 asks for the focused camera only (100) and mutes the
@@ -2494,20 +2649,17 @@ mod tests {
                 focus: Some(ECHO_USER),
                 ..VideoCtl::default()
             });
-            let (first, second) = (CAMERA_SSRC.to_string(), (CAMERA_SSRC + 2).to_string());
             let script = |stats: Arc<Stats>| async move {
                 until(|| v.frames_of(ECHO_USER).len() >= 3).await;
-                let first_wants = serde_json::json!({ first.clone(): 100, second.clone(): 0 });
-                assert_eq!(wants(&stats), Some(first_wants));
+                assert_eq!(
+                    wants(&stats),
+                    Some(asked(CAMERA_SSRC, Some(CAMERA_SSRC + 2)))
+                );
                 ctl_tx.send_modify(|c| c.focus = Some(SECOND));
                 until(|| v.frames_of(SECOND).len() >= 3).await;
             };
             let got = v.drive(start(&options), ctl, script).await;
-            let (first, second) = (CAMERA_SSRC.to_string(), (CAMERA_SSRC + 2).to_string());
-            assert_eq!(
-                wants(&got),
-                Some(serde_json::json!({ first: 0, second: 100 }))
-            );
+            assert_eq!(wants(&got), Some(asked(CAMERA_SSRC + 2, Some(CAMERA_SSRC))));
         }
 
         fn fake_helper(

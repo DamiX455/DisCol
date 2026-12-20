@@ -1,0 +1,3327 @@
+# Generado por tools/idiomas/idiomas.py desde catalogo.tsv: no se edita a mano.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid " (editado)"
+msgstr " (edited)"
+
+msgid " elegida"
+msgstr " selected"
+
+msgid " elegidas"
+msgstr " selected"
+
+msgid " pérdida"
+msgstr " loss"
+
+msgid " · con imágenes"
+msgstr " · with images"
+
+msgid " · la sigues"
+msgstr " · following"
+
+msgid "(Ctrl+Mayús+D)"
+msgstr "(Ctrl+Shift+D)"
+
+msgid "(Ctrl+Mayús+M)"
+msgstr "(Ctrl+Shift+M)"
+
+msgid "+{} más"
+msgstr "+{} more"
+
+msgid ", abierta"
+msgstr ", open"
+
+msgid ", cerrada"
+msgstr ", closed"
+
+msgid ", con cámara"
+msgstr ", with camera"
+
+msgid ", conectado"
+msgstr ", connected"
+
+msgid ", cámara encendida"
+msgstr ", camera on"
+
+msgid ", en directo"
+msgstr ", live"
+
+msgid ", en grande"
+msgstr ", enlarged"
+
+msgid ", ensordecido"
+msgstr ", deafened"
+
+msgid ", hablando"
+msgstr ", speaking"
+
+msgid ", llamada en curso"
+msgstr ", call in progress"
+
+msgid ", llamando"
+msgstr ", ringing"
+
+msgid ", requiere Nitro"
+msgstr ", requires Nitro"
+
+msgid ", silenciado"
+msgstr ", muted"
+
+msgid ", sin leer"
+msgstr ", unread"
+
+msgid ", solo lectura"
+msgstr ", read-only"
+
+msgid ", {} de {}"
+msgstr ", {} of {}"
+
+msgid ", {} menciones"
+msgstr ", {} mentions"
+
+msgid ", {} solicitudes"
+msgstr ", {} requests"
+
+msgid ". Abrir en el navegador"
+msgstr ". Open in browser"
+
+msgid ". Paquetes perdidos al recibir: {}"
+msgstr ". Packets lost while receiving: {}"
+
+msgid "1 día"
+msgstr "1 day"
+
+msgid "1 hora"
+msgstr "1 hour"
+
+msgid "1 respuesta"
+msgstr "1 reply"
+
+msgid "1080p"
+msgstr "1080p"
+
+msgid "120 fotogramas por segundo"
+msgstr "120 frames per second"
+
+msgid "2K"
+msgstr "2K"
+
+msgid "2K, 1440p"
+msgstr "2K, 1440p"
+
+msgid "3 días"
+msgstr "3 days"
+
+msgid "30 min"
+msgstr "30 min"
+
+msgid "4 horas"
+msgstr "4 hours"
+
+msgid "60 fotogramas por segundo"
+msgstr "60 frames per second"
+
+msgid "7 días"
+msgstr "7 days"
+
+msgid "720p"
+msgstr "720p"
+
+msgid "90 fotogramas por segundo"
+msgstr "90 frames per second"
+
+msgid "A la izquierda se conserva el tema. El 0 % es opaco y el 100 % deja ver todo el fondo."
+msgstr "The theme is kept on the left. 0% is opaque and 100% shows the whole background."
+
+msgid "ACENTO"
+msgstr "ACCENT"
+
+msgid "AISLAR AL MIEMBRO"
+msgstr "TIME OUT MEMBER"
+
+msgid "APODO"
+msgstr "NICKNAME"
+
+msgid "AVATAR EN ESTE SERVIDOR"
+msgstr "AVATAR IN THIS SERVER"
+
+msgid "AVISAR EN UN CANAL"
+msgstr "ALERT A CHANNEL"
+
+msgid "Abrir"
+msgstr "Open"
+
+msgid "Abrir .css"
+msgstr "Open .css"
+
+msgid "Abrir Temas"
+msgstr "Open Themes"
+
+msgid "Abrir al lado"
+msgstr "Open side by side"
+
+msgid "Abrir de todas formas"
+msgstr "Open anyway"
+
+msgid "Abrir editor de perfil"
+msgstr "Open profile editor"
+
+msgid "Abrir el mensaje directo"
+msgstr "Open direct message"
+
+msgid "Abrir en el navegador"
+msgstr "Open in browser"
+
+msgid "Abrir enlace {}"
+msgstr "Open link {}"
+
+msgid "Abrir o cerrar ajustes"
+msgstr "Open or close settings"
+
+msgid "Abrir o descargar"
+msgstr "Open or download"
+
+msgid "Abrir original"
+msgstr "Open original"
+
+msgid "Abrir vídeo en el navegador"
+msgstr "Open video in browser"
+
+msgid "Accesibilidad reducir movimiento fondo en movimiento fondo vivo efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre"
+msgstr "Accessibility reduce motion moving background live background effects smoothness fps speed GIF animated avatars banner mouse hover smooth fast elastic messages transition channels windows menus dialogs reactions scrolling snow december battery welcome greeting name"
+
+msgid "Acciones rápidas"
+msgstr "Quick actions"
+
+msgid "Aceptar"
+msgstr "Accept"
+
+msgid "Aceptar la solicitud de {}"
+msgstr "Accept {}'s request"
+
+msgid "Aceptar solicitud de amistad"
+msgstr "Accept friend request"
+
+msgid "Aceptar y traducir"
+msgstr "Accept and translate"
+
+msgid "Activada"
+msgstr "On"
+
+msgid "Activados"
+msgstr "On"
+
+msgid "Activar el sonido de la transmisión"
+msgstr "Unmute stream audio"
+
+msgid "Activar micrófono"
+msgstr "Unmute microphone"
+
+msgid "Activar micrófono (Ctrl+Mayús+M)"
+msgstr "Unmute (Ctrl+Shift+M)"
+
+msgid "Activar sonido"
+msgstr "Unmute"
+
+msgid "Activarlo solo al compartir pantalla"
+msgstr "Enable it only while screen sharing"
+
+msgid "Activas"
+msgstr "Active"
+
+msgid "Actividad en tu perfil"
+msgstr "Activity on your profile"
+
+msgid "Activo ahora."
+msgstr "Active now."
+
+msgid "Activos"
+msgstr "Active"
+
+msgid "Activos ahora"
+msgstr "Active Now"
+
+msgid "Actualizador"
+msgstr "Updater"
+
+msgid "Actualizar"
+msgstr "Update"
+
+msgid "Actualizar a {}"
+msgstr "Update to {}"
+
+msgid "Adjuntar archivos"
+msgstr "Attach files"
+
+msgid "Agua nocturna"
+msgstr "Night water"
+
+msgid "Agujero negro"
+msgstr "Black hole"
+
+msgid "Ahora mismo nadie juega ni escucha nada."
+msgstr "Nobody is playing or listening to anything right now."
+
+msgid "Ahora: {}"
+msgstr "Now: {}"
+
+msgid "Ahorro (15)"
+msgstr "Saver (15)"
+
+msgid "Ahorro de batería"
+msgstr "Battery saver"
+
+msgid "Aislar"
+msgstr "Time out"
+
+msgid "Aislar a "
+msgstr "Time out "
+
+msgid "Aislar a «{}»"
+msgstr "Time out “{}”"
+
+msgid "Aislar al miembro"
+msgstr "Time out member"
+
+msgid "Ajustar"
+msgstr "Adjust"
+
+msgid "Ajustes (Ctrl+,)"
+msgstr "Settings (Ctrl+,)"
+
+msgid "Ajustes de la app"
+msgstr "App settings"
+
+msgid "Ajustes del servidor"
+msgstr "Server settings"
+
+msgid "Al abrirse, DisCol se queda junto al reloj sin mostrar la ventana."
+msgstr "On startup, DisCol stays next to the clock without showing its window."
+
+msgid "Al crear un servidor aceptas las Normas de la comunidad de Discord."
+msgstr "By creating a server, you agree to Discord's Community Guidelines."
+
+msgid "Al silenciar o activar el micrófono, ensordecer, entrar o salir de la llamada y cuando alguien entra o sale."
+msgstr "When you mute or unmute, deafen, join or leave the call, and when someone joins or leaves."
+
+msgid "Algún campo supera el máximo de caracteres."
+msgstr "A field exceeds the maximum number of characters."
+
+msgid "Alt Mayús ↑ / ↓"
+msgstr "Alt Shift ↑ / ↓"
+
+msgid "Alta"
+msgstr "High"
+
+msgid "Altavoces"
+msgstr "Speakers"
+
+msgid "Alto de la llamada: arrastra para cambiarlo; doble clic, tamaño normal"
+msgstr "Call height: drag to change it; double-click for normal size"
+
+msgid "Amigos"
+msgstr "Friends"
+
+msgid "Amigos{}"
+msgstr "Friends{}"
+
+msgid "Ancho de la lista de canales"
+msgstr "Channel list width"
+
+msgid "Ancho de la lista de miembros"
+msgstr "Member list width"
+
+msgid "Animaciones"
+msgstr "Animations"
+
+msgid "Animaciones al pasar el ratón"
+msgstr "Animations on mouse hover"
+
+msgid "Animaciones en pausa por batería baja."
+msgstr "Animations paused due to low battery."
+
+msgid "Animar DisCol aunque Windows no se anime"
+msgstr "Animate DisCol even if Windows doesn't"
+
+msgid "Animar avatares y banners del perfil"
+msgstr "Animate profile avatars and banners"
+
+msgid "Anterior"
+msgstr "Previous"
+
+msgid "Antiguos"
+msgstr "Oldest"
+
+msgid "Anunciar cuando alguien se une"
+msgstr "Announce when someone joins"
+
+msgid "Anunciar los boosts"
+msgstr "Announce boosts"
+
+msgid "Apagar"
+msgstr "Turn off"
+
+msgid "Apagar la cámara"
+msgstr "Turn off camera"
+
+msgid "Aparecen encima del chat al llevar el ratón al borde de la ventana. En una llamada, los canales se quedan a la vista si el micrófono y colgar solo están ahí."
+msgstr "They appear over the chat when you move the mouse to the edge of the window. In a call, channels stay visible if the microphone and hang up buttons are only there."
+
+msgid "Aparición de ventanas, menús y diálogos"
+msgstr "Appearance of windows, menus and dialogs"
+
+msgid "Apariencia"
+msgstr "Appearance"
+
+msgid "Apodo de {}"
+msgstr "{}'s nickname"
+
+msgid "Aquí ves lo que compartes"
+msgstr "This is what you're sharing"
+
+msgid "Archivada"
+msgstr "Archived"
+
+msgid "Archivadas"
+msgstr "Archived"
+
+msgid "Archivados"
+msgstr "Archived"
+
+msgid "Archivar"
+msgstr "Archive"
+
+msgid "Archivar hilo"
+msgstr "Archive thread"
+
+msgid "Archivar tras este tiempo sin actividad"
+msgstr "Archive after this long without activity"
+
+msgid "Arrancar en la bandeja"
+msgstr "Start in the tray"
+
+msgid "Arrastra el borde de una columna para cambiar su ancho; con doble clic vuelve al de fábrica."
+msgstr "Drag a column's edge to change its width; double-click to restore the default."
+
+msgid "Aspecto"
+msgstr "Look"
+
+msgid "Así se verá el chat. Al salir de Temas se descartan los cambios sin guardar."
+msgstr "This is how chat will look. Leaving Themes discards unsaved changes."
+
+msgid "Atajos"
+msgstr "Keybinds"
+
+msgid "Atajos de llamada"
+msgstr "Call keybinds"
+
+msgid "Atrás"
+msgstr "Back"
+
+msgid "Aurora"
+msgstr "Aurora"
+
+msgid "Ausente"
+msgstr "Idle"
+
+msgid "AutoMod revisa los mensajes antes de que se publiquen. Las reglas las aplica Discord, también con DisCol cerrado."
+msgstr "AutoMod checks messages before they are posted. Discord applies the rules, even when DisCol is closed."
+
+msgid "Automático (el de Windows)"
+msgstr "Automatic (Windows language)"
+
+msgid "Avatar"
+msgstr "Avatar"
+
+msgid "Avatar, banner y biografía por servidor"
+msgstr "Per-server avatar, banner and bio"
+
+msgid "Avatares"
+msgstr "Avatars"
+
+msgid "Avisar antes de abrir un enlace desconocido"
+msgstr "Warn before opening an unknown link"
+
+msgid "Avisar en un canal"
+msgstr "Alert a channel"
+
+msgid "Avisarme de"
+msgstr "Notify me about"
+
+msgid "Avisarme de versiones nuevas"
+msgstr "Notify me about new versions"
+
+msgid "Aviso: usar un cliente de terceros puede hacer que Discord bloquee tu cuenta. Úsalo bajo tu responsabilidad."
+msgstr "Warning: using a third-party client may get your account banned by Discord. Use it at your own risk."
+
+msgid "Avisos de Windows con menciones y mensajes directos."
+msgstr "Windows notifications for mentions and direct messages."
+
+msgid "Avisos y sonidos propios"
+msgstr "Custom notifications and sounds"
+
+msgid "Avisos y sonido…"
+msgstr "Notifications and sound…"
+
+msgid "Añade tus pronombres"
+msgstr "Add your pronouns"
+
+msgid "Añade un comentario (opcional)"
+msgstr "Add a comment (optional)"
+
+msgid "Añade un servidor"
+msgstr "Add a server"
+
+msgid "Añadir"
+msgstr "Add"
+
+msgid "Añadir a «{}»"
+msgstr "Add to “{}”"
+
+msgid "Añadir al diccionario"
+msgstr "Add to dictionary"
+
+msgid "Añadir amigo"
+msgstr "Add Friend"
+
+msgid "Añadir personas"
+msgstr "Add people"
+
+msgid "Añadir rol"
+msgstr "Add role"
+
+msgid "Añadir un servidor"
+msgstr "Add a server"
+
+msgid "Aún no hay conversaciones."
+msgstr "No conversations yet."
+
+msgid "BANNER EN ESTE SERVIDOR"
+msgstr "BANNER IN THIS SERVER"
+
+msgid "BOT"
+msgstr "BOT"
+
+msgid "BUSCA ENTRE TUS AMIGOS"
+msgstr "SEARCH YOUR FRIENDS"
+
+msgid "Baja"
+msgstr "Low"
+
+msgid "Baja el volumen de las demás aplicaciones mientras te hablan en la llamada y luego lo devuelve a como estaba. Nunca toca Epic Games, Rocket League ni los antitrampas."
+msgstr "Lowers the volume of other apps while people talk to you in the call, then puts it back. It never touches Epic Games, Rocket League or anti-cheats."
+
+msgid "Bajar"
+msgstr "Move down"
+
+msgid "Bajar el juego cuando alguien habla"
+msgstr "Lower the game when someone talks"
+
+msgid "Banda de {}"
+msgstr "{} band"
+
+msgid "Bandeja"
+msgstr "Inbox"
+
+msgid "Bandeja: menciones y no leídos"
+msgstr "Inbox: mentions and unreads"
+
+msgid "Banear"
+msgstr "Ban"
+
+msgid "Banear a {}"
+msgstr "Ban {}"
+
+msgid "Banear a «{}»"
+msgstr "Ban “{}”"
+
+msgid "Baneos"
+msgstr "Bans"
+
+msgid "Banner del perfil"
+msgstr "Profile banner"
+
+msgid "Bloqueada"
+msgstr "Locked"
+
+msgid "Bloqueados"
+msgstr "Blocked"
+
+msgid "Bloquear"
+msgstr "Block"
+
+msgid "Bloquear a {}"
+msgstr "Block {}"
+
+msgid "Bloquear analíticas de Discord"
+msgstr "Block Discord analytics"
+
+msgid "Bloquear el mensaje"
+msgstr "Block message"
+
+msgid "Bloquear hilo"
+msgstr "Lock thread"
+
+msgid "Borra las imágenes pegadas, los instaladores ya usados y los restos del inicio de sesión. Tus ajustes, tus fondos y tu sesión se quedan."
+msgstr "Deletes pasted images, used installers and login leftovers. Your settings, backgrounds and session stay."
+
+msgid "Borrar"
+msgstr "Delete"
+
+msgid "Borrar después de"
+msgstr "Clear after"
+
+msgid "Borrar estado"
+msgstr "Clear status"
+
+msgid "Borrar los datos GPS de tus fotos"
+msgstr "Remove GPS data from your photos"
+
+msgid "Borrar mensaje"
+msgstr "Delete message"
+
+msgid "Borrar rol"
+msgstr "Delete role"
+
+msgid "Borrar sus mensajes recientes"
+msgstr "Delete their recent messages"
+
+msgid "Bosque"
+msgstr "Forest"
+
+msgid "Brasas"
+msgstr "Embers"
+
+msgid "Burbujas de mensaje"
+msgstr "Message bubbles"
+
+msgid "Busca a alguien por su nombre"
+msgstr "Search for someone by name"
+
+msgid "Busca entre tus mensajes directos y en tus servidores."
+msgstr "Search your direct messages and servers."
+
+msgid "Buscador rápido"
+msgstr "Quick switcher"
+
+msgid "Buscando en tus servidores…"
+msgstr "Searching your servers…"
+
+msgid "Buscando…"
+msgstr "Searching…"
+
+msgid "Buscar"
+msgstr "Search"
+
+msgid "Buscar GIF"
+msgstr "Search GIFs"
+
+msgid "Buscar ahora"
+msgstr "Check now"
+
+msgid "Buscar ajustes"
+msgstr "Search settings"
+
+msgid "Buscar canales, servidores y personas"
+msgstr "Search channels, servers and people"
+
+msgid "Buscar emoji"
+msgstr "Search emoji"
+
+msgid "Buscar en el canal"
+msgstr "Search channel"
+
+msgid "Buscar en el servidor"
+msgstr "Search server"
+
+msgid "Buscar en {}"
+msgstr "Search {}"
+
+msgid "Buscar entre tus amigos"
+msgstr "Search your friends"
+
+msgid "Buscar invitación"
+msgstr "Search invites"
+
+msgid "Buscar mensajes (Ctrl+Mayús+F)"
+msgstr "Search messages (Ctrl+Shift+F)"
+
+msgid "Buscar mensajes aquí"
+msgstr "Search messages here"
+
+msgid "Buscar o empezar una conversación"
+msgstr "Find or start a conversation"
+
+msgid "Buscar persona"
+msgstr "Search person"
+
+msgid "Buscar plugins"
+msgstr "Search plugins"
+
+msgid "Buscar por título"
+msgstr "Search by title"
+
+msgid "Buscar sonido"
+msgstr "Search sounds"
+
+msgid "Buscar sticker"
+msgstr "Search stickers"
+
+msgid "Buscar un servidor o un amigo"
+msgstr "Search for a server or friend"
+
+msgid "CANALES"
+msgstr "CHANNELS"
+
+msgid "COLOR DEL BANNER (sin imagen)"
+msgstr "BANNER COLOR (no image)"
+
+msgid "CONVERSACIONES RECIENTES"
+msgstr "RECENT CONVERSATIONS"
+
+msgid "CUENTAS CONECTADAS"
+msgstr "CONNECTED ACCOUNTS"
+
+msgid "Cabecera"
+msgstr "Header"
+
+msgid "Caben {} personas."
+msgstr "Room for {} people."
+
+msgid "Calidad"
+msgstr "Quality"
+
+msgid "Cambia al momento, sin reiniciar. Si Windows está en otro idioma, «Automático» usa el inglés."
+msgstr "Changes instantly, without restarting. If Windows uses another language, “Automatic” falls back to English."
+
+msgid "Cambia cómo oyes a todos en la llamada. En «Normal» no hace nada ni gasta nada."
+msgstr "Changes how you hear everyone in the call. “Normal” does nothing and uses nothing."
+
+msgid "Cambia el nombre visible, el avatar, los pronombres o la biografía."
+msgstr "Change your display name, avatar, pronouns or bio."
+
+msgid "Cambian varios ajustes de golpe. Al quitarlos vuelve lo que tenías. Nunca cambian solos; puedes darles un atajo en Atajos."
+msgstr "They change several settings at once. Turning them off restores what you had. They never switch on their own; you can set a keybind in Keybinds."
+
+msgid "Cambiar"
+msgstr "Change"
+
+msgid "Cambiar apodo de amigo"
+msgstr "Change friend nickname"
+
+msgid "Cambiar avatar"
+msgstr "Change avatar"
+
+msgid "Cambiar banner"
+msgstr "Change banner"
+
+msgid "Cambiar icono"
+msgstr "Change icon"
+
+msgid "Cambiar lo que compartes"
+msgstr "Change what you share"
+
+msgid "Canal anterior / siguiente"
+msgstr "Previous / next channel"
+
+msgid "Canal de inactivos"
+msgstr "Inactive channel"
+
+msgid "Canal de mensajes del sistema"
+msgstr "System messages channel"
+
+msgid "Canal de voz {}{}"
+msgstr "Voice channel {}{}"
+
+msgid "Canal en el que Discord anuncia a los que entran y los boosts."
+msgstr "Channel where Discord announces new members and boosts."
+
+msgid "Canal sin leer anterior / siguiente"
+msgstr "Previous / next unread channel"
+
+msgid "Canales"
+msgstr "Channels"
+
+msgid "Cancelar"
+msgstr "Cancel"
+
+msgid "Cancelar la grabación"
+msgstr "Cancel recording"
+
+msgid "Cancelar la solicitud a "
+msgstr "Cancel the request to "
+
+msgid "Cancelar solicitud"
+msgstr "Cancel request"
+
+msgid "Cargando imagen…"
+msgstr "Loading image…"
+
+msgid "Cargando mensajes anteriores…"
+msgstr "Loading earlier messages…"
+
+msgid "Cargando mensajes…"
+msgstr "Loading messages…"
+
+msgid "Cargando nota…"
+msgstr "Loading note…"
+
+msgid "Cargando perfil…"
+msgstr "Loading profile…"
+
+msgid "Cargando…"
+msgstr "Loading…"
+
+msgid "Cargar menciones anteriores"
+msgstr "Load earlier mentions"
+
+msgid "Carpeta"
+msgstr "Folder"
+
+msgid "Carpeta de ajustes"
+msgstr "Settings folder"
+
+msgid "Carpeta {}{}{}"
+msgstr "Folder {}{}{}"
+
+msgid "Categorías"
+msgstr "Categories"
+
+msgid "Cereza"
+msgstr "Cherry"
+
+msgid "Cerrar"
+msgstr "Close"
+
+msgid "Cerrar (Esc)"
+msgstr "Close (Esc)"
+
+msgid "Cerrar este chat"
+msgstr "Close this chat"
+
+msgid "Cerrar la bandeja"
+msgstr "Close inbox"
+
+msgid "Cerrar la búsqueda"
+msgstr "Close search"
+
+msgid "Cerrar sesión"
+msgstr "Log Out"
+
+msgid "Cerrar vídeo"
+msgstr "Close video"
+
+msgid "Chat"
+msgstr "Chat"
+
+msgid "Chat activo: {}"
+msgstr "Active chat: {}"
+
+msgid "Chat: {}"
+msgstr "Chat: {}"
+
+msgid "Cifrado de extremo a extremo. Código de privacidad: {}"
+msgstr "End-to-end encrypted. Privacy code: {}"
+
+msgid "Clic derecho en un canal, un hilo o un mensaje directo y «Abrir al lado», o Ctrl + clic. Con la ventana por debajo de 900 px se ve solo el chat activo."
+msgstr "Right-click a channel, thread or direct message and choose “Open side by side”, or Ctrl + click. If the window is under 900 px, only the active chat is shown."
+
+msgid "Clic derecho en una persona para su volumen."
+msgstr "Right-click a person for their volume."
+
+msgid "Cliente nativo de Discord con renderizado por software. Los plugins de DisCol funcionan en Rust, sin JavaScript."
+msgstr "Native Discord client with software rendering. DisCol plugins run in Rust, without JavaScript."
+
+msgid "Coincidencia anterior"
+msgstr "Previous match"
+
+msgid "Coincidencia siguiente"
+msgstr "Next match"
+
+msgid "Colgar"
+msgstr "Disconnect"
+
+msgid "Color"
+msgstr "Color"
+
+msgid "Color de acento"
+msgstr "Accent color"
+
+msgid "Color del rol"
+msgstr "Role color"
+
+msgid "Columnas"
+msgstr "Columns"
+
+msgid "Comparte este enlace para que otros entren. Caduca en 7 días."
+msgstr "Share this link so others can join. Expires in 7 days."
+
+msgid "Compartiendo"
+msgstr "Sharing"
+
+msgid "Compartir"
+msgstr "Share"
+
+msgid "Compartir pantalla"
+msgstr "Share your screen"
+
+msgid "Compartir también el audio"
+msgstr "Share audio too"
+
+msgid "Comprueba tu conexión y vuelve a intentarlo."
+msgstr "Check your connection and try again."
+
+msgid "Con tu correo y contraseña, en la página oficial de Discord. DisCol no ve tu contraseña."
+msgstr "With your email and password, on Discord's official page. DisCol never sees your password."
+
+msgid "Con un enlace discord.gg o el código de invitación"
+msgstr "With a discord.gg link or the invite code"
+
+msgid "Con «Pulsar para hablar» el micrófono permanece cerrado hasta que mantienes pulsado el atajo. El silencio manual tiene prioridad."
+msgstr "With “Push to Talk” the microphone stays closed until you hold the keybind. Manual mute takes priority."
+
+msgid "Con «Reducir movimiento» (Animaciones) el fondo se queda quieto."
+msgstr "With “Reduce motion” (Animations) the background stays still."
+
+msgid "Conectado"
+msgstr "Connected"
+
+msgid "Conectando con el vídeo…"
+msgstr "Connecting to the video…"
+
+msgid "Confiar en este dominio"
+msgstr "Trust this domain"
+
+msgid "Configuración"
+msgstr "General"
+
+msgid "Configuración actividad juego Spotify perfil perfiles de ajustes modo trabajo noche"
+msgstr "General activity game Spotify profile settings profiles mode work night"
+
+msgid "Configuración actualizaciones versión"
+msgstr "General updates version"
+
+msgid "Configuración audio entrada salida micrófono microfono altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones"
+msgstr "General audio input output microphone mic speakers volume noise suppression threshold devices camera call floating window sound equalizer bass clear voice lower the game when someone talks other apps volume"
+
+msgid "Configuración avisos escritorio sonido propio por servidor por amigo entrada a la llamada archivo wav ogg mp3 menciones silenciar"
+msgstr "General desktop notifications custom sound per server per friend join call file wav ogg mp3 mentions mute"
+
+msgid "Configuración español idiomas corrector ortográfico ortografía diccionario faltas"
+msgstr "General language idioma English Spanish Portuguese español português spell checker spelling dictionary typos"
+
+msgid "Configuración exportar importar JSON copia seguridad restaurar Vencord"
+msgstr "General export import JSON backup restore Vencord"
+
+msgid "Configuración teclas teclado combinaciones globales grabar quitar restablecer ratón pulsar para hablar pulsar para silenciar activar micrófono microfono ensordecer colgar contestar cámara camara compartir pantalla mostrar ocultar DisCol ventana flotante volumen llamada supresión de ruido retardo perfil juego trabajo noche"
+msgstr "General keys keyboard global combinations record remove reset mouse push to talk push to mute unmute microphone mic deafen disconnect hang up answer camera share screen show hide DisCol floating window call volume noise suppression delay profile game work night"
+
+msgid "Configuración usuario correo cuenta"
+msgstr "General user email account"
+
+msgid "Confirmar antes de llamar"
+msgstr "Confirm before calling"
+
+msgid "Consejo: empieza con # para canales, @ para personas o * para servidores. ↑↓ para elegir, Intro para abrir, Esc para cerrar."
+msgstr "Tip: start with # for channels, @ for people or * for servers. ↑↓ to choose, Enter to open, Esc to close."
+
+msgid "Consejos para configurar el servidor"
+msgstr "Server setup tips"
+
+msgid "Contenido sexual"
+msgstr "Sexual content"
+
+msgid "Contexto"
+msgstr "Context"
+
+msgid "Copia de seguridad y restauración"
+msgstr "Backup and restore"
+
+msgid "Copia y restauración"
+msgstr "Backup and restore"
+
+msgid "Copiado"
+msgstr "Copied"
+
+msgid "Copiar"
+msgstr "Copy"
+
+msgid "Copiar ID"
+msgstr "Copy ID"
+
+msgid "Copiar ID de usuario"
+msgstr "Copy User ID"
+
+msgid "Copiar enlace del mensaje"
+msgstr "Copy message link"
+
+msgid "Copiar texto"
+msgstr "Copy text"
+
+msgid "Corrector ortográfico"
+msgstr "Spell checker"
+
+msgid "Correo electrónico"
+msgstr "Email"
+
+msgid "Creando la invitación…"
+msgstr "Creating the invite…"
+
+msgid "Creando…"
+msgstr "Creating…"
+
+msgid "Crear"
+msgstr "Create"
+
+msgid "Crear canal"
+msgstr "Create channel"
+
+msgid "Crear categoría"
+msgstr "Create category"
+
+msgid "Crear grupo"
+msgstr "Create group"
+
+msgid "Crear grupo con esta persona"
+msgstr "Create group with this person"
+
+msgid "Crear hilo"
+msgstr "Create thread"
+
+msgid "Crear mi servidor"
+msgstr "Create My Own"
+
+msgid "Crear regla"
+msgstr "Create rule"
+
+msgid "Crear rol"
+msgstr "Create role"
+
+msgid "Ctrl + y Ctrl − cambian el tamaño; Ctrl 0 lo restablece."
+msgstr "Ctrl + and Ctrl − change the size; Ctrl 0 resets it."
+
+msgid "Cuadrado"
+msgstr "Square"
+
+msgid "Cuadrado redondeado"
+msgstr "Rounded square"
+
+msgid "Cuando entra en tu llamada"
+msgstr "When they join your call"
+
+msgid "Cuenta los detalles"
+msgstr "Give more details"
+
+msgid "Cuántas veces por segundo se mueve el fondo de la ventana. Si tu PC va justo, baja sola y vuelve a subir."
+msgstr "How many times per second the window background moves. If your PC struggles, it drops on its own and goes back up."
+
+msgid "Cuánto se baja"
+msgstr "How much to lower"
+
+msgid "Cuánto se bajan las demás aplicaciones"
+msgstr "How much other apps are lowered"
+
+msgid "Cuéntale algo a la gente sobre ti"
+msgstr "Tell people a little about yourself"
+
+msgid "Cámara"
+msgstr "Camera"
+
+msgid "Círculo"
+msgstr "Circle"
+
+msgid "Código QR para iniciar sesión"
+msgstr "QR code to log in"
+
+msgid "Código de privacidad (cifrado de extremo a extremo)"
+msgstr "Privacy code (end-to-end encryption)"
+
+msgid "Daltonismo"
+msgstr "Color blindness"
+
+msgid "De tu carpeta «fondos»"
+msgstr "From your “fondos” folder"
+
+msgid "Definir un estado personalizado"
+msgstr "Set a custom status"
+
+msgid "Dejar de compartir la pantalla"
+msgstr "Stop sharing your screen"
+
+msgid "Dejar de ensordecer"
+msgstr "Undeafen"
+
+msgid "Dejar de ensordecer (Ctrl+Mayús+D)"
+msgstr "Undeafen (Ctrl+Shift+D)"
+
+msgid "Dejar de silenciar"
+msgstr "Unmute"
+
+msgid "Dejar de silenciar a {}"
+msgstr "Unmute {}"
+
+msgid "Dejar de silenciar {}"
+msgstr "Unmute {}"
+
+msgid "Dejar de tenerla siempre encima"
+msgstr "Stop keeping it on top"
+
+msgid "Dejar de ver"
+msgstr "Stop Watching"
+
+msgid "Dejar de ver la cámara"
+msgstr "Stop watching the camera"
+
+msgid "Dejar de ver la transmisión"
+msgstr "Stop watching the stream"
+
+msgid "Dejará de ver «{}» hasta que alguien le vuelva a añadir."
+msgstr "They won't see “{}” until someone adds them again."
+
+msgid "Dejaréis de ser amigos. No se le avisa, y la conversación se conserva."
+msgstr "You'll no longer be friends. They aren't notified, and the conversation is kept."
+
+msgid "Desactivada"
+msgstr "Off"
+
+msgid "Desactivado"
+msgstr "Off"
+
+msgid "Desactivados"
+msgstr "Off"
+
+msgid "Desactivar optimización en segundo plano"
+msgstr "Disable background optimization"
+
+msgid "Desbanear"
+msgstr "Unban"
+
+msgid "Desbanear a alguien le deja volver con una invitación."
+msgstr "Unbanning someone lets them come back with an invite."
+
+msgid "Desbloquear"
+msgstr "Unblock"
+
+msgid "Desbloquear hilo"
+msgstr "Unlock thread"
+
+msgid "Descargar"
+msgstr "Download"
+
+msgid "Descargar {}"
+msgstr "Download {}"
+
+msgid "Descartar"
+msgstr "Discard"
+
+msgid "Desconocido es quien no está en tu lista de amigos. La imagen nítida no se descarga hasta que la pulsas."
+msgstr "A stranger is anyone not on your friends list. The sharp image isn't downloaded until you click it."
+
+msgid "Desinstalar"
+msgstr "Uninstall"
+
+msgid "Desplazamiento de los mensajes"
+msgstr "Message scrolling"
+
+msgid "Desplazamiento suave"
+msgstr "Smooth scrolling"
+
+msgid "Desplegar la lista de canales"
+msgstr "Expand the channel list"
+
+msgid "Desplegar la llamada"
+msgstr "Expand the call"
+
+msgid "Detectar incursiones de menciones"
+msgstr "Detect mention raids"
+
+msgid "Deuteranopia"
+msgstr "Deuteranopia"
+
+msgid "Difuminar las imágenes del chat hasta pulsarlas"
+msgstr "Blur chat images until clicked"
+
+msgid "DisCol no conoce esta web. Mira que sea la que esperas."
+msgstr "DisCol doesn't know this site. Check that it's the one you expect."
+
+msgid "DisCol no resuelve captchas. Abre Discord en el navegador, hazlo allí y el cambio aparecerá aquí solo."
+msgstr "DisCol doesn't solve captchas. Open Discord in the browser, do it there and the change will show up here on its own."
+
+msgid "DisCol {} ya está disponible"
+msgstr "DisCol {} is now available"
+
+msgid "DisCol · llamada"
+msgstr "DisCol · call"
+
+msgid "Discord analiza las imágenes enviadas y borra las explícitas en los canales sin restricción de edad."
+msgstr "Discord scans sent images and deletes explicit ones in channels without an age restriction."
+
+msgid "Discord pide captcha: únete desde el navegador. DisCol no resuelve captchas."
+msgstr "Discord requires a captcha: join from the browser. DisCol doesn't solve captchas."
+
+msgid "Discord pide un captcha"
+msgstr "Discord requires a captcha"
+
+msgid "Discord solo los permite con Nitro y tu cuenta no lo tiene (Nitro Basic no los incluye). En este servidor se ven los de tu perfil."
+msgstr "Discord only allows them with Nitro and your account doesn't have it (Nitro Basic doesn't include them). This server shows the ones from your profile."
+
+msgid "Diseño de la app"
+msgstr "App layout"
+
+msgid "Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor optimización carpeta reiniciar"
+msgstr "App layout title bar system density text size zoom compact message bubbles columns channels members width drag hide sidebar edge delay two chats parallel side by side split tray startup Windows RAM CPU monitor optimization folder restart"
+
+msgid "Diseño de la app extensiones complementos"
+msgstr "App layout extensions add-ons"
+
+msgid "Diseño visual"
+msgstr "Visual design"
+
+msgid "Diseño visual colores paleta acento QuickCSS"
+msgstr "Visual design colors palette accent QuickCSS"
+
+msgid "Diseño visual letras tipografía fuentes estilo nombre fondos OLED transparencia paneles servidores canales chat miembros cabecera editor llamada avatares forma tamaño redondeo esquinas grosor roles gris daltonismo protanopia deuteranopia tritanopia"
+msgstr "Visual design letters typography fonts name style backgrounds OLED transparency panels servers channels chat members header composer call avatars shape size rounding corners weight roles gray color blindness protanopia deuteranopia tritanopia"
+
+msgid "Distribución y DisCol"
+msgstr "Layout and DisCol"
+
+msgid "Dominios en los que confías:"
+msgstr "Domains you trust:"
+
+msgid "Dos chats en paralelo"
+msgstr "Two chats side by side"
+
+msgid "Dueño"
+msgstr "Owner"
+
+msgid "Duración"
+msgstr "Duration"
+
+msgid "Duración {}. "
+msgstr "Duration {}. "
+
+msgid "Durante 1 hora"
+msgstr "For 1 hour"
+
+msgid "Durante 15 minutos"
+msgstr "For 15 minutes"
+
+msgid "Durante 24 horas"
+msgstr "For 24 hours"
+
+msgid "Durante 8 horas"
+msgstr "For 8 hours"
+
+msgid "Durante una llamada queda encima de las demás ventanas: quién habla, la duración y los botones de silenciar, colgar y volver. Arrástrala a donde quieras."
+msgstr "During a call it stays on top of other windows: who's speaking, the duration and the buttons to mute, disconnect and go back. Drag it wherever you like."
+
+msgid "Dónde se ve"
+msgstr "Where it shows"
+
+msgid "EN DIRECTO"
+msgstr "LIVE"
+
+msgid "ENLACE DE INVITACIÓN"
+msgstr "INVITE LINK"
+
+msgid "EXPRESIONES REGULARES"
+msgstr "REGULAR EXPRESSIONS"
+
+msgid "Ecualizador de voces"
+msgstr "Voice equalizer"
+
+msgid "Ecualizador solo para su voz"
+msgstr "Equalizer just for their voice"
+
+msgid "Edita el mensaje"
+msgstr "Edit the message"
+
+msgid "Editando mensaje (Esc para cancelar)"
+msgstr "Editing message (Esc to cancel)"
+
+msgid "Editar"
+msgstr "Edit"
+
+msgid "Editar Juego"
+msgstr "Edit Game"
+
+msgid "Editar Noche"
+msgstr "Edit Night"
+
+msgid "Editar QuickCSS"
+msgstr "Edit QuickCSS"
+
+msgid "Editar Trabajo"
+msgstr "Edit Work"
+
+msgid "Editar grupo"
+msgstr "Edit group"
+
+msgid "Editar perfil"
+msgstr "Edit profile"
+
+msgid "Editar servidor"
+msgstr "Edit server"
+
+msgid "Editor"
+msgstr "Composer"
+
+msgid "Efecto detrás del chat"
+msgstr "Effect behind the chat"
+
+msgid "El 0 % desactiva la pausa. Solo se aplica al usar la batería."
+msgstr "0% disables the pause. Only applies on battery power."
+
+msgid "El estado lo ven tus amigos: cambia en tu cuenta de Discord."
+msgstr "Your friends see your status: it changes on your Discord account."
+
+msgid "El grupo es tuyo: al salir, Discord pasa la propiedad a otra persona. No podrás volver si no te añaden."
+msgstr "The group is yours: when you leave, Discord hands ownership to someone else. You can't come back unless you're added."
+
+msgid "El grupo está completo: 10 personas como máximo."
+msgstr "The group is full: 10 people at most."
+
+msgid "El mensaje pasa de {} caracteres: acórtalo para enviarlo."
+msgstr "The message exceeds {} characters: shorten it to send it."
+
+msgid "El pingüino Íñigo añadió 25 canciones. ¿Te gusta?"
+msgstr "The quick brown fox jumps over 25 lazy dogs. Like it?"
+
+msgid "El punto del micrófono indica el estado. Gris cuando espera, verde al hablar y rojo con silencio manual."
+msgstr "The microphone dot shows its state. Gray when waiting, green when speaking and red when manually muted."
+
+msgid "El que tengo puesto ahora"
+msgstr "The one I'm using now"
+
+msgid "El tema se guarda al elegirlo. Prueba el acento antes de guardarlo."
+msgstr "The theme is saved when you choose it. Try the accent before saving it."
+
+msgid "El texto de este mensaje se enviará a {}, un servicio ajeno a Discord y a DisCol."
+msgstr "This message's text will be sent to {}, a service unrelated to Discord and DisCol."
+
+msgid "Elegir archivo…"
+msgstr "Choose file…"
+
+msgid "Elegir cámara"
+msgstr "Choose camera"
+
+msgid "Elegir fondo y movimiento"
+msgstr "Choose background and motion"
+
+msgid "Elegir icono"
+msgstr "Choose icon"
+
+msgid "Elegir icono…"
+msgstr "Choose icon…"
+
+msgid "Elegir micrófono y altavoces"
+msgstr "Choose microphone and speakers"
+
+msgid "Elige a la izquierda el rol que quieres ajustar en este canal."
+msgstr "On the left, choose the role you want to adjust in this channel."
+
+msgid "Elige un rol"
+msgstr "Choose a role"
+
+msgid "Elige un rol para verlo."
+msgstr "Choose a role to view it."
+
+msgid "Eliminar a {}"
+msgstr "Remove {}"
+
+msgid "Eliminar amigo"
+msgstr "Remove friend"
+
+msgid "Elástico"
+msgstr "Elastic"
+
+msgid "Emoji del estado"
+msgstr "Status emoji"
+
+msgid "En diciembre"
+msgstr "In December"
+
+msgid "En directo"
+msgstr "Live"
+
+msgid "En el chat"
+msgstr "In chat"
+
+msgid "En el nombre"
+msgstr "In the name"
+
+msgid "En el servidor «"
+msgstr "In the server “"
+
+msgid "En las listas"
+msgstr "In lists"
+
+msgid "En llamada"
+msgstr "In a call"
+
+msgid "En línea"
+msgstr "Online"
+
+msgid "En ninguna"
+msgstr "Nowhere"
+
+msgid "En pausa mientras la ventana tenga un fondo."
+msgstr "Paused while the window has a background."
+
+msgid "En su ventana"
+msgstr "In its window"
+
+msgid "En todas partes"
+msgstr "Everywhere"
+
+msgid "En «"
+msgstr "In “"
+
+msgid "En «{}» no podrá escribir, reaccionar ni hablar por voz durante este tiempo."
+msgstr "In “{}” they won't be able to write, react or speak during this time."
+
+msgid "En «{}». Cada cambio se guarda al momento."
+msgstr "In “{}”. Each change is saved instantly."
+
+msgid "Encender la cámara"
+msgstr "Turn on camera"
+
+msgid "Enlace HTTPS al CSS"
+msgstr "HTTPS link to the CSS"
+
+msgid "Ensordecer"
+msgstr "Deafen"
+
+msgid "Ensordecer (Ctrl+Mayús+D)"
+msgstr "Deafen (Ctrl+Shift+D)"
+
+msgid "Entrada de mensajes en vivo"
+msgstr "Live message entrance"
+
+msgid "Entrar"
+msgstr "Log In"
+
+msgid "Entrar con correo y contraseña"
+msgstr "Log in with email and password"
+
+msgid "Enviando…"
+msgstr "Sending…"
+
+msgid "Enviar así"
+msgstr "Send anyway"
+
+msgid "Enviar el mensaje"
+msgstr "Send the message"
+
+msgid "Enviar el mensaje de voz"
+msgstr "Send the voice message"
+
+msgid "Enviar mensaje"
+msgstr "Send message"
+
+msgid "Enviar mensaje a #{}"
+msgstr "Message #{}"
+
+msgid "Enviar mensaje a @{}"
+msgstr "Message @{}"
+
+msgid "Enviar mensaje a {}"
+msgstr "Message {}"
+
+msgid "Enviar solicitud"
+msgstr "Send request"
+
+msgid "Error: {}"
+msgstr "Error: {}"
+
+msgid "Es el corrector de Windows y no manda nada fuera de tu equipo. Clic derecho en una palabra subrayada para corregirla o añadirla al diccionario."
+msgstr "It's the Windows spell checker and sends nothing outside your PC. Right-click an underlined word to fix it or add it to the dictionary."
+
+msgid "Es un servicio ajeno a Discord: lo verá cualquiera que tenga el enlace y se borra solo a los 3 días. No subas nada privado."
+msgstr "It's a service unrelated to Discord: anyone with the link can see it and it's deleted after 3 days. Don't upload anything private."
+
+msgid "Es un servidor de la comunidad: Discord exige al menos la verificación baja y analizar a todos los miembros."
+msgstr "This is a community server: Discord requires at least low verification and scanning all members."
+
+msgid "Esconder sola la lista de miembros"
+msgstr "Auto-hide the member list"
+
+msgid "Esconder solos los servidores y canales"
+msgstr "Auto-hide servers and channels"
+
+msgid "Escribe el primer mensaje"
+msgstr "Write the first message"
+
+msgid "Escribe su nombre de usuario de Discord. Recibirá una solicitud que puede aceptar o rechazar."
+msgstr "Enter their Discord username. They'll get a request they can accept or decline."
+
+msgid "Escribiendo…"
+msgstr "Typing…"
+
+msgid "Escuchar"
+msgstr "Listen"
+
+msgid "Esquinas"
+msgstr "Corners"
+
+msgid "Esta fuente admite grosores de 400 a 700. Para usar 300 u 800, elige Segoe UI."
+msgstr "This font supports weights from 400 to 700. To use 300 or 800, choose Segoe UI."
+
+msgid "Esta tecla o botón no está disponible para la acción. Prueba otra combinación."
+msgstr "This key or button isn't available for the action. Try another combination."
+
+msgid "Estado"
+msgstr "Status"
+
+msgid "Estado personalizado"
+msgstr "Custom status"
+
+msgid "Estadísticas"
+msgstr "Statistics"
+
+msgid "Este canal no tiene mensajes fijados."
+msgstr "This channel has no pinned messages."
+
+msgid "Este enlace parece peligroso"
+msgstr "This link looks dangerous"
+
+msgid "Este es el principio de la conversación. ¡Saluda!"
+msgstr "This is the beginning of the conversation. Say hi!"
+
+msgid "Este servidor aún no tiene reglas."
+msgstr "This server has no rules yet."
+
+msgid "Este servidor no te deja cambiar tu apodo."
+msgstr "This server doesn't let you change your nickname."
+
+msgid "Estilo de tu nombre"
+msgstr "Your name style"
+
+msgid "Estilo del nombre"
+msgstr "Name style"
+
+msgid "Estilo del nombre de {}"
+msgstr "{}'s name style"
+
+msgid "Estás al día: no hay mensajes sin leer."
+msgstr "You're all caught up: no unread messages."
+
+msgid "Estás compartiendo"
+msgstr "You're sharing"
+
+msgid "Estás compartiendo {}"
+msgstr "You're sharing {}"
+
+msgid "Etiquetas (hasta 5)"
+msgstr "Tags (up to 5)"
+
+msgid "Evita el recorte de memoria al ocultar la ventana en la bandeja."
+msgstr "Prevents memory trimming when the window is hidden in the tray."
+
+msgid "Exentos"
+msgstr "Exempt"
+
+msgid "Exporta los ajustes de DisCol, los plugins y los colores. La copia no contiene credenciales."
+msgstr "Exports DisCol settings, plugins and colors. The backup contains no credentials."
+
+msgid "Exportar JSON de DisCol"
+msgstr "Export DisCol JSON"
+
+msgid "Expulsar"
+msgstr "Kick"
+
+msgid "Expulsar a {}"
+msgstr "Kick {}"
+
+msgid "Expulsar a «{}»"
+msgstr "Kick “{}”"
+
+msgid "Fijada"
+msgstr "Pinned"
+
+msgid "Filtrar"
+msgstr "Filter"
+
+msgid "Filtrar por acción"
+msgstr "Filter by action"
+
+msgid "Filtrar por usuario: nombre o ID"
+msgstr "Filter by user: name or ID"
+
+msgid "Filtro de contenido explícito"
+msgstr "Explicit content filter"
+
+msgid "Fluidez del fondo"
+msgstr "Background smoothness"
+
+msgid "Fondo en movimiento"
+msgstr "Moving background"
+
+msgid "Fondo vivo de la ventana"
+msgstr "Live window background"
+
+msgid "Fondos"
+msgstr "Backgrounds"
+
+msgid "Forma"
+msgstr "Shape"
+
+msgid "Funciona fuera de DisCol"
+msgstr "Works outside DisCol"
+
+msgid "GIF, stickers y emojis"
+msgstr "GIFs, stickers and emojis"
+
+msgid "Generando código…"
+msgstr "Generating code…"
+
+msgid "Grabando un mensaje de voz"
+msgstr "Recording a voice message"
+
+msgid "Grabar"
+msgstr "Record"
+
+msgid "Grabar un mensaje de voz"
+msgstr "Record a voice message"
+
+msgid "Groserías y palabrotas"
+msgstr "Profanity and swearing"
+
+msgid "Grosor"
+msgstr "Weight"
+
+msgid "Grupo de mensajes directos"
+msgstr "Group direct message"
+
+msgid "Guardando…"
+msgstr "Saving…"
+
+msgid "Guardar"
+msgstr "Save"
+
+msgid "Guardar acento"
+msgstr "Save accent"
+
+msgid "Guardar cambios"
+msgstr "Save changes"
+
+msgid "Guardar colores"
+msgstr "Save colors"
+
+msgid "Gótico rojo"
+msgstr "Gothic red"
+
+msgid "Hacer dueño"
+msgstr "Make owner"
+
+msgid "Hasta que lo vuelva a activar"
+msgstr "Until I turn it back on"
+
+msgid "Hay una versión nueva: {}{}"
+msgstr "New version available: {}{}"
+
+msgid "Hecho"
+msgstr "Done"
+
+msgid "Hilo {}"
+msgstr "Thread {}"
+
+msgid "Hilos de #{}"
+msgstr "Threads in #{}"
+
+msgid "Hilos de este canal"
+msgstr "Threads in this channel"
+
+msgid "Hora a la izquierda, sin avatares y menos espacio entre mensajes."
+msgstr "Time on the left, no avatars and less space between messages."
+
+msgid "Hoy"
+msgstr "Today"
+
+msgid "Humo"
+msgstr "Smoke"
+
+msgid "Iconos de servidor en gris hasta pasar el ratón"
+msgstr "Server icons in gray until hovered"
+
+msgid "Idioma"
+msgstr "Language"
+
+msgid "Idioma de la interfaz"
+msgstr "Interface language"
+
+msgid "Idioma del corrector"
+msgstr "Spell checker language"
+
+msgid "Ignorar por ahora"
+msgstr "Ignore for now"
+
+msgid "Imagen ampliada: {}{}"
+msgstr "Enlarged image: {}{}"
+
+msgid "Imagen anterior"
+msgstr "Previous image"
+
+msgid "Imagen difuminada: pulsa para verla"
+msgstr "Blurred image: click to view"
+
+msgid "Imagen siguiente"
+msgstr "Next image"
+
+msgid "Impedir que participe hasta que cambie el perfil"
+msgstr "Block participation until the profile is changed"
+
+msgid "Importa colores de Vencord o BetterDiscord. Solo se leen variables de color HEX, RGB y HSL. Se ignoran reglas, imágenes, fuentes e importaciones."
+msgstr "Import colors from Vencord or BetterDiscord. Only HEX, RGB and HSL color variables are read. Rules, images, fonts and imports are ignored."
+
+msgid "Importar JSON de DisCol o Vencord"
+msgstr "Import DisCol or Vencord JSON"
+
+msgid "Imágenes y fotos"
+msgstr "Images and photos"
+
+msgid "Incluir @everyone y @here"
+msgstr "Include @everyone and @here"
+
+msgid "Incluir roles"
+msgstr "Include roles"
+
+msgid "Iniciar con Windows"
+msgstr "Start with Windows"
+
+msgid "Iniciar sesión"
+msgstr "Log In"
+
+msgid "Inicio"
+msgstr "Startup"
+
+msgid "Instalar archivo"
+msgstr "Install file"
+
+msgid "Insultos y ofensas"
+msgstr "Insults and slurs"
+
+msgid "Intensa"
+msgstr "Strong"
+
+msgid "Intensidad"
+msgstr "Intensity"
+
+msgid "Intercambiar los lados"
+msgstr "Swap sides"
+
+msgid "Interfaz y texto"
+msgstr "Interface and text"
+
+msgid "Intro para buscar"
+msgstr "Press Enter to search"
+
+msgid "Invisible"
+msgstr "Invisible"
+
+msgid "Invitaciones"
+msgstr "Invites"
+
+msgid "Invitaciones activas"
+msgstr "Active invites"
+
+msgid "Invitación a {}"
+msgstr "Invite to {}"
+
+msgid "Invitación a {}. {}"
+msgstr "Invite to {}. {}"
+
+msgid "Invitación no disponible"
+msgstr "Invite unavailable"
+
+msgid "Invitación no válida"
+msgstr "Invalid invite"
+
+msgid "Invitar a «{}»"
+msgstr "Invite to “{}”"
+
+msgid "Invitar gente"
+msgstr "Invite People"
+
+msgid "Ir al grupo"
+msgstr "Go to group"
+
+msgid "Ir al servidor"
+msgstr "Go to server"
+
+msgid "Juegos que se reconocen"
+msgstr "Recognized games"
+
+msgid "LAS INVITACIONES SE PARECEN A"
+msgstr "INVITES LOOK LIKE"
+
+msgid "La copia de DisCol sustituye estos ajustes. La de Vencord importa solo las equivalencias disponibles. Los enlaces de temas se revisan en Temas."
+msgstr "A DisCol backup replaces these settings. A Vencord one imports only the available equivalents. Theme links are reviewed in Themes."
+
+msgid "La dirección de correo se enmascara antes de mostrarla. Las preferencias de privacidad de la cuenta no están disponibles aquí."
+msgstr "The email address is masked before being shown. The account's privacy preferences aren't available here."
+
+msgid "Las fechas y horas siguen la zona horaria de Windows."
+msgstr "Dates and times follow the Windows time zone."
+
+msgid "Leer enlace"
+msgstr "Read link"
+
+msgid "Lenta"
+msgstr "Slow"
+
+msgid "Letra de la app"
+msgstr "App font"
+
+msgid "Leyendo tu perfil…"
+msgstr "Reading your profile…"
+
+msgid "Leyendo…"
+msgstr "Reading…"
+
+msgid "Limpiar la caché al cerrar"
+msgstr "Clear the cache on exit"
+
+msgid "Listo"
+msgstr "Done"
+
+msgid "Llamada"
+msgstr "Call"
+
+msgid "Llamada entrante"
+msgstr "Incoming call"
+
+msgid "Llamada grande o de tamaño normal"
+msgstr "Large or normal-size call"
+
+msgid "Llamar"
+msgstr "Call"
+
+msgid "Llamar a {}"
+msgstr "Call {}"
+
+msgid "Lluvia"
+msgstr "Rain"
+
+msgid "Lo más silencioso entre palabras; puede comerse susurros."
+msgstr "Quietest between words; it may swallow whispers."
+
+msgid "Lo que oyes de todos. El volumen de cada persona, con clic derecho sobre ella en la llamada."
+msgstr "What you hear from everyone. For each person's volume, right-click them in the call."
+
+msgid "Lo que se le pide a alguien sin roles antes de poder escribir."
+msgstr "What's required of someone without roles before they can write."
+
+msgid "Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. Spotify usa la cuenta vinculada en Discord. En «Invisible» no se publica nada."
+msgstr "Visible to anyone who can see your status. Games are recognized only by the program's name, every 20 seconds. Spotify uses the account linked in Discord. Nothing is published while “Invisible”."
+
+msgid "Los cambios se aplicarán en la próxima llamada."
+msgstr "The changes will apply on the next call."
+
+msgid "Los de tu perfil"
+msgstr "Those on your profile"
+
+msgid "Los mensajes seguidos de una persona van juntos en una burbuja redonda."
+msgstr "A person's consecutive messages go together in a round bubble."
+
+msgid "MENCIONES DISTINTAS POR MENSAJE (DE 1 A 50)"
+msgstr "UNIQUE MENTIONS PER MESSAGE (1 TO 50)"
+
+msgid "MIEMBRO DESDE"
+msgstr "MEMBER SINCE"
+
+msgid "Marcar como leído"
+msgstr "Mark as read"
+
+msgid "Marcar el canal como leído"
+msgstr "Mark channel as read"
+
+msgid "Marcar todo como leído"
+msgstr "Mark all as read"
+
+msgid "Maximizar o restaurar"
+msgstr "Maximize or restore"
+
+msgid "Media"
+msgstr "Medium"
+
+msgid "Media (30)"
+msgstr "Medium (30)"
+
+msgid "Medianoche"
+msgstr "Midnight"
+
+msgid "Menciones"
+msgstr "Mentions"
+
+msgid "Mención de {} en {}: {}"
+msgstr "Mention from {} in {}: {}"
+
+msgid "Mensaje"
+msgstr "Message"
+
+msgid "Mensaje a {}"
+msgstr "Message {}"
+
+msgid "Mensaje de voz"
+msgstr "Voice message"
+
+msgid "Mensaje de voz, {}"
+msgstr "Voice message, {}"
+
+msgid "Mensaje para quien lo escribió (opcional)"
+msgstr "Message for whoever wrote it (optional)"
+
+msgid "Mensaje para {}"
+msgstr "Message {}"
+
+msgid "Mensaje rápido para {}"
+msgstr "Quick message to {}"
+
+msgid "Mensajes compactos"
+msgstr "Compact messages"
+
+msgid "Mensajes del sistema"
+msgstr "System messages"
+
+msgid "Mensajes fijados"
+msgstr "Pinned messages"
+
+msgid "Mensajes fijados ({})"
+msgstr "Pinned messages ({})"
+
+msgid "Mensajes nuevos desde aquí"
+msgstr "New messages from here"
+
+msgid "Mensajes nuevos · Saltar a no leídos"
+msgstr "New messages · Jump to unread"
+
+msgid "Mensajes, imágenes, GIF, emojis y opiniones"
+msgstr "Messages, images, GIFs, emojis and opinions"
+
+msgid "Mi cuenta"
+msgstr "My Account"
+
+msgid "Mi perfil"
+msgstr "My profile"
+
+msgid "Mi perfil en este servidor"
+msgstr "My profile in this server"
+
+msgid "Mi perfil en «{}»"
+msgstr "My profile in “{}”"
+
+msgid "Mi servidor"
+msgstr "My server"
+
+msgid "Micrófono"
+msgstr "Microphone"
+
+msgid "Micrófono, altavoces y volumen de cada persona"
+msgstr "Microphone, speakers and each person's volume"
+
+msgid "Miembros"
+msgstr "Members"
+
+msgid "Miniatura"
+msgstr "Thumbnail"
+
+msgid "Minimizar"
+msgstr "Minimize"
+
+msgid "Mira en GitHub al abrir DisCol y cada 6 horas. No envía nada de tu cuenta, y solo acepta versiones firmadas. Nunca se instala sin que pulses Actualizar."
+msgstr "Checks GitHub when DisCol opens and every 6 hours. It sends nothing from your account and only accepts signed versions. Nothing is installed until you click Update."
+
+msgid "Moderación"
+msgstr "Moderation"
+
+msgid "Modo streamer"
+msgstr "Streamer Mode"
+
+msgid "Mostrar"
+msgstr "Show"
+
+msgid "Mostrar RAM y CPU de DisCol"
+msgstr "Show DisCol RAM and CPU"
+
+msgid "Mostrar a los demás"
+msgstr "Show to others"
+
+msgid "Mostrar a sus miembros separados del resto"
+msgstr "Display its members separately"
+
+msgid "Mostrar el juego en marcha"
+msgstr "Show the running game"
+
+msgid "Mostrar la lista de miembros"
+msgstr "Show member list"
+
+msgid "Mostrar lo que suena en Spotify"
+msgstr "Show what's playing on Spotify"
+
+msgid "Mostrar mi Spotify"
+msgstr "Show my Spotify"
+
+msgid "Mostrar mi juego"
+msgstr "Show my game"
+
+msgid "Mostrarla al salir de DisCol"
+msgstr "Show it when leaving DisCol"
+
+msgid "Motivo (opcional)"
+msgstr "Reason (optional)"
+
+msgid "Motivo: {}"
+msgstr "Reason: {}"
+
+msgid "Moverlo aunque Windows no anime"
+msgstr "Move it even if Windows doesn't animate"
+
+msgid "Movimiento"
+msgstr "Motion"
+
+msgid "Movimiento en pausa"
+msgstr "Motion paused"
+
+msgid "Mueve aquí a quien lleve un rato sin hablar en una llamada."
+msgstr "Moves here anyone who has been silent in a call for a while."
+
+msgid "Más nuevas"
+msgstr "Newest"
+
+msgid "Más opciones"
+msgstr "More options"
+
+msgid "Más opciones de {}"
+msgstr "More options for {}"
+
+msgid "Más tarde"
+msgstr "Later"
+
+msgid "NOMBRE DE LA CATEGORÍA"
+msgstr "CATEGORY NAME"
+
+msgid "NOMBRE DE LA REGLA"
+msgstr "RULE NAME"
+
+msgid "NOMBRE DEL CANAL"
+msgstr "CHANNEL NAME"
+
+msgid "NOMBRE DEL GRUPO"
+msgstr "GROUP NAME"
+
+msgid "NOMBRE DEL SERVIDOR"
+msgstr "SERVER NAME"
+
+msgid "NOMBRE VISIBLE"
+msgstr "DISPLAY NAME"
+
+msgid "NOTA (SOLO LA VES TÚ)"
+msgstr "NOTE (ONLY VISIBLE TO YOU)"
+
+msgid "NUEVOS"
+msgstr "NEW"
+
+msgid "Nada"
+msgstr "Nothing"
+
+msgid "Nada coincide. Prueba con otro nombre."
+msgstr "No matches. Try another name."
+
+msgid "Nada se traduce solo: únicamente cuando pulses «Traducir». Puedes retirar el permiso en Ajustes › Privacidad."
+msgstr "Nothing is translated automatically: only when you click “Translate”. You can withdraw permission in Settings › Privacy."
+
+msgid "Nadie coincide. Prueba con otro nombre."
+msgstr "Nobody matches. Try another name."
+
+msgid "Nadie más en la llamada."
+msgstr "Nobody else in the call."
+
+msgid "Nadie te ha mencionado últimamente."
+msgstr "Nobody has mentioned you lately."
+
+msgid "Nebulosa"
+msgstr "Nebula"
+
+msgid "Negro puro para pantallas OLED. Cambia los colores en Temas."
+msgstr "Pure black for OLED screens. Change the colors in Themes."
+
+msgid "Neón"
+msgstr "Neon"
+
+msgid "Niebla"
+msgstr "Fog"
+
+msgid "Nieve"
+msgstr "Snow"
+
+msgid "Ninguno"
+msgstr "None"
+
+msgid "Ningún amigo coincide."
+msgstr "No friends match."
+
+msgid "Nivel de verificación"
+msgstr "Verification level"
+
+msgid "No abrir"
+msgstr "Don't open"
+
+msgid "No aparecerás en línea, pero podrás usar Discord con normalidad."
+msgstr "You won't appear online, but you can use Discord normally."
+
+msgid "No cambiarlo"
+msgstr "Don't change"
+
+msgid "No enviar"
+msgstr "Don't send"
+
+msgid "No escribas ahí tu contraseña ni escanees un código QR."
+msgstr "Don't type your password or scan a QR code there."
+
+msgid "No hay invitaciones activas."
+msgstr "No active invites."
+
+msgid "No hay nada con ese filtro en los últimos 45 días."
+msgstr "Nothing with that filter in the last 45 days."
+
+msgid "No hay nada con ese nombre."
+msgstr "Nothing with that name."
+
+msgid "No hay nadie baneado."
+msgstr "Nobody is banned."
+
+msgid "No hay ninguna cámara conectada."
+msgstr "No camera connected."
+
+msgid "No hay ninguno."
+msgstr "There are none."
+
+msgid "No hay sugerencias."
+msgstr "No suggestions."
+
+msgid "No hay ventanas abiertas para compartir. Si la tuya está minimizada, restáurala y vuelve a abrir esto."
+msgstr "There are no open windows to share. If yours is minimized, restore it and open this again."
+
+msgid "No leídos"
+msgstr "Unreads"
+
+msgid "No molestar"
+msgstr "Do Not Disturb"
+
+msgid "No podrá escribirte ni llamarte, dejaréis de ser amigos y sus mensajes quedarán ocultos en los servidores que compartáis."
+msgstr "They won't be able to message or call you, you'll stop being friends and their messages will be hidden in servers you share."
+
+msgid "No podrás volver a entrar si no te añaden otra vez."
+msgstr "You won't be able to rejoin unless you're added again."
+
+msgid "No queda ningún amigo por añadir."
+msgstr "There are no friends left to add."
+
+msgid "No recibirás notificaciones de escritorio."
+msgstr "You won't receive desktop notifications."
+
+msgid "No se encontró ninguna pantalla."
+msgstr "No screen was found."
+
+msgid "No se envió."
+msgstr "Not sent."
+
+msgid "No se pudieron borrar los datos de una foto. Puede llevar el lugar donde la hiciste."
+msgstr "Couldn't remove a photo's data. It may include where you took it."
+
+msgid "No se pudieron guardar los atajos."
+msgstr "Couldn't save the keybinds."
+
+msgid "No se pudo cargar la invitación"
+msgstr "Couldn't load the invite"
+
+msgid "No subir"
+msgstr "Don't upload"
+
+msgid "No volver a preguntar con esta persona"
+msgstr "Don't ask again for this person"
+
+msgid "Nombre"
+msgstr "Name"
+
+msgid "Nombre de la regla"
+msgstr "Rule name"
+
+msgid "Nombre de usuario"
+msgstr "Username"
+
+msgid "Nombre del hilo"
+msgstr "Thread name"
+
+msgid "Nombre del rol"
+msgstr "Role name"
+
+msgid "Nombre del servidor"
+msgstr "Server name"
+
+msgid "Nombre para el saludo (vacío para usar Windows)"
+msgstr "Name for the greeting (empty to use the Windows one)"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Nota privada"
+msgstr "Private note"
+
+msgid "Notificaciones"
+msgstr "Notifications"
+
+msgid "Notificaciones de escritorio"
+msgstr "Desktop notifications"
+
+msgid "Notificaciones por defecto"
+msgstr "Default notifications"
+
+msgid "Nueva categoría"
+msgstr "New category"
+
+msgid "Nueva publicación"
+msgstr "New post"
+
+msgid "Nuevo hilo"
+msgstr "New thread"
+
+msgid "Nuevo mensaje directo"
+msgstr "New direct message"
+
+msgid "Nunca"
+msgstr "Never"
+
+msgid "Nunca se bloquean, aunque coincidan con lo anterior."
+msgstr "Never blocked, even if they match the above."
+
+msgid "O escanea el código con la app de Discord del móvil (Ajustes → Escanear código QR) y confirma el inicio."
+msgstr "Or scan the code with the Discord app on your phone (Settings → Scan QR Code) and confirm the login."
+
+msgid "O pega un token. Cómo obtener el token: abre Discord en el navegador, abre las herramientas de desarrollo, ve a la pestaña Red y copia la cabecera Authorization de cualquier petición a /api/. Pégala aquí."
+msgstr "Or paste a token. How to get the token: open Discord in the browser, open the developer tools, go to the Network tab and copy the Authorization header of any request to /api/. Paste it here."
+
+msgid "Oculta por el modo streamer."
+msgstr "Hidden by Streamer Mode."
+
+msgid "Ocultar"
+msgstr "Hide"
+
+msgid "Ocultar a los demás"
+msgstr "Hide others"
+
+msgid "Ocultar la lista de miembros"
+msgstr "Hide member list"
+
+msgid "Ocultar los mensajes fijados"
+msgstr "Hide pinned messages"
+
+msgid "Ocultar personas sin vídeo"
+msgstr "Hide people without video"
+
+msgid "Ocultar traducción"
+msgstr "Hide translation"
+
+msgid "Ocultar vista"
+msgstr "Hide preview"
+
+msgid "Ocultas por el modo streamer."
+msgstr "Hidden by Streamer Mode."
+
+msgid "Oculto por el modo streamer: mostrar"
+msgstr "Hidden by Streamer Mode: show"
+
+msgid "Oculto · pulsa para ver"
+msgstr "Hidden · click to view"
+
+msgid "Opcional: los nombres de quienes están"
+msgstr "Optional: the names of who's there"
+
+msgid "Opciones de {}"
+msgstr "Options for {}"
+
+msgid "Opciones del mensaje"
+msgstr "Message options"
+
+msgid "Origen de los sonidos"
+msgstr "Sound source"
+
+msgid "Original"
+msgstr "Original"
+
+msgid "Oscurecido"
+msgstr "Darkening"
+
+msgid "Oír"
+msgstr "Listen"
+
+msgid "Oír los sonidos del soundboard"
+msgstr "Hear soundboard sounds"
+
+msgid "PALABRAS BLOQUEADAS"
+msgstr "BLOCKED WORDS"
+
+msgid "PALABRAS PERMITIDAS"
+msgstr "ALLOWED WORDS"
+
+msgid "PNG, JPG o WEBP · se recorta a 128 px"
+msgstr "PNG, JPG or WEBP · cropped to 128 px"
+
+msgid "PRINCIPAL"
+msgstr "MAIN"
+
+msgid "PRONOMBRES"
+msgstr "PRONOUNS"
+
+msgid "Panel de sonidos"
+msgstr "Soundboard"
+
+msgid "Pantalla"
+msgstr "Screen"
+
+msgid "Pantalla completa"
+msgstr "Full Screen"
+
+msgid "Pantallas"
+msgstr "Screens"
+
+msgid "Para quien no haya cambiado las suyas en este servidor."
+msgstr "For anyone who hasn't changed theirs in this server."
+
+msgid "Para ti y tus amigos, con canales por defecto"
+msgstr "For you and your friends, with default channels"
+
+msgid "Para una sola persona: clic derecho sobre ella en la llamada, «Sonidos y voz»."
+msgstr "For one person only: right-click them in the call, “Sounds and voice”."
+
+msgid "Parar"
+msgstr "Stop"
+
+msgid "Pasar el rato juntos con voz, vídeo y pantalla"
+msgstr "Hang out together with voice, video and screen share"
+
+msgid "Pausar"
+msgstr "Pause"
+
+msgid "Pausar al llegar al"
+msgstr "Pause when reaching"
+
+msgid "Pendientes"
+msgstr "Pending"
+
+msgid "Perfil de ajustes"
+msgstr "Settings profile"
+
+msgid "Perfil de {}"
+msgstr "{}'s profile"
+
+msgid "Perfiles"
+msgstr "Profiles"
+
+msgid "Perfiles de ajustes"
+msgstr "Settings profiles"
+
+msgid "Permisos"
+msgstr "Permissions"
+
+msgid "Permisos de la categoría"
+msgstr "Category permissions"
+
+msgid "Permisos del canal"
+msgstr "Channel permissions"
+
+msgid "Permitir enviar el texto al traductor"
+msgstr "Allow sending text to the translator"
+
+msgid "Permitir que cualquiera mencione este rol"
+msgstr "Allow anyone to mention this role"
+
+msgid "Personaliza tu servidor"
+msgstr "Customize your server"
+
+msgid "Personas de «{}»"
+msgstr "People in “{}”"
+
+msgid "Pesa más de lo que Discord te deja enviar. ¿Subirlo a Litterbox y mandar el enlace?"
+msgstr "It's larger than Discord lets you send. Upload it to Litterbox and send the link?"
+
+msgid "Plegar la columna de canales"
+msgstr "Collapse the channel column"
+
+msgid "Plegar la lista de canales"
+msgstr "Collapse the channel list"
+
+msgid "Plegar la llamada"
+msgstr "Collapse the call"
+
+msgid "Plugins"
+msgstr "Plugins"
+
+msgid "Ponle nombre e icono. Podrás cambiarlos cuando quieras."
+msgstr "Give it a name and icon. You can change them anytime."
+
+msgid "Predeterminado"
+msgstr "Default"
+
+msgid "Preguntar antes"
+msgstr "Ask first"
+
+msgid "Primer mensaje (opcional)"
+msgstr "First message (optional)"
+
+msgid "Principio de la conversación"
+msgstr "Beginning of the conversation"
+
+msgid "Privacidad"
+msgstr "Privacy"
+
+msgid "Privacidad local"
+msgstr "Local privacy"
+
+msgid "Privado: solo entra quien esté invitado"
+msgstr "Private: only invited people can join"
+
+msgid "Prueba --background-primary: #142332; o --brand-experiment: #3469cd;"
+msgstr "Try --background-primary: #142332; or --brand-experiment: #3469cd;"
+
+msgid "Publicaciones de {}"
+msgstr "Posts in {}"
+
+msgid "Publicar"
+msgstr "Post"
+
+msgid "Puede que haya caducado o que no tengas permiso para unirte."
+msgstr "It may have expired or you may not have permission to join."
+
+msgid "Pulsa Grabar y luego la combinación. Esc cancela. Para hablar o silenciar también puedes usar los botones laterales del ratón."
+msgstr "Click Record and then press the combination. Esc cancels. To talk or mute you can also use the side mouse buttons."
+
+msgid "Pulsa para añadir una nota"
+msgstr "Click to add a note"
+
+msgid "Pulsa para ver"
+msgstr "Click to view"
+
+msgid "Pulsa una combinación… (Esc cancela)"
+msgstr "Press a combination… (Esc cancels)"
+
+msgid "Pulsar para hablar · Silenciar el micrófono"
+msgstr "Push to Talk · Mute microphone"
+
+msgid "Punto junto al nombre"
+msgstr "Dot next to the name"
+
+msgid "Página {}"
+msgstr "Page {}"
+
+msgid "Página {} de {}"
+msgstr "Page {} of {}"
+
+msgid "Quedan {} caracteres"
+msgstr "{} characters left"
+
+msgid "Quien tenga permiso de gestionar el servidor nunca pasa por AutoMod."
+msgstr "Anyone with permission to manage the server bypasses AutoMod."
+
+msgid "Quiere ser tu amigo en Discord"
+msgstr "Wants to be your friend on Discord"
+
+msgid "Quieta"
+msgstr "Still"
+
+msgid "Quieto por «Reducir movimiento» (Animaciones)."
+msgstr "Still because of “Reduce motion” (Animations)."
+
+msgid "Quieto: Windows tiene apagadas las animaciones."
+msgstr "Still: Windows has animations turned off."
+
+msgid "Quita el lugar, la cámara y la fecha de las fotos jpg, png y webp que adjuntas, sin perder calidad. No cambia tu archivo. Los vídeos se envían como están."
+msgstr "Removes the location, camera and date from the jpg, png and webp photos you attach, without losing quality. Your file isn't changed. Videos are sent as they are."
+
+msgid "Quita las animaciones de la interfaz."
+msgstr "Removes the interface animations."
+
+msgid "Quita parte del ruido y deja la voz muy natural."
+msgstr "Removes part of the noise and keeps the voice very natural."
+
+msgid "Quita ventiladores, teclado y ruido de fondo (RNNoise)."
+msgstr "Removes fans, keyboard and background noise (RNNoise)."
+
+msgid "Quitar"
+msgstr "Remove"
+
+msgid "Quitar a {}"
+msgstr "Remove {}"
+
+msgid "Quitar aislamiento a "
+msgstr "Remove timeout from "
+
+msgid "Quitar avatar"
+msgstr "Remove avatar"
+
+msgid "Quitar banner"
+msgstr "Remove banner"
+
+msgid "Quitar del canal"
+msgstr "Remove from channel"
+
+msgid "Quitar el audio de lo que compartes"
+msgstr "Remove audio from what you share"
+
+msgid "Quitar esta mención de la bandeja"
+msgstr "Remove this mention from the inbox"
+
+msgid "Quitar icono"
+msgstr "Remove icon"
+
+msgid "Quitar silencio manual para usar Pulsar para hablar"
+msgstr "Turn off manual mute to use Push to Talk"
+
+msgid "Quitar {}"
+msgstr "Remove {}"
+
+msgid "Qué aplicación se baja"
+msgstr "Which app to lower"
+
+msgid "Qué busca"
+msgstr "What it looks for"
+
+msgid "Qué buscar"
+msgstr "What to search for"
+
+msgid "Qué cambia cada uno"
+msgstr "What each one changes"
+
+msgid "Qué hace"
+msgstr "What it does"
+
+msgid "Qué se baja"
+msgstr "What to lower"
+
+msgid "RESULTADOS"
+msgstr "RESULTS"
+
+msgid "ROL"
+msgstr "ROLE"
+
+msgid "ROLES"
+msgstr "ROLES"
+
+msgid "Reabrir"
+msgstr "Reopen"
+
+msgid "Reabrir hilo"
+msgstr "Reopen thread"
+
+msgid "Reaccionar"
+msgstr "React"
+
+msgid "Reaccionar con {}"
+msgstr "React with {}"
+
+msgid "Rechazar"
+msgstr "Decline"
+
+msgid "Rechazar la solicitud de "
+msgstr "Decline the request from "
+
+msgid "Rechazar solicitud"
+msgstr "Decline request"
+
+msgid "Recientes"
+msgstr "Recent"
+
+msgid "Redondeo"
+msgstr "Rounding"
+
+msgid "Reducir movimiento"
+msgstr "Reduce motion"
+
+msgid "Registro de auditoría"
+msgstr "Audit log"
+
+msgid "Regla activada"
+msgstr "Rule enabled"
+
+msgid "Reiniciar DisCol"
+msgstr "Restart DisCol"
+
+msgid "Reintentar"
+msgstr "Retry"
+
+msgid "Reparto entre los dos chats"
+msgstr "Split between the two chats"
+
+msgid "Reproducir"
+msgstr "Play"
+
+msgid "Reproducir GIF en el chat"
+msgstr "Play GIFs in chat"
+
+msgid "Reproducir {}"
+msgstr "Play {}"
+
+msgid "Requiere Nitro"
+msgstr "Requires Nitro"
+
+msgid "Responder"
+msgstr "Reply"
+
+msgid "Respondiendo a {}"
+msgstr "Replying to {}"
+
+msgid "Respuesta a {}"
+msgstr "Reply to {}"
+
+msgid "Restablecer"
+msgstr "Reset"
+
+msgid "Restablecer OLED"
+msgstr "Reset OLED"
+
+msgid "Restablecer acento"
+msgstr "Reset accent"
+
+msgid "Restablecer los anchos"
+msgstr "Reset widths"
+
+msgid "Resume de qué va"
+msgstr "Summarize what it's about"
+
+msgid "Resumen"
+msgstr "Overview"
+
+msgid "Retardo al esconderse"
+msgstr "Hide delay"
+
+msgid "Retardo al soltar"
+msgstr "Release delay"
+
+msgid "Retardo al soltar en milisegundos"
+msgstr "Release delay in milliseconds"
+
+msgid "Revocar"
+msgstr "Revoke"
+
+msgid "Revocar una invitación la deja inservible para siempre; quien ya entró se queda."
+msgstr "Revoking an invite makes it useless forever; anyone who already joined stays."
+
+msgid "Roles de {}"
+msgstr "{}'s roles"
+
+msgid "Roles de «{}»"
+msgstr "Roles of “{}”"
+
+msgid "Roles y permisos"
+msgstr "Roles and permissions"
+
+msgid "Rápida"
+msgstr "Fast"
+
+msgid "Rápido"
+msgstr "Fast"
+
+msgid "SERVIDORES EN COMÚN — {}"
+msgstr "MUTUAL SERVERS — {}"
+
+msgid "SOBRE MÍ"
+msgstr "ABOUT ME"
+
+msgid "SOBRE MÍ EN ESTE SERVIDOR"
+msgstr "ABOUT ME IN THIS SERVER"
+
+msgid "SPOILER"
+msgstr "SPOILER"
+
+msgid "SUBIR"
+msgstr "UPLOAD"
+
+msgid "Sala de voz"
+msgstr "Voice room"
+
+msgid "Saliendo…"
+msgstr "Leaving…"
+
+msgid "Salir"
+msgstr "Leave"
+
+msgid "Salir de pantalla completa (Esc)"
+msgstr "Exit Full Screen (Esc)"
+
+msgid "Salir de «{}»"
+msgstr "Leave “{}”"
+
+msgid "Salir del grupo"
+msgstr "Leave group"
+
+msgid "Salir del hilo"
+msgstr "Leave thread"
+
+msgid "Salir del servidor"
+msgstr "Leave server"
+
+msgid "Salir sin avisar al grupo"
+msgstr "Leave without notifying the group"
+
+msgid "Salto al añadir una reacción"
+msgstr "Bounce when adding a reaction"
+
+msgid "Saludar al iniciar DisCol"
+msgstr "Greet when DisCol starts"
+
+msgid "Se aplica al momento en toda la ventana, para leer y para escribir."
+msgstr "Applies instantly across the window, for reading and writing."
+
+msgid "Se aplicará en la próxima llamada."
+msgstr "It will apply on the next call."
+
+msgid "Se añadirán al próximo mensaje (10 archivos y 10 MiB como mucho)."
+msgstr "They'll be added to the next message (10 files and 10 MiB at most)."
+
+msgid "Se guarda en el registro de auditoría"
+msgstr "Saved in the audit log"
+
+msgid "Se lee: {}"
+msgstr "Reads as: {}"
+
+msgid "Se les llama sin preguntar:"
+msgstr "Called without asking:"
+
+msgid "Se mueve despacio y se para sin foco, minimizado o en la bandeja."
+msgstr "Moves slowly and stops when unfocused, minimized or in the tray."
+
+msgid "Se transmite el micrófono tal cual."
+msgstr "The microphone is sent as is."
+
+msgid "Se ve detrás del chat. Se detiene sin foco, minimizado o en la bandeja."
+msgstr "Shown behind the chat. Stops when unfocused, minimized or in the tray."
+
+msgid "Servidor socio"
+msgstr "Partnered server"
+
+msgid "Servidor verificado"
+msgstr "Verified server"
+
+msgid "Servidores"
+msgstr "Servers"
+
+msgid "Siempre"
+msgstr "Always"
+
+msgid "Siempre activo. DisCol no envía eventos de analíticas."
+msgstr "Always on. DisCol doesn't send analytics events."
+
+msgid "Siguiente"
+msgstr "Next"
+
+msgid "Silenciado hasta que lo actives"
+msgstr "Muted until you turn it back on"
+
+msgid "Silenciado para ti"
+msgstr "Muted for you"
+
+msgid "Silenciado · "
+msgstr "Muted · "
+
+msgid "Silenciar"
+msgstr "Mute"
+
+msgid "Silenciar (Ctrl+Mayús+M)"
+msgstr "Mute (Ctrl+Shift+M)"
+
+msgid "Silenciar a {} para ti"
+msgstr "Mute {} for you"
+
+msgid "Silenciar el servidor"
+msgstr "Mute server"
+
+msgid "Silenciar la transmisión"
+msgstr "Mute the stream"
+
+msgid "Silenciar para ti"
+msgstr "Mute for you"
+
+msgid "Silenciar {}"
+msgstr "Mute {}"
+
+msgid "Sin audio: no se captura ningún sonido."
+msgstr "No audio: no sound is captured."
+
+msgid "Sin color"
+msgstr "No color"
+
+msgid "Sin estilo"
+msgstr "No style"
+
+msgid "Sin fondo"
+msgstr "No background"
+
+msgid "Sin opciones adicionales."
+msgstr "No additional options."
+
+msgid "Sin resultados"
+msgstr "No results"
+
+msgid "Sin tamaño mínimo de ventana"
+msgstr "No minimum window size"
+
+msgid "Sobran {} caracteres"
+msgstr "{} characters over"
+
+msgid "Sobre mí en este servidor"
+msgstr "About me in this server"
+
+msgid "Solo MD"
+msgstr "DMs only"
+
+msgid "Solo al pulsar «Traducir», el texto del mensaje va a {}, sin tu cuenta, nombres, enlaces ni identificadores. Es gratuito: 5000 caracteres al día."
+msgstr "Only when you click “Translate”, the message text goes to {}, without your account, names, links or identifiers. It's free: 5000 characters a day."
+
+msgid "Solo con la ventana de DisCol activa."
+msgstr "Only while the DisCol window is active."
+
+msgid "Solo de desconocidos"
+msgstr "Only from strangers"
+
+msgid "Solo lo ves tú, en DisCol. En Discord no cambia nada."
+msgstr "Only you see it, in DisCol. Nothing changes in Discord."
+
+msgid "Solo lo ves tú. Vacío, vuelve a su nombre."
+msgstr "Only you see it. Leave empty to restore their name."
+
+msgid "Solo menciones"
+msgstr "Only mentions"
+
+msgid "Solo se admiten manifiestos JSON de DisCol. Los plugins externos no pueden acceder a archivos ni a la red."
+msgstr "Only DisCol JSON manifests are allowed. External plugins can't access files or the network."
+
+msgid "Solo se ve en DisCol: en Discord tu nombre sigue igual. Pasa el ratón por un estilo para verlo moverse. El de otra persona se elige con clic derecho sobre ella."
+msgstr "Only visible in DisCol: in Discord your name stays the same. Hover over a style to see it move. To choose another person's, right-click them."
+
+msgid "Solo su dueño puede quitar personas."
+msgstr "Only its owner can remove people."
+
+msgid "Solo tú puedes quitar personas o transferir el grupo."
+msgstr "Only you can remove people or transfer the group."
+
+msgid "Solo va el texto: sin tu cuenta, tu token, identificadores, nombres mencionados ni enlaces. Como en cualquier conexión, el servicio ve tu dirección IP. Es gratuito, con un límite de 5000 caracteres al día."
+msgstr "Only the text is sent: without your account, your token, identifiers, mentioned names or links. As with any connection, the service sees your IP address. It's free, with a limit of 5000 characters a day."
+
+msgid "Son los ajustes de tu cuenta: valen también en Discord."
+msgstr "These are your account settings: they also apply in Discord."
+
+msgid "Sonido cuando entra en tu llamada"
+msgstr "Sound when they join your call"
+
+msgid "Sonido de notificaciones"
+msgstr "Notification sound"
+
+msgid "Sonido de sus avisos"
+msgstr "Notification sound"
+
+msgid "Sonidos al silenciar, ensordecer, entrar y salir"
+msgstr "Sounds when muting, deafening, joining and leaving"
+
+msgid "Sonidos de la llamada"
+msgstr "Call sounds"
+
+msgid "Sonidos y voz…"
+msgstr "Sounds and voice…"
+
+msgid "Soundboard"
+msgstr "Soundboard"
+
+msgid "Spoiler"
+msgstr "Spoiler"
+
+msgid "Spoiler: mostrar imagen"
+msgstr "Spoiler: show image"
+
+msgid "Streamer traductor privacidad local analíticas datos difuminar imágenes foto GPS lugar EXIF limpiar caché confirmar antes de llamar enlace desconocido dominios confianza"
+msgstr "Streamer translator local privacy analytics data blur images photo GPS location EXIF clear cache confirm before calling unknown link trusted domains"
+
+msgid "Suave"
+msgstr "Soft"
+
+msgid "Suave (60)"
+msgstr "Smooth (60)"
+
+msgid "Subir"
+msgstr "Move up"
+
+msgid "Subir icono"
+msgstr "Upload icon"
+
+msgid "Subir y enviar enlace"
+msgstr "Upload and send link"
+
+msgid "Subrayar las palabras mal escritas"
+msgstr "Underline misspelled words"
+
+msgid "Suelta los archivos para adjuntarlos"
+msgstr "Drop the files to attach them"
+
+msgid "Suelta para adjuntar"
+msgstr "Drop to attach"
+
+msgid "Sugerencias"
+msgstr "Suggestions"
+
+msgid "Sugerencias de ortografía"
+msgstr "Spelling suggestions"
+
+msgid "Supresión de ruido"
+msgstr "Noise suppression"
+
+msgid "TE HAN INVITADO A"
+msgstr "YOU'VE BEEN INVITED TO"
+
+msgid "TIEMPO DE ESPERA"
+msgstr "TIMEOUT"
+
+msgid "TIPO DE CANAL"
+msgstr "CHANNEL TYPE"
+
+msgid "Tamaño del texto"
+msgstr "Text size"
+
+msgid "Tamaño {} por ciento"
+msgstr "Size {} percent"
+
+msgid "Tapa correos, teléfonos, tokens y enlaces de invitación en mensajes, perfiles y ajustes. Se ven al pulsarlos. Las notificaciones no dicen quién escribe ni qué."
+msgstr "Covers emails, phone numbers, tokens and invite links in messages, profiles and settings. Click to reveal them. Notifications don't say who writes or what."
+
+msgid "Tema"
+msgstr "Theme"
+
+msgid "Tema OLED"
+msgstr "OLED theme"
+
+msgid "Tema del perfil"
+msgstr "Profile theme"
+
+msgid "Temas"
+msgstr "Themes"
+
+msgid "Temas oscuros"
+msgstr "Dark themes"
+
+msgid "Tendencias"
+msgstr "Trending"
+
+msgid "Tenerla siempre encima"
+msgstr "Keep it always on top"
+
+msgid "Termina en la ventana de Discord…"
+msgstr "Finish in the Discord window…"
+
+msgid "Terminar y escuchar"
+msgstr "Finish and listen"
+
+msgid "Texto del estado"
+msgstr "Status text"
+
+msgid "Texto o filtros, como «de: ana»"
+msgstr "Text or filters, like “from: ana”"
+
+msgid "Texto que buscar"
+msgstr "Text to find"
+
+msgid "Tiempo de espera"
+msgstr "Timeout"
+
+msgid "Tienes cambios sin guardar."
+msgstr "You have unsaved changes."
+
+msgid "Tipo de la regla nueva"
+msgstr "New rule type"
+
+msgid "Todas"
+msgstr "All"
+
+msgid "Todavía no has escrito nada."
+msgstr "You haven't written anything yet."
+
+msgid "Todos"
+msgstr "All"
+
+msgid "Todos los mensajes"
+msgstr "All messages"
+
+msgid "Traducir"
+msgstr "Translate"
+
+msgid "Traducir con un servicio externo"
+msgstr "Translate with an external service"
+
+msgid "Traductor"
+msgstr "Translator"
+
+msgid "Traer el vídeo aquí"
+msgstr "Bring the video here"
+
+msgid "Transferir"
+msgstr "Transfer"
+
+msgid "Transferir el grupo"
+msgstr "Transfer the group"
+
+msgid "Transición al cambiar de canal"
+msgstr "Transition when switching channels"
+
+msgid "Transparencia de los paneles"
+msgstr "Panel transparency"
+
+msgid "Tritanopia"
+msgstr "Tritanopia"
+
+msgid "Tu actividad: {}"
+msgstr "Your activity: {}"
+
+msgid "Tu directo"
+msgstr "Your stream"
+
+msgid "Tu estado"
+msgstr "Your status"
+
+msgid "Tu estado con este perfil"
+msgstr "Your status with this profile"
+
+msgid "Tu micrófono y tus altavoces se ajustan en Audio."
+msgstr "Your microphone and speakers are set up in Audio."
+
+msgid "Tu perfil de Discord"
+msgstr "Your Discord profile"
+
+msgid "Tu servidor es donde te reúnes con tus amigos. Crea uno o únete con una invitación."
+msgstr "Your server is where you and your friends hang out. Create one or join with an invite."
+
+msgid "Título"
+msgstr "Title"
+
+msgid "Umbral de voz"
+msgstr "Voice threshold"
+
+msgid "Umbral de voz: por debajo no se transmite"
+msgstr "Voice threshold: nothing is sent below it"
+
+msgid "Un archivo WAV, OGG o MP3 de 5 segundos y 1 MB como mucho."
+msgstr "A WAV, OGG or MP3 file, 5 seconds and 1 MB at most."
+
+msgid "Un momento…"
+msgstr "One moment…"
+
+msgid "Un sonido distinto para cada servidor o persona, y otro para cuando esa persona entra en tu llamada. También con clic derecho sobre ellos."
+msgstr "A different sound for each server or person, and another for when that person joins your call. You can also right-click them."
+
+msgid "Una barra abajo con la memoria privada y el procesador de DisCol, y del auxiliar de vídeo si está en marcha. Se mide cada 2 segundos y se para sin foco o en la bandeja."
+msgstr "A bar at the bottom with the private memory and CPU of DisCol, and of the video helper if it's running. Measured every 2 seconds; stops when unfocused or in the tray."
+
+msgid "Una por línea o separadas por comas. Con * al principio o al final también coincide dentro de otra palabra: gato*"
+msgstr "One per line or separated by commas. With * at the start or end it also matches inside another word: cat*"
+
+msgid "Una por línea, con la sintaxis de Rust; hasta 10 de 260 caracteres."
+msgstr "One per line, with Rust syntax; up to 10 of 260 characters."
+
+msgid "Unirse"
+msgstr "Join"
+
+msgid "Unirse a la llamada"
+msgstr "Join the call"
+
+msgid "Unirse a un servidor"
+msgstr "Join a server"
+
+msgid "Unirse al hilo"
+msgstr "Join thread"
+
+msgid "Uniéndose…"
+msgstr "Joining…"
+
+msgid "Usar barra de título del sistema"
+msgstr "Use the system title bar"
+
+msgid "Usar el de mi perfil"
+msgstr "Use my profile's"
+
+msgid "Uso de DisCol: {}"
+msgstr "DisCol usage: {}"
+
+msgid "VER"
+msgstr "VIEW"
+
+msgid "VISTA PREVIA"
+msgstr "PREVIEW"
+
+msgid "Vacío: se ve la biografía de tu perfil."
+msgstr "Empty: your profile's bio is shown."
+
+msgid "Vacío: se ve tu nombre de siempre."
+msgstr "Empty: your usual name is shown."
+
+msgid "Variables de color"
+msgstr "Color variables"
+
+msgid "Vas a salir a otra web"
+msgstr "You're leaving for another site"
+
+msgid "Velocidad"
+msgstr "Speed"
+
+msgid "Velocidad {}"
+msgstr "Speed {}"
+
+msgid "Ventana flotante al salir de DisCol"
+msgstr "Floating window when leaving DisCol"
+
+msgid "Ventana flotante de la llamada"
+msgstr "Floating call window"
+
+msgid "Ventanas"
+msgstr "Windows"
+
+msgid "Ver"
+msgstr "View"
+
+msgid "Ver el otro chat"
+msgstr "Show the other chat"
+
+msgid "Ver en una ventana aparte"
+msgstr "View in a separate window"
+
+msgid "Ver hilo"
+msgstr "View thread"
+
+msgid "Ver hilos"
+msgstr "View threads"
+
+msgid "Ver la transmisión de {}"
+msgstr "Watch {}'s stream"
+
+msgid "Ver mensajes más recientes"
+msgstr "View newer messages"
+
+msgid "Ver mi ficha"
+msgstr "View my card"
+
+msgid "Ver perfil completo"
+msgstr "View Full Profile"
+
+msgid "Ver personas del grupo"
+msgstr "View people in the group"
+
+msgid "Ver transmisión"
+msgstr "Watch Stream"
+
+msgid "Viendo"
+msgstr "Watching"
+
+msgid "Vista previa"
+msgstr "Preview"
+
+msgid "Vista previa de lo que compartes"
+msgstr "Preview of what you're sharing"
+
+msgid "Vista previa del movimiento"
+msgstr "Motion preview"
+
+msgid "Vista previa del perfil"
+msgstr "Profile preview"
+
+msgid "Volumen de cada persona"
+msgstr "Each person's volume"
+
+msgid "Volumen de la llamada"
+msgstr "Call volume"
+
+msgid "Volumen de la transmisión"
+msgstr "Stream volume"
+
+msgid "Volumen de lo que compartes"
+msgstr "Volume of what you share"
+
+msgid "Volumen de los sonidos"
+msgstr "Sound volume"
+
+msgid "Volumen de los sonidos de la llamada"
+msgstr "Call sounds volume"
+
+msgid "Volumen de {}"
+msgstr "{}'s volume"
+
+msgid "Volumen del soundboard"
+msgstr "Soundboard volume"
+
+msgid "Volumen del usuario"
+msgstr "User volume"
+
+msgid "Volver a DisCol"
+msgstr "Back to DisCol"
+
+msgid "Volver a lo de antes"
+msgstr "Restore what I had"
+
+msgid "Voz y vídeo"
+msgstr "Voice & Video"
+
+msgid "Vídeo de {}"
+msgstr "{}'s video"
+
+msgid "Vídeo de {} a pantalla completa"
+msgstr "{}'s video in full screen"
+
+msgid "Windows no tiene diccionarios de español, inglés ni portugués. Instálalos en Configuración > Hora e idioma."
+msgstr "Windows has no Spanish, English or Portuguese dictionaries. Install them in Settings > Time & language."
+
+msgid "Windows tiene apagadas las animaciones, pero este fondo se mueve. Para pararlo, usa la velocidad «Quieta»."
+msgstr "Windows has animations turned off, but this background moves. To stop it, use the “Still” speed."
+
+msgid "Windows tiene apagadas las animaciones: DisCol tampoco se anima."
+msgstr "Windows has animations turned off: DisCol doesn't animate either."
+
+msgid "Windows usa el peso disponible más cercano."
+msgstr "Windows uses the closest available weight."
+
+msgid "bloqueado · "
+msgstr "locked · "
+
+msgid "canal"
+msgstr "channel"
+
+msgid "categoría"
+msgstr "category"
+
+msgid "fps"
+msgstr "fps"
+
+msgid "hTKzmak · https://discord.gg/hTKzmak · https://discord.gg/gente-genial"
+msgstr "hTKzmak · https://discord.gg/hTKzmak · https://discord.gg/cool-people"
+
+msgid "juego.exe = Nombre"
+msgstr "game.exe = Name"
+
+msgid "móvil "
+msgstr "mobile "
+
+msgid "nombre.de.usuario"
+msgstr "user.name"
+
+msgid "nuevo-canal"
+msgstr "new-channel"
+
+msgid "privado · "
+msgstr "private · "
+
+msgid "servidor"
+msgstr "server"
+
+msgid "te está llamando…"
+msgstr "is calling you…"
+
+msgid "web"
+msgstr "web"
+
+msgid "{} respuestas"
+msgstr "{} replies"
+
+msgid "{} será la única persona que pueda quitar a gente y transferir «{}». Solo esa persona podrá devolvértelo."
+msgstr "{} will be the only person who can remove people and transfer “{}”. Only they can give it back to you."
+
+msgid "{} transcurrido"
+msgstr "{} elapsed"
+
+msgid "{} · llamando…"
+msgstr "{} · calling…"
+
+msgid "{}, código hexadecimal"
+msgstr "{}, hex code"
+
+msgid "{}, y {} más"
+msgstr "{}, and {} more"
+
+msgid "{}, {} respuestas"
+msgstr "{}, {} replies"
+
+msgid "{}, {}. Cambiar estado"
+msgstr "{}, {}. Change status"
+
+msgid "{}: denegar"
+msgstr "{}: deny"
+
+msgid "{}: heredar"
+msgstr "{}: inherit"
+
+msgid "{}: permitir"
+msgstr "{}: allow"
+
+msgid "{}Ping {}{}"
+msgstr "{}Ping {}{}"
+
+msgid "{}{} · caben {} más"
+msgstr "{}{} · room for {} more"
+
+msgid "{}{} · última actividad {}{}{}"
+msgstr "{}{} · last active {}{}{}"
+
+msgid "¡Copiado!"
+msgstr "Copied!"
+
+msgid "¡Hola, {}!"
+msgstr "Hi, {}!"
+
+msgid "«Traducir» en el menú de un mensaje (clic derecho) pone la traducción debajo. Idioma de destino:"
+msgstr "“Translate” in a message's menu (right-click) puts the translation below it. Target language:"
+
+msgid "¿Adónde quieres ir?"
+msgstr "Where would you like to go?"
+
+msgid "¿Banear a {} de «{}»? No podrá volver a entrar hasta que se le quite el baneo."
+msgstr "Ban {} from “{}”? They can't rejoin until they're unbanned."
+
+msgid "¿Borrar el rol «{}»? Quien lo tenga lo perderá."
+msgstr "Delete the role “{}”? Anyone who has it will lose it."
+
+msgid "¿Expulsar a {} de «{}»? Podrá volver si alguien le invita."
+msgstr "Kick {} from “{}”? They can come back if someone invites them."
+
+msgid "¿Llamar ahora?"
+msgstr "Call now?"
+
+msgid "¿Quitar los permisos de «{}» en este canal?"
+msgstr "Remove the permissions of “{}” in this channel?"
+
+msgid "¿Qué estás haciendo?"
+msgstr "What are you up to?"
+
+msgid "¿Seguro que quieres salir de «{}»? No podrás volver a entrar a menos que te vuelvan a invitar."
+msgstr "Are you sure you want to leave “{}”? You can't rejoin unless you're invited again."
+
+msgid "Última actividad"
+msgstr "Last activity"
+
+msgid "‹  Volver a las reglas"
+msgstr "‹  Back to rules"
+
+msgid "⊖ No molestar"
+msgstr "⊖ Do Not Disturb"
+
+msgid "■ Ausente"
+msgstr "■ Idle"
+
+msgid "● Compartiendo · "
+msgstr "● Sharing · "
+
+msgid "● En línea"
+msgstr "● Online"
+
+msgid "★ Favoritos"
+msgstr "★ Favorites"
+
+msgid "🔊 Voz"
+msgstr "🔊 Voice"

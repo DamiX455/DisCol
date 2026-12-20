@@ -4,7 +4,7 @@
 // la jerarquía, y atiende `action`. Los diálogos existen solo abiertos.
 
 import { ListView } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { AccentButton, GhostButton } from "common.slint";
 import { Field, DangerButton } from "add-server-dialog.slint";
 import { SocialRows } from "social.slint";
@@ -97,24 +97,24 @@ export component ModerationRows inherits VerticalLayout {
         Rectangle { height: 1px; background: Theme.divider; }
     }
     if ModOps.row-roles > 0: ModRow {
-        text: "Roles de " + ModOps.name;
+        text: @tr("Roles de {}", ModOps.name);
         enabled: ModOps.row-roles == 2;
         clicked => { root.done(); ModOps.action("roles", ""); }
     }
     if ModOps.row-timeout > 0: ModRow {
-        text: (ModOps.timed-out ? "Quitar aislamiento a " : "Aislar a ") + ModOps.name;
+        text: (ModOps.timed-out ? @tr("Quitar aislamiento a ") : @tr("Aislar a ")) + ModOps.name;
         enabled: ModOps.row-timeout == 2;
         danger: !ModOps.timed-out;
         clicked => { root.done(); ModOps.action("timeout", ""); }
     }
     if ModOps.row-kick > 0: ModRow {
-        text: "Expulsar a " + ModOps.name;
+        text: @tr("Expulsar a {}", ModOps.name);
         enabled: ModOps.row-kick == 2;
         danger: true;
         clicked => { root.done(); ModOps.action("kick", ""); }
     }
     if ModOps.row-ban > 0: ModRow {
-        text: "Banear a " + ModOps.name;
+        text: @tr("Banear a {}", ModOps.name);
         enabled: ModOps.row-ban == 2;
         danger: true;
         clicked => { root.done(); ModOps.action("ban", ""); }
@@ -124,6 +124,8 @@ export component ModerationRows inherits VerticalLayout {
 // Menú de una persona de la lista de miembros, sobre toda la ventana (un
 // clic fuera o Esc lo cierran).
 export component UserMenu inherits Rectangle {
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     callback closed();
     function close() {
         ModOps.menu-open = false;
@@ -158,12 +160,12 @@ export component UserMenu inherits Rectangle {
         y: max(4px, min(ModOps.menu-y, root.height - self.height - 8px));
         width: 220px;
         height: items.preferred-height;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         border-width: 1px;
         border-color: Theme.divider;
         background: Theme.surface-3;
         accessible-role: AccessibleRole.list;
-        accessible-label: "Opciones de " + ModOps.name;
+        accessible-label: @tr("Opciones de {}", ModOps.name);
         TouchArea { }
         items := VerticalLayout {
             padding: 4px;
@@ -178,7 +180,7 @@ export component UserMenu inherits Rectangle {
                 overflow: elide;
             }
             ModRow {
-                text: "Copiar ID de usuario";
+                text: @tr("Copiar ID de usuario");
                 clicked => {
                     clip.text = ModOps.menu-id;
                     clip.select-all();
@@ -187,7 +189,7 @@ export component UserMenu inherits Rectangle {
                 }
             }
             ModRow {
-                text: "Estilo del nombre";
+                text: @tr("Estilo del nombre");
                 clicked => {
                     NameArt.open-name = ModOps.name;
                     NameArt.open-id = ModOps.menu-id;
@@ -209,7 +211,7 @@ component ChoiceChip inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
     callback clicked();
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     border-width: root.selected || focus.has-focus ? 2px : 1px;
     border-color: root.selected || focus.has-focus ? Theme.accent : Theme.divider;
     background: root.selected ? Theme.accent.with-alpha(0.16) : touch.has-hover ? Theme.hover : Theme.card;
@@ -221,7 +223,7 @@ component ChoiceChip inherits Rectangle {
         text: root.text;
         color: root.selected ? Theme.text : Theme.text-muted;
         font-size: Theme.font-size-small;
-        font-weight: root.selected ? Theme.weight-title : 400;
+        font-weight: root.selected ? Theme.weight-title : Theme.weight;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -246,7 +248,7 @@ component RoleCheck inherits Rectangle {
     callback clicked();
     property <bool> can: root.enabled && !root.role.locked;
     height: 34px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: root.can && touch.has-hover ? Theme.hover : transparent;
     accessible-role: checkbox;
     accessible-label: root.role.name;
@@ -281,7 +283,7 @@ component RoleCheck inherits Rectangle {
             height: 12px;
             y: (parent.height - self.height) / 2;
             border-radius: 6px;
-            background: root.role.has-color ? root.role.color : Theme.text-faint;
+            background: root.role.has-color ? Theme.role(root.role.color) : Theme.text-faint;
         }
         Text {
             horizontal-stretch: 1;
@@ -302,14 +304,12 @@ component RoleCheck inherits Rectangle {
 // cierran (salvo mientras Discord responde).
 export component ModerationDialog inherits Rectangle {
     property <int> page: ModOps.page;
-    property <float> appear: 0;
+    popup-fade := FadeIn { }
     property <int> cols: root.page == 2 ? 2 : 3;
 
     background: Theme.scrim;
-    opacity: root.appear;
-    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    opacity: popup-fade.progress;
     init => {
-        root.appear = 1;
         keys.focus();
     }
     changed page => { keys.focus(); }
@@ -353,7 +353,7 @@ export component ModerationDialog inherits Rectangle {
             y: max(24px, (parent.height - self.height) / 2 - 24px);
             width: min(440px, parent.width - 48px);
             height: layout.preferred-height;
-            border-radius: 12px;
+            border-radius: Theme.corner(12px);
             background: Theme.surface-3;
             border-width: 1px;
             border-color: Theme.divider;
@@ -369,21 +369,21 @@ export component ModerationDialog inherits Rectangle {
                 padding: 18px;
                 spacing: 12px;
                 title := Text {
-                    text: root.page == 1 ? "Expulsar a «" + ModOps.name + "»"
-                        : root.page == 2 ? "Banear a «" + ModOps.name + "»"
-                        : root.page == 3 ? "Aislar a «" + ModOps.name + "»"
-                        : root.page == 4 ? "Roles de «" + ModOps.name + "»"
-                        : "Hecho";
+                    text: root.page == 1 ? @tr("Expulsar a «{}»", ModOps.name)
+                        : root.page == 2 ? @tr("Banear a «{}»", ModOps.name)
+                        : root.page == 3 ? @tr("Aislar a «{}»", ModOps.name)
+                        : root.page == 4 ? @tr("Roles de «{}»", ModOps.name)
+                        : @tr("Hecho");
                     color: Theme.text;
                     font-size: Theme.font-size-title * 1.15;
                     font-weight: Theme.weight-bold;
                     overflow: elide;
                 }
                 Text {
-                    text: root.page == 1 ? "¿Expulsar a " + ModOps.name + " de «" + ModOps.guild + "»? Podrá volver si alguien le invita."
-                        : root.page == 2 ? "¿Banear a " + ModOps.name + " de «" + ModOps.guild + "»? No podrá volver a entrar hasta que se le quite el baneo."
-                        : root.page == 3 ? "En «" + ModOps.guild + "» no podrá escribir, reaccionar ni hablar por voz durante este tiempo."
-                        : root.page == 4 ? "En «" + ModOps.guild + "». Cada cambio se guarda al momento."
+                    text: root.page == 1 ? @tr("¿Expulsar a {} de «{}»? Podrá volver si alguien le invita.", ModOps.name, ModOps.guild)
+                        : root.page == 2 ? @tr("¿Banear a {} de «{}»? No podrá volver a entrar hasta que se le quite el baneo.", ModOps.name, ModOps.guild)
+                        : root.page == 3 ? @tr("En «{}» no podrá escribir, reaccionar ni hablar por voz durante este tiempo.", ModOps.guild)
+                        : root.page == 4 ? @tr("En «{}». Cada cambio se guarda al momento.", ModOps.guild)
                         : ModOps.detail;
                     color: Theme.text-muted;
                     wrap: word-wrap;
@@ -392,7 +392,7 @@ export component ModerationDialog inherits Rectangle {
                 if root.page == 2 || root.page == 3: VerticalLayout {
                     spacing: 6px;
                     Text {
-                        text: root.page == 2 ? "Borrar sus mensajes recientes" : "Duración";
+                        text: root.page == 2 ? @tr("Borrar sus mensajes recientes") : @tr("Duración");
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         font-weight: Theme.weight-bold;
@@ -413,8 +413,8 @@ export component ModerationDialog inherits Rectangle {
                 }
 
                 if root.page >= 1 && root.page <= 3: Field {
-                    label: "Motivo (opcional)";
-                    placeholder: "Se guarda en el registro de auditoría";
+                    label: @tr("Motivo (opcional)");
+                    placeholder: @tr("Se guarda en el registro de auditoría");
                     text <=> ModOps.reason;
                 }
 
@@ -429,7 +429,7 @@ export component ModerationDialog inherits Rectangle {
 
                 if ModOps.error != "": Rectangle {
                     height: err.preferred-height + 16px;
-                    border-radius: 8px;
+                    border-radius: Theme.corner(8px);
                     background: Theme.danger.with-alpha(0.12);
                     err := Text {
                         x: 10px;
@@ -450,17 +450,17 @@ export component ModerationDialog inherits Rectangle {
                     }
                     if root.page < 4: GhostButton {
                         y: (parent.height - self.height) / 2;
-                        text: "Cancelar";
+                        text: @tr("Cancelar");
                         clicked => { root.close(); }
                     }
                     if root.page < 4: DangerButton {
                         width: 140px;
-                        text: ModOps.busy ? "Un momento…" : root.page == 1 ? "Expulsar" : root.page == 2 ? "Banear" : "Aislar";
+                        text: ModOps.busy ? @tr("Un momento…") : root.page == 1 ? @tr("Expulsar") : root.page == 2 ? @tr("Banear") : @tr("Aislar");
                         enabled: !ModOps.busy;
                         clicked => { root.submit(); }
                     }
                     if root.page >= 4: AccentButton {
-                        text: "Listo";
+                        text: @tr("Listo");
                         clicked => { root.close(); }
                     }
                 }

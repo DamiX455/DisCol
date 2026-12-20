@@ -11,6 +11,28 @@ pub const AUDIO: u8 = 4;
 pub const AUDIO_LEN: usize = 48_000 / 50 * 4;
 /// Un aviso de un byte ([`Note`]).
 pub const NOTE: u8 = 8;
+/// Nuestra cámara en pequeño, RGB24 ya en espejo, para nuestra tarjeta.
+pub const PREVIEW: u8 = 16;
+pub const PREVIEW_SIZE: (u32, u32) = (320, 180);
+pub const PREVIEW_LEN: usize = (PREVIEW_SIZE.0 * PREVIEW_SIZE.1 * 3) as usize;
+
+/// El número con el que la app nombra una cámara al auxiliar: una huella de
+/// su enlace de Windows, sin la clase ni la diferencia de mayúsculas (cambian
+/// según quién lo pida). Nunca 0, que es «la primera».
+pub fn camera_id(link: impl IntoIterator<Item = u16>) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    let mut last = 0;
+    for c in link {
+        let c = u8::try_from(c).map_or(c, |b| u16::from(b.to_ascii_lowercase()));
+        // «#{» empieza la clase del dispositivo.
+        if c == 0 || (last == u16::from(b'#') && c == u16::from(b'{')) {
+            break;
+        }
+        hash = (hash ^ u64::from(c)).wrapping_mul(0x100_0000_01b3);
+        last = c;
+    }
+    hash.max(1)
+}
 
 /// Lo que el auxiliar cuenta a la app sin dejar de emitir.
 #[repr(u8)]
@@ -75,6 +97,7 @@ impl<'a> Frame<'a> {
         match self.flags {
             END if self.data.is_empty() => Ok(()),
             AUDIO if self.data.len() == AUDIO_LEN => Ok(()),
+            PREVIEW if self.data.len() == PREVIEW_LEN => Ok(()),
             NOTE if self.data.len() == 1 => Note::try_from(self.data[0]).map(drop),
             0 | KEYFRAME if (1..=MAX_PAYLOAD).contains(&self.data.len()) => Ok(()),
             _ => Err(InvalidData.into()),
@@ -266,6 +289,28 @@ mod tests {
             kbps: 20_000,
         };
         assert_eq!(Order::decode(&order.encode()), order);
+    }
+
+    #[test]
+    fn camera_id_ignores_class_and_case() {
+        let id = |s: &str| camera_id(s.encode_utf16());
+        let a = r"\\?\USB#VID_0001&PID_0002#6&1#{aaaa}\global";
+        let b = r"\\?\usb#vid_0001&pid_0002#6&1#{bbbb}";
+        assert_eq!(id(a), id(b));
+        assert_ne!(id(a), id(r"\\?\usb#vid_0001&pid_0002#6&2#{aaaa}"));
+        assert_ne!(id(""), 0);
+    }
+
+    #[test]
+    fn preview_has_a_fixed_size() {
+        let frame = |data| Frame {
+            flags: PREVIEW,
+            ts: 0,
+            data,
+        };
+        let rgb = [0; PREVIEW_LEN];
+        assert!(frame(&rgb[..]).encode().is_ok());
+        assert!(frame(&rgb[1..]).encode().is_err());
     }
 
     #[test]

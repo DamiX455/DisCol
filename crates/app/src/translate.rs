@@ -35,12 +35,12 @@ pub enum Error {
 impl Error {
     pub fn text(self) -> &'static str {
         match self {
-            Error::Empty => "Este mensaje no tiene texto que traducir.",
-            Error::TooLong => "El mensaje es demasiado largo para traducirlo.",
-            Error::Same => "El mensaje ya está en tu idioma.",
-            Error::Quota => "Traductor gratuito agotado por hoy. Prueba mañana.",
-            Error::Network => "No se pudo conectar con el traductor.",
-            Error::Response => "El traductor no devolvió una traducción.",
+            Error::Empty => t!("Este mensaje no tiene texto que traducir."),
+            Error::TooLong => t!("El mensaje es demasiado largo para traducirlo."),
+            Error::Same => t!("El mensaje ya está en tu idioma."),
+            Error::Quota => t!("Traductor gratuito agotado por hoy. Prueba mañana."),
+            Error::Network => t!("No se pudo conectar con el traductor."),
+            Error::Response => t!("El traductor no devolvió una traducción."),
         }
     }
 }

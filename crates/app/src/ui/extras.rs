@@ -42,15 +42,24 @@ thread_local! {
     static FOCUS: Cell<bool> = const { Cell::new(false) };
 }
 
-pub(super) fn connect(ctrl: &Rc<Controller>) {
-    let g = ctrl.window.global::<Ui>();
-    g.set_service(translate::SERVICE.into());
+fn fill_langs(g: &Ui<'_>) {
     g.set_langs(ModelRc::new(VecModel::from(
         LANGS
             .iter()
-            .map(|l| SharedString::from(l.1))
+            .map(|l| SharedString::from(t!(l.1)))
             .collect::<Vec<_>>(),
     )));
+}
+
+pub(super) fn language_changed(c: &Controller) {
+    fill_langs(&c.window.global::<Ui>());
+    fill(c);
+}
+
+pub(super) fn connect(ctrl: &Rc<Controller>) {
+    let g = ctrl.window.global::<Ui>();
+    g.set_service(t!(translate::SERVICE).into());
+    fill_langs(&g);
     let weak = Rc::downgrade(ctrl);
     let with = move |f: &dyn Fn(&Controller)| {
         if let Some(c) = weak.upgrade() {
@@ -103,6 +112,10 @@ fn fill(c: &Controller) {
         g.set_streamer(e.streamer);
         g.set_streamer_auto(e.streamer_auto);
         g.set_monitor(e.monitor);
+        g.set_gifs(e.gifs);
+        g.set_avatars(e.avatars);
+        g.set_hover(e.hover);
+        c.window.global::<crate::Theme>().set_animate_hover(e.hover);
         g.set_game(e.game);
         g.set_spotify(e.spotify);
         g.set_consent(e.translate_ok);
@@ -127,6 +140,9 @@ fn toggle(c: &Controller, key: &str) {
             "streamer" => &mut e.streamer,
             "streamer-auto" => &mut e.streamer_auto,
             "monitor" => &mut e.monitor,
+            "gifs" => &mut e.gifs,
+            "avatars" => &mut e.avatars,
+            "hover" => &mut e.hover,
             "game" => &mut e.game,
             "spotify" => &mut e.spotify,
             "consent" => &mut e.translate_ok,
@@ -135,6 +151,12 @@ fn toggle(c: &Controller, key: &str) {
         *flag = !*flag;
     });
     fill(c);
+    if key == "gifs" {
+        super::chat_gif::stop(c);
+    }
+    if key == "avatars" {
+        super::card::animate(c);
+    }
     if matches!(key, "game" | "spotify") {
         activity::changed();
     }
@@ -182,10 +204,10 @@ pub(super) fn balloon<'a>(c: &Controller, title: &'a str, body: &'a str) -> (&'a
     if !streamer_on(c) {
         return (title, body);
     }
-    if title == "Llamada entrante" {
-        (title, "Tienes una llamada")
+    if title == t!("Llamada entrante") {
+        (title, t!("Tienes una llamada"))
     } else {
-        ("DisCol", "Mensaje nuevo")
+        ("DisCol", t!("Mensaje nuevo"))
     }
 }
 
@@ -322,15 +344,15 @@ pub(super) fn decorate(c: &Controller, channel: u64, rows: &mut [RowData]) {
 fn add_translation(spans: &mut Spans, t: &Translation) {
     spans.push(("rule", String::new()));
     let Some(text) = &t.text else {
-        spans.push(("system", "Traduciendo…".into()));
+        spans.push(("system", t!("Traduciendo…").into()));
         return;
     };
     spans.push(("text", text.clone()));
     spans.push(("break", String::new()));
-    spans.push(("system", "Traducido con MyMemory   ".into()));
+    spans.push(("system", t!("Traducido con MyMemory   ").into()));
     spans.push((
         "button-link",
-        format!("Ocultar{}{HIDE}{}", messages::LINK_SEP, t.message),
+        tf!("Ocultar{}{}{}", messages::LINK_SEP, HIDE, t.message),
     ));
 }
 
@@ -422,7 +444,7 @@ fn start(c: &Controller, id: u64) {
         });
     });
     if !sent {
-        c.show_error("No se pudo iniciar el traductor.");
+        c.show_error(t!("No se pudo iniciar el traductor."));
         return;
     }
     STATE.with(|s| {

@@ -399,7 +399,7 @@ pub fn spawn_with(
                     rt.shutdown_timeout(Duration::from_secs(1));
                 }
                 Err(_) => on_update(UiUpdate::Error(
-                    "No se pudo iniciar la conexión de red.".into(),
+                    t!("No se pudo iniciar la conexión de red.").into(),
                 )),
             }
             // Final review I3: the UI always learns that the worker ended,
@@ -463,7 +463,7 @@ async fn run(
     }
     let Some(mut rest) = Rest::new(&config.api_base, &token) else {
         emit(UiUpdate::Error(
-            "No se pudo preparar el cliente HTTP.".into(),
+            t!("No se pudo preparar el cliente HTTP.").into(),
         ));
         return;
     };
@@ -832,9 +832,10 @@ async fn gateway(
                     return Exit::LoggedOut { requested: false };
                 }
                 Action::Fatal(FatalReason::Protocol(code)) => {
-                    emit(UiUpdate::Error(format!(
-                        "Discord cerró la conexión de forma permanente (código {code}). \
-                         Reinicia la app."
+                    emit(UiUpdate::Error(tf!(
+                        "Discord cerró la conexión de forma permanente (código {}). \
+                         Reinicia la app.",
+                        code
                     )));
                     return Exit::Shutdown;
                 }
@@ -1167,9 +1168,9 @@ fn save_token(token: &Token, emit: Emit<'_>) {
     match token::save(token) {
         Ok(()) => token::clear_logout_pending(),
         Err(_) => emit(UiUpdate::Error(
-            "No se pudo guardar la sesión en el llavero de Windows: \
-             tendrás que pegar el token la próxima vez."
-                .into(),
+            t!("No se pudo guardar la sesión en el llavero de Windows: \
+             tendrás que pegar el token la próxima vez.")
+            .into(),
         )),
     }
 }
@@ -1251,9 +1252,9 @@ fn dispatch(
                 Err(_) => {
                     eprintln!("net: READY ilegible, se reintenta");
                     emit(UiUpdate::Error(
-                        "Discord envió datos de inicio que no se pudieron leer. \
-                         Reintentando la conexión…"
-                            .into(),
+                        t!("Discord envió datos de inicio que no se pudieron leer. \
+                         Reintentando la conexión…")
+                        .into(),
                     ));
                     Some(false)
                 }
@@ -1591,11 +1592,10 @@ fn typing_name(data: &RawValue, store: &Store, channel: u64) -> CompactString {
             return u.name();
         }
     }
-    store
-        .dms()
-        .iter()
-        .find(|c| c.id == channel)
-        .map_or_else(|| CompactString::const_new("Alguien"), |c| c.name.clone())
+    store.dms().iter().find(|c| c.id == channel).map_or_else(
+        || CompactString::const_new(t!("Alguien")),
+        |c| c.name.clone(),
+    )
 }
 
 /// Body of a notification: spoilers hidden, one clean line of at most
@@ -1604,7 +1604,7 @@ fn typing_name(data: &RawValue, store: &Store, channel: u64) -> CompactString {
 fn notify_body(content: &str) -> String {
     let line = text::preview(content);
     if line.is_empty() {
-        return "(archivo adjunto)".into();
+        return t!("(archivo adjunto)").into();
     }
     text::cut(&line, NOTIFY_CHARS)
 }
@@ -1624,7 +1624,7 @@ impl Candidate {
     fn into_update(self) -> UiUpdate {
         let m = self.message;
         let (title, body) = if Settings::PRIVATE_NOTIFICATIONS {
-            ("DisCol".to_owned(), "Mensaje nuevo".to_owned())
+            ("DisCol".to_owned(), t!("Mensaje nuevo").to_owned())
         } else {
             (
                 crate::notify::title(&self.author, &self.channel_name, TITLE_CHARS),
@@ -1715,23 +1715,23 @@ enum NetError {
 impl NetError {
     fn reason(self) -> String {
         match self {
-            NetError::Unauthorized => "la sesión ya no es válida.".into(),
-            NetError::Forbidden => "no tienes permiso.".into(),
-            NetError::NotFound => "ya no existe.".into(),
-            NetError::RateLimited => "Discord pide esperar; inténtalo en unos segundos.".into(),
-            NetError::Status(code) => format!("Discord respondió con el error {code}."),
-            NetError::Network => "no hay conexión con Discord.".into(),
-            NetError::Timeout => "Discord tardó demasiado en responder.".into(),
-            NetError::BadResponse => "la respuesta de Discord no se pudo leer.".into(),
-            NetError::BadRequest => "la petición no es válida.".into(),
-            NetError::Invalid(RestError::Empty) => "el mensaje está vacío.".into(),
+            NetError::Unauthorized => t!("la sesión ya no es válida.").into(),
+            NetError::Forbidden => t!("no tienes permiso.").into(),
+            NetError::NotFound => t!("ya no existe.").into(),
+            NetError::RateLimited => t!("Discord pide esperar; inténtalo en unos segundos.").into(),
+            NetError::Status(code) => tf!("Discord respondió con el error {}.", code),
+            NetError::Network => t!("no hay conexión con Discord.").into(),
+            NetError::Timeout => t!("Discord tardó demasiado en responder.").into(),
+            NetError::BadResponse => t!("la respuesta de Discord no se pudo leer.").into(),
+            NetError::BadRequest => t!("la petición no es válida.").into(),
+            NetError::Invalid(RestError::Empty) => t!("el mensaje está vacío.").into(),
             NetError::Invalid(RestError::TooLong) => {
-                "el mensaje supera los 2000 caracteres.".into()
+                t!("el mensaje supera los 2000 caracteres.").into()
             }
-            NetError::TooBig => "pasan de tu límite de Discord.".into(),
+            NetError::TooBig => t!("pasan de tu límite de Discord.").into(),
             NetError::Files(text) => text.into(),
             NetError::Discord(text) => text,
-            NetError::Captcha => "Discord pide un captcha; hazlo desde el navegador.".into(),
+            NetError::Captcha => t!("Discord pide un captcha; hazlo desde el navegador.").into(),
         }
     }
 }
@@ -1987,7 +1987,7 @@ impl Rest {
                 401 if detailed => {
                     let body = read_capped(resp).await?;
                     return Err(if dl_core::guild_ops::needs_two_factor(&body) {
-                        NetError::Discord(TWO_FACTOR.into())
+                        NetError::Discord(t!(TWO_FACTOR).into())
                     } else {
                         NetError::Unauthorized
                     });
@@ -2080,32 +2080,33 @@ fn sent_id(body: &[u8]) -> Option<u64> {
 
 fn failure_label(cmd: &UiCommand) -> &'static str {
     match cmd {
-        UiCommand::OpenChannel { .. } => "No se pudo abrir el canal",
-        UiCommand::LoadOlder(_) => "No se pudieron cargar mensajes anteriores",
-        UiCommand::LoadNewer(_) => "No se pudieron cargar mensajes recientes",
-        UiCommand::OpenDm(_) => "No se pudo abrir el mensaje directo",
+        UiCommand::OpenChannel { .. } => t!("No se pudo abrir el canal"),
+        UiCommand::LoadOlder(_) => t!("No se pudieron cargar mensajes anteriores"),
+        UiCommand::LoadNewer(_) => t!("No se pudieron cargar mensajes recientes"),
+        UiCommand::OpenDm(_) => t!("No se pudo abrir el mensaje directo"),
         UiCommand::SearchMembers { .. } => "",
-        UiCommand::Send { .. } => "No se pudo enviar el mensaje",
-        UiCommand::SendFiles { .. } => "No se pudieron enviar los archivos",
-        UiCommand::Edit { .. } => "No se pudo editar el mensaje",
-        UiCommand::Delete { .. } => "No se pudo borrar el mensaje",
-        UiCommand::React { .. } => "No se pudo cambiar la reacción",
-        UiCommand::Typing(_) => "No se pudo avisar de que escribes",
-        UiCommand::MarkRead { .. } | UiCommand::AckBulk(_) => "No se pudo marcar como leído",
-        UiCommand::MuteTarget { .. } => "No se pudo cambiar el silencio",
+        UiCommand::Send { .. } => t!("No se pudo enviar el mensaje"),
+        UiCommand::SendFiles { .. } => t!("No se pudieron enviar los archivos"),
+        UiCommand::Edit { .. } => t!("No se pudo editar el mensaje"),
+        UiCommand::Delete { .. } => t!("No se pudo borrar el mensaje"),
+        UiCommand::React { .. } => t!("No se pudo cambiar la reacción"),
+        UiCommand::Typing(_) => t!("No se pudo avisar de que escribes"),
+        UiCommand::MarkRead { .. } | UiCommand::AckBulk(_) => t!("No se pudo marcar como leído"),
+        UiCommand::MuteTarget { .. } => t!("No se pudo cambiar el silencio"),
+        UiCommand::NotifyLevel { .. } => t!("No se pudieron cambiar los avisos"),
         UiCommand::LoadPins(_) => "",
         // `servers::run` answers every failure itself.
         UiCommand::Social(_) => "",
         UiCommand::Server(_) | UiCommand::Roles(_) | UiCommand::Media(_) => "",
         UiCommand::Threads(_) | UiCommand::Search(_) => "",
-        UiCommand::JumpTo { .. } => "No se pudo ir al mensaje",
-        UiCommand::RingCall { .. } => "No se pudo llamar",
-        UiCommand::SetPresence { .. } => "No se pudo guardar el estado",
+        UiCommand::JumpTo { .. } => t!("No se pudo ir al mensaje"),
+        UiCommand::RingCall { .. } => t!("No se pudo llamar"),
+        UiCommand::SetPresence { .. } => t!("No se pudo guardar el estado"),
         UiCommand::LoadProfile | UiCommand::SaveProfile(_) => "",
         UiCommand::WatchMembers { .. }
         | UiCommand::UnwatchMembers
         | UiCommand::LoadUserCard { .. } => "",
-        UiCommand::SaveNote { .. } => "guardar la nota",
+        UiCommand::SaveNote { .. } => t!("guardar la nota"),
         UiCommand::StopRinging { .. }
         | UiCommand::LoadImage { .. }
         | UiCommand::JoinVoice { .. }
@@ -2182,11 +2183,13 @@ fn unwatch_members(store: &Mutex<Store>, emit: Emit<'_>, members: &PresenceTx) {
 /// Por qué no hay perfil, para la ficha.
 fn no_profile(e: NetError) -> String {
     match e {
-        NetError::Forbidden | NetError::NotFound => "Discord no enseña este perfil: no \
-             compartís ningún servidor, te bloqueó o la cuenta ya no existe."
-            .into(),
-        NetError::RateLimited => "Discord pide esperar un poco antes de pedir más perfiles.".into(),
-        e => format!("No se pudo cargar el perfil: {}", e.reason()),
+        NetError::Forbidden | NetError::NotFound => t!("Discord no enseña este perfil: no \
+             compartís ningún servidor, te bloqueó o la cuenta ya no existe.")
+        .into(),
+        NetError::RateLimited => {
+            t!("Discord pide esperar un poco antes de pedir más perfiles.").into()
+        }
+        e => tf!("No se pudo cargar el perfil: {}", e.reason()),
     }
 }
 
@@ -2413,7 +2416,7 @@ async fn command_loop(
                     // The upload loop answers with Sent or SendFailed.
                     uploads
                         .try_send(job)
-                        .map_err(|_| NetError::Files(UPLOAD_BUSY))
+                        .map_err(|_| NetError::Files(t!(UPLOAD_BUSY)))
                 }
                 UiCommand::Edit {
                     channel,
@@ -2453,7 +2456,17 @@ async fn command_loop(
                     guild,
                     channel,
                     mute,
-                } => mute_target(rest, store, emit, guild, channel, mute).await,
+                } => {
+                    let now = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map_or(0, |d| d.as_millis() as u64);
+                    let req = dl_core::channel_ops::mute_settings(guild, channel, mute, now);
+                    guild_settings(rest, store, emit, guild, &req).await
+                }
+                UiCommand::NotifyLevel { guild, level } => {
+                    let req = dl_core::channel_ops::level_settings(guild, level);
+                    guild_settings(rest, store, emit, Some(guild), &req).await
+                }
                 UiCommand::LoadPins(channel) => {
                     match rest.call(&dl_core::channel_ops::get_pins(channel)).await {
                         Err(NetError::Unauthorized) => Err(NetError::Unauthorized),
@@ -2523,11 +2536,11 @@ async fn load_profile(
         Ok(body) => emit(match dl_core::profile::parse_profile(&body) {
             Some(p) => UiUpdate::Profile(Box::new(p)),
             None => UiUpdate::ProfileFailed(
-                "No se pudo leer tu perfil: la respuesta de Discord no se pudo leer.".into(),
+                t!("No se pudo leer tu perfil: la respuesta de Discord no se pudo leer.").into(),
             ),
         }),
         Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-        Err(e) => emit(UiUpdate::ProfileFailed(format!(
+        Err(e) => emit(UiUpdate::ProfileFailed(tf!(
             "No se pudo leer tu perfil: {}",
             e.reason()
         ))),
@@ -2560,13 +2573,14 @@ async fn save_profile(
             Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
             Err(e) => {
                 let part = if i > 0 {
-                    " El nombre y las imágenes sí se guardaron."
+                    t!(" El nombre y las imágenes sí se guardaron.")
                 } else {
                     ""
                 };
-                emit(UiUpdate::ProfileFailed(format!(
-                    "No se pudo guardar el perfil: {}{part}",
-                    e.reason()
+                emit(UiUpdate::ProfileFailed(tf!(
+                    "No se pudo guardar el perfil: {}{}",
+                    e.reason(),
+                    part
                 )));
                 return Ok(());
             }
@@ -2686,7 +2700,7 @@ async fn beside<T>(
                     }
                     // The profile editor waits for an answer.
                     if matches!(cmd, UiCommand::LoadProfile | UiCommand::SaveProfile(_)) {
-                        emit(UiUpdate::ProfileFailed(QUEUE_DROPPED.into()));
+                        emit(UiUpdate::ProfileFailed(t!(QUEUE_DROPPED).into()));
                     }
                     // El panel de fijados espera una respuesta.
                     if let UiCommand::LoadPins(channel) = cmd {
@@ -2698,21 +2712,25 @@ async fn beside<T>(
                         emit(UiUpdate::Server(match op {
                             ServerOp::Admin { seq, .. } => ServerReply::Admin {
                                 seq: *seq,
-                                result: Err(QUEUE_DROPPED.into()),
+                                result: Err(t!(QUEUE_DROPPED).into()),
                             },
-                            _ => ServerReply::Failed(QUEUE_DROPPED.into()),
+                            ServerOp::Card(link) => ServerReply::Card {
+                                link: link.clone(),
+                                card: Err(()),
+                            },
+                            _ => ServerReply::Failed(t!(QUEUE_DROPPED).into()),
                         }));
                     }
                     // Los de moderación y roles, también.
                     if matches!(cmd, UiCommand::Roles(_)) {
                         emit(UiUpdate::Roles(crate::bridge::RoleReply::Failed(
-                            QUEUE_DROPPED.into(),
+                            t!(QUEUE_DROPPED).into(),
                         )));
                     }
                     // Amigos, grupos y bandeja.
                     if matches!(cmd, UiCommand::Social(_)) {
                         emit(UiUpdate::Social(crate::bridge::SocialReply::Failed(
-                            QUEUE_DROPPED.into(),
+                            t!(QUEUE_DROPPED).into(),
                         )));
                     }
                     // Y las listas de hilos y los resultados.
@@ -2739,8 +2757,9 @@ async fn beside<T>(
                             | UiCommand::StopRinging { .. }
                             | UiCommand::AckBulk(_)
                             | UiCommand::MuteTarget { .. }
+                            | UiCommand::NotifyLevel { .. }
                     ) {
-                        emit(UiUpdate::Error(QUEUE_DROPPED.into()));
+                        emit(UiUpdate::Error(t!(QUEUE_DROPPED).into()));
                     }
                 }
             },
@@ -2809,7 +2828,7 @@ async fn upload_loop(rest: &mut Rest, emit: Emit<'_>, jobs: &mut mpsc::Receiver<
                 emit(UiUpdate::SendFailed { seq: job.seq });
                 emit(UiUpdate::Error(match e {
                     NetError::Files(text) => text.to_owned(),
-                    e => format!("No se pudieron enviar los archivos: {}", e.reason()),
+                    e => tf!("No se pudieron enviar los archivos: {}", e.reason()),
                 }));
             }
         }
@@ -2830,7 +2849,7 @@ async fn send_files(
 ) -> Result<Vec<u8>, NetError> {
     let read = tokio::task::spawn_blocking(move || crate::files::read_all(&files))
         .await
-        .map_err(|_| NetError::Files(crate::files::UNREADABLE))?
+        .map_err(|_| NetError::Files(t!(crate::files::UNREADABLE)))?
         .map_err(NetError::Files)?;
     let mut read = read;
     crate::plugins::filenames(&mut read);
@@ -2845,16 +2864,16 @@ async fn send_files(
     let bytes = req.as_ref().map_or(0, |r| r.body.len());
     let req = req.map_err(|e| {
         NetError::Files(match e {
-            UploadError::FileCount => crate::files::TOO_MANY,
-            UploadError::TooLarge => crate::files::TOO_LARGE,
-            UploadError::TooLong => "El mensaje supera los 2000 caracteres.",
+            UploadError::FileCount => t!(crate::files::TOO_MANY),
+            UploadError::TooLarge => t!(crate::files::TOO_LARGE),
+            UploadError::TooLong => t!("El mensaje supera los 2000 caracteres."),
         })
     })?;
     let req = crate::plugins::file_reply(req, reply_to);
     rest.call_multipart(req, upload_timeout(bytes as u64))
         .await
         .map_err(|e| match e {
-            NetError::Timeout => NetError::Files(UPLOAD_SLOW),
+            NetError::Timeout => NetError::Files(t!(UPLOAD_SLOW)),
             e => e,
         })
 }
@@ -2920,21 +2939,16 @@ async fn ack_bulk(
     result
 }
 
-/// Silencia o reactiva y aplica la respuesta (los ajustes completos del
-/// servidor) al Store, sin esperar al USER_GUILD_SETTINGS_UPDATE.
-async fn mute_target(
+/// Cambia el silencio o los avisos y aplica la respuesta (los ajustes
+/// completos del servidor) al Store, sin esperar al USER_GUILD_SETTINGS_UPDATE.
+async fn guild_settings(
     rest: &mut Rest,
     store: &Mutex<Store>,
     emit: Emit<'_>,
     guild: Option<u64>,
-    channel: Option<u64>,
-    mute: dl_core::channel_ops::MuteFor,
+    req: &dl_core::rest::Request,
 ) -> Result<(), NetError> {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as u64);
-    let req = dl_core::channel_ops::mute_settings(guild, channel, mute, now);
-    let body = rest.call(&req).await?;
+    let body = rest.call(req).await?;
     let applied = serde_json::from_slice::<Box<RawValue>>(&body)
         .ok()
         .map(|raw| lock(store).apply_dispatch("USER_GUILD_SETTINGS_UPDATE", &raw));

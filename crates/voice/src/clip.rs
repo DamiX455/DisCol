@@ -23,6 +23,75 @@ enum Kind {
         at: usize,
         decoder: Box<nanomp3_core::Decoder>,
     },
+    Wav(Wav),
+}
+
+/// PCM sin comprimir: dónde va y cómo es.
+struct Wav {
+    at: usize,
+    end: usize,
+    channels: usize,
+    rate: u32,
+    /// Bytes por muestra.
+    width: usize,
+    float: bool,
+}
+
+impl Wav {
+    /// PCM de 8, 16, 24 o 32 bits y coma flotante de 32.
+    fn open(data: &[u8]) -> Option<Self> {
+        let le16 = |b: &[u8]| u16::from_le_bytes([b[0], b[1]]);
+        let le32 = |b: &[u8]| u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+        if data.get(8..12)? != b"WAVE" {
+            return None;
+        }
+        let mut format = None;
+        let mut at = 12usize;
+        loop {
+            let head = data.get(at..at.checked_add(8)?)?;
+            let len = usize::try_from(le32(&head[4..])).ok()?;
+            let body = at + 8;
+            if &head[..4] == b"fmt " {
+                let f = data.get(body..body + 16)?;
+                let mut tag = le16(f);
+                // WAVE_FORMAT_EXTENSIBLE: el de verdad va en el GUID.
+                if tag == 0xfffe {
+                    tag = le16(data.get(body + 24..body + 26)?);
+                }
+                format = Some((tag, le16(&f[2..]), le32(&f[4..]), le16(&f[14..])));
+            } else if &head[..4] == b"data" {
+                let (tag, channels, rate, bits) = format?;
+                let width = usize::from(bits / 8);
+                let known = matches!((tag, bits), (1, 8 | 16 | 24 | 32) | (3, 32));
+                if !known || !(1..=8).contains(&channels) || !(8_000..=192_000).contains(&rate) {
+                    return None;
+                }
+                return Some(Self {
+                    at: body,
+                    end: body.saturating_add(len).min(data.len()),
+                    channels: usize::from(channels),
+                    rate,
+                    width,
+                    float: tag == 3,
+                });
+            }
+            // Los bloques van alineados a dos bytes.
+            at = body.checked_add(len)?.checked_add(len & 1)?;
+        }
+    }
+
+    fn sample(&self, b: &[u8]) -> f32 {
+        match (self.width, self.float) {
+            (4, true) => {
+                let x = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                if x.is_finite() { x.clamp(-1., 1.) } else { 0. }
+            }
+            (1, _) => (f32::from(b[0]) - 128.) / 128.,
+            (2, _) => f32::from(i16::from_le_bytes([b[0], b[1]])) / 32_768.,
+            (3, _) => i32::from_le_bytes([0, b[0], b[1], b[2]]) as f32 / 2_147_483_648.,
+            _ => i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f32 / 2_147_483_648.,
+        }
+    }
 }
 
 struct Opus {
@@ -54,7 +123,7 @@ pub struct Clip {
 }
 
 impl Clip {
-    /// Reconoce Ogg Opus, Ogg Vorbis y MP3 por su contenido.
+    /// Reconoce Ogg Opus, Ogg Vorbis, MP3 y WAV por su contenido.
     pub fn open(data: Arc<[u8]>) -> Option<Self> {
         let mut packet = Vec::new();
         let kind = if data.starts_with(b"OggS") {
@@ -96,6 +165,8 @@ impl Clip {
                 at: id3_len(&data),
                 decoder: Box::new(nanomp3_core::Decoder::new()),
             }
+        } else if data.starts_with(b"RIFF") {
+            Kind::Wav(Wav::open(&data)?)
         } else {
             return None;
         };
@@ -217,7 +288,35 @@ impl Clip {
                 }
                 used > 0
             }
+            Kind::Wav(w) => {
+                let step = w.width * w.channels;
+                let end = (w.at + 1024 * step).min(w.end);
+                let pcm: Vec<f32> = self.data[w.at.min(end)..end]
+                    .chunks_exact(step)
+                    .flat_map(|f| f.chunks_exact(w.width).map(|b| w.sample(b)))
+                    .collect();
+                let (channels, rate) = (w.channels, w.rate);
+                w.at = end;
+                self.put(&pcm, channels, rate);
+                !pcm.is_empty()
+            }
         }
+    }
+
+    /// Cuánto dura, en muestras a 48 kHz, decodificando como mucho `max`.
+    /// `None`: no suena nada o pasa de `max`. Gasta el archivo: no sirve
+    /// para oírlo después.
+    pub fn measure(mut self, max: u64) -> Option<u64> {
+        let mut frame = [0.; 2 * crate::FRAME_SAMPLES];
+        let mut n = 0u64;
+        while self.frame(&mut frame) {
+            n += crate::FRAME_SAMPLES as u64;
+            // La última trama va completada con silencio.
+            if n >= max + crate::FRAME_SAMPLES as u64 {
+                return None;
+            }
+        }
+        (n > 0).then_some(n)
     }
 
     /// PCM intercalado a cualquier frecuencia → `ready`.
@@ -368,6 +467,74 @@ mod tests {
         let mut junk = vec![0xff, 0xfb, 0x90, 0x64];
         junk.resize(5000, 0x11);
         all(&mut Clip::open(junk.into()).unwrap());
+    }
+
+    /// Un WAV de `frames` muestras con un tono de 440 Hz.
+    fn wav(tag: u16, bits: u16, channels: u16, rate: u32, frames: u32) -> Vec<u8> {
+        let mut pcm = Vec::new();
+        for i in 0..frames {
+            let x = (i as f32 / rate as f32 * 440. * std::f32::consts::TAU).sin() * 0.5;
+            for _ in 0..channels {
+                match (tag, bits) {
+                    (3, _) => pcm.extend(x.to_le_bytes()),
+                    (_, 8) => pcm.push((x * 127. + 128.) as u8),
+                    (_, 16) => pcm.extend(((x * 32_767.) as i16).to_le_bytes()),
+                    (_, 24) => pcm.extend(&((x * 8_388_607.) as i32).to_le_bytes()[..3]),
+                    _ => pcm.extend(((f64::from(x) * 2_147_483_647.) as i32).to_le_bytes()),
+                }
+            }
+        }
+        let mut f = b"RIFF\0\0\0\0WAVELIST\x03\0\0\0abc\0fmt \x10\0\0\0".to_vec();
+        f.extend(tag.to_le_bytes());
+        f.extend(channels.to_le_bytes());
+        f.extend(rate.to_le_bytes());
+        f.extend((rate * u32::from(channels * bits / 8)).to_le_bytes());
+        f.extend((channels * bits / 8).to_le_bytes());
+        f.extend(bits.to_le_bytes());
+        f.extend(b"data");
+        f.extend((pcm.len() as u32).to_le_bytes());
+        f.extend(pcm);
+        f
+    }
+
+    #[test]
+    fn wav_files_play_at_their_rate() {
+        for (tag, bits, channels, rate) in [
+            (1, 8, 1, 22_050),
+            (1, 16, 2, 44_100),
+            (1, 24, 2, 48_000),
+            (1, 32, 1, 48_000),
+            (3, 32, 2, 48_000),
+        ] {
+            let data = wav(tag, bits, channels, rate, rate / 2);
+            let pcm = all(&mut Clip::open(data.into()).unwrap());
+            assert!(
+                (23_000..25_000).contains(&pcm.len()),
+                "{bits}: {}",
+                pcm.len()
+            );
+            let mid = &pcm[2_400..21_600];
+            assert!((hz(mid) - 440.).abs() < 5., "{bits}: {}", hz(mid));
+            let peak = mid.iter().fold(0f32, |m, x| m.max(x.abs()));
+            assert!((0.45..0.56).contains(&peak), "{bits}: {peak}");
+        }
+        // Cortado, sin datos o con un formato raro: ni suena ni falla.
+        let good = wav(1, 16, 2, 44_100, 100);
+        for n in 0..good.len() {
+            if let Some(mut c) = Clip::open(good[..n].into()) {
+                all(&mut c);
+            }
+        }
+        assert!(Clip::open(wav(2, 16, 1, 44_100, 10).into()).is_none());
+        assert!(Clip::open(wav(1, 16, 1, 1, 10).into()).is_none());
+    }
+
+    #[test]
+    fn measuring_stops_at_the_limit() {
+        let open = |n| Clip::open(wav(1, 16, 1, 48_000, n).into()).unwrap();
+        assert_eq!(open(48_000).measure(48_000), Some(48_000));
+        assert_eq!(open(96_000).measure(48_000), None);
+        assert_eq!(open(0).measure(48_000), None);
     }
 
     /// Archivos de verdad, fuera del repositorio: `DL_CLIP=ruta;ruta`.

@@ -3,6 +3,7 @@
 //! la petición y lee la página de resultados. Sin red y sin Store: los
 //! resultados viven en el panel que los pidió.
 
+use crate::idioma::{self, Idioma};
 use std::collections::HashMap;
 
 use serde::Deserialize;
@@ -55,28 +56,28 @@ impl Key {
     /// La palabra que se escribe antes de «:».
     pub fn word(self) -> &'static str {
         match self {
-            Key::From => "de",
-            Key::Mentions => "menciona",
-            Key::In => "en",
-            Key::Has => "contiene",
-            Key::Before => "antes",
-            Key::After => "después",
-            Key::During => "durante",
-            Key::Pinned => "fijado",
+            Key::From => t!("de"),
+            Key::Mentions => t!("menciona"),
+            Key::In => t!("en"),
+            Key::Has => t!("contiene"),
+            Key::Before => t!("antes"),
+            Key::After => t!("después"),
+            Key::During => t!("durante"),
+            Key::Pinned => t!("fijado"),
         }
     }
 
     /// Qué se escribe detrás.
     pub fn help(self) -> &'static str {
         match self {
-            Key::From => "quién lo escribió",
-            Key::Mentions => "a quién menciona",
-            Key::In => "en qué canal",
-            Key::Has => "enlace, imagen, vídeo, archivo o sticker",
-            Key::Before => "anteriores a una fecha",
-            Key::After => "posteriores a una fecha",
-            Key::During => "de un día, mes o año",
-            Key::Pinned => "sí o no",
+            Key::From => t!("quién lo escribió"),
+            Key::Mentions => t!("a quién menciona"),
+            Key::In => t!("en qué canal"),
+            Key::Has => t!("enlace, imagen, vídeo, archivo o sticker"),
+            Key::Before => t!("anteriores a una fecha"),
+            Key::After => t!("posteriores a una fecha"),
+            Key::During => t!("de un día, mes o año"),
+            Key::Pinned => t!("sí o no"),
         }
     }
 
@@ -84,12 +85,12 @@ impl Key {
         Some(match fold(word).as_str() {
             "de" | "from" => Key::From,
             "menciona" | "mentions" => Key::Mentions,
-            "en" | "in" => Key::In,
-            "contiene" | "tiene" | "has" => Key::Has,
+            "en" | "in" | "em" => Key::In,
+            "contiene" | "tiene" | "has" | "contem" => Key::Has,
             "antes" | "before" => Key::Before,
-            "despues" | "after" => Key::After,
+            "despues" | "after" | "depois" => Key::After,
             "durante" | "during" => Key::During,
-            "fijado" | "pinned" => Key::Pinned,
+            "fijado" | "pinned" | "fixado" => Key::Pinned,
             _ => return None,
         })
     }
@@ -100,12 +101,13 @@ pub fn fold(s: &str) -> String {
     s.chars()
         .flat_map(char::to_lowercase)
         .map(|c| match c {
-            'á' | 'à' | 'ä' | 'â' => 'a',
+            'á' | 'à' | 'ä' | 'â' | 'ã' => 'a',
             'é' | 'è' | 'ë' | 'ê' => 'e',
             'í' | 'ì' | 'ï' | 'î' => 'i',
-            'ó' | 'ò' | 'ö' | 'ô' => 'o',
+            'ó' | 'ò' | 'ö' | 'ô' | 'õ' => 'o',
             'ú' | 'ù' | 'ü' | 'û' => 'u',
             'ñ' => 'n',
+            'ç' => 'c',
             c => c,
         })
         .collect()
@@ -125,11 +127,11 @@ impl Has {
 
     pub fn word(self) -> &'static str {
         match self {
-            Has::Link => "enlace",
-            Has::Image => "imagen",
-            Has::Video => "vídeo",
-            Has::File => "archivo",
-            Has::Sticker => "sticker",
+            Has::Link => t!("enlace"),
+            Has::Image => t!("imagen"),
+            Has::Video => t!("vídeo"),
+            Has::File => t!("archivo"),
+            Has::Sticker => t!("sticker"),
         }
     }
 
@@ -139,7 +141,7 @@ impl Has {
             Has::Image => "image",
             Has::Video => "video",
             Has::File => "file",
-            Has::Sticker => "sticker",
+            Has::Sticker => t!("sticker"),
         }
     }
 }
@@ -186,8 +188,8 @@ impl Filter {
             Filter::In { name, .. } => format!("#{name}"),
             Filter::Has(h) => h.word().into(),
             Filter::Before(s) | Filter::After(s) | Filter::During(s) => s.label.clone(),
-            Filter::Pinned(true) => "sí".into(),
-            Filter::Pinned(false) => "no".into(),
+            Filter::Pinned(true) => t!("sí").into(),
+            Filter::Pinned(false) => t!("no").into(),
         };
         format!("{}: {value}", self.key().word())
     }
@@ -313,40 +315,47 @@ pub fn date_hints(partial: &str, now_ms: u64, offset_min: i32) -> Vec<Span> {
     let p = fold(partial.trim());
     let mut out: Vec<Span> = Vec::new();
     let named = [
-        ("hoy", Some((today, today + 1))),
-        ("ayer", Some((today - 1, today))),
+        (t!("hoy"), Some((today, today + 1))),
+        (t!("ayer"), Some((today - 1, today))),
         // La semana empieza el lunes (1970-01-01 fue jueves).
         (
-            "esta semana",
+            t!("esta semana"),
             Some((today - (today + 3).rem_euclid(7), today + 1)),
         ),
-        ("este mes", month(y, m).map(|r| (r.0, today + 1))),
-        ("este año", days(y, 1, 1).map(|f| (f, today + 1))),
+        (t!("este mes"), month(y, m).map(|r| (r.0, today + 1))),
+        (t!("este año"), days(y, 1, 1).map(|f| (f, today + 1))),
     ];
     for (label, range) in named {
+        let label = t!(label);
         if let Some((from, to)) = range.filter(|_| fold(label).starts_with(&p)) {
             out.push(span(label.into(), from, to));
         }
     }
-    let parts: Vec<i64> = p
+    let mut parts: Vec<i64> = p
         .split(['/', '-', '.'])
         .map_while(|x| x.parse().ok())
         .collect();
     let exact = parts.len() == p.split(['/', '-', '.']).count();
+    // En inglés el mes va delante: 12/20 y 12/20/2026.
+    if idioma::actual() == Idioma::En
+        && (parts.len() == 3 && parts[0] <= 31 || parts.len() == 2 && parts[1] <= 31)
+    {
+        parts.swap(0, 1);
+    }
     let range = match parts.as_slice() {
         _ if !exact => None,
         // Día y mes sin año: el de este año, o el pasado si aún no llegó.
         [dd, mm] if *mm <= 12 => {
             let y = if (*mm, *dd) > (m, d) { y - 1 } else { y };
-            days(y, *mm, *dd).map(|f| (format!("{dd:02}/{mm:02}/{y}"), f, f + 1))
+            days(y, *mm, *dd).map(|f| (idioma::fecha(y, *mm, *dd), f, f + 1))
         }
         [mm, yy] => month(*yy, *mm).map(|r| (format!("{mm:02}/{yy}"), r.0, r.1)),
         [yy, mm, dd] if *yy > 31 => {
-            days(*yy, *mm, *dd).map(|f| (format!("{dd:02}/{mm:02}/{yy}"), f, f + 1))
+            days(*yy, *mm, *dd).map(|f| (idioma::fecha(*yy, *mm, *dd), f, f + 1))
         }
         [dd, mm, yy] => {
             let yy = if *yy < 100 { 2000 + yy } else { *yy };
-            days(yy, *mm, *dd).map(|f| (format!("{dd:02}/{mm:02}/{yy}"), f, f + 1))
+            days(yy, *mm, *dd).map(|f| (idioma::fecha(yy, *mm, *dd), f, f + 1))
         }
         [yy] => days(*yy, 1, 1)
             .zip(days(yy + 1, 1, 1))
@@ -501,15 +510,15 @@ impl RawHit {
                     .and_then(Value::as_str)
                     .map(display_line)
                     .filter(|n| !n.is_empty());
-                marks.push(name.map_or_else(|| "1 archivo".into(), |n| cut(&n, 60)));
+                marks.push(name.map_or_else(|| t!("1 archivo").into(), |n| cut(&n, 60)));
             }
-            n => marks.push(format!("{n} archivos")),
+            n => marks.push(tf!("{} archivos", n)),
         }
         if !self.sticker_items.is_empty() {
-            marks.push("sticker".into());
+            marks.push(t!("sticker").into());
         }
         if !self.embeds.is_empty() {
-            marks.push("contenido incrustado".into());
+            marks.push(t!("contenido incrustado").into());
         }
         Hit {
             id: self.id,

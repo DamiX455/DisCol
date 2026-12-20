@@ -3,7 +3,7 @@
 // borrador y atiende `action`. Existe solo mientras está abierto.
 
 import { ListView } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { AccentButton, GhostButton } from "common.slint";
 import { Toggle } from "settings-controls.slint";
 import { ColorPicker } from "color-picker.slint";
@@ -73,12 +73,12 @@ component RoleItem inherits Rectangle {
     callback clicked();
     height: 34px;
     accessible-role: button;
-    accessible-label: root.role.name + (root.role.locked ? ", solo lectura" : "");
+    accessible-label: root.role.name + (root.role.locked ? @tr(", solo lectura") : "");
     accessible-checked: root.selected;
     accessible-action-default => { root.clicked(); }
     Rectangle {
         height: 32px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: root.selected ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
         HorizontalLayout {
             padding-left: 10px;
@@ -89,13 +89,13 @@ component RoleItem inherits Rectangle {
                 height: 12px;
                 y: (parent.height - self.height) / 2;
                 border-radius: root.role.member ? 3px : 6px;
-                background: root.role.has-color ? root.role.color : Theme.text-faint;
+                background: root.role.has-color ? Theme.role(root.role.color) : Theme.text-faint;
             }
             Text {
                 horizontal-stretch: 1;
                 text: root.role.name;
                 color: root.selected ? Theme.text : Theme.text-muted;
-                font-weight: root.selected ? Theme.weight-title : 400;
+                font-weight: root.selected ? Theme.weight-title : Theme.weight;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -122,7 +122,7 @@ component Tab inherits Rectangle {
     callback clicked();
     width: label.preferred-width + 20px;
     height: 30px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
     accessible-role: AccessibleRole.tab;
     accessible-label: root.text;
@@ -215,7 +215,7 @@ component PermLine inherits Rectangle {
             HorizontalLayout {
                 TriButton {
                     glyph: "M5 5 L19 19 M19 5 L5 19";
-                    label: root.perm.name + ": denegar";
+                    label: @tr("{}: denegar", root.perm.name);
                     active: root.perm.state == 2;
                     enabled: !root.perm.locked;
                     tint: Theme.danger;
@@ -223,7 +223,7 @@ component PermLine inherits Rectangle {
                 }
                 TriButton {
                     glyph: "M16 4 L8 20";
-                    label: root.perm.name + ": heredar";
+                    label: @tr("{}: heredar", root.perm.name);
                     active: root.perm.state == 0;
                     enabled: !root.perm.locked;
                     tint: Theme.text-muted;
@@ -231,7 +231,7 @@ component PermLine inherits Rectangle {
                 }
                 TriButton {
                     glyph: "M4 12 L10 18 L20 6";
-                    label: root.perm.name + ": permitir";
+                    label: @tr("{}: permitir", root.perm.name);
                     active: root.perm.state == 1;
                     enabled: !root.perm.locked;
                     tint: Theme.voice;
@@ -243,13 +243,11 @@ component PermLine inherits Rectangle {
 }
 
 export component RolesEditor inherits Rectangle {
-    property <float> appear: 0;
+    popup-fade := FadeIn { }
     property <bool> has-role: RolesOps.selected != "" && !RolesOps.picking;
     background: Theme.scrim;
-    opacity: root.appear;
-    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    opacity: popup-fade.progress;
     init => {
-        root.appear = 1;
         keys.focus();
     }
 
@@ -269,7 +267,7 @@ export component RolesEditor inherits Rectangle {
         Rectangle {
             width: min(820px, parent.width - 48px);
             height: min(620px, parent.height - 48px);
-            border-radius: 12px;
+            border-radius: Theme.corner(12px);
             background: Theme.surface-3;
             border-width: 1px;
             border-color: Theme.divider;
@@ -301,7 +299,7 @@ export component RolesEditor inherits Rectangle {
                         border-radius: 14px;
                         background: x-touch.has-hover ? Theme.hover : transparent;
                         accessible-role: button;
-                        accessible-label: "Cerrar";
+                        accessible-label: @tr("Cerrar");
                         accessible-action-default => { RolesOps.action("close", ""); }
                         Text {
                             text: "×";
@@ -326,7 +324,7 @@ export component RolesEditor inherits Rectangle {
                         width: 220px;
                         spacing: 8px;
                         if RolesOps.picking: Text {
-                            text: "Elige un rol";
+                            text: @tr("Elige un rol");
                             color: Theme.text-muted;
                             font-size: Theme.font-size-small;
                             font-weight: Theme.weight-bold;
@@ -342,7 +340,7 @@ export component RolesEditor inherits Rectangle {
                         if RolesOps.can-create: AccentButton {
                             opacity: self.enabled ? 1 : 0.5;
                             enabled: !RolesOps.busy;
-                            text: RolesOps.picking ? "Cancelar" : RolesOps.channel ? "Añadir rol" : "Crear rol";
+                            text: RolesOps.picking ? @tr("Cancelar") : RolesOps.channel ? @tr("Añadir rol") : @tr("Crear rol");
                             clicked => { RolesOps.action(RolesOps.channel ? "pick" : "create", ""); }
                         }
                     }
@@ -358,7 +356,7 @@ export component RolesEditor inherits Rectangle {
                         spacing: 10px;
                         if !root.has-role: Text {
                             vertical-stretch: 1;
-                            text: RolesOps.picking ? "Elige a la izquierda el rol que quieres ajustar en este canal." : "Elige un rol para verlo.";
+                            text: RolesOps.picking ? @tr("Elige a la izquierda el rol que quieres ajustar en este canal.") : @tr("Elige un rol para verlo.");
                             color: Theme.text-faint;
                             horizontal-alignment: center;
                             vertical-alignment: center;
@@ -368,12 +366,12 @@ export component RolesEditor inherits Rectangle {
                             height: 30px;
                             spacing: 4px;
                             if !RolesOps.channel && !RolesOps.everyone: Tab {
-                                text: "Aspecto";
+                                text: @tr("Aspecto");
                                 active: RolesOps.tab == 0;
                                 clicked => { RolesOps.tab = 0; }
                             }
                             if !RolesOps.channel && !RolesOps.everyone: Tab {
-                                text: "Permisos";
+                                text: @tr("Permisos");
                                 active: RolesOps.tab == 1;
                                 clicked => { RolesOps.tab = 1; }
                             }
@@ -389,17 +387,17 @@ export component RolesEditor inherits Rectangle {
                             }
                             if RolesOps.can-up: GhostButton {
                                 y: 3px;
-                                text: "Subir";
+                                text: @tr("Subir");
                                 clicked => { RolesOps.action("up", ""); }
                             }
                             if RolesOps.can-down: GhostButton {
                                 y: 3px;
-                                text: "Bajar";
+                                text: @tr("Bajar");
                                 clicked => { RolesOps.action("down", ""); }
                             }
                             if RolesOps.can-delete: GhostButton {
                                 y: 3px;
-                                text: RolesOps.channel ? "Quitar del canal" : "Borrar rol";
+                                text: RolesOps.channel ? @tr("Quitar del canal") : @tr("Borrar rol");
                                 text-color: Theme.danger;
                                 clicked => { RolesOps.confirm-delete = true; }
                             }
@@ -415,7 +413,7 @@ export component RolesEditor inherits Rectangle {
                             alignment: start;
                             spacing: 14px;
                             if !RolesOps.locked: Field {
-                                label: "Nombre del rol";
+                                label: @tr("Nombre del rol");
                                 text <=> RolesOps.name;
                                 edited => { RolesOps.action("edited", ""); }
                             }
@@ -426,14 +424,14 @@ export component RolesEditor inherits Rectangle {
                                 overflow: elide;
                             }
                             if !RolesOps.locked: ColorPicker {
-                                label: "Color";
+                                label: @tr("Color");
                                 value <=> RolesOps.color;
                                 to-color(h) => { return RolesOps.to-color(h); }
                                 normalize(h) => { return RolesOps.normalize(h); }
                                 edited(h) => { RolesOps.action("edited", ""); }
                             }
                             Toggle {
-                                label: "Mostrar a sus miembros separados del resto";
+                                label: @tr("Mostrar a sus miembros separados del resto");
                                 checked: RolesOps.hoist;
                                 locked: RolesOps.locked;
                                 toggled => {
@@ -442,7 +440,7 @@ export component RolesEditor inherits Rectangle {
                                 }
                             }
                             Toggle {
-                                label: "Permitir que cualquiera mencione este rol";
+                                label: @tr("Permitir que cualquiera mencione este rol");
                                 checked: RolesOps.mentionable;
                                 locked: RolesOps.locked;
                                 toggled => {
@@ -473,19 +471,19 @@ export component RolesEditor inherits Rectangle {
                     spacing: 8px;
                     Text {
                         horizontal-stretch: 1;
-                        text: RolesOps.channel ? "¿Quitar los permisos de «" + RolesOps.name + "» en este canal?" : "¿Borrar el rol «" + RolesOps.name + "»? Quien lo tenga lo perderá.";
+                        text: RolesOps.channel ? @tr("¿Quitar los permisos de «{}» en este canal?", RolesOps.name) : @tr("¿Borrar el rol «{}»? Quien lo tenga lo perderá.", RolesOps.name);
                         color: Theme.text;
                         vertical-alignment: center;
                         overflow: elide;
                     }
                     GhostButton {
                         y: (parent.height - self.height) / 2;
-                        text: "Cancelar";
+                        text: @tr("Cancelar");
                         clicked => { RolesOps.confirm-delete = false; }
                     }
                     DangerButton {
                         width: 140px;
-                        text: RolesOps.busy ? "Un momento…" : RolesOps.channel ? "Quitar" : "Borrar";
+                        text: RolesOps.busy ? @tr("Un momento…") : RolesOps.channel ? @tr("Quitar") : @tr("Borrar");
                         enabled: !RolesOps.busy;
                         clicked => { RolesOps.action("delete", ""); }
                     }
@@ -494,21 +492,21 @@ export component RolesEditor inherits Rectangle {
                     spacing: 8px;
                     Text {
                         horizontal-stretch: 1;
-                        text: "Tienes cambios sin guardar.";
+                        text: @tr("Tienes cambios sin guardar.");
                         color: Theme.warning;
                         vertical-alignment: center;
                         overflow: elide;
                     }
                     GhostButton {
                         y: (parent.height - self.height) / 2;
-                        text: "Descartar";
+                        text: @tr("Descartar");
                         clicked => { RolesOps.action("discard", ""); }
                     }
                     AccentButton {
                         min-width: 148px;
                         opacity: self.enabled ? 1 : 0.5;
                         enabled: !RolesOps.busy;
-                        text: RolesOps.busy ? "Guardando…" : "Guardar cambios";
+                        text: RolesOps.busy ? @tr("Guardando…") : @tr("Guardar cambios");
                         clicked => { RolesOps.action("save", ""); }
                     }
                 }

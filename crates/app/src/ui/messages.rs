@@ -132,7 +132,7 @@ pub(super) fn extend_row(m: &Message, user: Lookup, chan: Lookup, scale: f32, r:
     if let Some(cmd) = &x.command
         && r.reply_to.is_empty()
     {
-        *r.reply_to = format!("Comando /{}", display_line(cmd));
+        *r.reply_to = tf!("Comando /{}", display_line(cmd));
     }
     if let Some(s) = &x.forwarded {
         forwarded(m.id, s, user, chan, scale, r);
@@ -147,17 +147,17 @@ pub(super) fn extend_row(m: &Message, user: Lookup, chan: Lookup, scale: f32, r:
 /// Último recurso: el mensaje no trae nada que se pueda dibujar.
 pub(super) fn unsupported(m: &Message) -> (&'static str, String) {
     let what = if m.extra.as_ref().is_some_and(|x| !x.parts.is_empty()) {
-        "componentes sin texto".to_owned()
+        t!("componentes sin texto").to_owned()
     } else if is_system_kind(m.kind) {
-        format!("mensaje de sistema de tipo {}", m.kind)
+        tf!("mensaje de sistema de tipo {}", m.kind)
     } else {
-        format!("mensaje de tipo {} sin texto", m.kind)
+        tf!("mensaje de tipo {} sin texto", m.kind)
     };
-    ("emoji", format!("(contenido no compatible: {what})"))
+    ("emoji", tf!("(contenido no compatible: {})", what))
 }
 
 fn forwarded(id: u64, s: &Snapshot, user: Lookup, chan: Lookup, scale: f32, r: &mut Rich) {
-    block(r.spans, vec![("system", "Reenviado".to_owned())]);
+    block(r.spans, vec![("system", t!("Reenviado").to_owned())]);
     let content = rich_spans(&s.content, user, chan, r.emojis);
     block(r.spans, content);
     r.attachments
@@ -253,7 +253,7 @@ fn parts(id: u64, base: u8, list: &[Part], user: Lookup, chan: Lookup, scale: f3
             Part::Close => {
                 let Some(mut c) = card.take() else { continue };
                 if c.extra_media > 0 {
-                    let more = plural(c.extra_media, "imagen más", "imágenes más");
+                    let more = plural(c.extra_media, t!("imagen más"), t!("imágenes más"));
                     block(&mut c.spans, vec![("system", format!("+{more}"))]);
                 }
                 if containers >= MAX_CONTAINERS {
@@ -270,6 +270,7 @@ fn parts(id: u64, base: u8, list: &[Part], user: Lookup, chan: Lookup, scale: f3
                     emojis: c.emojis.into_iter().map(|e| emoji_req(e, scale)).collect(),
                     thumb: c.thumb,
                     big: c.big,
+                    blurred: false,
                 });
             }
             Part::Text(t) => match card.as_mut() {
@@ -300,7 +301,7 @@ fn parts(id: u64, base: u8, list: &[Part], user: Lookup, chan: Lookup, scale: f3
                     };
                     block(
                         out,
-                        vec![("system", format!("Archivo: {}", display_line(name)))],
+                        vec![("system", tf!("Archivo: {}", display_line(name)))],
                     );
                 }
             }
@@ -334,7 +335,7 @@ fn parts(id: u64, base: u8, list: &[Part], user: Lookup, chan: Lookup, scale: f3
                 }
                 media += 1;
                 r.attachments.push(AttachmentData {
-                    name: "Imagen".into(),
+                    name: t!("Imagen").into(),
                     url: if cdn::allowed(url) {
                         url.to_string()
                     } else {
@@ -380,10 +381,10 @@ fn stickers(id: u64, list: &[Sticker], r: &mut Rich) {
                     w: STICKER_SIDE,
                     h: STICKER_SIDE,
                 }),
-                name: format!("Sticker: {name}"),
+                name: tf!("Sticker: {}", name),
                 ..Default::default()
             }),
-            None => block(r.spans, vec![("system", format!("Sticker: {name}"))]),
+            None => block(r.spans, vec![("system", tf!("Sticker: {}", name))]),
         }
     }
 }
@@ -423,32 +424,33 @@ pub(super) fn poll_card(p: &Poll) -> EmbedData {
             };
             spans.push((
                 "system",
-                format!("  {} · {pct} %", plural(a.votes, "voto", "votos")),
+                format!("  {} · {pct} %", plural(a.votes, t!("voto"), t!("votos"))),
             ));
         }
     }
     let state = if p.finalized {
-        "Encuesta terminada"
+        t!("Encuesta terminada")
     } else if p.multiselect {
-        "Se puede elegir más de una respuesta"
+        t!("Se puede elegir más de una respuesta")
     } else {
-        "Elige una respuesta"
+        t!("Elige una respuesta")
     };
     let footer = if p.counted {
-        format!("{} · {state}", plural(total, "voto", "votos"))
+        format!("{} · {state}", plural(total, t!("voto"), t!("votos")))
     } else {
         state.to_owned()
     };
     block(&mut spans, vec![("system", footer)]);
     EmbedData {
         color: None,
-        provider: "Encuesta".into(),
+        provider: t!("Encuesta").into(),
         title: display_line(&p.question),
         url: String::new(),
         spans,
         emojis: Vec::new(),
         thumb: None,
         big: None,
+        blurred: false,
     }
 }
 
@@ -466,7 +468,7 @@ pub fn system_text(m: &Message, me: u64, user: Lookup) -> Option<String> {
             .as_ref()
             .and_then(|x| x.target)
             .and_then(user)
-            .unwrap_or_else(|| "alguien".into())
+            .unwrap_or_else(|| t!("alguien").into())
     };
     let field = |name: &str| {
         m.embeds
@@ -476,13 +478,13 @@ pub fn system_text(m: &Message, me: u64, user: Lookup) -> Option<String> {
             .map(|f| f.value.to_string())
     };
     Some(match m.kind {
-        1 => format!("{who} añadió a {} al grupo.", target()),
+        1 => tf!("{} añadió a {} al grupo.", who, target()),
         2 => {
             let t = m.extra.as_ref().and_then(|x| x.target);
             if t.is_none() || t == Some(m.author.id) {
-                format!("{who} salió del grupo.")
+                tf!("{} salió del grupo.", who)
             } else {
-                format!("{who} quitó a {} del grupo.", target())
+                tf!("{} quitó a {} del grupo.", who, target())
             }
         }
         3 => {
@@ -501,48 +503,55 @@ pub fn system_text(m: &Message, me: u64, user: Lookup) -> Option<String> {
                 },
             )
         }
-        4 => format!("{who} cambió el nombre del canal a {}.", quoted(content)),
-        5 => format!("{who} cambió el icono del grupo."),
-        6 => format!("{who} fijó un mensaje en este canal."),
-        7 => format!("¡{who} se unió al servidor!"),
+        4 => tf!("{} cambió el nombre del canal a {}.", who, quoted(content)),
+        5 => tf!("{} cambió el icono del grupo.", who),
+        6 => tf!("{} fijó un mensaje en este canal.", who),
+        7 => tf!("¡{} se unió al servidor!", who),
         8 => match content.parse::<u32>() {
-            Ok(n) if n > 1 => format!("{who} mejoró el servidor con {n} boosts."),
-            _ => format!("{who} mejoró el servidor con un boost."),
+            Ok(n) if n > 1 => tf!("{} mejoró el servidor con {} boosts.", who, n),
+            _ => tf!("{} mejoró el servidor con un boost.", who),
         },
-        9..=11 => format!(
-            "{who} mejoró el servidor con un boost. ¡Ahora tiene el nivel {}!",
+        9..=11 => tf!(
+            "{} mejoró el servidor con un boost. ¡Ahora tiene el nivel {}!",
+            who,
             m.kind - 8
         ),
-        12 => format!("{who} añadió {} a este canal.", quoted(content)),
-        14..=17 => "Aviso del Descubrimiento del servidor.".into(),
-        18 => format!("{who} creó un hilo: {}.", quoted(content)),
-        21 => "Mensaje que inició este hilo.".into(),
-        22 => "Invita a tus amigos a este servidor.".into(),
-        24 => "AutoMod bloqueó un mensaje.".into(),
-        25 => format!("{who} se suscribió a un rol."),
-        26 => "Una aplicación ofrece una mejora de pago.".into(),
-        27 => format!("{who} empezó el escenario {}.", quoted(content)),
-        28 => format!("{who} terminó el escenario {}.", quoted(content)),
-        29 => format!("{who} subió al escenario."),
-        31 => format!("{who} cambió el tema del escenario a {}.", quoted(content)),
-        32 => format!("{who} se suscribió a una aplicación."),
-        36 => "Se activaron las medidas de seguridad del servidor.".into(),
-        37 => "Se desactivaron las medidas de seguridad del servidor.".into(),
-        38 => "Se informó de una incursión en el servidor.".into(),
-        39 => "Se informó de spam en el servidor.".into(),
-        44 => format!("{who} hizo una compra."),
+        12 => tf!("{} añadió {} a este canal.", who, quoted(content)),
+        14..=17 => t!("Aviso del Descubrimiento del servidor.").into(),
+        18 => tf!("{} creó un hilo: {}.", who, quoted(content)),
+        21 => t!("Mensaje que inició este hilo.").into(),
+        22 => t!("Invita a tus amigos a este servidor.").into(),
+        24 => t!("AutoMod bloqueó un mensaje.").into(),
+        25 => tf!("{} se suscribió a un rol.", who),
+        26 => t!("Una aplicación ofrece una mejora de pago.").into(),
+        27 => tf!("{} empezó el escenario {}.", who, quoted(content)),
+        28 => tf!("{} terminó el escenario {}.", who, quoted(content)),
+        29 => tf!("{} subió al escenario.", who),
+        31 => tf!(
+            "{} cambió el tema del escenario a {}.",
+            who,
+            quoted(content)
+        ),
+        32 => tf!("{} se suscribió a una aplicación.", who),
+        36 => t!("Se activaron las medidas de seguridad del servidor.").into(),
+        37 => t!("Se desactivaron las medidas de seguridad del servidor.").into(),
+        38 => t!("Se informó de una incursión en el servidor.").into(),
+        39 => t!("Se informó de spam en el servidor.").into(),
+        44 => tf!("{} hizo una compra.", who),
         46 => {
             let q = field("poll_question_text").unwrap_or_default();
             match (field("victor_answer_text"), field("victor_answer_votes")) {
                 (Some(win), Some(votes)) => {
                     let total = field("total_votes").unwrap_or_else(|| votes.clone());
-                    format!(
-                        "La encuesta {} terminó. Ganó {} con {votes} de {total} votos.",
+                    tf!(
+                        "La encuesta {} terminó. Ganó {} con {} de {} votos.",
                         quoted(&q),
-                        quoted(&win)
+                        quoted(&win),
+                        votes,
+                        total
                     )
                 }
-                _ => format!("La encuesta {} terminó sin votos.", quoted(&q)),
+                _ => tf!("La encuesta {} terminó sin votos.", quoted(&q)),
             }
         }
         _ => return None,
@@ -564,7 +573,7 @@ fn system_row(m: &Message, me: u64, user: Lookup, r: &mut Rich) {
         // Tipo desconocido sin texto: al menos se dice qué es.
         None if r.spans.is_empty() && r.attachments.is_empty() && r.embeds.is_empty() => {
             r.spans
-                .push(("system", format!("Mensaje de sistema (tipo {}).", m.kind)));
+                .push(("system", tf!("Mensaje de sistema (tipo {}).", m.kind)));
         }
         None => {}
     }
@@ -622,13 +631,17 @@ pub fn full_time(ms: u64, offset_min: i32) -> String {
     let secs = local.rem_euclid(DAY) / 1000;
     let (y, m, d) = civil(day);
     // 1970-01-01 fue jueves.
-    let weekday = DAYS[day.rem_euclid(7) as usize];
-    let month = MONTHS[(m as usize).saturating_sub(1).min(11)];
-    format!(
-        "{weekday}, {d} de {month} de {y}, {:02}:{:02}:{:02}",
-        secs / 3600,
-        secs / 60 % 60,
-        secs % 60
+    let weekday = t!(DAYS[day.rem_euclid(7) as usize]);
+    let month = t!(MONTHS[(m as usize).saturating_sub(1).min(11)]);
+    tf!(
+        "{}, {} de {} de {}, {}:{}:{}",
+        weekday,
+        d,
+        month,
+        y,
+        format_args!("{:02}", secs / 3600),
+        format_args!("{:02}", secs / 60 % 60),
+        format_args!("{:02}", secs % 60)
     )
 }
 
@@ -676,6 +689,27 @@ pub(super) fn pictures(m: &Message) -> Vec<Picture> {
             spoiler: a.filename.starts_with("SPOILER_"),
         })
         .collect();
+    // Las fotos de un enlace se ven ampliadas como las adjuntas.
+    for e in m
+        .embeds
+        .iter()
+        .filter(|e| e.kind.as_deref() == Some("image"))
+    {
+        let image = [&e.thumbnail, &e.image].into_iter().flatten().next();
+        if let (Some(url), Some(i)) = (e.url.as_deref().filter(|u| super::web_url_ok(u)), image)
+            && let Some(src) = i.proxy_url.as_deref()
+            && cdn::allowed_embed_image(src)
+        {
+            out.push(Picture {
+                url: url.to_owned(),
+                src: src.to_owned(),
+                w: i.width,
+                h: i.height,
+                name: t!("Imagen").into(),
+                spoiler: false,
+            });
+        }
+    }
     let parts = m
         .extra
         .iter()
@@ -695,7 +729,7 @@ pub(super) fn pictures(m: &Message) -> Vec<Picture> {
                 src: url.to_string(),
                 w: *width,
                 h: *height,
-                name: "Imagen".into(),
+                name: t!("Imagen").into(),
                 spoiler: *spoiler,
             });
         }
@@ -1301,6 +1335,24 @@ mod tests {
         assert_eq!(item.gallery_h, 264);
         assert!(item.gallery.row_data(1).unwrap().spoiler);
         assert_eq!(rows[0].links().count(), 4);
+    }
+
+    #[test]
+    fn a_picture_link_becomes_the_picture_alone() {
+        let page = "https://example.org/foto.png";
+        let mut rows = vec![one(
+            json!({"content": page, "embeds": [{"type": "image", "url": page,
+            "thumbnail": {"proxy_url": "https://images-ext-1.discordapp.net/external/f/https/example.org/foto.png",
+                "width": 1600, "height": 900}}]}),
+        )];
+        super::super::gallery::arrange(&mut rows);
+        let r = &rows[0];
+        assert!(r.spans.is_empty() && r.embeds.is_empty());
+        let a = &r.attachments[0];
+        assert!(a.clip.is_none() && a.gif.is_empty());
+        let image = a.image.as_ref().unwrap();
+        assert_eq!((image.w, image.h), (400, 225));
+        assert!(image.url.ends_with("?width=400&height=225"));
     }
 
     #[test]

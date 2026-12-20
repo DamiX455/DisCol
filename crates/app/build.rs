@@ -1,6 +1,11 @@
 fn main() {
     // app.slint reexporta LoginWindow, así que un solo archivo genera las dos ventanas.
-    slint_build::compile("ui/app.slint").expect("compile slint");
+    // Las traducciones (tools/idiomas) van dentro del exe; sin el nombre del
+    // componente como contexto, un texto se traduce una sola vez.
+    let config = slint_build::CompilerConfiguration::new()
+        .with_bundled_translations("lang")
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
+    slint_build::compile_with_config("ui/app.slint", config).expect("compile slint");
     helper_hash();
     windows_manifest();
     exe_icon();

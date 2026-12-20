@@ -1,0 +1,92 @@
+import { ComboBox, Slider } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Toggle, Hint, Heading } from "settings-controls.slint";
+import { Avatar } from "common.slint";
+
+export component Adjust inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> unit;
+    in property <int> current;
+    in property <int> low;
+    in property <int> high;
+    in property <int> step-size: 1;
+    callback picked(int);
+    spacing: 8px;
+    Hint { width: 136px; text: root.label; vertical-alignment: center; }
+    if root.low == -1 && root.high == 100: Rectangle {
+        width: 38px;
+        height: 24px;
+        border-radius: Theme.corner(5px);
+        background: @linear-gradient(55deg, Theme.accent 0%, Theme.warning 100%);
+        Rectangle {
+            border-radius: parent.border-radius;
+            background: Theme.panel-color(Theme.surface, root.current);
+            Text { text: "Aa"; color: Theme.text; stroke-width: root.current > 0 ? 1px : 0px; stroke: Theme.outline(Theme.text, Theme.surface, root.current); }
+        }
+    }
+    Slider {
+        horizontal-stretch: 1;
+        minimum: root.low;
+        maximum: root.high;
+        step: root.step-size;
+        value: root.current;
+        accessible-label: root.label;
+        changed(v) => { root.picked(Math.round(v)); }
+    }
+    Hint { width: 62px; vertical-alignment: center; text: root.current < 0 ? @tr("Original") : root.current + root.unit; }
+}
+
+export component Choice inherits HorizontalLayout {
+    in property <string> label;
+    in property <[string]> options;
+    in property <int> current;
+    callback picked(int);
+    spacing: 8px;
+    Hint { width: 136px; text: root.label; vertical-alignment: center; }
+    ComboBox {
+        horizontal-stretch: 1;
+        model: root.options;
+        current-index: root.current;
+        accessible-label: root.label;
+        selected => { root.picked(self.current-index); }
+    }
+}
+
+export component Visual inherits VerticalLayout {
+    spacing: 8px;
+    Heading { text: @tr("Transparencia de los paneles"); }
+    Hint { text: @tr("A la izquierda se conserva el tema. El 0 % es opaco y el 100 % deja ver todo el fondo."); }
+    Adjust { label: @tr("Servidores"); low: -1; high: 100; unit: " %"; current: Theme.servers-alpha; picked(n) => { Theme.servers-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Canales"); low: -1; high: 100; unit: " %"; current: Theme.channels-alpha; picked(n) => { Theme.channels-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Chat"); low: -1; high: 100; unit: " %"; current: Theme.chat-alpha; picked(n) => { Theme.chat-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Miembros"); low: -1; high: 100; unit: " %"; current: Theme.members-alpha; picked(n) => { Theme.members-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Cabecera"); low: -1; high: 100; unit: " %"; current: Theme.header-alpha; picked(n) => { Theme.header-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Editor"); low: -1; high: 100; unit: " %"; current: Theme.editor-alpha; picked(n) => { Theme.editor-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Llamada"); low: -1; high: 100; unit: " %"; current: Theme.call-alpha; picked(n) => { Theme.call-alpha = n; Theme.save-visual(); } }
+    Heading { text: @tr("Avatares"); }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        Avatar { size: Theme.chat-size * 1px; initials: "Aa"; }
+        Avatar { size: Theme.list-size * 1px; initials: "Aa"; }
+        Avatar { size: Theme.call-size * 1px; initials: "Aa"; }
+    }
+    Choice { label: @tr("Forma"); options: [@tr("Círculo"),@tr("Cuadrado redondeado"),@tr("Cuadrado")]; current: Theme.avatar-shape; picked(n) => { Theme.avatar-shape = n; Theme.save-visual(); } }
+    if Theme.avatar-shape == 1: Adjust { label: @tr("Redondeo"); low: 0; high: 50; unit: " %"; current: Theme.avatar-round; picked(n) => { Theme.avatar-round = n; Theme.save-visual(); } }
+    Adjust { label: @tr("En el chat"); low: 24; high: 64; unit: " px"; current: Theme.chat-size; picked(n) => { Theme.chat-size = n; Theme.save-visual(); } }
+    Adjust { label: @tr("En las listas"); low: 20; high: 36; unit: " px"; current: Theme.list-size; picked(n) => { Theme.list-size = n; Theme.save-visual(); } }
+    Adjust { label: @tr("En llamada"); low: 32; high: 96; unit: " px"; current: Theme.call-size; picked(n) => { Theme.call-size = n; Theme.save-visual(); } }
+    Heading { text: @tr("Interfaz y texto"); }
+    Adjust { label: @tr("Esquinas"); low: -1; high: 20; unit: " px"; current: Theme.corners; picked(n) => { Theme.corners = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Grosor"); low: Theme.system-font ? 300 : 400; high: Theme.system-font ? 800 : 700; step-size: 100; current: Theme.weight; picked(n) => { Theme.body-weight = n; Theme.save-visual(); } }
+    Hint { text: Theme.font-family == "Segoe UI" ? @tr("Windows usa el peso disponible más cercano.") : @tr("Esta fuente admite grosores de 400 a 700. Para usar 300 u 800, elige Segoe UI."); }
+    Choice { label: @tr("Color del rol"); options: [@tr("Original"),@tr("En el nombre"),@tr("Punto junto al nombre"),@tr("Sin color")]; current: Theme.role-mode; picked(n) => { Theme.role-mode = n; Theme.save-visual(); } }
+    Toggle { label: @tr("Iconos de servidor en gris hasta pasar el ratón"); checked: Theme.gray-servers; toggled => { Theme.gray-servers = !Theme.gray-servers; Theme.save-visual(); } }
+    Choice { label: @tr("Daltonismo"); options: [@tr("Desactivado"),"Protanopia",@tr("Deuteranopia"),@tr("Tritanopia")]; current: Theme.vision; picked(n) => { Theme.vision = n; Theme.save-visual(); } }
+    HorizontalLayout {
+        spacing: 10px;
+        Text { text: @tr("● En línea"); color: Theme.voice; }
+        Text { text: @tr("■ Ausente"); color: Theme.warning; }
+        Text { text: @tr("⊖ No molestar"); color: Theme.danger; }
+    }
+}

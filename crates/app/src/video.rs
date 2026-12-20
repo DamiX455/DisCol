@@ -16,13 +16,29 @@ use openh264::decoder::Decoder;
 use openh264::formats::YUVSource;
 use slint::{Rgb8Pixel, SharedPixelBuffer};
 
+#[cfg(windows)]
+use crate::video_decode::rotate;
+use crate::voice_session::vlog;
+
+/// Only the Windows build decodes calls; elsewhere pictures stay as sent.
+#[cfg(not(windows))]
+fn rotate(src: &[u8], size: (u16, u16), _: u8, out: &mut [u8]) -> (u16, u16) {
+    out.copy_from_slice(src);
+    size
+}
+
 const MAX_FRAME: usize = 1024 * 1024; // Same bound as the RTP reassembler.
 // OpenH264 grows its NAL table in fixed increments and copies it each time.
 const MAX_NALS: usize = 512;
 // Bound the native DPB to two references at 1080p or four at 720p.
 const MAX_REFERENCE_MBS: u32 = 16_384;
-const MAX_WIDTH: u32 = 1920;
-const MAX_HEIGHT: u32 = 1080;
+// The longest and the shortest side: a phone may send 1080 × 1920.
+const MAX_LONG: u32 = 1920;
+const MAX_SHORT: u32 = 1080;
+
+fn fits(w: u32, h: u32) -> bool {
+    w.max(h) <= MAX_LONG && w.min(h) <= MAX_SHORT
+}
 
 /// Keep this lease until the UI replaces `Image::from_rgb8((*frame).clone())`.
 pub type FrameRef = Arc<SharedPixelBuffer<Rgb8Pixel>>;
@@ -68,6 +84,11 @@ impl VideoDecoder {
     #[cfg(test)]
     pub fn needs_keyframe(&self) -> bool {
         self.needs_keyframe
+    }
+
+    /// `turn`: quarter turns clockwise to show it upright.
+    pub fn set_turn(&mut self, turn: u8) {
+        self.pool.turn = turn & 3;
     }
 
     /// One complete Annex B access unit. None means no picture or a busy UI.
@@ -116,7 +137,9 @@ impl VideoDecoder {
 
     /// Drop the reference pictures and all pool leases owned by this stream.
     pub fn reset(&mut self) {
+        let turn = self.pool.turn;
         *self = Self::new(self.pool.max_w, self.pool.max_h);
+        self.pool.turn = turn;
     }
 }
 
@@ -157,6 +180,123 @@ pub enum Received {
     Picture(FrameRef),
     /// The stream uses something the decoder refuses (B-frames, profile).
     Unsupported,
+}
+
+/// What is known of the stream itself, not of the picture on screen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StreamInfo {
+    /// As its sender encodes it (0: not known yet).
+    pub width: u16,
+    pub height: u16,
+    pub fps: u16,
+}
+
+impl StreamInfo {
+    /// «1080p 60 FPS», with what is known; empty with nothing.
+    pub fn label(self) -> String {
+        let lines = self.width.min(self.height);
+        match (lines, self.fps) {
+            (0, _) => String::new(),
+            (lines, 0) => format!("{lines}p"),
+            (lines, fps) => format!("{lines}p {fps} FPS"),
+        }
+    }
+}
+
+/// Frames per second over [`FPS_WINDOW`].
+struct FrameRate {
+    since: Instant,
+    frames: u32,
+    fps: u16,
+}
+
+const FPS_WINDOW: Duration = Duration::from_secs(3);
+
+impl FrameRate {
+    fn new(now: Instant) -> Self {
+        Self {
+            since: now,
+            frames: 0,
+            fps: 0,
+        }
+    }
+
+    fn frame(&mut self, now: Instant) {
+        self.frames += 1;
+        let elapsed = now.saturating_duration_since(self.since);
+        if elapsed < FPS_WINDOW {
+            return;
+        }
+        let real = self.frames as f32 / elapsed.as_secs_f32();
+        // A few lost frames do not make «59 FPS».
+        self.fps = [15u16, 20, 24, 30, 60, 90, 120]
+            .into_iter()
+            .find(|&n| (real - f32::from(n)).abs() <= f32::from(n) * 0.08)
+            .unwrap_or(real.round() as u16);
+        self.since = now;
+        self.frames = 0;
+    }
+}
+
+/// Without a picture for this long, the log says where it got stuck.
+pub const NO_PICTURE: Duration = Duration::from_secs(10);
+
+/// How far the received video got, for `voz.log` (never who or what).
+struct Trail {
+    /// «cámara» or «directo».
+    what: &'static str,
+    packets: u32,
+    frames: u32,
+    opened: u32,
+    pictures: u32,
+    last: Instant,
+    stuck: bool,
+}
+
+impl Trail {
+    fn new(what: &'static str, now: Instant) -> Self {
+        Self {
+            what,
+            packets: 0,
+            frames: 0,
+            opened: 0,
+            pictures: 0,
+            last: now,
+            stuck: false,
+        }
+    }
+
+    fn picture(&mut self, now: Instant) -> Option<&'static str> {
+        self.last = now;
+        self.pictures = self.pictures.saturating_add(1);
+        let back = std::mem::take(&mut self.stuck);
+        if self.pictures == 1 {
+            return Some(t!("primer fotograma"));
+        }
+        back.then_some(t!("vuelve la imagen"))
+    }
+
+    /// The step it is stuck at, once per cut.
+    fn check(&mut self, now: Instant, missing_idr: bool) -> Option<&'static str> {
+        if self.stuck || now.saturating_duration_since(self.last) < NO_PICTURE {
+            return None;
+        }
+        self.stuck = true;
+        let step = if self.packets == 0 {
+            t!("no llegan paquetes")
+        } else if self.frames == 0 {
+            t!("llegan paquetes, pero ningún fotograma completo")
+        } else if self.opened == 0 {
+            t!("no se puede descifrar (DAVE)")
+        } else if missing_idr {
+            t!("falta un fotograma clave")
+        } else {
+            t!("el decodificador no da imágenes")
+        };
+        // Counted again from here for the next cut.
+        (self.packets, self.frames, self.opened) = (0, 0, 0);
+        Some(step)
+    }
 }
 
 /// The focused stream of one user: depacketizer, DAVE and decoder. Dropping
@@ -267,6 +407,11 @@ pub struct Receiver {
     /// The helper waits for an IDR: at the start, after a full queue or
     /// after its own decode error.
     helper_idr: bool,
+    /// Quarter turns to show the camera upright, as last announced.
+    turn: u8,
+    info: StreamInfo,
+    rate: FrameRate,
+    trail: Trail,
 }
 
 /// app_mock: whether the real Slint renderer kept an old picture alive
@@ -291,13 +436,14 @@ impl Receiver {
         panel: (u32, u32),
         quota: DecodeQuota,
     ) -> Self {
+        let now = Instant::now();
         Self {
             user,
             stream,
             depack: Depacketizer::new(own_ssrc, stream.ssrc),
             decoder: VideoDecoder::new(panel.0, panel.1),
             quota,
-            since: Instant::now(),
+            since: now,
             wire: Vec::new(),
             plain: Vec::new(),
             rtcp: Vec::new(),
@@ -307,6 +453,39 @@ impl Receiver {
                 .then(|| crate::video_decode::DecodeClient::start(clamp_panel(panel)).ok())
                 .flatten(),
             helper_idr: true,
+            turn: 0,
+            info: StreamInfo::default(),
+            rate: FrameRate::new(now),
+            trail: Trail::new(t!("cámara"), now),
+        }
+    }
+
+    /// The same for a Go Live: only the log tells them apart.
+    pub fn of_stream(mut self, stream: bool) -> Self {
+        if stream {
+            self.trail.what = "directo";
+        }
+        self
+    }
+
+    /// Size and rate of what the sender encodes, as far as known.
+    pub fn info(&self) -> StreamInfo {
+        StreamInfo {
+            fps: self.rate.fps,
+            ..self.info
+        }
+    }
+
+    fn log(&self, text: &str) {
+        vlog::line(&format!("vídeo ({}): {text}", self.trail.what));
+    }
+
+    /// A picture is on its way to the window.
+    fn shown(&mut self) {
+        if let Some(text) = self.trail.picture(Instant::now()) {
+            let StreamInfo { width, height, .. } = self.info;
+            let turn = u32::from(self.turn) * 90;
+            self.log(&format!("{text} ({width}×{height}, giro {turn}°)"));
         }
     }
 
@@ -329,7 +508,10 @@ impl Receiver {
                 return std::future::pending().await;
             };
             match helper.next().await {
-                Decoded::Picture(frame) => return Received::Picture(frame),
+                Decoded::Picture(frame) => {
+                    self.shown();
+                    return Received::Picture(frame);
+                }
                 Decoded::Keyframe => {
                     self.helper_idr = true;
                     self.depack.request_keyframe();
@@ -339,7 +521,7 @@ impl Receiver {
                     if hardware { "hardware" } else { "software" }
                 ),
                 Decoded::Failed(reason) => {
-                    eprintln!("vídeo: el auxiliar no decodifica ({reason}); uso la CPU");
+                    self.log(&format!("el auxiliar no decodifica ({reason}); uso la CPU"));
                     self.helper = None;
                     self.decoder.needs_keyframe = true;
                     self.depack.request_keyframe();
@@ -364,7 +546,15 @@ impl Receiver {
         transport: &Transport,
         e2ee: &mut E2ee,
     ) -> Option<Received> {
-        let packet = transport.open_video(packet, self.stream, &mut self.wire)?;
+        let mut turn = None;
+        let packet = transport.open_video_turned(packet, self.stream, &mut self.wire, &mut turn)?;
+        // Phones only say it on the last packet of each keyframe: the frame
+        // it completes is decoded below, already with it.
+        if let Some(turn) = turn {
+            self.turn = turn;
+        }
+        let first = self.trail.packets == 0 && self.trail.pictures == 0 && !self.trail.stuck;
+        self.trail.packets = self.trail.packets.saturating_add(1);
         let mut next = self.depack.push(packet);
         let mut last = None;
         while let Some(frame) = next {
@@ -373,14 +563,23 @@ impl Receiver {
             }
             next = self.depack.take_ready();
         }
+        if first {
+            self.log("primer paquete");
+        }
         last
     }
 
     fn decode(&mut self, frame: &[u8], e2ee: &mut E2ee) -> Option<Received> {
+        self.trail.frames = self.trail.frames.saturating_add(1);
         if !e2ee.decrypt_video(self.user, frame, &mut self.plain) {
             // No key yet or a bad frame: wait for the next IDR.
             self.depack.request_keyframe();
             return None;
+        }
+        self.trail.opened = self.trail.opened.saturating_add(1);
+        self.rate.frame(Instant::now());
+        if let Some((w, h)) = picture_size(&self.plain) {
+            (self.info.width, self.info.height) = (w, h);
         }
         #[cfg(windows)]
         if let Some(helper) = &self.helper {
@@ -388,7 +587,7 @@ impl Receiver {
             // the access unit into its queue.
             if self.helper_idr && !has_idr(&self.plain) {
                 self.depack.request_keyframe();
-            } else if helper.push(&self.plain) {
+            } else if helper.push(&self.plain, self.turn) {
                 self.helper_idr = false;
             } else {
                 self.helper_idr = true;
@@ -410,6 +609,7 @@ impl Receiver {
                 .stream
                 .adopt(quota.resolution, quota.last_change);
         }
+        self.decoder.set_turn(self.turn);
         let decoded = self.decoder.decode(&self.plain);
         let mut quota = self.quota.lock();
         quota.budget.charge(now.elapsed());
@@ -417,9 +617,18 @@ impl Receiver {
         quota.last_change = self.decoder.stream.last_change.max(quota.last_change);
         drop(quota);
         match decoded {
-            Ok(picture) => picture.map(Received::Picture),
+            Ok(picture) => {
+                if picture.is_some() {
+                    self.shown();
+                }
+                picture.map(Received::Picture)
+            }
             Err(Unsupported) => {
-                (!std::mem::replace(&mut self.unsupported, true)).then_some(Received::Unsupported)
+                if std::mem::replace(&mut self.unsupported, true) {
+                    return None;
+                }
+                self.log("formato no compatible");
+                Some(Received::Unsupported)
             }
             Err(_) => {
                 self.depack.request_keyframe();
@@ -436,6 +645,16 @@ impl Receiver {
         transport: &mut Transport,
         mut send: impl FnMut(&[u8]),
     ) {
+        #[cfg(windows)]
+        let missing = match &self.helper {
+            Some(_) => self.helper_idr,
+            None => self.decoder.needs_keyframe,
+        };
+        #[cfg(not(windows))]
+        let missing = self.decoder.needs_keyframe;
+        if let Some(step) = self.trail.check(now, missing) {
+            self.log(&format!("10 s sin imagen: {step}"));
+        }
         if let Some(pli) = self.depack.take_pli(now)
             && transport.seal_rtcp(&pli, &mut self.rtcp).is_some()
         {
@@ -461,6 +680,18 @@ pub const PANEL_MAX: (u32, u32) = (1280, 720);
 
 fn clamp_panel((w, h): (u32, u32)) -> (u32, u32) {
     (w.clamp(1, PANEL_MAX.0), h.clamp(1, PANEL_MAX.1))
+}
+
+/// The size in the SPS of an access unit that has one, whatever it is: this
+/// only labels the picture, the limits are checked when decoding here.
+fn picture_size(au: &[u8]) -> Option<(u16, u16)> {
+    // AUD, SPS: the parameter sets always come first.
+    let sps = openh264::nal_units(au)
+        .take(3)
+        .find(|nal| nal.get(3).is_some_and(|h| h & 31 == 7))?;
+    let (_, size) = Bits::new(sps.get(4..)?).any_sps().ok()?;
+    let (w, h) = size.visible;
+    Some((u16::try_from(w).ok()?, u16::try_from(h).ok()?))
 }
 
 /// Whether an Annex B access unit holds an IDR slice (NAL type 5).
@@ -670,6 +901,9 @@ struct FramePool {
     max_w: u32,
     max_h: u32,
     slots: [Option<FrameRef>; 3],
+    /// Quarter turns clockwise, and the picture before turning it.
+    turn: u8,
+    side: Option<SharedPixelBuffer<Rgb8Pixel>>,
     /// Pictures whose pixels were copied on write because something (a
     /// Slint `Image` without its lease) still shared the buffer.
     copies: u32,
@@ -688,10 +922,27 @@ impl FramePool {
 
     fn render(&mut self, yuv: &impl YUVSource) -> Result<Option<FrameRef>, VideoError> {
         let (w, h) = yuv.dimensions();
-        if !(1..=MAX_WIDTH as usize).contains(&w) || !(1..=MAX_HEIGHT as usize).contains(&h) {
+        if w == 0 || h == 0 || !fits(w as u32, h as u32) {
             return Err(TooLarge);
         }
-        let (tw, th) = self.fit(w as u32, h as u32);
+        let turn = self.turn;
+        let (tw, th) = if turn & 1 == 1 {
+            self.fit(h as u32, w as u32)
+        } else {
+            self.fit(w as u32, h as u32)
+        };
+        if turn == 0 {
+            self.side = None;
+        } else {
+            let (sw, sh) = if turn & 1 == 1 { (th, tw) } else { (tw, th) };
+            let side = self
+                .side
+                .get_or_insert_with(|| SharedPixelBuffer::new(sw, sh));
+            if (side.width(), side.height()) != (sw, sh) {
+                *side = SharedPixelBuffer::new(sw, sh);
+            }
+            scale(yuv, side)?;
+        }
         // Fill slots in order. One displayed frame needs just two buffers.
         for slot in &mut self.slots {
             let frame = slot.get_or_insert_with(|| Arc::new(SharedPixelBuffer::new(tw, th)));
@@ -703,7 +954,13 @@ impl FramePool {
             }
             // H3: a unique `Arc` does not prove that the pixels are unique.
             let before = buffer.as_bytes().as_ptr();
-            scale(yuv, buffer)?;
+            match &self.side {
+                Some(side) => {
+                    let size = (side.width() as u16, side.height() as u16);
+                    rotate(side.as_bytes(), size, turn, buffer.make_mut_bytes());
+                }
+                None => scale(yuv, buffer)?,
+            }
             if buffer.as_bytes().as_ptr() != before {
                 self.copies += 1;
             }
@@ -1012,6 +1269,22 @@ impl<'a> Bits<'a> {
 
     // H.264 7.3.2.1.1. Progressive 8-bit 4:2:0 as used by WebRTC.
     fn sps(&mut self) -> Result<(usize, Resolution), VideoError> {
+        let (id, size) = self.any_sps()?;
+        // Bound coded macroblocks, not only the cropped size. 1080p is
+        // normally stored as 1088 lines with the last eight cropped away.
+        let (w, h) = (size.coded.0 / 16, size.coded.1 / 16);
+        if !fits(size.visible.0, size.visible.1)
+            || w.max(h) > MAX_LONG.div_ceil(16)
+            || w.min(h) > MAX_SHORT.div_ceil(16)
+            || w * h * size.refs > MAX_REFERENCE_MBS
+        {
+            return Err(TooLarge);
+        }
+        Ok((id, size))
+    }
+
+    /// The same without the limits of the decoder in this process.
+    fn any_sps(&mut self) -> Result<(usize, Resolution), VideoError> {
         let profile = self.read(8)?;
         let constraints = self.read(8)?;
         if !matches!(profile, 66 | 77 | 100) || constraints & 3 != 0 {
@@ -1050,12 +1323,8 @@ impl<'a> Bits<'a> {
         let refs = self.bounded(16)?; // max_num_ref_frames
         self.bit()?; // gaps_in_frame_num_value_allowed_flag
         let (w, h) = (self.ue()?, self.ue()?);
-        // Bound coded macroblocks BEFORE applying cropping. 1080p is normally
-        // stored as 1088 lines with the last eight cropped away.
-        if w >= MAX_WIDTH.div_ceil(16)
-            || h >= MAX_HEIGHT.div_ceil(16)
-            || (w + 1) * (h + 1) * refs > MAX_REFERENCE_MBS
-        {
+        // Nothing that big exists; it also keeps the sums in range.
+        if w >= 1024 || h >= 1024 {
             return Err(TooLarge);
         }
         if !self.bit()? {
@@ -1072,9 +1341,6 @@ impl<'a> Bits<'a> {
             }
             width -= horizontal * 2;
             height -= vertical * 2;
-        }
-        if height > MAX_HEIGHT {
-            return Err(TooLarge);
         }
         if self.bit()? {
             self.vui()?;
@@ -1300,6 +1566,69 @@ mod tests {
             .iter()
             .find_map(|frame| decoder.decode(frame).err());
         assert_eq!(rejection, Some(Unsupported));
+    }
+
+    /// A phone's camera comes lying down with its turn announced.
+    #[test]
+    fn turned_camera_is_shown_upright() {
+        let frames = access_units(CB);
+        let mut decoder = VideoDecoder::new(640, 640);
+        let flat = decoder.decode(frames[0]).unwrap().unwrap();
+        decoder.reset();
+        decoder.set_turn(1);
+        let tall = decoder.decode(frames[0]).unwrap().unwrap();
+        assert_eq!((flat.width(), flat.height()), (640, 360));
+        assert_eq!((tall.width(), tall.height()), (360, 640));
+        // The top left corner ends at the top right.
+        assert_eq!(tall.as_slice()[359], flat.as_slice()[0]);
+        decoder.set_turn(0);
+        let again = decoder.decode(frames[1]).unwrap().unwrap();
+        assert_eq!((again.width(), again.height()), (640, 360));
+        assert!(decoder.pool.side.is_none());
+    }
+
+    #[test]
+    fn portrait_fits_the_decoder() {
+        assert!(fits(1080, 1920) && fits(1920, 1080));
+        assert!(!fits(1440, 2560) && !fits(1200, 1200));
+        assert_eq!(picture_size(access_units(CB)[0]), Some((1280, 720)));
+        assert_eq!(picture_size(access_units(CB)[1]), None);
+    }
+
+    #[test]
+    fn stream_label_has_what_is_known() {
+        let info = |width, height, fps| StreamInfo { width, height, fps }.label();
+        assert_eq!(info(1920, 1080, 60), "1080p 60 FPS");
+        assert_eq!(info(720, 1280, 0), "720p");
+        assert_eq!(info(0, 0, 30), "");
+        let now = Instant::now();
+        let mut rate = FrameRate::new(now);
+        for i in 1..=180u32 {
+            rate.frame(now + Duration::from_micros(17_000) * i);
+        }
+        // 58.8 per second: the sender's 60.
+        assert_eq!(rate.fps, 60);
+    }
+
+    #[test]
+    fn trail_says_where_it_got_stuck_once() {
+        let now = Instant::now();
+        let late = now + NO_PICTURE;
+        let mut t = Trail::new("cámara", now);
+        assert_eq!(t.check(now, true), None);
+        assert_eq!(t.check(late, true), Some("no llegan paquetes"));
+        assert_eq!(t.check(late + NO_PICTURE, true), None);
+        assert_eq!(t.picture(late), Some("primer fotograma"));
+        assert_eq!(t.picture(late), None);
+        (t.packets, t.frames) = (9, 2);
+        let next = late + NO_PICTURE;
+        assert_eq!(t.check(next, true), Some("no se puede descifrar (DAVE)"));
+        assert_eq!(t.picture(next), Some("vuelve la imagen"));
+        (t.packets, t.frames, t.opened) = (9, 2, 2);
+        assert_eq!(
+            t.check(next + NO_PICTURE, false),
+            Some("el decodificador no da imágenes")
+        );
     }
 
     #[test]

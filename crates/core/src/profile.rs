@@ -87,11 +87,11 @@ impl ProfileError {
     /// Texto para el editor, en español.
     pub fn text(self) -> &'static str {
         match self {
-            ProfileError::NameTooLong => "El nombre visible admite como mucho 32 caracteres.",
-            ProfileError::BioTooLong => "La biografía admite como mucho 190 caracteres.",
-            ProfileError::PronounsTooLong => "Los pronombres admiten como mucho 40 caracteres.",
-            ProfileError::BadColor => "Uno de los colores no es válido.",
-            ProfileError::BadImage => "La imagen elegida no es válida.",
+            ProfileError::NameTooLong => t!("El nombre visible admite como mucho 32 caracteres."),
+            ProfileError::BioTooLong => t!("La biografía admite como mucho 190 caracteres."),
+            ProfileError::PronounsTooLong => t!("Los pronombres admiten como mucho 40 caracteres."),
+            ProfileError::BadColor => t!("Uno de los colores no es válido."),
+            ProfileError::BadImage => t!("La imagen elegida no es válida."),
         }
     }
 }
@@ -274,25 +274,25 @@ fn first_field_error(v: &Value, path: &mut Vec<String>) -> Option<(String, Strin
 /// Nombre en español del campo de un error.
 fn field_label(path: &str) -> &str {
     match path.split('.').next().unwrap_or("") {
-        "avatar" => "Avatar",
-        "banner" => "Banner",
-        "bio" => "Biografía",
-        "global_name" => "Nombre visible",
-        "pronouns" => "Pronombres",
-        "accent_color" => "Color de acento",
-        "theme_colors" => "Colores del perfil",
-        "settings" => "Estado",
-        "nick" => "Apodo",
-        "name" => "Nombre",
-        "icon" => "Icono",
-        "afk_channel_id" => "Canal de inactivos",
-        "system_channel_id" => "Canal de avisos",
-        "verification_level" => "Nivel de verificación",
-        "explicit_content_filter" => "Filtro de contenido",
-        "trigger_metadata" => "Contenido de la regla",
-        "actions" => "Acciones",
-        "exempt_roles" => "Roles exentos",
-        "exempt_channels" => "Canales exentos",
+        "avatar" => t!("Avatar"),
+        "banner" => t!("Banner"),
+        "bio" => t!("Biografía"),
+        "global_name" => t!("Nombre visible"),
+        "pronouns" => t!("Pronombres"),
+        "accent_color" => t!("Color de acento"),
+        "theme_colors" => t!("Colores del perfil"),
+        "settings" => t!("Estado"),
+        "nick" => t!("Apodo"),
+        "name" => t!("Nombre"),
+        "icon" => t!("Icono"),
+        "afk_channel_id" => t!("Canal de inactivos"),
+        "system_channel_id" => t!("Canal de avisos"),
+        "verification_level" => t!("Nivel de verificación"),
+        "explicit_content_filter" => t!("Filtro de contenido"),
+        "trigger_metadata" => t!("Contenido de la regla"),
+        "actions" => t!("Acciones"),
+        "exempt_roles" => t!("Roles exentos"),
+        "exempt_channels" => t!("Canales exentos"),
         _ => "",
     }
 }
@@ -310,7 +310,7 @@ pub fn error_text(body: &[u8]) -> Option<String> {
     let v: Value = serde_json::from_slice(body).ok()?;
     let obj = v.as_object()?;
     if obj.contains_key("captcha_key") || obj.contains_key("captcha_sitekey") {
-        return Some(CAPTCHA.to_owned());
+        return Some(t!(CAPTCHA).to_owned());
     }
     let mut text = String::new();
     let mut code = String::new();
@@ -334,7 +334,7 @@ pub fn error_text(body: &[u8]) -> Option<String> {
         || lower.contains("premium")
         || lower.contains("nitro");
     if nitro && !text.to_ascii_lowercase().contains("nitro") {
-        text.push_str(NITRO_HINT);
+        text.push_str(t!(NITRO_HINT));
     }
     Some(text)
 }

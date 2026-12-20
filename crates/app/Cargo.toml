@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 
 [dependencies]
@@ -13,6 +13,10 @@ dl-pixels = { path = "../pixels" }
 dl-voice = { path = "../voice" }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+# Menús desplegados y foco del teclado, para no esconder una barra en uso, y
+# dónde cae cada palabra del editor, para subrayarla
+# (la misma versión que slint; ya estaba en el binario).
+i-slint-core = { version = "=1.19.1", default-features = false }
 keyring = { version = "3", features = ["windows-native"] }
 # Compiles every `log` call out (tungstenite traces outgoing frames, IDENTIFY
 # included, at TRACE level). The app installs no logger either way.
@@ -50,9 +54,14 @@ webpki-roots = "1"
 zeroize = { version = "1", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
+# COM con tipos: corrector ortográfico y volumen de otras aplicaciones. Ya
+# estaba en el árbol, con cpal.
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
+# The same as slint's: the live backdrop of the window (vendor, DISCOL.md).
+i-slint-backend-winit = { version = "=1.19.1", default-features = false }
 # Native file picker (IFileOpenDialog). No GTK, portal or Wayland.
 rfd = { version = "0.18.0", default-features = false }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinSock", "Win32_Security", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 slint-build = "1.19.1"
@@ -62,7 +71,6 @@ winresource = "0.1"
 # Headless Slint backend with mock time: drives the message list with wheel
 # events in the UI tests (same version as slint).
 i-slint-backend-testing = { version = "=1.19.1", default-features = false }
-i-slint-core = { version = "=1.19.1", default-features = false }
 flate2 = "1.1.11"
 # Paused clock for the gateway deadline tests.
 tokio = { version = "1.54.2", default-features = false, features = ["test-util"] }

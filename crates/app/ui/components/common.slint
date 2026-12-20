@@ -1,3 +1,4 @@
+import { Hotkeys } from "hotkeys.slint";
 import { Theme } from "../theme.slint";
 
 // Contador rojo de menciones.
@@ -53,8 +54,18 @@ export component FadeImage inherits Rectangle {
     }
 }
 
-// Avatar redondo: iniciales (o silueta) mientras la imagen carga; luego la
-// imagen entra con un fundido y las iniciales se apagan a la vez.
+export component RoleDot inherits Rectangle {
+    in property <color> tint;
+    width: 9px;
+    Rectangle {
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: root.tint;
+    }
+}
+
+// Iniciales o silueta hasta recibir la imagen. Ambas capas usan la misma forma.
 export component Avatar inherits Rectangle {
     in property <image> source;
     in property <string> initials;
@@ -64,7 +75,7 @@ export component Avatar inherits Rectangle {
 
     width: root.size;
     height: root.size;
-    border-radius: root.size / 2;
+    border-radius: Theme.avatar-radius(root.size);
     background: Theme.surface-3;
     clip: true;
 
@@ -89,7 +100,7 @@ export component Avatar inherits Rectangle {
     FadeImage {
         width: root.size;
         height: root.size;
-        radius: root.size / 2;
+        radius: Theme.avatar-radius(root.size);
         source: root.source;
     }
 }
@@ -107,11 +118,11 @@ export component AccentButton inherits Rectangle {
 
     min-height: 36px;
     min-width: 96px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     border-width: focus.has-focus ? 2px : 0px;
     border-color: Theme.text;
     background: !root.enabled ? Theme.surface-3 : touch.pressed ? Theme.accent-fill-pressed : touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     Text {
         text: root.text;
@@ -161,7 +172,7 @@ export component GhostButton inherits Rectangle {
     border-width: focus.has-focus ? 1px : 0px;
     border-color: Theme.accent;
     background: touch.pressed ? Theme.surface-3-hover : touch.has-hover || focus.has-focus ? Theme.selected : transparent;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     label := Text {
         text: root.text;
@@ -220,17 +231,20 @@ export component IconButton inherits Rectangle {
     callback clicked();
 
     accessible-role: button;
-    accessible-label: root.label;
+    property <bool> talk: Hotkeys.ptt && root.glyph == Glyphs.mic;
+    accessible-label: root.talk ? (Hotkeys.blocked ? @tr("Quitar silencio manual para usar Pulsar para hablar") : @tr("Pulsar para hablar · Silenciar el micrófono"))
+        : root.label.ends-with(@tr("(Ctrl+Mayús+M)")) ? (root.active ? @tr("Activar micrófono") : @tr("Silenciar"))
+        : root.label.ends-with(@tr("(Ctrl+Mayús+D)")) ? (root.active ? @tr("Dejar de ensordecer") : @tr("Ensordecer")) : root.label;
     accessible-checked: root.active;
     accessible-action-default => { root.clicked(); }
 
     width: 32px;
     height: 32px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     border-width: focus.has-focus ? 1px : 0px;
     border-color: Theme.accent;
     background: touch.pressed ? Theme.selected : touch.has-hover || focus.has-focus ? Theme.hover : root.fill;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     property <color> ink: root.active ? root.active-tint : touch.has-hover ? Theme.text : root.tint;
 
@@ -241,7 +255,16 @@ export component IconButton inherits Rectangle {
         viewbox-height: 24;
         fill: root.ink;
         commands: root.glyph;
-        animate fill { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        animate fill { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+    if root.talk: Rectangle {
+        x: parent.width - 9px;
+        y: 1px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: Hotkeys.blocked ? Theme.danger : root.active ? Theme.text-faint : Theme.voice;
+        animate background { duration: Theme.hover-duration; }
     }
     if root.slashed: Path {
         width: 20px;

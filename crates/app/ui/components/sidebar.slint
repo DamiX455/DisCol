@@ -1,9 +1,65 @@
-// Barra lateral: la lista de canales plegada a iconos y el banner del
+// Columnas de la ventana: ancho de canales, miembros y chats, la lista de
+// canales plegada a iconos, las barras que se esconden solas y el banner del
 // servidor. Rust guarda el estado y pone la imagen.
+import { Theme } from "../theme.slint";
+
 export global Sidebar {
     in property <bool> folded;
     callback fold(bool);
-    out property <length> width: root.folded ? 64px : 240px;
+
+    // --- Anchos elegidos. Lo que se ve sale de `channels-fit` y
+    // `members-fit`: si no cabe todo, cede la columna y no el chat.
+    out property <length> factory: 240px;
+    out property <length> channels-min: 200px;
+    out property <length> members-min: 160px;
+    out property <length> column-max: 420px;
+    // Lo mínimo del chat: uno solo, o cada uno de los dos.
+    out property <length> chat-min: 320px;
+    out property <length> pane-min: 260px;
+    out property <length> handle: 6px;
+    in-out property <length> channels-width: 240px;
+    in-out property <length> members-width: 240px;
+    // Parte del primer chat, de los dos en paralelo.
+    in-out property <float> split: 0.5;
+    // Se está arrastrando un tirador: el ancho sigue al ratón sin animación.
+    in-out property <bool> dragging;
+    // Se soltó el tirador: Rust lo guarda (nunca en cada píxel).
+    callback resized();
+
+    // Ancho de la lista de canales con `room` para las dos columnas y el
+    // chat, que necesita `chat`. `members`: el otro panel está abierto.
+    public pure function channels-fit(room: length, chat: length, members: bool) -> length {
+        if root.folded {
+            return 64px;
+        }
+        let both = members && room - chat - root.channels-min >= root.members-min;
+        let free = room - chat - (both ? root.members-min : 0px);
+        return max(root.channels-min, min(root.channels-width, root.column-max, free));
+    }
+    // Lo que queda para los miembros; 0 si no caben ni con su mínimo.
+    public pure function members-fit(room: length, chat: length) -> length {
+        return room - chat < root.members-min ? 0px : min(root.members-width, root.column-max, room - chat);
+    }
+    // Ancho del primer chat de dos que se reparten `room`.
+    public pure function split-fit(room: length) -> length {
+        return max(min(root.pane-min, room / 2), min(room - min(root.pane-min, room / 2), room * root.split));
+    }
+
+    // --- Barras que se esconden solas (apagadas de fábrica).
+    in property <bool> auto-left;
+    in property <bool> auto-right;
+    // Lo que tarda en esconderse al alejar el ratón.
+    in property <duration> auto-delay: 600ms;
+    callback set-auto(string, bool);
+    callback set-delay(int);
+    // El ratón está en el borde o sobre la barra (lo dice Rust).
+    in-out property <bool> hot-left;
+    in-out property <bool> hot-right;
+    // La barra se ve encima del chat.
+    in-out property <bool> shown-left;
+    in-out property <bool> shown-right;
+    // Un menú abierto o el teclado dentro impiden esconderla.
+    callback busy(bool) -> bool;
 
     // El servidor elegido tiene banner: su sitio se reserva antes de que la
     // imagen llegue, para que la lista no salte dos veces.
@@ -13,4 +69,57 @@ export global Sidebar {
     // Nombre del canal bajo el ratón, con la lista plegada.
     in-out property <string> tip;
     in-out property <length> tip-y;
+}
+
+// Tirador entre dos columnas: 6 px con el cursor de redimensionar y una raya
+// al pasar el ratón. Doble clic: el ancho de fábrica.
+export component Splitter inherits Rectangle {
+    // Ancho que se arrastra, como se ve ahora.
+    in property <length> value;
+    // La columna está a la derecha del tirador.
+    in property <bool> mirrored;
+    in property <string> label;
+    callback drag(length);
+    callback reset();
+
+    width: Sidebar.handle;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.value / 1px);
+    accessible-action-increment => { root.drag(root.value + 16px); Sidebar.resized(); }
+    accessible-action-decrement => { root.drag(root.value - 16px); Sidebar.resized(); }
+
+    property <length> from-x;
+    property <length> from-value;
+    Rectangle {
+        width: 2px;
+        background: touch.has-hover || touch.pressed ? Theme.accent : transparent;
+        animate background { duration: Theme.fast; }
+    }
+    touch := TouchArea {
+        mouse-cursor: col-resize;
+        pointer-event(e) => {
+            if e.button != PointerEventButton.left {
+                return;
+            }
+            if e.kind == PointerEventKind.down {
+                root.from-x = self.absolute-position.x + self.mouse-x;
+                root.from-value = root.value;
+                Sidebar.dragging = true;
+            } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                Sidebar.dragging = false;
+                Sidebar.resized();
+            }
+        }
+        moved => {
+            if self.pressed {
+                let by = self.absolute-position.x + self.mouse-x - root.from-x;
+                root.drag(root.from-value + (root.mirrored ? -by : by));
+            }
+        }
+        double-clicked => {
+            root.reset();
+            Sidebar.resized();
+        }
+    }
 }

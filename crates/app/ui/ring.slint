@@ -3,7 +3,7 @@
 // Sin animaciones en bucle: solo el fundido de los botones al pasar el ratón.
 
 import { Palette } from "std-widgets.slint";
-import { Theme } from "theme.slint";
+import { Theme, FadeIn } from "theme.slint";
 import { Avatar, Glyphs } from "components/common.slint";
 
 component RoundButton inherits Rectangle {
@@ -64,19 +64,20 @@ component RoundButton inherits Rectangle {
 }
 
 export component RingWindow inherits Window {
-    title: "Llamada entrante";
+    title: @tr("Llamada entrante");
     width: 320px;
     height: 148px;
     always-on-top: true;
     background: Theme.surface;
     default-font-family: Theme.font-family;
     default-font-size: Theme.font-size;
+    default-font-weight: Theme.weight;
 
     in property <string> caller;
     in property <image> avatar;
     in property <string> initials;
     // Segunda línea: «te está llamando…» o, en un grupo, quién llama.
-    in property <string> subtitle: "te está llamando…";
+    in property <string> subtitle: @tr("te está llamando…");
     in property <bool> reduce-motion;
     callback accept();
     callback decline();
@@ -91,7 +92,9 @@ export component RingWindow inherits Window {
         Theme.reduce-motion = root.reduce-motion;
     }
 
+    window-fade := FadeIn { }
     VerticalLayout {
+        opacity: window-fade.progress;
         padding: 16px;
         spacing: 14px;
 
@@ -101,7 +104,7 @@ export component RingWindow inherits Window {
             Rectangle {
                 width: 56px;
                 height: 56px;
-                border-radius: 28px;
+                border-radius: Theme.avatar-radius(56px);
                 border-width: 2px;
                 border-color: Theme.voice;
                 Avatar {
@@ -132,13 +135,13 @@ export component RingWindow inherits Window {
             alignment: space-between;
             RoundButton {
                 glyph: Glyphs.hang-up;
-                label: "Rechazar";
+                label: @tr("Rechazar");
                 tone: Theme.danger-fill;
                 clicked => { root.decline(); }
             }
             RoundButton {
                 glyph: Glyphs.phone;
-                label: "Aceptar";
+                label: @tr("Aceptar");
                 tone: Theme.voice-fill;
                 clicked => { root.accept(); }
             }

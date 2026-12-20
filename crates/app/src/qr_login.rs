@@ -193,7 +193,7 @@ async fn round(stop: &AtomicBool, emit: &impl Fn(QrEvent)) -> Option<Token> {
     // Own thread: a few hundred ms of key generation blocks nothing else.
     let keys = Keys::new().or_else(|| {
         emit(QrEvent::Waiting(
-            "No se pudo crear la clave del código QR.".into(),
+            t!("No se pudo crear la clave del código QR.").into(),
         ));
         None
     })?;
@@ -210,7 +210,7 @@ async fn round(stop: &AtomicBool, emit: &impl Fn(QrEvent)) -> Option<Token> {
     .await
     else {
         emit(QrEvent::Waiting(
-            "Sin conexión con Discord; se reintenta…".into(),
+            t!("Sin conexión con Discord; se reintenta…").into(),
         ));
         return None;
     };
@@ -272,7 +272,7 @@ async fn round(stop: &AtomicBool, emit: &impl Fn(QrEvent)) -> Option<Token> {
             }
             Incoming::Cancel => {
                 emit(QrEvent::Waiting(
-                    "Inicio cancelado en el móvil; nuevo código…".into(),
+                    t!("Inicio cancelado en el móvil; nuevo código…").into(),
                 ));
                 let _ = tx.close().await;
                 return None;
@@ -326,15 +326,15 @@ async fn exchange(keys: &Keys, ticket: &str, emit: &impl Fn(QrEvent)) -> Option<
             let status = r.status().as_u16();
             let captcha = r.text().await.is_ok_and(|t| t.contains("captcha"));
             emit(QrEvent::Waiting(if captcha {
-                "Discord pidió un captcha; vuelve a escanear el código.".into()
+                t!("Discord pidió un captcha; vuelve a escanear el código.").into()
             } else {
-                format!("Discord rechazó el inicio (HTTP {status}); nuevo código…")
+                tf!("Discord rechazó el inicio (HTTP {}); nuevo código…", status)
             }));
             return None;
         }
         Err(_) => {
             emit(QrEvent::Waiting(
-                "Sin conexión con Discord; se reintenta…".into(),
+                t!("Sin conexión con Discord; se reintenta…").into(),
             ));
             return None;
         }

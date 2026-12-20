@@ -70,6 +70,9 @@ pub struct Extras {
     pub game: bool,
     pub spotify: bool,
     pub monitor: bool,
+    pub gifs: bool,
+    pub avatars: bool,
+    pub hover: bool,
     pub streamer: bool,
     /// Modo streamer solo mientras se comparte la pantalla.
     pub streamer_auto: bool,
@@ -84,6 +87,9 @@ impl Default for Extras {
             game: false,
             spotify: false,
             monitor: false,
+            gifs: true,
+            avatars: true,
+            hover: true,
             streamer: false,
             streamer_auto: false,
             games: GAMES
@@ -112,16 +118,18 @@ pub fn parse_game(line: &str) -> Result<Game, &'static str> {
     let (exe, name) = line.split_once(['=', '|']).unwrap_or((line, ""));
     let (exe, name) = (exe.trim(), name.trim());
     if exe.is_empty() {
-        return Err("Escribe el nombre del programa, por ejemplo «juego.exe».");
+        return Err(t!(
+            "Escribe el nombre del programa, por ejemplo «juego.exe»."
+        ));
     }
     if exe.chars().count() > MAX_NAME || name.chars().count() > MAX_NAME {
-        return Err("Como mucho 64 caracteres por nombre.");
+        return Err(t!("Como mucho 64 caracteres por nombre."));
     }
     if exe
         .chars()
         .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
     {
-        return Err("Solo el nombre del archivo, sin carpetas.");
+        return Err(t!("Solo el nombre del archivo, sin carpetas."));
     }
     let mut exe = exe.to_owned();
     if !exe.to_lowercase().ends_with(".exe") {
@@ -133,7 +141,7 @@ pub fn parse_game(line: &str) -> Result<Game, &'static str> {
         name.chars().filter(|c| !c.is_control()).collect()
     };
     if never(&exe) || never(&name) {
-        return Err("DisCol no detecta ese programa.");
+        return Err(t!("DisCol no detecta ese programa."));
     }
     Ok(Game { exe, name })
 }
@@ -157,6 +165,9 @@ impl Extras {
                 ("traducir_acepta", Some(on)) => p.translate_ok = on,
                 ("juego_activo", Some(on)) => p.game = on,
                 ("spotify", Some(on)) => p.spotify = on,
+                ("gif", Some(on)) => p.gifs = on,
+                ("avatares", Some(on)) => p.avatars = on,
+                ("raton", Some(on)) => p.hover = on,
                 ("monitor", Some(on)) => p.monitor = on,
                 ("streamer", Some(on)) => p.streamer = on,
                 ("streamer_auto", Some(on)) => p.streamer_auto = on,
@@ -189,12 +200,15 @@ impl Extras {
     pub fn to_text(&self) -> String {
         let n = u8::from;
         let mut s = format!(
-            "idioma={}\ntraducir_acepta={}\njuego_activo={}\nspotify={}\nmonitor={}\nstreamer={}\nstreamer_auto={}\njuegos={}\n",
+            "idioma={}\ntraducir_acepta={}\njuego_activo={}\nspotify={}\nmonitor={}\ngif={}\navatares={}\nraton={}\nstreamer={}\nstreamer_auto={}\njuegos={}\n",
             LANGS[self.lang].0,
             n(self.translate_ok),
             n(self.game),
             n(self.spotify),
             n(self.monitor),
+            n(self.gifs),
+            n(self.avatars),
+            n(self.hover),
             n(self.streamer),
             n(self.streamer_auto),
             self.games.len()
@@ -217,7 +231,7 @@ impl Extras {
             return Ok(());
         }
         if self.games.len() >= MAX_GAMES {
-            return Err("La lista está llena (64 juegos).");
+            return Err(t!("La lista está llena (64 juegos)."));
         }
         self.games.insert(0, game);
         Ok(())
@@ -287,6 +301,15 @@ mod tests {
         assert!(!(p.translate_ok || p.game || p.spotify || p.monitor));
         assert!(!(p.streamer || p.streamer_auto));
         assert!(p.games.iter().all(|g| !never(&g.exe) && !never(&g.name)));
+    }
+
+    #[test]
+    fn animation_preferences_round_trip() {
+        let p = Extras::parse("gif=0\navatares=0\nraton=0");
+        assert!(!p.gifs && !p.avatars && !p.hover);
+        assert_eq!(Extras::parse(&p.to_text()), p);
+        let p = Extras::parse("gif=mal");
+        assert!(p.gifs && p.avatars && p.hover);
     }
 
     #[test]

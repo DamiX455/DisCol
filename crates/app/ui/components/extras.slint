@@ -3,7 +3,7 @@
 // callbacks; `extras.rs` guarda las preferencias.
 
 import { ScrollView, ComboBox } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { Action, Field, Toggle, Hint, Heading, Card } from "settings-controls.slint";
 
 export global Extras {
@@ -12,6 +12,9 @@ export global Extras {
     // Vale ahora: el interruptor, o el automático mientras se comparte.
     in-out property <bool> streamer-on;
     in-out property <bool> monitor;
+    in-out property <bool> gifs: true;
+    in-out property <bool> avatars: true;
+    in-out property <bool> hover: true;
     in-out property <string> monitor-text;
     in-out property <bool> game;
     in-out property <bool> spotify;
@@ -50,13 +53,13 @@ export component SecretCover inherits Rectangle {
         border-radius: 4px;
         background: touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
         accessible-role: button;
-        accessible-label: "Oculto por el modo streamer: mostrar";
+        accessible-label: @tr("Oculto por el modo streamer: mostrar");
         accessible-action-default => { root.opened = root.text; }
         Text {
             x: 8px;
             width: parent.width - 16px;
             height: parent.height;
-            text: "Oculto · pulsa para ver";
+            text: @tr("Oculto · pulsa para ver");
             color: Theme.text-muted;
             font-size: Theme.font-size-small;
             vertical-alignment: center;
@@ -90,7 +93,7 @@ export component StatusBar inherits Rectangle {
         vertical-alignment: center;
         overflow: elide;
         accessible-role: AccessibleRole.text;
-        accessible-label: "Uso de DisCol: " + self.text;
+        accessible-label: @tr("Uso de DisCol: {}", self.text);
     }
 }
 
@@ -101,23 +104,23 @@ component Line inherits Rectangle {
 
 export component StreamerCard inherits Card {
     Toggle {
-        label: "Modo streamer";
+        label: @tr("Modo streamer");
         checked: Extras.streamer;
         toggled => { Extras.toggle("streamer"); }
     }
-    Hint { text: "Tapa correos, teléfonos, tokens y enlaces de invitación en mensajes, perfiles y ajustes. Se ven al pulsarlos. Las notificaciones no dicen quién escribe ni qué."; }
+    Hint { text: @tr("Tapa correos, teléfonos, tokens y enlaces de invitación en mensajes, perfiles y ajustes. Se ven al pulsarlos. Las notificaciones no dicen quién escribe ni qué."); }
     Line { }
     Toggle {
-        label: "Activarlo solo al compartir pantalla";
+        label: @tr("Activarlo solo al compartir pantalla");
         checked: Extras.streamer-auto;
         toggled => { Extras.toggle("streamer-auto"); }
     }
-    if Extras.streamer-on: Hint { text: "Activo ahora."; color: Theme.text; }
+    if Extras.streamer-on: Hint { text: @tr("Activo ahora."); color: Theme.text; }
 }
 
 export component TranslatorCard inherits Card {
-    Heading { text: "Traductor"; }
-    Hint { text: "«Traducir» en el menú de un mensaje (clic derecho) pone la traducción debajo. Idioma de destino:"; }
+    Heading { text: @tr("Traductor"); }
+    Hint { text: @tr("«Traducir» en el menú de un mensaje (clic derecho) pone la traducción debajo. Idioma de destino:"); }
     ComboBox {
         model: Extras.langs;
         current-index: Extras.lang-index;
@@ -125,11 +128,11 @@ export component TranslatorCard inherits Card {
     }
     Line { }
     Toggle {
-        label: "Permitir enviar el texto al traductor";
+        label: @tr("Permitir enviar el texto al traductor");
         checked: Extras.consent;
         toggled => { Extras.toggle("consent"); }
     }
-    Hint { text: "Solo al pulsar «Traducir», el texto del mensaje va a " + Extras.service + ", sin tu cuenta, nombres, enlaces ni identificadores. Es gratuito: 5000 caracteres al día."; }
+    Hint { text: @tr("Solo al pulsar «Traducir», el texto del mensaje va a {}, sin tu cuenta, nombres, enlaces ni identificadores. Es gratuito: 5000 caracteres al día.", Extras.service); }
 }
 
 export component ActivityCard inherits Card {
@@ -139,30 +142,30 @@ export component ActivityCard inherits Card {
             root.entry = "";
         }
     }
-    Heading { text: "Actividad en tu perfil"; }
+    Heading { text: @tr("Actividad en tu perfil"); }
     Toggle {
-        label: "Mostrar el juego en marcha";
+        label: @tr("Mostrar el juego en marcha");
         checked: Extras.game;
         toggled => { Extras.toggle("game"); }
     }
     Toggle {
-        label: "Mostrar lo que suena en Spotify";
+        label: @tr("Mostrar lo que suena en Spotify");
         checked: Extras.spotify;
         toggled => { Extras.toggle("spotify"); }
     }
-    Hint { text: "Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. Spotify usa la cuenta vinculada en Discord. En «Invisible» no se publica nada."; }
-    if Extras.activity-text != "": Hint { text: "Ahora: " + Extras.activity-text; color: Theme.text; }
+    Hint { text: @tr("Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. Spotify usa la cuenta vinculada en Discord. En «Invisible» no se publica nada."); }
+    if Extras.activity-text != "": Hint { text: @tr("Ahora: {}", Extras.activity-text); color: Theme.text; }
     if Extras.activity-note != "": Hint { text: Extras.activity-note; color: Theme.warning; }
     Line { }
-    Heading { text: "Juegos que se reconocen"; }
+    Heading { text: @tr("Juegos que se reconocen"); }
     HorizontalLayout {
         spacing: 8px;
         field := Field {
             horizontal-stretch: 1;
-            hint: "juego.exe = Nombre";
+            hint: @tr("juego.exe = Nombre");
             accepted => { root.add(); }
         }
-        Action { width: 90px; label: "Añadir"; clicked => { root.add(); } }
+        Action { width: 90px; label: @tr("Añadir"); clicked => { root.add(); } }
     }
     if Extras.game-error != "": Hint { text: Extras.game-error; color: Theme.danger; }
     for name[i] in Extras.games: HorizontalLayout {
@@ -175,25 +178,27 @@ export component ActivityCard inherits Card {
             vertical-alignment: center;
             overflow: elide;
         }
-        Action { width: 72px; height: 28px; label: "Quitar"; clicked => { Extras.remove-game(i); } }
+        Action { width: 72px; height: 28px; label: @tr("Quitar"); clicked => { Extras.remove-game(i); } }
     }
 }
 
 export component MonitorCard inherits Card {
     Toggle {
-        label: "Mostrar RAM y CPU de DisCol";
+        label: @tr("Mostrar RAM y CPU de DisCol");
         checked: Extras.monitor;
         toggled => { Extras.toggle("monitor"); }
     }
-    Hint { text: "Una barra abajo con la memoria privada y el procesador de DisCol, y del auxiliar de vídeo si está en marcha. Se mide cada 2 segundos y se para sin foco o en la bandeja."; }
+    Hint { text: @tr("Una barra abajo con la memoria privada y el procesador de DisCol, y del auxiliar de vídeo si está en marcha. Se mide cada 2 segundos y se para sin foco o en la bandeja."); }
 }
 
 // La primera traducción: qué servicio recibe el texto.
 export component TranslateConsent inherits Rectangle {
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     callback done(bool);
     background: Theme.scrim;
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Traducir con un servicio externo";
+    accessible-label: @tr("Traducir con un servicio externo");
     TouchArea { }
     keys := FocusScope {
         init => { self.focus(); }
@@ -207,22 +212,22 @@ export component TranslateConsent inherits Rectangle {
     Rectangle {
         width: min(440px, parent.width - 32px);
         height: body.preferred-height;
-        border-radius: 10px;
+        border-radius: Theme.corner(10px);
         background: Theme.surface;
         border-width: 1px;
         border-color: Theme.divider;
         body := VerticalLayout {
             padding: 20px;
             spacing: 12px;
-            Heading { text: "Traducir con un servicio externo"; }
-            Hint { text: "El texto de este mensaje se enviará a " + Extras.service + ", un servicio ajeno a Discord y a DisCol."; color: Theme.text; }
-            Hint { text: "Solo va el texto: sin tu cuenta, tu token, identificadores, nombres mencionados ni enlaces. Como en cualquier conexión, el servicio ve tu dirección IP. Es gratuito, con un límite de 5000 caracteres al día."; }
-            Hint { text: "Nada se traduce solo: únicamente cuando pulses «Traducir». Puedes retirar el permiso en Ajustes › Privacidad."; }
+            Heading { text: @tr("Traducir con un servicio externo"); }
+            Hint { text: @tr("El texto de este mensaje se enviará a {}, un servicio ajeno a Discord y a DisCol.", Extras.service); color: Theme.text; }
+            Hint { text: @tr("Solo va el texto: sin tu cuenta, tu token, identificadores, nombres mencionados ni enlaces. Como en cualquier conexión, el servicio ve tu dirección IP. Es gratuito, con un límite de 5000 caracteres al día."); }
+            Hint { text: @tr("Nada se traduce solo: únicamente cuando pulses «Traducir». Puedes retirar el permiso en Ajustes › Privacidad."); }
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
-                Action { width: 110px; label: "Cancelar"; clicked => { root.done(false); } }
-                Action { width: 160px; label: "Aceptar y traducir"; primary: true; clicked => { root.done(true); } }
+                Action { width: 110px; label: @tr("Cancelar"); clicked => { root.done(false); } }
+                Action { width: 160px; label: @tr("Aceptar y traducir"); primary: true; clicked => { root.done(true); } }
             }
         }
     }

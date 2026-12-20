@@ -165,7 +165,7 @@ checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
 name = "app"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -179,6 +179,7 @@ dependencies = [
  "futures-util",
  "http-body",
  "i-slint-backend-testing",
+ "i-slint-backend-winit",
  "i-slint-core",
  "image",
  "keyring",
@@ -205,6 +206,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "webpki-roots 1.0.12",
+ "windows",
  "windows-sys 0.61.2",
  "winresource",
  "zeroize",

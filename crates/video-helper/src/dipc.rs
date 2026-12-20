@@ -4,7 +4,9 @@
 //! Cada mensaje: `[longitud u32 LE][tipo u8][ancho u16 LE][alto u16 LE][datos]`.
 //! La longitud cuenta el tipo, las dimensiones y los datos (no el prefijo).
 //! - App → auxiliar, [`AU`]: una unidad de acceso H.264 Annex B ya descifrada
-//!   (DAVE) y el tamaño del panel en píxeles físicos.
+//!   (DAVE) y el tamaño del panel en píxeles físicos. Los cuatro bits altos
+//!   del tipo son los cuartos de vuelta a la derecha para verla derecha (los
+//!   móviles mandan la cámara tumbada).
 //! - Auxiliar → app, [`PICTURE`]: una imagen RGB24 compacta ya escalada al
 //!   panel (ancho × alto × 3 bytes). La app no ve nunca la resolución real.
 //! - Auxiliar → app, [`KEYFRAME`]: el decodificador perdió la referencia y
@@ -28,6 +30,11 @@ pub const PICTURE: u8 = 2;
 pub const KEYFRAME: u8 = 3;
 pub const READY: u8 = 4;
 
+/// El tipo de una AU que hay que girar `turn` cuartos de vuelta.
+pub const fn au(turn: u8) -> u8 {
+    AU | (turn & 3) << 4
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Header {
     pub kind: u8,
@@ -38,6 +45,11 @@ pub struct Header {
 }
 
 impl Header {
+    /// Los cuartos de vuelta de una AU, o `None` si no es una AU.
+    pub fn turn(&self) -> Option<u8> {
+        (self.kind & 15 == AU && self.kind >> 4 < 4).then_some(self.kind >> 4)
+    }
+
     /// Valida el prefijo y la cabecera antes de reservar o leer los datos.
     pub fn parse(prefix: [u8; 4], head: [u8; HEADER]) -> Result<Self> {
         let body = u32::from_le_bytes(prefix) as usize;
@@ -57,7 +69,7 @@ impl Header {
     fn validate(&self) -> Result<()> {
         let sized = (1..=MAX_W).contains(&self.w) && (1..=MAX_H).contains(&self.h);
         let ok = match self.kind {
-            AU => sized && (1..=MAX_AU).contains(&self.len),
+            _ if self.turn().is_some() => sized && (1..=MAX_AU).contains(&self.len),
             PICTURE => sized && self.len == usize::from(self.w) * usize::from(self.h) * 3,
             KEYFRAME | READY => self.len == 0,
             _ => false,
@@ -97,6 +109,28 @@ pub fn fit((w, h): (u32, u32), panel: (u16, u16)) -> (u16, u16) {
         )
     };
     (tw.clamp(1, max_w) as u16, th.clamp(1, max_h) as u16)
+}
+
+/// Gira una imagen RGB24 `turn` cuartos de vuelta a la derecha. `out` queda
+/// con el mismo número de bytes; el tamaño nuevo es el que se devuelve.
+pub fn rotate(src: &[u8], (w, h): (u16, u16), turn: u8, out: &mut [u8]) -> (u16, u16) {
+    let (sw, sh) = (usize::from(w), usize::from(h));
+    let (tw, th) = if turn & 1 == 1 { (h, w) } else { (w, h) };
+    let row = usize::from(tw).max(1);
+    for (i, px) in out.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+        let (x, y) = (i % row, i / row);
+        let (sx, sy) = match turn & 3 {
+            0 => (x, y),
+            1 => (y, sh.wrapping_sub(1 + x)),
+            2 => (sw.wrapping_sub(1 + x), sh.wrapping_sub(1 + y)),
+            _ => (sw.wrapping_sub(1 + y), x),
+        };
+        let at = sy.wrapping_mul(sw).wrapping_add(sx).wrapping_mul(3);
+        if let Some(from) = src.get(at..at.wrapping_add(3)) {
+            px.copy_from_slice(from);
+        }
+    }
+    (tw, th)
 }
 
 #[cfg(test)]
@@ -146,6 +180,43 @@ mod tests {
         // Un prefijo enorme se rechaza antes de reservar nada.
         assert!(Header::parse(u32::MAX.to_le_bytes(), [AU, 1, 0, 1, 0]).is_err());
         assert!(Header::parse(4u32.to_le_bytes(), [AU, 1, 0, 1, 0]).is_err());
+    }
+
+    #[test]
+    fn rotation_travels_in_the_kind_and_turns_the_picture() {
+        for turn in 0..4 {
+            let au = Header {
+                kind: au(turn),
+                w: 640,
+                h: 360,
+                len: 5,
+            };
+            assert_eq!(roundtrip(au).unwrap().turn(), Some(turn));
+        }
+        // Solo las AU se giran, y solo cuatro posiciones.
+        for kind in [PICTURE | 1 << 4, AU | 4 << 4] {
+            let bad = Header {
+                kind,
+                w: 1,
+                h: 1,
+                len: 3,
+            };
+            assert!(bad.encode().is_err());
+        }
+        // a b c      d a
+        // d e f  ->  e b   (un cuarto a la derecha)
+        //            f c
+        let px = |n: u8| [n, n, n];
+        let src: Vec<u8> = (1..=6).flat_map(px).collect();
+        let turned = |turn| {
+            let mut out = vec![0; src.len()];
+            let size = rotate(&src, (3, 2), turn, &mut out);
+            (size, out.iter().step_by(3).copied().collect::<Vec<_>>())
+        };
+        assert_eq!(turned(0), ((3, 2), vec![1, 2, 3, 4, 5, 6]));
+        assert_eq!(turned(1), ((2, 3), vec![4, 1, 5, 2, 6, 3]));
+        assert_eq!(turned(2), ((3, 2), vec![6, 5, 4, 3, 2, 1]));
+        assert_eq!(turned(3), ((2, 3), vec![3, 6, 2, 5, 1, 4]));
     }
 
     #[test]

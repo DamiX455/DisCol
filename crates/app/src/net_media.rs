@@ -140,7 +140,7 @@ pub(super) async fn run(
                 }
                 Job::Op(op @ MediaOp::Note { .. }) => {
                     if note_tx.try_send(op).is_err() {
-                        emit(note_failed("Ya se está enviando otro mensaje de voz."));
+                        emit(note_failed(t!("Ya se está enviando otro mensaje de voz.")));
                     }
                 }
                 Job::Op(op) => {
@@ -150,7 +150,7 @@ pub(super) async fn run(
                     {
                         emit(UiUpdate::Media(MediaReply::List {
                             tag,
-                            body: Err("hay demasiadas peticiones en espera".into()),
+                            body: Err(t!("hay demasiadas peticiones en espera").into()),
                         }));
                     }
                 }
@@ -209,7 +209,7 @@ async fn api_loop(
                 match rest.call_detailed(&req).await {
                     Ok(body) => reconciled(store, emit, epoch, channel, None, &body),
                     Err(NetError::Unauthorized) => return Exit::LoggedOut { requested: false },
-                    Err(e) => emit(UiUpdate::Error(format!(
+                    Err(e) => emit(UiUpdate::Error(tf!(
                         "No se pudo enviar el sticker: {}",
                         e.reason()
                     ))),
@@ -222,7 +222,7 @@ async fn api_loop(
                 guild,
             } => (
                 media::send_sound(channel, sound, guild),
-                "No se pudo reproducir el sonido",
+                t!("No se pudo reproducir el sonido"),
             ),
             MediaOp::File { .. } | MediaOp::DropFiles | MediaOp::Note { .. } => continue,
         };
@@ -263,7 +263,7 @@ async fn note_loop(
             let slot = media::parse_slot(&slot).ok_or(NetError::BadResponse)?;
             let up = loader.as_ref().ok_or(NetError::BadResponse)?;
             if !up.upload(&slot.url, &ogg, UPLOAD_TIMEOUT).await {
-                return Err(NetError::Files("no se pudo subir la grabación"));
+                return Err(NetError::Files(t!("no se pudo subir la grabación")));
             }
             rest.call_detailed(&media::send_note(
                 channel, &slot.name, ms, &wave, reply_to, nonce,

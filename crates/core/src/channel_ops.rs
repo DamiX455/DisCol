@@ -64,6 +64,18 @@ pub fn ack_bulk(entries: &[(u64, u64)]) -> Request {
     }
 }
 
+/// De qué avisa un servidor: 0 todo, 1 solo menciones, 2 nada. Es el mismo
+/// ajuste de la cuenta que cambia el cliente oficial.
+pub fn level_settings(guild: u64, level: u8) -> Request {
+    let path = format!("/users/@me/guilds/{guild}/settings");
+    Request {
+        method: Method::Patch,
+        route: route_of(Method::Patch, "/users/@me/guilds/{id}/settings"),
+        path,
+        body: Some(json!({ "message_notifications": level.min(2) }).to_string()),
+    }
+}
+
 /// `mute_config` de Discord: ventana elegida en segundos (-1 = siempre) y
 /// fin en ISO 8601 (null = siempre).
 fn mute_fields(mute: MuteFor, now_ms: u64) -> Map<String, Value> {
@@ -193,16 +205,16 @@ pub fn parse_pins(body: &[u8]) -> Option<Vec<Pin>> {
                     })
                     .map(|n| display_line(&n))
                     .filter(|n| !n.is_empty())
-                    .unwrap_or_else(|| "desconocido".into());
+                    .unwrap_or_else(|| t!("desconocido").into());
                 let line = display_line(&m.content);
                 let text = if !line.is_empty() {
                     cut(&line, PIN_TEXT_CHARS)
                 } else if !m.attachments.is_empty() {
-                    "(archivo adjunto)".into()
+                    t!("(archivo adjunto)").into()
                 } else if !m.embeds.is_empty() {
-                    "(contenido incrustado)".into()
+                    t!("(contenido incrustado)").into()
                 } else {
-                    "(sin texto)".into()
+                    t!("(sin texto)").into()
                 };
                 Some(Pin {
                     id,
@@ -298,6 +310,16 @@ mod tests {
         assert_eq!(v["channel_overrides"]["7"]["muted"], false);
         // Todas las rutas de ajustes comparten bucket.
         assert_eq!(g.route, d.route);
+    }
+
+    #[test]
+    fn level_changes_only_the_level() {
+        let r = level_settings(9, 1);
+        assert_eq!(r.method, Method::Patch);
+        assert_eq!(r.path, "/users/@me/guilds/9/settings");
+        assert_eq!(r.body.as_deref(), Some("{\"message_notifications\":1}"));
+        let mute = mute_settings(Some(9), None, MuteFor::Off, 0);
+        assert_eq!(r.route, mute.route);
     }
 
     #[test]

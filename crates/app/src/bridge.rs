@@ -42,6 +42,9 @@ pub enum ImageKey {
     /// The GIF of a profile card (hash of its URL): the pixels are its
     /// first frame, the file waits in `images::take_clip`.
     Clip(u32),
+    /// A picture of the chat covered until it is clicked: hash of the URL
+    /// of the sharp one and the box it fits in (width, height).
+    Blur(u32, u16, u16),
 }
 
 /// FNV-1a of a URL: tells two pictures apart in an [`ImageKey`] without
@@ -323,6 +326,11 @@ pub enum UiCommand {
         channel: Option<u64>,
         mute: dl_core::channel_ops::MuteFor,
     },
+    /// De qué avisa un servidor (0 todo, 1 menciones, 2 nada).
+    NotifyLevel {
+        guild: u64,
+        level: u8,
+    },
     /// Mensajes fijados del canal; responde `Pins`.
     LoadPins(u64),
     /// Crear o gestionar servidores; responde `UiUpdate::Server`.
@@ -456,8 +464,11 @@ pub enum UiUpdate {
     VideoFrame {
         user: u64,
         stream: bool,
+        info: crate::video::StreamInfo,
         frame: VideoFrame,
     },
+    /// Our own camera, small (RGB24 of `share::PREVIEW_SIZE`).
+    CameraPreview(Vec<u8>),
     /// The focused stream uses a codec feature we do not decode.
     VideoUnsupported {
         user: u64,
@@ -815,6 +826,8 @@ pub enum ServerOp {
     Create { name: String, icon: Option<String> },
     /// Vista previa de una invitación (código ya validado).
     Preview(String),
+    /// Vista previa para la tarjeta de un mensaje.
+    Card(dl_core::invite_card::InviteLink),
     /// Unirse con la invitación.
     Join(String),
     /// Canal de texto o de voz, o categoría.
@@ -888,6 +901,12 @@ pub enum ServerReply {
     Created(u64),
     /// `None`: la invitación no existe o caducó.
     Preview(Option<Box<dl_core::guild_ops::InvitePreview>>),
+    /// Respuesta a `ServerOp::Card`: `Ok(None)`, no existe o caducó;
+    /// `Err`, no se pudo preguntar.
+    Card {
+        link: dl_core::invite_card::InviteLink,
+        card: Result<Option<Box<dl_core::invite_card::InviteCard>>, ()>,
+    },
     /// Id del servidor, si la respuesta lo trae.
     Joined(Option<u64>),
     /// Discord pide captcha para unirse con este código.

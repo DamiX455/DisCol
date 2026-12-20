@@ -9,7 +9,7 @@ component AddServerButton inherits Rectangle {
     width: 72px;
     height: 56px;
     accessible-role: button;
-    accessible-label: "Añadir un servidor";
+    accessible-label: @tr("Añadir un servidor");
     accessible-action-default => { ServerOps.action("add", ""); }
 
     property <length> press-inset: touch.pressed ? 2px : 0px;
@@ -20,7 +20,7 @@ component AddServerButton inherits Rectangle {
         y: 4px + root.press-inset;
         width: 48px - 2 * root.press-inset;
         height: 48px - 2 * root.press-inset;
-        border-radius: touch.has-hover ? 16px : 24px;
+        border-radius: touch.has-hover ? Theme.corner(16px) : Theme.corner(24px);
         background: touch.has-hover ? Theme.voice-fill : Theme.surface-3;
         animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
         Path {
@@ -68,6 +68,7 @@ component MentionBadge inherits Rectangle {
 // el ratón o al seleccionarlo, y barra de estado a la izquierda.
 component ServerIcon inherits Rectangle {
     in property <ServerItem> item;
+    in property <bool> in-view;
     // Servidor silenciado: icono apagado.
     in property <bool> muted;
     callback clicked();
@@ -75,7 +76,7 @@ component ServerIcon inherits Rectangle {
     callback context(length, length);
 
     accessible-role: button;
-    accessible-label: root.item.name + (root.muted ? ", silenciado" : "");
+    accessible-label: root.item.name + (root.muted ? @tr(", silenciado") : "");
     accessible-action-default => { root.clicked(); }
 
     width: 72px;
@@ -102,7 +103,7 @@ component ServerIcon inherits Rectangle {
         y: 4px + root.press-inset;
         width: 48px - 2 * root.press-inset;
         height: 48px - 2 * root.press-inset;
-        border-radius: root.item.selected || touch.has-hover ? 16px : 24px;
+        border-radius: root.item.selected || touch.has-hover ? Theme.corner(16px) : Theme.corner(24px);
         background: root.item.selected ? Theme.accent-fill : touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
         animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
@@ -110,6 +111,8 @@ component ServerIcon inherits Rectangle {
         // entra con un fundido y sigue la forma del círculo.
         Text {
             text: root.item.initials;
+            stroke: Theme.servers-outline;
+            stroke-width: Theme.servers-outline == transparent ? 0px : 1px;
             opacity: icon.ready ? 0 : 1;
             animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
             color: root.item.selected ? Theme.on-accent : root.muted ? Theme.text-faint : Theme.text;
@@ -123,7 +126,8 @@ component ServerIcon inherits Rectangle {
             width: parent.width;
             height: parent.height;
             radius: parent.border-radius;
-            source: root.item.icon;
+            property <image> gray: Theme.gray-servers && root.in-view && root.item.icon.width > 0 ? Theme.grayscale(root.item.icon) : root.item.icon;
+            source: touch.has-hover ? root.item.icon : self.gray;
         }
 
         // Silenciado: velo negro sobre el icono (sin capas de opacidad).
@@ -149,6 +153,8 @@ component ServerIcon inherits Rectangle {
 // Un servidor pequeño del mosaico.
 component MiniIcon inherits Rectangle {
     in property <MiniServer> item;
+    in property <bool> in-view;
+    in property <bool> hot;
     width: 18px;
     height: 18px;
     border-radius: 9px;
@@ -156,6 +162,8 @@ component MiniIcon inherits Rectangle {
     background: icon.ready ? transparent : Theme.surface-3-hover;
     if !icon.ready: Text {
         text: root.item.initials;
+        stroke: Theme.servers-outline;
+        stroke-width: Theme.servers-outline == transparent ? 0px : 1px;
         color: Theme.text;
         font-size: 8px;
         font-weight: Theme.weight-title;
@@ -164,7 +172,8 @@ component MiniIcon inherits Rectangle {
         width: parent.width;
         height: parent.height;
         radius: 9px;
-        source: root.item.icon;
+        property <image> mini-gray: Theme.gray-servers && root.in-view && root.item.icon.width > 0 ? Theme.grayscale(root.item.icon) : root.item.icon;
+        source: root.hot ? root.item.icon : self.mini-gray;
     }
 }
 
@@ -173,10 +182,11 @@ component MiniIcon inherits Rectangle {
 // que sigue por detrás de los servidores de dentro.
 component FolderIcon inherits Rectangle {
     in property <ServerItem> item;
+    in property <bool> in-view;
     callback clicked();
 
     accessible-role: button;
-    accessible-label: "Carpeta " + root.item.name + (root.item.open ? ", abierta" : ", cerrada") + (root.item.mentions > 0 ? ", " + root.item.mentions + " menciones" : root.item.unread ? ", sin leer" : "");
+    accessible-label: @tr("Carpeta {}{}{}", root.item.name, (root.item.open ? @tr(", abierta") : @tr(", cerrada")), (root.item.mentions > 0 ? @tr(", {} menciones", root.item.mentions) : root.item.unread ? @tr(", sin leer") : ""));
     accessible-expandable: true;
     accessible-expanded: root.item.open;
     accessible-action-default => { root.clicked(); }
@@ -224,10 +234,10 @@ component FolderIcon inherits Rectangle {
         y: 4px;
         width: 48px;
         height: 48px;
-        MiniIcon { x: 5px; y: 5px; item: root.item.mini-a; }
-        MiniIcon { x: 25px; y: 5px; item: root.item.mini-b; }
-        MiniIcon { x: 5px; y: 25px; item: root.item.mini-c; }
-        MiniIcon { x: 25px; y: 25px; item: root.item.mini-d; }
+        MiniIcon { in-view: root.in-view; hot: touch.has-hover; x: 5px; y: 5px; item: root.item.mini-a; }
+        MiniIcon { in-view: root.in-view; hot: touch.has-hover; x: 25px; y: 5px; item: root.item.mini-b; }
+        MiniIcon { in-view: root.in-view; hot: touch.has-hover; x: 5px; y: 25px; item: root.item.mini-c; }
+        MiniIcon { in-view: root.in-view; hot: touch.has-hover; x: 25px; y: 25px; item: root.item.mini-d; }
     }
 
     if root.item.mentions > 0: MentionBadge { count: root.item.mentions; }
@@ -252,7 +262,7 @@ export component ServerRail inherits Rectangle {
     width: 72px;
     background: Theme.bg;
 
-    Flickable {
+    rail := Flickable {
         content-height: column.preferred-height;
         column := VerticalLayout {
             padding-top: 8px;
@@ -261,6 +271,8 @@ export component ServerRail inherits Rectangle {
             for server[i] in root.servers: VerticalLayout {
                 row := Rectangle {
                     width: 72px;
+                    property <length> top: self.absolute-position.y - rail.absolute-position.y;
+                    property <bool> on-screen: self.top < rail.height && self.top + self.height > 0px;
                     // Los de una carpeta cerrada no ocupan ni se crean.
                     height: server.hidden ? 0px : 56px;
                     animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -277,11 +289,13 @@ export component ServerRail inherits Rectangle {
                     if server.folder: FolderIcon {
                         y: 0;
                         item: server;
+                        in-view: row.on-screen;
                         clicked => { root.select-server(server.id); }
                     }
                     if !server.folder && row.height > 0px: ServerIcon {
                         y: 0;
                         item: server;
+                        in-view: row.on-screen;
                         muted: root.muted-ids != ";" && root.muted-ids.replace-all(";" + server.id + ";", ";") != root.muted-ids;
                         clicked => { root.select-server(server.id); }
                         context(x, y) => { root.context-menu(server.id, x, y); }

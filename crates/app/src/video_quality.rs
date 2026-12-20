@@ -148,7 +148,7 @@ impl Quality {
     }
 
     pub fn label(self) -> String {
-        format!("{} · {} fps", self.res.name(), self.fps)
+        tf!("{} · {} fps", self.res.name(), self.fps)
     }
 
     fn pack(self) -> u8 {
@@ -429,13 +429,14 @@ pub fn notice(q: Quality, premium: Premium) -> Option<String> {
         return None;
     }
     let account = match premium {
-        Premium::None => "Sin Nitro, Discord limita Go Live a 720p y 30 fps",
-        Premium::Basic => "Con Nitro Basic, Discord limita Go Live a 1080p y 60 fps",
-        Premium::Nitro => "Discord limita Go Live a 60 fps, también con Nitro",
+        Premium::None => t!("Sin Nitro, Discord limita Go Live a 720p y 30 fps"),
+        Premium::Basic => t!("Con Nitro Basic, Discord limita Go Live a 1080p y 60 fps"),
+        Premium::Nitro => t!("Discord limita Go Live a 60 fps, también con Nitro"),
     };
-    Some(format!(
-        "{account}. DisCol emite a {}, pero Discord puede rebajar lo que \
+    Some(tf!(
+        "{}. DisCol emite a {}, pero Discord puede rebajar lo que \
          reciben los demás.",
+        account,
         q.label()
     ))
 }
@@ -453,9 +454,12 @@ pub struct Screen {
 
 /// Una línea de la lista: «Pantalla 1 · 2560 × 1440 (principal)».
 pub fn screen_label(n: usize, width: i32, height: i32, primary: bool) -> String {
-    format!(
-        "Pantalla {n} · {width} × {height}{}",
-        if primary { " (principal)" } else { "" }
+    tf!(
+        "Pantalla {} · {} × {}{}",
+        n,
+        width,
+        height,
+        if primary { t!(" (principal)") } else { "" }
     )
 }
 
@@ -564,10 +568,11 @@ impl Meter {
 
 /// El aviso si el equipo no llega a los fps pedidos.
 pub fn slow_notice(m: Measured, asked: u32) -> String {
-    format!(
-        "La pantalla se emite a {:.0} fps de {asked} pedidos: el equipo no llega. \
+    tf!(
+        "La pantalla se emite a {} fps de {} pedidos: el equipo no llega. \
          Prueba con menos fps o menos resolución.",
-        m.fps
+        format_args!("{:.0}", m.fps),
+        asked
     )
 }
 

@@ -82,7 +82,7 @@ component PlayButton inherits Rectangle {
     border-color: Theme.text;
     background: touch.pressed ? Theme.accent-fill-pressed : touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
     accessible-role: button;
-    accessible-label: root.running ? "Pausar" : "Reproducir";
+    accessible-label: root.running ? @tr("Pausar") : @tr("Reproducir");
     accessible-action-default => { root.clicked(); }
     Path {
         width: 18px;
@@ -122,7 +122,7 @@ export component VoiceNote inherits Rectangle {
     border-color: Theme.divider;
     background: Theme.card;
     accessible-role: groupbox;
-    accessible-label: "Mensaje de voz, " + root.length;
+    accessible-label: @tr("Mensaje de voz, {}", root.length);
 
     PlayButton {
         x: 8px;
@@ -151,7 +151,7 @@ export component VoiceNote inherits Rectangle {
         border-radius: 11px;
         background: speed-touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
         accessible-role: button;
-        accessible-label: "Velocidad " + VoiceNotes.speed;
+        accessible-label: @tr("Velocidad {}", VoiceNotes.speed);
         accessible-action-default => { VoiceNotes.next-speed(); }
         Text {
             text: VoiceNotes.speed;
@@ -173,12 +173,12 @@ export component RecorderBar inherits Rectangle {
     property <bool> ready: VoiceNotes.phase == 2;
     property <bool> mine: VoiceNotes.playing == "nota";
 
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     border-width: 1px;
     border-color: root.recording ? Theme.danger.with-alpha(0.6) : Theme.divider;
     background: Theme.surface-3;
     accessible-role: groupbox;
-    accessible-label: root.recording ? "Grabando un mensaje de voz" : "Mensaje de voz";
+    accessible-label: root.recording ? @tr("Grabando un mensaje de voz") : @tr("Mensaje de voz");
     clip: true;
 
     // Que los clics no lleguen al editor de debajo.
@@ -192,7 +192,7 @@ export component RecorderBar inherits Rectangle {
             alignment: center;
             IconButton {
                 glyph: VoiceNotes.trash-glyph;
-                label: root.recording ? "Cancelar la grabación" : "Descartar";
+                label: root.recording ? @tr("Cancelar la grabación") : @tr("Descartar");
                 clicked => { VoiceNotes.discard(); }
             }
         }
@@ -236,7 +236,7 @@ export component RecorderBar inherits Rectangle {
             alignment: center;
             IconButton {
                 glyph: "M6 6h12v12H6z";
-                label: "Terminar y escuchar";
+                label: @tr("Terminar y escuchar");
                 tint: Theme.danger;
                 clicked => { VoiceNotes.stop(); }
             }
@@ -245,7 +245,7 @@ export component RecorderBar inherits Rectangle {
             alignment: center;
             IconButton {
                 glyph: "M2 21l21-9L2 3v7l15 2-15 2z";
-                label: root.ready ? "Enviar el mensaje de voz" : "Enviando…";
+                label: root.ready ? @tr("Enviar el mensaje de voz") : @tr("Enviando…");
                 tint: root.ready ? Theme.accent : Theme.text-faint;
                 clicked => {
                     if root.ready {

@@ -1,5 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[macro_use]
+extern crate dl_core;
+
 mod activity;
 mod animated_bg;
 mod audio;
@@ -12,12 +15,19 @@ mod call_stats;
     reason = "msgs lo usa para los mensajes de sistema de llamada (tipo 3)"
 )]
 mod call_text;
+mod cameras;
 mod clipboard;
 mod compose;
 mod denoise;
+mod duck;
+mod exif;
 mod extras;
 mod files;
+mod guard;
+mod hotkeys;
 mod images;
+mod links;
+mod modes;
 mod net;
 #[cfg(test)]
 mod net_mock;
@@ -27,8 +37,11 @@ mod plugins;
 mod prefs;
 mod profile_image;
 mod qr_login;
+mod season;
 mod share;
 mod soundboard;
+mod sounds;
+mod spell;
 mod switcher;
 mod system;
 mod taskbar;
@@ -64,7 +77,10 @@ fn main() -> Result<(), slint::PlatformError> {
     let spawner: ui::Spawner = Rc::new(net::spawn);
     // Removes the tray icon and stops the network on every way out.
     let _cleanup = ui::CleanupGuard;
+    ui::idioma::start();
     ui::install_tray();
+    // Si la vez anterior se cortó con otra aplicación bajada, la devuelve.
+    duck::recover();
     ui::start(spawner)?;
     // Hands idle memory back to Windows after start-up and on minimize.
     system::start_memory_care();

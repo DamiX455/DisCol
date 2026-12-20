@@ -163,43 +163,43 @@ pub fn quote(m: &Message) -> CompactString {
     if let Some(a) = m.attachments.first() {
         let kind = a.content_type.as_deref().unwrap_or("");
         let what = if a.wave.is_some() {
-            "Mensaje de voz"
+            t!("Mensaje de voz")
         } else if kind == "image/gif" {
             "GIF"
         } else if kind.starts_with("image/") {
-            "Foto"
+            t!("Foto")
         } else if kind.starts_with("video/") {
-            "Vídeo"
+            t!("Vídeo")
         } else if kind.starts_with("audio/") {
-            "Audio"
+            t!("Audio")
         } else {
-            return format!("Archivo: {}", crate::text::display_line(&a.filename)).into();
+            return tf!("Archivo: {}", crate::text::display_line(&a.filename)).into();
         };
         return what.into();
     }
     if let Some(x) = m.extra.as_deref() {
         if let Some(s) = x.stickers.first() {
-            return format!("Sticker: {}", crate::text::display_line(&s.name)).into();
+            return tf!("Sticker: {}", crate::text::display_line(&s.name)).into();
         }
         if x.poll.is_some() {
-            return "Encuesta".into();
+            return t!("Encuesta").into();
         }
         if x.forwarded.is_some() {
-            return "Mensaje reenviado".into();
+            return t!("Mensaje reenviado").into();
         }
         if x.call.is_some() {
-            return "Llamada".into();
+            return t!("Llamada").into();
         }
     }
     if let Some(e) = m.embeds.first() {
         let title = crate::text::display_line(e.title.as_deref().unwrap_or(""));
         return if title.is_empty() {
-            "Contenido incrustado".into()
+            t!("Contenido incrustado").into()
         } else {
             title.into()
         };
     }
-    "Mensaje".into()
+    t!("Mensaje").into()
 }
 
 /// El hilo de un mensaje tal como venía en él (puede estar archivado y no
@@ -354,7 +354,7 @@ fn flatten(c: &RawComponent, depth: u8, out: &mut Vec<Part>) {
                         .and_then(|e| e.0.as_ref())
                         .and_then(|e| e.name.clone())
                 })
-                .unwrap_or_else(|| "Botón".into());
+                .unwrap_or_else(|| t!("Botón").into());
             push(
                 Part::Button {
                     label,
@@ -368,7 +368,7 @@ fn flatten(c: &RawComponent, depth: u8, out: &mut Vec<Part>) {
             Part::Select(
                 c.placeholder
                     .clone()
-                    .unwrap_or_else(|| "Elige una opción".into()),
+                    .unwrap_or_else(|| t!("Elige una opción").into()),
             ),
             out,
         ),
@@ -482,7 +482,7 @@ pub(crate) fn stickers<'de, D: Deserializer<'de>>(
         .take(MAX_STICKERS)
         .map(|s| Sticker {
             id: s.id,
-            name: s.name.unwrap_or_else(|| "Sticker".into()),
+            name: s.name.unwrap_or_else(|| t!("Sticker").into()),
             format: u8::try_from(s.format_type.unwrap_or(1)).unwrap_or(0),
         })
         .collect())

@@ -31,8 +31,9 @@ export component CallMeter inherits HorizontalLayout {
     spacing: 6px;
     alignment: start;
     accessible-role: text;
-    accessible-label: (root.show-duration ? "Duración " + CallStats.duration + ". " : "") + "Ping " + CallStats.ping + ". Paquetes perdidos al recibir: " + CallStats.loss;
+    accessible-label: @tr("{}Ping {}{}", (root.show-duration ? @tr("Duración {}. ", CallStats.duration) : ""), CallStats.ping, (CallStats.loss == "" ? "" : @tr(". Paquetes perdidos al recibir: {}", CallStats.loss)));
     if root.show-duration: Figure { text: CallStats.duration; color: Theme.text-muted; }
     Figure { text: CallStats.ping; level: CallStats.ping-level; }
-    Figure { text: CallStats.loss + (root.wide ? " pérdida" : ""); level: CallStats.loss-level; }
+    // Sin cifra todavía no se enseña nada.
+    if CallStats.loss != "": Figure { text: CallStats.loss + (root.wide ? @tr(" pérdida") : ""); level: CallStats.loss-level; }
 }

@@ -18,7 +18,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use super::threads::{
     INDEXING, Listing, Next, author_of, create_post, later, pages, rights, tag_row, visit,
 };
-use super::{Controller, Selection, current, format_time, lock, menu, now_ms};
+use super::{Controller, Selection, current, format_time, lock, menu, now_ms, panes};
 use crate::bridge::{ThreadOp, UiCommand, UiUpdate};
 use crate::{ForumUi, PostRow};
 
@@ -100,6 +100,7 @@ pub(super) fn open(c: &Controller, id: u64) -> bool {
     g.set_newest(false);
     g.set_scope(0);
     g.set_tags(ModelRc::default());
+    panes::page_opened(c);
     g.set_open(true);
     // Tapa el aviso de «sin canal»: el foro ocupa su sitio.
     c.window.set_empty_text(" ".into());
@@ -109,8 +110,11 @@ pub(super) fn open(c: &Controller, id: u64) -> bool {
     true
 }
 
-/// Se abrió otra conversación (o ninguna): el foro se va.
+/// Se abrió otra conversación (o ninguna) en su lado: el foro se va.
 pub(super) fn left(c: &Controller) {
+    if !panes::page_here(c) {
+        return;
+    }
     if with(Option::take).is_none() {
         return;
     }
@@ -280,7 +284,7 @@ fn ask(c: &Controller) {
         if sent {
             ""
         } else {
-            "No se pudo pedir la lista."
+            t!("No se pudo pedir la lista.")
         }
         .into(),
     );
@@ -303,7 +307,7 @@ pub(super) fn listed(c: &Controller, seq: u64, result: &Result<Answer<Page>, Str
     match next {
         Next::Stale => {}
         Next::Wait(ms) => {
-            ui(c).set_note(INDEXING.into());
+            ui(c).set_note(t!(INDEXING).into());
             later(c, ms, retry, seq);
         }
         Next::Show => show(c),
@@ -387,8 +391,8 @@ fn show(c: &Controller) {
     g.set_note(
         match (rows.is_empty(), filtered) {
             (false, _) => "",
-            (true, true) => "Ninguna publicación coincide con los filtros.",
-            (true, false) => "Este foro aún no tiene publicaciones.",
+            (true, true) => t!("Ninguna publicación coincide con los filtros."),
+            (true, false) => t!("Este foro aún no tiene publicaciones."),
         }
         .into(),
     );
@@ -421,7 +425,7 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) {
     };
     if !visible {
         left(c);
-        c.window.set_empty_text(super::NO_ACCESS.into());
+        c.window.set_empty_text(t!(super::NO_ACCESS).into());
         return;
     }
     ui(c).set_can_post(post);

@@ -24,18 +24,18 @@ enum Stop {
 /// Lo que se intentaba, para el texto del error.
 fn what(op: &AdminOp) -> &'static str {
     match op {
-        AdminOp::Info => "No se pudieron leer los ajustes",
-        AdminOp::SaveInfo(_) => "No se pudo guardar el servidor",
-        AdminOp::Bans(_) => "No se pudieron leer los baneos",
-        AdminOp::Unban(_) => "No se pudo desbanear",
-        AdminOp::Invites => "No se pudieron leer las invitaciones",
-        AdminOp::Revoke(_) => "No se pudo revocar la invitación",
-        AdminOp::Rules => "No se pudieron leer las reglas",
-        AdminOp::SaveRule(_) | AdminOp::ToggleRule(..) => "No se pudo guardar la regla",
-        AdminOp::DeleteRule(_) => "No se pudo borrar la regla",
-        AdminOp::Audit(_) => "No se pudo leer el registro de auditoría",
-        AdminOp::Profile => "No se pudo leer tu perfil en el servidor",
-        AdminOp::SaveProfile { .. } => "No se pudo guardar tu perfil",
+        AdminOp::Info => t!("No se pudieron leer los ajustes"),
+        AdminOp::SaveInfo(_) => t!("No se pudo guardar el servidor"),
+        AdminOp::Bans(_) => t!("No se pudieron leer los baneos"),
+        AdminOp::Unban(_) => t!("No se pudo desbanear"),
+        AdminOp::Invites => t!("No se pudieron leer las invitaciones"),
+        AdminOp::Revoke(_) => t!("No se pudo revocar la invitación"),
+        AdminOp::Rules => t!("No se pudieron leer las reglas"),
+        AdminOp::SaveRule(_) | AdminOp::ToggleRule(..) => t!("No se pudo guardar la regla"),
+        AdminOp::DeleteRule(_) => t!("No se pudo borrar la regla"),
+        AdminOp::Audit(_) => t!("No se pudo leer el registro de auditoría"),
+        AdminOp::Profile => t!("No se pudo leer tu perfil en el servidor"),
+        AdminOp::SaveProfile { .. } => t!("No se pudo guardar tu perfil"),
     }
 }
 
@@ -143,9 +143,9 @@ async fn answer(
             }
             if let Some(req) = p {
                 call.send(&req).await.map_err(|e| match e {
-                    Stop::Text(t) if saved_member => Stop::Text(format!(
-                        "El apodo y el avatar se guardaron; lo demás no. {t}"
-                    )),
+                    Stop::Text(t) if saved_member => {
+                        Stop::Text(tf!("El apodo y el avatar se guardaron; lo demás no. {}", t))
+                    }
                     e => e,
                 })?;
             }

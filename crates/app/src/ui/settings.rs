@@ -70,6 +70,18 @@ fn apply(c: &Controller, p: AppPrefs) {
         .set_reduce_motion(crate::system::reduce_motion() || p.reduce_motion);
 }
 
+/// Un perfil de ajustes puso sus avisos y quita o devuelve las
+/// animaciones.
+pub(super) fn set_reduce_motion(c: &Controller, on: bool) {
+    let mut p = prefs::get();
+    if p.reduce_motion != on {
+        p.reduce_motion = on;
+        prefs::set(p);
+        apply(c, p);
+    }
+    fill(c);
+}
+
 fn fill(c: &Controller) {
     let p = prefs::get();
     let n = crate::notify::prefs();
@@ -81,6 +93,8 @@ fn fill(c: &Controller) {
     g.set_reduce_motion(p.reduce_motion);
     g.set_bubbles(p.bubbles);
     g.set_system_reduce_motion(crate::system::reduce_motion());
+    g.set_windows_still(crate::system::windows_still());
+    g.set_always_animate(p.always_animate);
     g.set_notify_desktop(n.desktop);
     g.set_notify_sound(n.sound);
 }
@@ -106,12 +120,13 @@ fn toggle(c: &Controller, key: &str) {
             if let Err(e) = prefs::set_autostart(on) {
                 c.window
                     .global::<PrefsUi>()
-                    .set_notice(format!("No se pudo cambiar el inicio con Windows ({e}).").into());
+                    .set_notice(tf!("No se pudo cambiar el inicio con Windows ({}).", e).into());
             }
         }
         "tray" => p.start_in_tray = !p.start_in_tray,
         "compact" => p.compact = !p.compact,
         "motion" => p.reduce_motion = !p.reduce_motion,
+        "animate" => p.always_animate = !p.always_animate,
         "bubbles" => p.bubbles = !p.bubbles,
         "desktop" | "sound" => {
             let mut n = crate::notify::prefs();

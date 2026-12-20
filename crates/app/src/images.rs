@@ -144,6 +144,33 @@ pub fn decode(bytes: &[u8], max_w: u32, max_h: u32) -> Result<Pixels, ImageError
     )))
 }
 
+/// A covered picture is reduced to this side, where nothing can be told
+/// apart, and kept at a third of the size it is shown at.
+const BLUR_SIDE: u32 = 14;
+const BLUR_SCALE: u32 = 3;
+
+/// `small` enlarged without edges.
+fn soften(small: &Pixels, w: u32, h: u32) -> Pixels {
+    use image::imageops::{FilterType, resize};
+    let (w, h) = (w.max(1), h.max(1));
+    let (sw, sh, bytes) = (small.width(), small.height(), small.as_bytes().to_vec());
+    let big = |img: image::DynamicImage| match img {
+        image::DynamicImage::ImageRgb8(i) => {
+            let i = resize(&i, w, h, FilterType::Gaussian);
+            Pixels::Rgb(SharedPixelBuffer::clone_from_slice(i.as_raw(), w, h))
+        }
+        other => {
+            let i = resize(&other.into_rgba8(), w, h, FilterType::Gaussian);
+            Pixels::Rgba(SharedPixelBuffer::clone_from_slice(i.as_raw(), w, h))
+        }
+    };
+    let img = match small {
+        Pixels::Rgb(_) => image::RgbImage::from_raw(sw, sh, bytes).map(Into::into),
+        Pixels::Rgba(_) => image::RgbaImage::from_raw(sw, sh, bytes).map(Into::into),
+    };
+    img.map_or_else(|| small.clone(), big)
+}
+
 thread_local! {
     /// Set while `guarded` runs a decoder on this thread. The panic hook
     /// (tray.rs) reads it: a panic there is caught, so it must neither
@@ -397,7 +424,8 @@ impl Loader {
     }
 
     pub async fn load(&self, req: &Request) -> Result<Pixels, ImageError> {
-        let embed = matches!(req.key, ImageKey::EmbedThumb(..) | ImageKey::Activity(..));
+        let blur = matches!(req.key, ImageKey::Blur(..));
+        let embed = blur || matches!(req.key, ImageKey::EmbedThumb(..) | ImageKey::Activity(..));
         let (body, held) = match self.files.get(&req.url) {
             Some(body) => (body, None),
             None => {
@@ -424,6 +452,10 @@ impl Loader {
         let pixels = tokio::task::spawn_blocking(move || {
             let _permit = permit;
             let _held = held;
+            if blur {
+                return guarded(decoder, &body, BLUR_SIDE, BLUR_SIDE)
+                    .map(|small| soften(&small, w / BLUR_SCALE, h / BLUR_SCALE));
+            }
             guarded(decoder, &body, w, h)
         })
         .await
@@ -493,7 +525,8 @@ pub fn take_clip(hash: u32) -> Option<Arc<[u8]>> {
     Some(clips.swap_remove(i).1)
 }
 
-/// A picture inside a message: big, unlike avatars, icons and emoji.
+/// A picture inside a message: big, unlike avatars, icons and emoji. A
+/// covered one is not: its file is of no use to show it sharp.
 fn is_picture(key: &ImageKey) -> bool {
     matches!(key, ImageKey::Attachment(..) | ImageKey::EmbedThumb(..))
 }
@@ -676,13 +709,40 @@ impl Default for ImageCache {
 }
 
 impl ImageCache {
+    // Las claves de red mantienen su ámbito (global o por canal). En la LRU
+    // basta un búfer por usuario, hash y tamaño, incluso con dos peticiones en vuelo.
+    fn equivalent(&self, key: &ImageKey) -> Option<ImageKey> {
+        use ImageKey::{Avatar, ListAvatar, VoiceAvatar};
+        let (id, hash, side) = match key {
+            Avatar(id, hash, side) | ListAvatar(id, hash, side) | VoiceAvatar(id, hash, side) => {
+                (*id, hash, *side)
+            }
+            _ => return None,
+        };
+        [Avatar, ListAvatar, VoiceAvatar]
+            .into_iter()
+            .map(|make| make(id, hash.clone(), side))
+            .find(|other| other != key && self.0.contains(other))
+    }
+
     pub fn get(&mut self, key: &ImageKey) -> Option<&Pixels> {
-        self.0.get(key)
+        if self.0.contains(key) {
+            return self.0.get(key);
+        }
+        let other = self.equivalent(key)?;
+        self.0.get(&other)
     }
 
     pub fn insert(&mut self, key: ImageKey, pixels: Pixels) -> bool {
+        if self.equivalent(&key).is_some() {
+            return true;
+        }
         let bytes = pixels.as_bytes().len();
         self.0.insert(key, pixels, bytes)
+    }
+
+    pub fn remove_sizes(&mut self, obsolete: impl Fn(&ImageKey) -> bool) {
+        self.0.retain(|key| !obsolete(key));
     }
 
     /// Everything, the downloaded files included (hidden in the tray).
@@ -695,13 +755,14 @@ impl ImageCache {
     /// icons and emoji are small and stay. Returns whether any left.
     pub fn keep_only(&mut self, keep: &HashSet<&ImageKey>) -> bool {
         let before = self.0.len();
-        self.0.retain(|k| !is_picture(k) || keep.contains(k));
+        self.0
+            .retain(|k| !(is_picture(k) || matches!(k, ImageKey::Blur(..))) || keep.contains(k));
         self.0.len() != before
     }
 
     /// Without making it the most recent.
     pub fn contains(&self, key: &ImageKey) -> bool {
-        self.0.contains(key)
+        self.0.contains(key) || self.equivalent(key).is_some()
     }
 
     pub fn remove(&mut self, key: &ImageKey) {
@@ -1116,6 +1177,24 @@ mod tests {
     fn pixels_debug_shows_size_only() {
         let px = Pixels::Rgba(SharedPixelBuffer::new(400, 300));
         assert_eq!(format!("{px:?}"), "Pixels(400×300)");
+    }
+
+    #[test]
+    fn same_avatar_and_side_share_pixels_across_panels() {
+        let mut c = ImageCache::default();
+        let px = Pixels::Rgba(SharedPixelBuffer::new(32, 32));
+        for key in [
+            ImageKey::Avatar,
+            ImageKey::VoiceAvatar,
+            ImageKey::ListAvatar,
+        ] {
+            let k = key(42, "ab12".into(), 32);
+            assert!(c.insert(k.clone(), px.clone()));
+            assert!(c.contains(&k) && c.get(&k).is_some());
+            assert_eq!(c.used_bytes(), 32 * 32 * 4);
+        }
+        assert!(!c.contains(&ImageKey::Avatar(42, "ab12".into(), 40)));
+        assert!(!c.contains(&ImageKey::ListAvatar(42, "ab13".into(), 32)));
     }
 
     #[test]

@@ -450,11 +450,11 @@ fn emoji_entries(c: &Controller, query: &str) -> Vec<Entry> {
         open.is_none_or(|ch| media::allowed_in(guild, ch, store.me().id, USE_EXTERNAL_EMOJIS));
     let blocked = |from: u64, animated: bool| {
         if Some(from) == here {
-            if animated && !nitro { NITRO } else { "" }
+            if animated && !nitro { t!(NITRO) } else { "" }
         } else if !nitro {
-            NITRO
+            t!(NITRO)
         } else if !external {
-            "Este canal no admite emojis de otros servidores"
+            t!("Este canal no admite emojis de otros servidores")
         } else {
             ""
         }
@@ -492,7 +492,7 @@ fn emoji_entries(c: &Controller, query: &str) -> Vec<Entry> {
     drop(store);
     let mut out = Vec::new();
     if query.is_empty() {
-        let detail: Rc<str> = "Reciente".into();
+        let detail: Rc<str> = t!("Reciente").into();
         for pick in recents() {
             let blocked = match &pick {
                 Pick::Custom { id, .. } => match custom.iter().find(|e| e.1 == *id) {
@@ -559,9 +559,9 @@ fn sticker_entries(c: &Controller, query: &str) -> (Vec<Entry>, Sections) {
             let external = if *source == 0 || here == Some(*source) {
                 ""
             } else if !anywhere {
-                NITRO
+                t!(NITRO)
             } else if !allowed {
-                "Este canal no admite stickers de otros servidores"
+                t!("Este canal no admite stickers de otros servidores")
             } else {
                 ""
             };
@@ -585,7 +585,7 @@ fn sticker_entries(c: &Controller, query: &str) -> (Vec<Entry>, Sections) {
                 blocked: if info.available {
                     external
                 } else {
-                    "El servidor perdió las mejoras que pide"
+                    t!("El servidor perdió las mejoras que pide")
                 },
                 info: info.clone(),
             }));
@@ -622,7 +622,7 @@ fn fill(c: &Controller) {
             c,
             emoji_entries(c, &query),
             Sections::new(),
-            "Ningún emoji coincide.",
+            t!("Ningún emoji coincide."),
         ),
     }
 }
@@ -635,11 +635,11 @@ fn fill_stickers(c: &Controller, query: &str, more: bool) {
     });
     let (entries, sections) = sticker_entries(c, query);
     let status = if next.is_some() {
-        "Cargando…"
+        t!("Cargando…")
     } else if query.is_empty() {
-        "No hay stickers."
+        t!("No hay stickers.")
     } else {
-        "Ningún sticker coincide."
+        t!("Ningún sticker coincide.")
     };
     let waiting = state(|s| s.waiting.filter(|_| next.is_some()));
     if more {
@@ -677,9 +677,9 @@ fn show_gifs(c: &Controller, gifs: Vec<Gif>) {
         entries,
         Sections::new(),
         if favorites {
-            "Aún no tienes GIF favoritos. Márcalos con la estrella en Discord."
+            t!("Aún no tienes GIF favoritos. Márcalos con la estrella en Discord.")
         } else {
-            "Ningún GIF coincide."
+            t!("Ningún GIF coincide.")
         },
     );
 }
@@ -687,7 +687,7 @@ fn show_gifs(c: &Controller, gifs: Vec<Gif>) {
 fn ask(c: &Controller, req: dl_core::rest::Request) {
     let tag = next_tag();
     let sent = c.command(UiCommand::Media(MediaOp::List { tag, req }));
-    let status = if sent { "Cargando…" } else { "" };
+    let status = if sent { t!("Cargando…") } else { "" };
     set_entries(c, Vec::new(), Sections::new(), status);
     state(|s| s.waiting = sent.then_some(tag));
 }
@@ -1092,7 +1092,7 @@ fn send(c: &Controller, index: usize, reply: &str, draft_channel: &str) -> bool 
         }
         Entry::Gif(gif) => {
             if !c.attach.borrow().files.is_empty() {
-                c.show_error("Envía o quita antes los archivos elegidos.");
+                c.show_error(t!("Envía o quita antes los archivos elegidos."));
                 return false;
             }
             c.send(&gif.url, reply, draft_channel)
@@ -1109,7 +1109,7 @@ fn send(c: &Controller, index: usize, reply: &str, draft_channel: &str) -> bool 
                 return false;
             }
             if is_pending_id(reply) {
-                c.show_error(NOT_SENT_YET);
+                c.show_error(t!(NOT_SENT_YET));
                 return false;
             }
             c.command(UiCommand::Media(MediaOp::Sticker {
@@ -1191,13 +1191,13 @@ fn listed(c: &Controller, body: &Result<Vec<u8>, String>) {
     let body = match body {
         Ok(b) => b,
         Err(text) => {
-            failed(&format!("No se pudo cargar: {text}"));
+            failed(&tf!("No se pudo cargar: {}", text));
             return;
         }
     };
     if state(|s| s.view == FAVORITES && s.query.trim().is_empty()) {
         let Some(list) = media::parse_favorites(body) else {
-            failed(UNREADABLE);
+            failed(t!(UNREADABLE));
             return;
         };
         state(|s| s.favorites = Some(list.clone()));
@@ -1206,7 +1206,7 @@ fn listed(c: &Controller, body: &Result<Vec<u8>, String>) {
     }
     match media::parse_gifs(body) {
         Some(gifs) => show_gifs(c, gifs),
-        None => failed(UNREADABLE),
+        None => failed(t!(UNREADABLE)),
     }
 }
 
@@ -1215,7 +1215,7 @@ impl Controller {
     /// mensaje `target`.
     pub(super) fn open_picker(&self, target: &str) {
         if !target.is_empty() && is_pending_id(target) {
-            self.show_error(NOT_SENT_YET);
+            self.show_error(t!(NOT_SENT_YET));
             return;
         }
         self.state.borrow_mut().picker_target = target.to_owned();
@@ -1293,7 +1293,7 @@ impl Controller {
             return cursor;
         }
         let (new, pos) = compose::complete(text, cursor, cursor, &shown);
-        self.window.set_draft(new.into());
+        self.set_draft(new);
         pos
     }
 }

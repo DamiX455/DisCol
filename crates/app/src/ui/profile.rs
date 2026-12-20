@@ -193,6 +193,26 @@ fn current_status(c: &Controller) -> Status {
     Status::parse(lock(&c.store).my_status()).unwrap_or_default()
 }
 
+/// El estado de la cuenta: 0 en línea, 1 ausente, 2 no molestar,
+/// 3 invisible.
+pub(super) fn status_index(c: &Controller) -> u8 {
+    current_status(c) as u8
+}
+
+/// Como elegirlo en el menú: el estado personalizado se conserva.
+pub(super) fn set_status_index(c: &Controller, i: u8) {
+    let status = match i {
+        0 => Status::Online,
+        1 => Status::Idle,
+        2 => Status::Dnd,
+        _ => Status::Invisible,
+    };
+    if status != current_status(c) {
+        let custom = lock(&c.store).my_custom_status().cloned();
+        set_presence(c, status, custom.filter(|cs| cs.active(now_ms())));
+    }
+}
+
 fn set_presence(c: &Controller, status: Status, custom: Option<CustomStatus>) {
     c.command(UiCommand::SetPresence { status, custom });
 }
@@ -225,7 +245,7 @@ pub(super) fn on_update(c: &Controller, update: &UiUpdate) -> bool {
             drop(st);
             c.window.set_profile_busy(false);
             c.window.set_profile_images_changed(false);
-            c.window.set_profile_status(SAVED.into());
+            c.window.set_profile_status(t!(SAVED).into());
             if let Some(view) = view {
                 c.window.set_profile(view);
                 c.window.set_profile_epoch(epoch);
@@ -366,8 +386,8 @@ fn pick(c: &Controller, kind: Kind) {
     let session = c.profile.borrow().session;
     let generation = c.generation;
     let title = match kind {
-        Kind::Avatar => "Elegir avatar",
-        Kind::Banner => "Elegir banner",
+        Kind::Avatar => t!("Elegir avatar"),
+        Kind::Banner => t!("Elegir banner"),
     };
     let opened = crate::files::pick_image(owner, title, move |path| {
         if let Some(path) = path {
@@ -377,7 +397,7 @@ fn pick(c: &Controller, kind: Kind) {
     });
     if !opened {
         c.window
-            .set_profile_error("No se pudo abrir el selector de archivos.".into());
+            .set_profile_error(t!("No se pudo abrir el selector de archivos.").into());
     }
 }
 
@@ -392,7 +412,7 @@ fn prepare_here(
 ) {
     let _ = slint::invoke_from_event_loop(move || {
         if let Some(c) = current().filter(|c| c.generation == generation) {
-            c.window.set_profile_status(PREPARING.into());
+            c.window.set_profile_status(t!(PREPARING).into());
         }
     });
     let result = profile_image::prepare(path, kind, preview);
@@ -444,7 +464,7 @@ pub fn profile_script(action: ProfileScript, picture: fn(bool) -> std::path::Pat
         ProfileScript::Save => {
             let view = c.window.get_profile();
             let mut view = view;
-            view.bio = format!("{} (editado)", view.bio).into();
+            view.bio = tf!("{} (editado)", view.bio).into();
             save(&c, &view);
         }
         ProfileScript::Status(s) => {
@@ -511,7 +531,7 @@ fn save(c: &Controller, view: &ProfileView) {
             return;
         }
         Ok(r) if r.is_empty() => {
-            w.set_profile_status(NO_CHANGES.into());
+            w.set_profile_status(t!(NO_CHANGES).into());
             return;
         }
         Ok(_) => {}
@@ -519,12 +539,12 @@ fn save(c: &Controller, view: &ProfileView) {
     st.saving = Some(save.new.clone());
     drop(st);
     w.set_profile_busy(true);
-    w.set_profile_status(SAVING.into());
+    w.set_profile_status(t!(SAVING).into());
     if !c.command(UiCommand::SaveProfile(Box::new(save))) {
         c.profile.borrow_mut().saving = None;
         w.set_profile_busy(false);
         w.set_profile_status(SharedString::new());
-        w.set_profile_error(QUEUE_BUSY.into());
+        w.set_profile_error(t!(QUEUE_BUSY).into());
     }
 }
 

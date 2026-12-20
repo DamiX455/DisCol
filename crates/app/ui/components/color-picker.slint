@@ -67,7 +67,7 @@ export component ColorPicker inherits VerticalLayout {
             border-width: root.value == "" ? 2px : 1px;
             border-color: root.value == "" ? Theme.text : Theme.divider;
             accessible-role: button;
-            accessible-label: "Sin color";
+            accessible-label: @tr("Sin color");
             accessible-checked: root.value == "";
             accessible-action-default => { root.value = ""; root.edited(""); }
             Path {
@@ -135,7 +135,7 @@ export component ColorPicker inherits VerticalLayout {
                 single-line: true;
                 color: Theme.text;
                 vertical-alignment: center;
-                accessible-label: root.label + ", código hexadecimal";
+                accessible-label: @tr("{}, código hexadecimal", root.label);
                 edited => {
                     let n = root.normalize(self.text);
                     if n != "" {

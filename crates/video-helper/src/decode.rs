@@ -41,6 +41,7 @@ pub fn run(pipe: Pipe, parent: OwnedHandle) -> Result<()> {
     send_empty(&pipe, dipc::READY, 0)?;
     let mut au = Vec::new();
     let mut out = Vec::new();
+    let mut turned = Vec::new();
     let mut failures = 0u32;
     loop {
         let mut head = [0u8; 4 + dipc::HEADER];
@@ -49,16 +50,23 @@ pub fn run(pipe: Pipe, parent: OwnedHandle) -> Result<()> {
             head[..4].try_into().expect("cuatro bytes"),
             head[4..].try_into().expect("cinco bytes"),
         )?;
-        if header.kind != dipc::AU {
-            return Err("mensaje inesperado de la app".into());
-        }
+        let turn = header.turn().ok_or("mensaje inesperado de la app")?;
         au.resize(header.len, 0);
         pipe.read_exact(&parent, &mut au);
-        let panel = (header.w, header.h);
+        // La imagen se escala como viene y se gira al final, ya pequeña.
+        let panel = if turn & 1 == 1 {
+            (header.h, header.w)
+        } else {
+            (header.w, header.h)
+        };
         decoder.panel = panel;
         let mut emit = |pic: &Picture| {
             render(pic, panel, &mut out)?;
-            pipe.send(&out)
+            if turn == 0 {
+                return pipe.send(&out);
+            }
+            turn_picture(&out, turn, &mut turned)?;
+            pipe.send(&turned)
         };
         let mut result = decoder.decode(&au, &mut emit);
         // Un flujo grande (su SPS llega con el IDR) pasa a la GPU con esa
@@ -131,11 +139,11 @@ enum Picture<'a> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Area {
-    x: u32,
-    y: u32,
-    w: u32,
-    h: u32,
+pub(crate) struct Area {
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
 }
 
 /// Escribe el mensaje PICTURE completo en `out` (cabecera + RGB24).
@@ -172,6 +180,29 @@ fn render(pic: &Picture, panel: (u16, u16), out: &mut Vec<u8>) -> Result<()> {
     }
 }
 
+/// Gira un mensaje PICTURE entero.
+fn turn_picture(picture: &[u8], turn: u8, out: &mut Vec<u8>) -> Result<()> {
+    const HEAD: usize = 4 + dipc::HEADER;
+    let (head, rgb) = picture
+        .split_first_chunk::<HEAD>()
+        .ok_or("imagen truncada")?;
+    let size = (
+        u16::from_le_bytes([head[5], head[6]]),
+        u16::from_le_bytes([head[7], head[8]]),
+    );
+    out.resize(picture.len(), 0);
+    let (w, h) = dipc::rotate(rgb, size, turn, &mut out[HEAD..]);
+    let head = Header {
+        kind: dipc::PICTURE,
+        w,
+        h,
+        len: rgb.len(),
+    }
+    .encode()?;
+    out[..HEAD].copy_from_slice(&head);
+    Ok(())
+}
+
 fn bgra_to_rgb(src: &[u8], pitch: usize, (w, h): (u16, u16), rgb: &mut [u8]) -> Result<()> {
     let (w, h) = (usize::from(w), usize::from(h));
     if pitch < w * 4 || src.len() < pitch * (h - 1) + w * 4 {
@@ -195,7 +226,7 @@ fn bgra_to_rgb(src: &[u8], pitch: usize, (w, h): (u16, u16), rgb: &mut [u8]) -> 
 
 /// Vecino más próximo NV12 → RGB (BT.601 de rango limitado), recortando la
 /// zona visible. Igual que el escalado que tenía la app.
-fn nv12_to_rgb(
+pub(crate) fn nv12_to_rgb(
     src: &[u8],
     stride: usize,
     rows: usize,
@@ -1018,6 +1049,27 @@ mod tests {
             assert!(decoder.large());
         }
         Ok(())
+    }
+
+    #[test]
+    fn phone_picture_is_turned_upright() {
+        // 2 × 1 (rojo, azul) tumbada: girada a la derecha, rojo arriba.
+        let bgra = [0, 0, 255, 0, 255, 0, 0, 0];
+        let pic = Picture::Bgra {
+            data: &bgra,
+            pitch: 8,
+            size: (2, 1),
+        };
+        let (mut out, mut turned) = (Vec::new(), Vec::new());
+        render(&pic, (2, 1), &mut out).unwrap();
+        turn_picture(&out, 1, &mut turned).unwrap();
+        let h = Header::parse(
+            turned[..4].try_into().unwrap(),
+            turned[4..9].try_into().unwrap(),
+        )
+        .unwrap();
+        assert_eq!((h.w, h.h), (1, 2));
+        assert_eq!(turned[9..], [255, 0, 0, 0, 0, 255]);
     }
 
     #[test]

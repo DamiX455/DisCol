@@ -208,7 +208,7 @@ impl Controller {
             Pick::Role { name, .. } => SuggestItem {
                 kind: "role".into(),
                 label: name.as_str().into(),
-                detail: "Rol".into(),
+                detail: t!("Rol").into(),
                 insert: SharedString::new(),
                 image: slint::Image::default(),
             },
@@ -216,9 +216,9 @@ impl Controller {
                 kind: "role".into(),
                 label: (*what).into(),
                 detail: if *what == "here" {
-                    "Avisa a los conectados"
+                    t!("Avisa a los conectados")
                 } else {
-                    "Avisa a todo el servidor"
+                    t!("Avisa a todo el servidor")
                 }
                 .into(),
                 insert: SharedString::new(),
@@ -236,7 +236,14 @@ impl Controller {
                 insert: if username == name { "" } else { username }.into(),
                 image: avatar
                     .as_deref()
-                    .and_then(|h| voice_avatar_req(*id, h, SUGGEST_AVATAR_SIDE, self.scale()))
+                    .and_then(|h| {
+                        voice_avatar_req(
+                            *id,
+                            h,
+                            super::visual::list(SUGGEST_AVATAR_SIDE),
+                            self.scale(),
+                        )
+                    })
                     .and_then(|r| img(&r.key))
                     .unwrap_or_default(),
             },
@@ -263,7 +270,7 @@ impl Controller {
             Pick::Custom { id, name, .. } => SuggestItem {
                 kind: "emoji-img".into(),
                 label: format!(":{name}:").into(),
-                detail: "de este servidor".into(),
+                detail: t!("de este servidor").into(),
                 insert: SharedString::new(),
                 image: emoji_image_req(*id, self.scale())
                     .and_then(|r| img(&r.key))
@@ -284,7 +291,7 @@ impl Controller {
                     id,
                     avatar: Some(h),
                     ..
-                } => voice_avatar_req(*id, h, SUGGEST_AVATAR_SIDE, scale),
+                } => voice_avatar_req(*id, h, super::visual::list(SUGGEST_AVATAR_SIDE), scale),
                 _ => None,
             })
             .collect();
@@ -406,7 +413,7 @@ impl Controller {
         }
         let (new, pos) = compose::complete(text, start, cursor, &shown);
         self.clear_suggestions();
-        self.window.set_draft(new.into());
+        self.set_draft(new);
         pos
     }
 

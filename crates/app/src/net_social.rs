@@ -16,7 +16,7 @@ use crate::bridge::{SocialOp, SocialReply, UiUpdate};
 
 fn failure(what: &str, e: NetError) -> String {
     let reason = match e {
-        NetError::Forbidden => "Discord no te deja hacerlo.".to_owned(),
+        NetError::Forbidden => t!("Discord no te deja hacerlo.").to_owned(),
         NetError::Discord(text) => ops::friend_reason(&text).map_or(text, str::to_owned),
         e => e.reason(),
     };
@@ -41,7 +41,7 @@ pub(super) async fn run(
     let (req, what, echo, done): (Request, &str, Echo, SocialReply) = match op {
         SocialOp::AddFriend { name, tag } => (
             ops::add_friend(&name, tag),
-            "No se pudo enviar la solicitud",
+            t!("No se pudo enviar la solicitud"),
             None,
             SocialReply::Asked(name),
         ),
@@ -50,22 +50,22 @@ pub(super) async fn run(
         SocialOp::Befriend { user, accept } => (
             ops::befriend(user),
             if accept {
-                "No se pudo aceptar la solicitud"
+                t!("No se pudo aceptar la solicitud")
             } else {
-                "No se pudo enviar la solicitud"
+                t!("No se pudo enviar la solicitud")
             },
             relation(user, 1).filter(|_| accept),
             SocialReply::Done,
         ),
         SocialOp::Block(user) => (
             ops::block(user),
-            "No se pudo bloquear",
+            t!("No se pudo bloquear"),
             relation(user, 2),
             SocialReply::Done,
         ),
         SocialOp::Remove(user) => (
             ops::remove_relation(user),
-            "No se pudo completar",
+            t!("No se pudo completar"),
             Some((
                 "RELATIONSHIP_REMOVE",
                 json!({ "id": user.to_string(), "type": 0 }),
@@ -76,7 +76,7 @@ pub(super) async fn run(
             let nick = nick.trim().to_owned();
             (
                 ops::friend_nick(user, &nick),
-                "No se pudo cambiar el apodo",
+                t!("No se pudo cambiar el apodo"),
                 Some((
                     "RELATIONSHIP_UPDATE",
                     json!({ "id": user.to_string(), "nickname": nick }),
@@ -91,12 +91,12 @@ pub(super) async fn run(
                     match dl_core::guild_ops::created_id(&body) {
                         Some(id) => SocialReply::GroupCreated(id),
                         None => SocialReply::Failed(failure(
-                            "No se pudo crear el grupo",
+                            t!("No se pudo crear el grupo"),
                             NetError::BadResponse,
                         )),
                     }
                 }
-                Err(e) => refused("No se pudo crear el grupo", e)?,
+                Err(e) => refused(t!("No se pudo crear el grupo"), e)?,
             };
             emit(UiUpdate::Social(r));
             return Ok(());
@@ -108,9 +108,9 @@ pub(super) async fn run(
                     .await
                 {
                     let what = if i == 0 {
-                        "No se pudo añadir".to_owned()
+                        t!("No se pudo añadir").to_owned()
                     } else {
-                        format!("Se añadieron {i} de {}", people.len())
+                        tf!("Se añadieron {} de {}", i, people.len())
                     };
                     let r = refused(&what, e)?;
                     emit(UiUpdate::Social(r));
@@ -122,7 +122,7 @@ pub(super) async fn run(
         }
         SocialOp::RemovePerson { channel, user } => (
             ops::remove_recipient(channel, user),
-            "No se pudo quitar del grupo",
+            t!("No se pudo quitar del grupo"),
             Some((
                 "CHANNEL_RECIPIENT_REMOVE",
                 json!({
@@ -141,15 +141,22 @@ pub(super) async fn run(
                 emit(UiUpdate::Social(SocialReply::Done));
                 return Ok(());
             };
-            return edited(rest, store, emit, &req, "No se pudo guardar el grupo").await;
+            return edited(rest, store, emit, &req, t!("No se pudo guardar el grupo")).await;
         }
         SocialOp::Transfer { channel, owner } => {
             let req = ops::transfer_group(channel, owner);
-            return edited(rest, store, emit, &req, "No se pudo transferir el grupo").await;
+            return edited(
+                rest,
+                store,
+                emit,
+                &req,
+                t!("No se pudo transferir el grupo"),
+            )
+            .await;
         }
         SocialOp::Leave { channel, silent } => (
             ops::leave_group(channel, silent),
-            "No se pudo salir del grupo",
+            t!("No se pudo salir del grupo"),
             Some(("CHANNEL_DELETE", json!({ "id": channel.to_string() }))),
             SocialReply::Left(channel),
         ),
@@ -161,7 +168,7 @@ pub(super) async fn run(
             let r = inbox(rest, &ops::mentions(filter, before), ops::MENTIONS_PAGE).await?;
             emit(UiUpdate::Social(SocialReply::Mentions {
                 seq,
-                page: r.map_err(|e| failure("No se pudieron cargar las menciones", e)),
+                page: r.map_err(|e| failure(t!("No se pudieron cargar las menciones"), e)),
             }));
             return Ok(());
         }
@@ -176,7 +183,7 @@ pub(super) async fn run(
         }
         SocialOp::DropMention(message) => (
             ops::remove_mention(message),
-            "No se pudo quitar la mención",
+            t!("No se pudo quitar la mención"),
             None,
             SocialReply::MentionDropped(message),
         ),

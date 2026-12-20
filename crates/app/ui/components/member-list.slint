@@ -4,12 +4,13 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { MemberRow } from "../types.slint";
-import { Avatar } from "common.slint";
+import { Avatar, RoleDot } from "common.slint";
 import { StatusAvatar, StatusColors } from "user-panel.slint";
 import { SecretCover } from "extras.slint";
 import { ModOps } from "moderation.slint";
 import { PlatformIcons, KindIcon } from "activity.slint";
 import { StyledName } from "name-style.slint";
+import { Sidebar } from "sidebar.slint";
 
 // Alto de las filas: la lista calcula con ellas qué filas se ven.
 export global MemberMetrics {
@@ -50,7 +51,7 @@ component MemberRowView inherits Rectangle {
         width: parent.width - 16px;
         height: parent.height - 2px;
         y: 1px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
         animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
 
@@ -64,14 +65,14 @@ component MemberRowView inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 if root.item.status != "": StatusAvatar {
-                    size: 32px;
+                    size: Theme.list-size * 1px;
                     source: root.item.avatar;
                     initials: root.item.initials;
                     status: root.item.status == "offline" ? "invisible" : root.item.status;
                     ring: Theme.surface;
                 }
                 if root.item.status == "": Avatar {
-                    size: 32px;
+                    size: Theme.list-size * 1px;
                     source: root.item.avatar;
                     initials: root.item.initials;
                 }
@@ -81,20 +82,23 @@ component MemberRowView inherits Rectangle {
                 spacing: 0px;
                 HorizontalLayout {
                     spacing: 6px;
+                    if root.item.has-color && Theme.role-mode == 2: RoleDot { tint: Theme.role(root.item.color); }
                     if root.item.name-style != 0: StyledName {
                         horizontal-stretch: 1;
                         name: root.item.name;
                         look: root.item.name-style;
-                        limit: root.item.bot || root.item.platform != 0 ? 116px : 156px;
-                        tint: root.item.has-color ? root.item.color : Theme.text;
+                        limit: root.width - (root.item.bot || root.item.platform != 0 ? 124px : 84px);
+                        tint: root.item.has-color && Theme.role-mode < 2 ? Theme.role(root.item.color) : Theme.text;
                         weight: 500;
                         hot: touch.has-hover;
                     }
                     if root.item.name-style == 0: Text {
                         horizontal-stretch: 1;
                         text: root.item.name;
-                        color: root.item.has-color ? root.item.color : Theme.text;
-                        font-weight: 500;
+                        stroke: Theme.members-outline;
+                        stroke-width: Theme.members-outline == transparent ? 0px : 1px;
+                        color: root.item.has-color && Theme.role-mode < 2 ? Theme.role(root.item.color) : Theme.text;
+                        font-weight: min(800, Theme.weight + 100);
                         overflow: elide;
                     }
                     if root.item.platform != 0 && !root.offline: PlatformIcons { platform: root.item.platform; }
@@ -105,7 +109,7 @@ component MemberRowView inherits Rectangle {
                         border-radius: 4px;
                         background: Theme.accent;
                         bot := Text {
-                            text: "BOT";
+                            text: @tr("BOT");
                             color: Theme.bg;
                             font-size: 10px;
                             font-weight: Theme.weight-bold;
@@ -121,6 +125,8 @@ component MemberRowView inherits Rectangle {
                     Text {
                         horizontal-stretch: 1;
                         text: root.item.detail;
+                        stroke: Theme.members-outline;
+                        stroke-width: Theme.members-outline == transparent ? 0px : 1px;
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         overflow: elide;
@@ -179,7 +185,7 @@ export component MemberList inherits Rectangle {
     callback clicked(int, length);
 
     width: root.open ? root.panel-width : 0px;
-    animate width { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    animate width { duration: Sidebar.dragging ? 0ms : Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
     background: Theme.surface;
     clip: true;
     accessible-role: AccessibleRole.list;
@@ -209,6 +215,8 @@ export component MemberList inherits Rectangle {
                 x: 16px;
                 width: parent.width - 24px;
                 text: root.title;
+                stroke: Theme.members-outline;
+                stroke-width: Theme.members-outline == transparent ? 0px : 1px;
                 color: Theme.text-muted;
                 font-size: Theme.font-size-small;
                 font-weight: Theme.weight-bold;

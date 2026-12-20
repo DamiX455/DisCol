@@ -1,4 +1,4 @@
-# i-slint-backend-winit 1.19.1, copia con tres cambios
+# i-slint-backend-winit 1.19.1, copia con cuatro cambios
 
 Copia de crates.io (sin `tests/` ni `ios/`, que aquí no se usan), activada con
 `[patch.crates-io]` en el `Cargo.toml` raíz. Licencias en `LICENSES/`.
@@ -16,6 +16,12 @@ Cambios frente al original:
   15 s sin pintar, o al ocultarse la ventana, todos, más las letras dibujadas
   (`SoftwareRenderer::trim_caches`). Se rehacen al volver a dibujarse.
 - `lib.rs`: elige ese archivo en Windows.
+- `live.rs` (nuevo): un fondo vivo detrás de toda la interfaz de una ventana.
+  Con uno puesto (`set_backdrop`), la interfaz se pinta sobre transparente y
+  por baldosas enteras de 64×16; cada banda pasa por `Backdrop::compose`
+  antes de copiarse a la ventana. `step` pinta un paso del fondo: solo las
+  baldosas que el propio fondo entrega, sin volver a pintar la interfaz.
+  `render_offscreen` pinta lo mismo en memoria, para `crates/app/tests/live_backdrop.rs`.
 - `Cargo.toml`: sin `svg` en `i-slint-core`. La app no tiene imágenes SVG y
   resvg ocupa más de 1 MB del ejecutable.
 

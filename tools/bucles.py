@@ -8,7 +8,12 @@
 Copia el resultado en la carpeta `fondos` de los datos de DisCol, o
 elígelo en Ajustes > Temas > «Elegir archivo…».
 
-Formato (enteros en little endian):
+`imagen` y `propios` hacen escenas (escenas.py): una imagen nítida y su
+movimiento, calculado por DisCol. Es lo más suave y lo que menos cuesta: mejor
+que un vídeo siempre que se pueda. Una imagen más pequeña que la pantalla gana
+si antes se amplía con una herramienta de superresolución.
+
+Formato de los vídeos (enteros en little endian):
   8 bytes «DCBUCLE1» · u16 ancho · u16 alto · u16 fotogramas · u8 fps · u8 0
   (fotogramas + 1) × u32: dónde empieza cada fotograma; el último es el
   tamaño del archivo · los fotogramas, cada uno un JPEG RGB completo.
@@ -27,8 +32,8 @@ from PIL import Image, ImageDraw, ImageOps
 from scipy import ndimage as ndi
 
 MAGIC = b"DCBUCLE1"
-MAX_PIXELS = 960 * 540
-MAX_SIDE, MAX_FRAMES, MAX_FPS, MAX_JPEG = 960, 600, 15, 512 << 10
+MAX_PIXELS = 1280 * 720
+MAX_SIDE, MAX_FRAMES, MAX_FPS, MAX_JPEG = 1280, 1800, 60, 512 << 10
 W, H = 800, 450
 
 # ------------------------------------------------------------- archivo
@@ -70,6 +75,13 @@ def leer(ruta):
 
 
 def hoja(ruta, salida, cuantos=4):
+    if Path(ruta).read_bytes()[:8] == b"DCBUCLE2":
+        from escenas import leer_imagen
+        im = leer_imagen(ruta)
+        im.thumbnail((1600, 1600))
+        im.save(salida)
+        print(f"{Path(ruta).name}: escena; el movimiento se ve en DisCol")
+        return
     fps, fr = leer(ruta)
     elegidos = [fr[i * len(fr) // cuantos] for i in range(cuantos)]
     h, w, _ = fr[0].shape
@@ -203,46 +215,43 @@ def componer(ruta, w=W, h=H, recorte=None, girar=0, x=0.5):
 EFECTOS = ["respirar", "humo", "polvo", "agua", "estrellas", "vaiven", "brillo"]
 
 
-def de_imagen(entrada, salida, efectos, n=80, fps=10, girar=0, calidad=80):
+def de_imagen(entrada, salida, efectos, girar=0, calidad=90):
     """Efectos generales; `agua` ondula el tercio inferior y `vaiven` mece
     todo muy poco (mejor sin caras en la imagen)."""
-    img = componer(entrada, girar=girar)
-    h, w, _ = img.shape
+    from escenas import Escena
+    im = ImageOps.exif_transpose(Image.open(entrada)).rotate(girar, expand=True)
+    ancho = min(2560, im.width) if im.width / im.height > 1.3 else 2560
+    ancho = max(ancho, 1280)
+    img = componer(entrada, ancho, ancho * 9 // 16, girar=girar)
+    e = Escena(img)
+    h, w = 360, 640
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-    oscuro = suave(1 - ndi.gaussian_filter(img.mean(-1), 6) * 4)
-    vel = nubes(n, h, w, semilla=3) if {"humo", "brillo"} & set(efectos) else None
-    polvo = motas(n, h, w, 50, 5)
-    brilla = estrellas(img, np.ones((h, w)), 7)
-
-    def frame(i):
-        t = i / n
-        f = img
-        if "vaiven" in efectos:
-            f = mover(f, 2.2 * np.sin(2 * np.pi * (t + y / h)), 1.2 * np.sin(2 * np.pi * (t + x / w)))
-        if "agua" in efectos:
-            k = suave((y / h - 0.62) / 0.12)
-            f = mover(f, k * (2 + 5 * y / h) * np.sin(2 * np.pi * (y / 11 + 2 * t + np.sin(x / 60))), 0)
-        if "estrellas" in efectos:
-            f = f * brilla(t)[..., None]
-        if "respirar" in efectos:
-            f = f * (0.88 + 0.16 * onda(t))
-        if "brillo" in efectos:
-            f = f * (0.8 + 0.7 * suave((vel[i] - 0.35) * 2))[..., None]
-        if "humo" in efectos:
-            f = f + (suave((vel[i] - 0.45) * 1.8) * oscuro * 0.16)[..., None]
-        if "polvo" in efectos:
-            f = f + polvo(t)[..., None] * 0.35
-        return f
-
-    escribir(salida, (frame(i) for i in range(n)), fps, calidad)
+    lum = np.asarray(Image.fromarray(img.mean(-1)).resize((w, h), Image.Resampling.BOX))
+    oscuro = suave(1 - ndi.gaussian_filter(lum, 5) * 4)
+    todo = np.ones((h, w), np.float32)
+    if "vaiven" in efectos:
+        e.mecer(todo, 5, 3, 0.125, y / h + x / w * 0.5)
+    if "agua" in efectos:
+        e.mecer(suave((y / h - 0.62) / 0.12) * y / h, 12, 3, 0.3, np.sqrt((y / h - 0.6).clip(0) + 0.05) * 12 + x / w * 2)
+    if "estrellas" in efectos:
+        e.latir(todo * oscuro, 0.6, 0.25, np.random.default_rng(7).random((90, 160)).astype(np.float32))
+    if "respirar" in efectos:
+        e.latir(todo, 0.14, 0.12)
+    if "brillo" in efectos:
+        e.manchas(todo, 0.6, 2, 0.08, 0.04)
+    if "humo" in efectos:
+        e.humo(oscuro, (16, 16, 18), 2.4, 0.05, -0.10)
+    if "polvo" in efectos:
+        e.motas(60, (0, 0, 1, 1), (60, 60, 64), (1.2, 3.4), (5, 30))
+    e.escribir(salida, calidad)
 
 
-def de_video(entrada, salida, desde=0.0, segundos=8.0, fps=12, calidad=78, cruce=1.0):
+def de_video(entrada, salida, desde=0.0, segundos=8.0, fps=30, calidad=80, cruce=1.0, W=1280, H=720):
     """Lee el tramo y `cruce` segundos más: lo que sigue al final se funde
     con el principio, así el cierre no salta."""
     n, k = round(segundos * fps), round(cruce * fps)
     if n + k > MAX_FRAMES:
-        raise SystemExit("Como mucho 50 s.")
+        raise SystemExit(f"Como mucho {MAX_FRAMES // fps - 1} s a {fps} fps.")
     # Apaisado: cubre. Vertical (ya con su giro aplicado): entero, sobre negro.
     vf = (f"fps={fps},scale=w='if(gt(a,1.3),max({W},{H}*a),{H}*a)':h='if(gt(a,1.3),max({H},{W}/a),{H})':flags=lanczos,"
           f"pad='max(iw,{W})':'max(ih,{H})':(ow-iw)/2:(oh-ih)/2:black,crop={W}:{H},format=rgb24")
@@ -272,20 +281,18 @@ def main():
     a.add_argument("entrada"), a.add_argument("salida")
     a.add_argument("--efecto", nargs="+", choices=EFECTOS, default=["respirar", "humo", "polvo"])
     a.add_argument("--girar", type=int, default=0, help="grados, en contra del reloj")
-    a.add_argument("--segundos", type=float, default=8)
-    a.add_argument("--fps", type=int, default=10)
     a = s.add_parser("video")
     a.add_argument("entrada"), a.add_argument("salida")
     a.add_argument("--desde", type=float, default=0)
     a.add_argument("--segundos", type=float, default=8)
-    a.add_argument("--fps", type=int, default=10)
+    a.add_argument("--fps", type=int, default=30)
     a = s.add_parser("propios")
     a.add_argument("carpeta"), a.add_argument("solo", nargs="*")
     a = s.add_parser("hoja")
     a.add_argument("entrada"), a.add_argument("salida")
     o = p.parse_args()
     if o.que == "imagen":
-        de_imagen(o.entrada, o.salida, o.efecto, round(o.segundos * o.fps), o.fps, o.girar)
+        de_imagen(o.entrada, o.salida, o.efecto, o.girar)
     elif o.que == "video":
         de_video(o.entrada, o.salida, o.desde, o.segundos, o.fps)
     elif o.que == "hoja":

@@ -102,9 +102,9 @@ pub enum SaveError {
 impl SaveError {
     pub fn text(&self) -> &'static str {
         match self {
-            SaveError::NickTooLong => "El apodo tiene más de 32 caracteres.",
+            SaveError::NickTooLong => t!("El apodo tiene más de 32 caracteres."),
             SaveError::Nitro => {
-                "El avatar, el banner y la biografía por servidor necesitan Discord Nitro."
+                t!("El avatar, el banner y la biografía por servidor necesitan Discord Nitro.")
             }
             SaveError::Profile(e) => e.text(),
         }

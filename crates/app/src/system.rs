@@ -1,9 +1,15 @@
 //! Small Windows queries done once at start-up.
 
+/// Whether the app must stay still because Windows asks for it. The user
+/// can overrule Windows for this app only (`prefs::always_animate`).
+pub fn reduce_motion() -> bool {
+    windows_still() && !crate::prefs::get().always_animate
+}
+
 /// `true` when Windows has client-area animations turned off
 /// (Settings > Accessibility > Visual effects > Animation effects).
 #[cfg(windows)]
-pub fn reduce_motion() -> bool {
+pub fn windows_still() -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
     };
@@ -16,7 +22,7 @@ pub fn reduce_motion() -> bool {
 }
 
 #[cfg(not(windows))]
-pub fn reduce_motion() -> bool {
+pub fn windows_still() -> bool {
     false
 }
 

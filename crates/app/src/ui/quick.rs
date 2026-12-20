@@ -127,7 +127,12 @@ fn entries(s: &Store) -> Vec<Entry> {
             kind: if group { Kind::Group } else { Kind::Dm },
             id: c.id,
             name: display_line(&c.name),
-            context: if group { "Grupo" } else { "Mensaje directo" }.into(),
+            context: if group {
+                t!("Grupo")
+            } else {
+                t!("Mensaje directo")
+            }
+            .into(),
         });
     }
     let none = |_: &dl_core::model::Channel| (false, 0);

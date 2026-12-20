@@ -38,6 +38,7 @@ pub fn exit_code(error: &Error) -> std::process::ExitCode {
         Some(capture::SelectionError::Refused(_)) => 4.into(),
         Some(capture::SelectionError::WindowGone) => 6.into(),
         Some(capture::SelectionError::MonitorGone) => 5.into(),
+        Some(capture::SelectionError::CameraGone) => 7.into(),
         None => std::process::ExitCode::FAILURE,
     }
 }
@@ -67,6 +68,8 @@ struct Options {
     picked: Option<Picked>,
     /// Empezar con el audio de la fuente (`--audio on`).
     audio: bool,
+    /// La cámara elegida (`--camera-id`, ver `ipc::camera_id`); 0: la primera.
+    camera: u64,
 }
 
 /// `A:B` (las pantallas a la izquierda tienen coordenadas negativas).
@@ -95,6 +98,7 @@ impl Options {
         let (mut pipe, mut source, mut fps, mut kbps) = (None, None, None, None);
         let mut max = None;
         let mut picked = None;
+        let mut camera = None;
         while let Some(flag) = args.next() {
             let flag = utf8(flag)?;
             let value = utf8(args.next().ok_or("falta un valor de argumento")?)?;
@@ -137,6 +141,7 @@ impl Options {
                     let (hwnd, pid) = pair(&value)?;
                     picked = Some(Picked::Window(hwnd.parse()?, pid.parse()?));
                 }
+                "--camera-id" if camera.is_none() => camera = Some(value.parse::<u64>()?),
                 "--audio" if audio.is_none() => {
                     audio = Some(match value.as_str() {
                         "on" => true,
@@ -153,6 +158,9 @@ impl Options {
         // La cámara solo da 720p30 (NV12 del lector).
         if source == Some(Source::Camera) && (max != scale::DEFAULT_MAX || fps > 30) {
             return Err("la cámara solo admite 1280x720 y 30 fps".into());
+        }
+        if camera.is_some() && source != Some(Source::Camera) {
+            return Err("--camera-id es solo para la cámara".into());
         }
         // La app siempre nombra qué se captura.
         let coherent = match (source, picked) {
@@ -176,6 +184,7 @@ impl Options {
             max,
             picked,
             audio: audio.unwrap_or(false),
+            camera: camera.unwrap_or(0),
         })
     }
 }
@@ -217,6 +226,7 @@ pub fn run() -> Result<()> {
         pipe: pipe.clone(),
         parent_pid: opts.parent_pid,
         audio: opts.audio,
+        camera: opts.camera,
     };
     thread::Builder::new()
         .name("captura".into())
@@ -269,6 +279,7 @@ fn stream(
     // Desde el primer fotograma enviado: el arranque no cuenta.
     let mut rate: Option<Rate> = None;
     let mut change = false;
+    let mut preview = Preview::default();
     let emit = |packet: Packet, awaiting: &mut bool, epoch: usize| -> Result<Option<Vec<u8>>> {
         if ctl.epoch() != epoch || (*awaiting && !packet.keyframe) {
             return Ok(None);
@@ -329,6 +340,11 @@ fn stream(
         if image.data.is_empty() && image.native.is_none() {
             continue;
         }
+        if opts.source == Source::Camera
+            && let Some(wire) = preview.take(&image, Instant::now())
+        {
+            send(wire)?;
+        }
         let config = Config {
             width: image.width,
             height: image.height,
@@ -369,6 +385,58 @@ fn stream(
                 }
             }
         }
+    }
+}
+
+/// Nuestra cámara en pequeño para la app, sin pasar por el codificador.
+#[derive(Default)]
+struct Preview {
+    last: Option<Instant>,
+    nv12: Vec<u8>,
+    rgb: Vec<u8>,
+}
+
+impl Preview {
+    /// Unas diez imágenes por segundo bastan para verse uno mismo.
+    const EVERY: Duration = Duration::from_millis(95);
+
+    /// La trama lista para enviar, si ya toca otra. Un fallo aquí no es un
+    /// motivo para dejar de emitir.
+    fn take(&mut self, image: &Image, now: Instant) -> Option<Vec<u8>> {
+        if self
+            .last
+            .is_some_and(|t| now.duration_since(t) < Self::EVERY)
+        {
+            return None;
+        }
+        self.last = Some(now);
+        let nv12 = match &image.native {
+            Some(native) => {
+                native.download(&mut self.nv12).ok()?;
+                &self.nv12
+            }
+            None => &image.data,
+        };
+        let (w, h) = ipc::PREVIEW_SIZE;
+        self.rgb.resize(ipc::PREVIEW_LEN, 0);
+        let area = decode::Area {
+            x: 0,
+            y: 0,
+            w: image.width as u32,
+            h: image.height as u32,
+        };
+        let size = (w as u16, h as u16);
+        decode::nv12_to_rgb(nv12, image.width, image.height, area, size, &mut self.rgb).ok()?;
+        // En espejo, como se ve uno siempre.
+        for row in self.rgb.chunks_exact_mut(w as usize * 3) {
+            row.as_chunks_mut::<3>().0.reverse();
+        }
+        let frame = ipc::Frame {
+            flags: ipc::PREVIEW,
+            ts: 0,
+            data: &self.rgb,
+        };
+        frame.encode().ok()
     }
 }
 
@@ -459,6 +527,51 @@ mod tests {
         let opts =
             parse("--parent-pid 1 --source screen --monitor-at 0:0 --pipe p --fps 90").unwrap();
         assert_eq!(opts.fps, 90);
+    }
+
+    #[test]
+    fn camera_is_chosen_by_number() {
+        let camera = "--parent-pid 1 --pipe p --source camera";
+        assert_eq!(parse(camera).unwrap().camera, 0);
+        let chosen = parse(&format!("{camera} --camera-id 18446744073709551615"));
+        assert_eq!(chosen.unwrap().camera, u64::MAX);
+        assert!(parse(&format!("{camera} --camera-id -1")).is_err());
+        let screen = "--parent-pid 1 --pipe p --source screen --monitor-at 0:0 --camera-id 1";
+        assert!(parse(screen).is_err());
+    }
+
+    /// La vista previa sale en espejo, a su tamaño y no en cada imagen.
+    #[test]
+    fn preview_is_small_mirrored_and_paced() {
+        let (w, h) = (1280usize, 720usize);
+        let mut data = vec![16u8; w * h];
+        for row in data.chunks_exact_mut(w) {
+            row[..w / 2].fill(235);
+        }
+        data.resize(w * h * 3 / 2, 128);
+        let image = Image {
+            width: w,
+            height: h,
+            data,
+            native: None,
+        };
+        let mut preview = Preview::default();
+        let now = Instant::now();
+        let wire = preview.take(&image, now).unwrap();
+        let frame = ipc::Frame::decode(&wire).unwrap();
+        assert_eq!(frame.flags, ipc::PREVIEW);
+        let last = ipc::PREVIEW_SIZE.0 as usize * 3 - 3;
+        assert!(frame.data[0] < 10 && frame.data[last] > 245);
+        assert!(
+            preview
+                .take(&image, now + Duration::from_millis(33))
+                .is_none()
+        );
+        assert!(
+            preview
+                .take(&image, now + Duration::from_millis(100))
+                .is_some()
+        );
     }
 
     #[test]

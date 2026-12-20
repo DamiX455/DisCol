@@ -1,0 +1,16 @@
+import { ComboBox } from "std-widgets.slint";
+import { AppPrefs, Hint, Heading } from "settings-controls.slint";
+
+// Ajustes › Idioma. Cada idioma se lee siempre en su propia lengua.
+export component LanguageCard inherits VerticalLayout {
+    property <[string]> autonyms: ["Español", "English", "Português (Brasil)"];
+    spacing: 8px;
+    Heading { text: @tr("Idioma de la interfaz"); }
+    ComboBox {
+        model: [@tr("Automático (el de Windows)"), root.autonyms[0], root.autonyms[1], root.autonyms[2]];
+        current-index: AppPrefs.language;
+        selected => { AppPrefs.pick-language(self.current-index); }
+    }
+    Hint { text: @tr("Cambia al momento, sin reiniciar. Si Windows está en otro idioma, «Automático» usa el inglés."); }
+    Hint { text: @tr("Las fechas y horas siguen la zona horaria de Windows."); }
+}

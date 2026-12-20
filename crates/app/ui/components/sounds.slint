@@ -1,0 +1,369 @@
+// Sonidos elegidos por servidor y por persona, de qué avisa un servidor, el
+// ecualizador de voces y bajar las demás aplicaciones. Rust
+// (`ui/sounds_ui.rs`) rellena los globales y atiende los callbacks.
+
+import { ScrollView, ComboBox, Slider } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Action, Field, Toggle, Hint, Heading, Card } from "settings-controls.slint";
+
+export struct SoundRow {
+    id: string,
+    name: string,
+    detail: string,
+}
+
+export global SoundOps {
+    // "" cerrado, "server" o "person".
+    in-out property <string> open;
+    in-out property <string> name;
+    in-out property <[string]> options;
+    in-out property <int> notice-index;
+    in-out property <[string]> join-options;
+    in-out property <int> join-index;
+    in-out property <string> error;
+    // Avisos del servidor en la cuenta: 0 todo, 1 menciones, 2 nada.
+    in-out property <int> level;
+    in-out property <bool> muted;
+    in-out property <string> muted-until;
+    // Ajustes: los que tienen sonido propio y la búsqueda.
+    in-out property <[SoundRow]> rows;
+    in-out property <[SoundRow]> found;
+    // "load" | "search" | "open" | "close" | "pick" | "file" | "listen" |
+    // "level" | "mute" | "row-listen" | "row-remove"
+    callback action(string, string, int);
+}
+
+export global Equalizer {
+    in-out property <[int]> bands: [0, 0, 0, 0, 0];
+    // −1: ninguno de los preajustes.
+    in-out property <int> preset;
+    in-out property <[string]> presets;
+    // La persona del diálogo.
+    in-out property <bool> own;
+    in-out property <[int]> user-bands: [0, 0, 0, 0, 0];
+    in-out property <int> user-preset;
+    // (de la persona, banda, dB)
+    callback band(bool, int, int);
+    callback pick(bool, int);
+    callback set-own(bool);
+}
+
+export global Ducking {
+    in-out property <bool> on;
+    in-out property <int> amount: 60;
+    in-out property <[string]> programs;
+    in-out property <int> program;
+    callback set-on(bool);
+    callback set-amount(int);
+    callback set-program(int);
+    // Busca qué programas suenan ahora.
+    callback look();
+}
+
+// Diálogo centrado: velo, marco y Esc. El contenido se desplaza si no cabe.
+export component Sheet inherits Rectangle {
+    in property <string> title;
+    in property <length> sheet-width: 460px;
+    callback closed();
+    background: Theme.scrim;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: root.title;
+    TouchArea { }
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.closed();
+            }
+            return accept;
+        }
+    }
+    Rectangle {
+        width: min(root.sheet-width, parent.width - 32px);
+        height: min(body.preferred-height, parent.height - 32px);
+        border-radius: 12px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.divider;
+        clip: true;
+        view := ScrollView {
+            horizontal-scrollbar-policy: always-off;
+            body := VerticalLayout {
+                width: view.width;
+                padding: 20px;
+                spacing: 12px;
+                alignment: start;
+                Heading { text: root.title; }
+                @children
+            }
+        }
+    }
+}
+
+component Line inherits Rectangle {
+    height: 1px;
+    background: Theme.divider;
+}
+
+component Label inherits Text {
+    color: Theme.text;
+    font-weight: Theme.weight-title;
+}
+
+// Cinco bandas de −12 a +12 dB.
+component Bands inherits VerticalLayout {
+    in property <[int]> bands;
+    callback moved(int, int);
+    spacing: 2px;
+    for label[i] in ["120 Hz", "300 Hz", "1 kHz", "3 kHz", "8 kHz"]: HorizontalLayout {
+        height: 26px;
+        spacing: 8px;
+        Text {
+            width: 58px;
+            text: label;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+        }
+        level := Slider {
+            horizontal-stretch: 1;
+            minimum: -12;
+            maximum: 12;
+            step: 1;
+            value: root.bands[i];
+            accessible-label: @tr("Banda de {}", label);
+            changed(v) => { root.moved(i, Math.round(v)); }
+        }
+        Text {
+            width: 52px;
+            text: (Math.round(level.value) > 0 ? "+" : "") + Math.round(level.value) + " dB";
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Presets inherits HorizontalLayout {
+    in property <int> current;
+    callback picked(int);
+    spacing: 6px;
+    for label[i] in Equalizer.presets: Action {
+        horizontal-stretch: 1;
+        height: 30px;
+        label: label;
+        active: root.current == i;
+        clicked => { root.picked(i); }
+    }
+}
+
+export component EqualizerCard inherits Card {
+    Heading { text: @tr("Ecualizador de voces"); }
+    Hint { text: @tr("Cambia cómo oyes a todos en la llamada. En «Normal» no hace nada ni gasta nada."); }
+    Presets {
+        current: Equalizer.preset;
+        picked(i) => { Equalizer.pick(false, i); }
+    }
+    Bands {
+        bands: Equalizer.bands;
+        moved(i, db) => { Equalizer.band(false, i, db); }
+    }
+    Hint { text: @tr("Para una sola persona: clic derecho sobre ella en la llamada, «Sonidos y voz»."); }
+}
+
+export component DuckCard inherits Card {
+    init => { Ducking.look(); }
+    Toggle {
+        label: @tr("Bajar el juego cuando alguien habla");
+        checked: Ducking.on;
+        toggled => { Ducking.set-on(!Ducking.on); }
+    }
+    Hint { text: @tr("Baja el volumen de las demás aplicaciones mientras te hablan en la llamada y luego lo devuelve a como estaba. Nunca toca Epic Games, Rocket League ni los antitrampas."); }
+    if Ducking.on: HorizontalLayout {
+        spacing: 8px;
+        Text {
+            width: 120px;
+            text: @tr("Cuánto se baja");
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        amount := Slider {
+            horizontal-stretch: 1;
+            minimum: 10;
+            maximum: 100;
+            step: 5;
+            value: Ducking.amount;
+            accessible-label: @tr("Cuánto se bajan las demás aplicaciones");
+            changed(v) => { Ducking.set-amount(Math.round(v)); }
+        }
+        Text {
+            width: 52px;
+            text: Math.round(amount.value) + " %";
+            color: Theme.text-muted;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+    if Ducking.on: HorizontalLayout {
+        spacing: 8px;
+        Text {
+            width: 120px;
+            text: @tr("Qué se baja");
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        ComboBox {
+            horizontal-stretch: 1;
+            model: Ducking.programs;
+            current-index: Ducking.program;
+            accessible-label: @tr("Qué aplicación se baja");
+            selected => { Ducking.set-program(self.current-index); }
+        }
+        Action { width: 96px; label: @tr("Actualizar"); clicked => { Ducking.look(); } }
+    }
+}
+
+component SoundLine inherits HorizontalLayout {
+    in property <SoundRow> entry;
+    spacing: 8px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Text {
+            text: root.entry.name;
+            color: Theme.text;
+            font-size: 13px;
+            overflow: elide;
+        }
+        Text {
+            text: root.entry.detail;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            overflow: elide;
+        }
+    }
+    @children
+}
+
+export component SoundsCard inherits Card {
+    init => { SoundOps.action("load", "", 0); }
+    Heading { text: @tr("Avisos y sonidos propios"); }
+    Hint { text: @tr("Un sonido distinto para cada servidor o persona, y otro para cuando esa persona entra en tu llamada. También con clic derecho sobre ellos."); }
+    query := Field {
+        hint: @tr("Buscar un servidor o un amigo");
+        edited => { SoundOps.action("search", self.value, 0); }
+    }
+    if query.value != "" && SoundOps.found.length == 0: Hint { text: @tr("No hay nada con ese nombre."); }
+    for row in SoundOps.found: SoundLine {
+        entry: row;
+        Action { width: 84px; height: 30px; label: @tr("Ajustar"); clicked => { SoundOps.action("open", row.id, 0); } }
+    }
+    if SoundOps.rows.length > 0: Line { }
+    for row in SoundOps.rows: SoundLine {
+        entry: row;
+        Action { width: 88px; height: 30px; label: @tr("Escuchar"); clicked => { SoundOps.action("row-listen", row.id, 0); } }
+        Action { width: 76px; height: 30px; label: @tr("Quitar"); clicked => { SoundOps.action("row-remove", row.id, 0); } }
+    }
+}
+
+// Elegir un sonido: de fábrica, ninguno o un archivo.
+component SoundPicker inherits VerticalLayout {
+    in property <string> what;
+    in property <string> label;
+    in property <[string]> options;
+    in property <int> index;
+    spacing: 8px;
+    ComboBox {
+        model: root.options;
+        current-index: root.index;
+        accessible-label: root.label;
+        selected => { SoundOps.action("pick", root.what, self.current-index); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Action { width: 100px; height: 30px; label: @tr("Escuchar"); clicked => { SoundOps.action("listen", root.what, 0); } }
+        Action { width: 140px; height: 30px; label: @tr("Elegir archivo…"); clicked => { SoundOps.action("file", root.what, 0); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+}
+
+export component SoundDialog inherits Sheet {
+    title: SoundOps.name;
+    closed => { SoundOps.action("close", "", 0); }
+
+    if SoundOps.open == "server": VerticalLayout {
+        spacing: 8px;
+        Label { text: @tr("Avisarme de"); }
+        HorizontalLayout {
+            spacing: 6px;
+            for label[i] in [@tr("Todos los mensajes"), @tr("Solo menciones"), @tr("Nada")]: Action {
+                horizontal-stretch: 1;
+                label: label;
+                active: SoundOps.level == i;
+                clicked => { SoundOps.action("level", "", i); }
+            }
+        }
+        Label { text: @tr("Silenciar el servidor"); }
+        if SoundOps.muted: HorizontalLayout {
+            spacing: 8px;
+            Hint {
+                horizontal-stretch: 1;
+                text: SoundOps.muted-until == "" ? @tr("Silenciado hasta que lo actives") : SoundOps.muted-until;
+                vertical-alignment: center;
+            }
+            Action { width: 150px; label: @tr("Dejar de silenciar"); clicked => { SoundOps.action("mute", "", 5); } }
+        }
+        if !SoundOps.muted: HorizontalLayout {
+            spacing: 6px;
+            for label[i] in ["15 min", "1 h", "8 h", "24 h", @tr("Siempre")]: Action {
+                horizontal-stretch: 1;
+                label: label;
+                clicked => { SoundOps.action("mute", "", i); }
+            }
+        }
+        Hint { text: @tr("Son los ajustes de tu cuenta: valen también en Discord."); }
+        Line { }
+    }
+    Label { text: @tr("Sonido de sus avisos"); }
+    SoundPicker {
+        what: "notice";
+        label: @tr("Sonido de sus avisos");
+        options: SoundOps.options;
+        index: SoundOps.notice-index;
+    }
+    if SoundOps.open == "person": VerticalLayout {
+        spacing: 12px;
+        Line { }
+        Label { text: @tr("Cuando entra en tu llamada"); }
+        SoundPicker {
+            what: "join";
+            label: @tr("Sonido cuando entra en tu llamada");
+            options: SoundOps.join-options;
+            index: SoundOps.join-index;
+        }
+    }
+    Hint { text: @tr("Un archivo WAV, OGG o MP3 de 5 segundos y 1 MB como mucho."); }
+    if SoundOps.error != "": Hint { text: SoundOps.error; color: Theme.warning; }
+    if SoundOps.open == "person": VerticalLayout {
+        spacing: 8px;
+        Line { }
+        Toggle {
+            label: @tr("Ecualizador solo para su voz");
+            checked: Equalizer.own;
+            toggled => { Equalizer.set-own(!Equalizer.own); }
+        }
+        if Equalizer.own: Presets {
+            current: Equalizer.user-preset;
+            picked(i) => { Equalizer.pick(true, i); }
+        }
+        if Equalizer.own: Bands {
+            bands: Equalizer.user-bands;
+            moved(i, db) => { Equalizer.band(true, i, db); }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        Action { width: 100px; label: @tr("Listo"); primary: true; clicked => { SoundOps.action("close", "", 0); } }
+    }
+}

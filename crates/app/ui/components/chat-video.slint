@@ -71,18 +71,18 @@ export component ClipControls inherits Rectangle {
             spacing: 2px;
             if !ChatVideo.failed: Tool {
                 icon: ChatVideo.paused ? "▶" : "Ⅱ";
-                label: ChatVideo.paused ? "Reproducir" : "Pausar";
+                label: ChatVideo.paused ? @tr("Reproducir") : @tr("Pausar");
                 clicked => { ChatVideo.control("pause",0); }
             }
-            if ChatVideo.failed: Tool { icon: "↗"; label: "Abrir en el navegador"; clicked => { ChatVideo.control("open",0); } }
+            if ChatVideo.failed: Tool { icon: "↗"; label: @tr("Abrir en el navegador"); clicked => { ChatVideo.control("open",0); } }
             Text {
-                text: ChatVideo.failed ? "Abrir o descargar" : ChatVideo.time;
+                text: ChatVideo.failed ? @tr("Abrir o descargar") : ChatVideo.time;
                 color: Theme.text; font-size: 12px; vertical-alignment: center;
                 horizontal-stretch: 1; overflow: elide;
             }
             if !ChatVideo.silent && !ChatVideo.failed: Tool {
                 icon: ChatVideo.volume > 0 ? "♪" : "×";
-                label: ChatVideo.volume > 0 ? "Silenciar" : "Activar sonido";
+                label: ChatVideo.volume > 0 ? @tr("Silenciar") : @tr("Activar sonido");
                 clicked => {
                     if ChatVideo.volume > 0 {
                         root.saved-volume = ChatVideo.volume;
@@ -94,9 +94,9 @@ export component ClipControls inherits Rectangle {
                 alignment: center;
                 Track { width: 52px; value: ChatVideo.volume / 100; jump(v) => { ChatVideo.control("volume",v*100); } }
             }
-            Tool { icon: "↓"; label: "Descargar"; clicked => { ChatVideo.control("download",0); } }
-            Tool { outline: "M1 5V1H5M9 1H13V5M13 9V13H9M5 13H1V9"; label: "Pantalla completa"; clicked => { ChatVideo.control("full",0); } }
-            Tool { icon: "×"; label: "Cerrar vídeo"; clicked => { ChatVideo.control("stop",0); } }
+            Tool { icon: "↓"; label: @tr("Descargar"); clicked => { ChatVideo.control("download",0); } }
+            Tool { outline: "M1 5V1H5M9 1H13V5M13 9V13H9M5 13H1V9"; label: @tr("Pantalla completa"); clicked => { ChatVideo.control("full",0); } }
+            Tool { icon: "×"; label: @tr("Cerrar vídeo"); clicked => { ChatVideo.control("stop",0); } }
         }
     }
 }
@@ -112,7 +112,7 @@ export component ClipCard inherits Rectangle {
     width: max(300px, item.w * 1px);
     height: max(168px, item.h > 0 ? item.h * 1px : 225px);
     background: Theme.card;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     clip: true;
     Timer {
         interval: 200ms;
@@ -130,7 +130,7 @@ export component ClipCard inherits Rectangle {
     if !root.active: Rectangle {
         background: tap.has-hover ? Theme.hover : transparent;
         accessible-role: button;
-        accessible-label: root.item.clip == 3 ? "Abrir vídeo en el navegador" : "Reproducir " + root.item.name;
+        accessible-label: root.item.clip == 3 ? @tr("Abrir vídeo en el navegador") : @tr("Reproducir {}", root.item.name);
         accessible-action-default => { ChatVideo.start(root.message,root.index); }
         Rectangle {
             width: 52px; height: 52px; border-radius: 26px;
@@ -143,7 +143,7 @@ export component ClipCard inherits Rectangle {
             width: min(parent.width - 16px,caption.preferred-width + 16px);
             border-radius: 4px; background: Theme.scrim;
             caption := Text {
-                text: root.hidden ? "Spoiler" : root.item.clip == 3 ? "Abrir en el navegador" : root.item.clip == 2 ? "GIF" : root.item.duration != "" ? root.item.duration : root.item.name;
+                text: root.hidden ? @tr("Spoiler") : root.item.clip == 3 ? @tr("Abrir en el navegador") : root.item.clip == 2 ? "GIF" : root.item.duration != "" ? root.item.duration : root.item.name;
                 color: Theme.text; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
             }
         }

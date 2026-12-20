@@ -7,6 +7,7 @@
 use std::sync::Mutex;
 
 use dl_core::guild_ops as ops;
+use dl_core::invite_card;
 use dl_core::store::Store;
 use serde_json::value::RawValue;
 
@@ -16,8 +17,8 @@ use crate::bridge::{ServerOp, ServerReply, UiUpdate};
 /// Texto del error para el diálogo y el aviso.
 pub(super) fn failure(what: &str, e: NetError) -> String {
     let reason = match e {
-        NetError::Forbidden => "no tienes permiso para hacerlo en este servidor.".to_owned(),
-        NetError::NotFound => "ya no existe.".to_owned(),
+        NetError::Forbidden => t!("no tienes permiso para hacerlo en este servidor.").to_owned(),
+        NetError::NotFound => t!("ya no existe.").to_owned(),
         e => e.reason(),
     };
     format!("{what}: {reason}")
@@ -73,29 +74,38 @@ pub(super) async fn run(
                     match ops::created_id(&body) {
                         Some(id) => ServerReply::Created(id),
                         None => ServerReply::Failed(failure(
-                            "No se pudo crear el servidor",
+                            t!("No se pudo crear el servidor"),
                             NetError::BadResponse,
                         )),
                     }
                 }
                 Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-                Err(e) => ServerReply::Failed(failure("No se pudo crear el servidor", e)),
+                Err(e) => ServerReply::Failed(failure(t!("No se pudo crear el servidor"), e)),
             }
         }
         ServerOp::Preview(code) => match rest.call(&ops::get_invite(&code)).await {
             Ok(body) => ServerReply::Preview(ops::parse_invite(&body).map(Box::new)),
             Err(NetError::NotFound) => ServerReply::Preview(None),
             Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-            Err(e) => ServerReply::Failed(failure("No se pudo leer la invitación", e)),
+            Err(e) => ServerReply::Failed(failure(t!("No se pudo leer la invitación"), e)),
         },
+        ServerOp::Card(link) => {
+            let card = match rest.call(&invite_card::request(&link)).await {
+                Ok(body) => Ok(invite_card::parse(&body).map(Box::new)),
+                Err(NetError::NotFound) => Ok(None),
+                Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
+                Err(_) => Err(()),
+            };
+            ServerReply::Card { link, card }
+        }
         ServerOp::Join(code) => match rest.call_detailed(&ops::accept_invite(&code)).await {
             Ok(body) => ServerReply::Joined(ops::joined_guild(&body)),
             Err(NetError::Captcha) => ServerReply::Captcha(code),
             Err(NetError::NotFound) => {
-                ServerReply::Failed("La invitación no es válida o caducó.".to_owned())
+                ServerReply::Failed(t!("La invitación no es válida o caducó.").to_owned())
             }
             Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-            Err(e) => ServerReply::Failed(failure("No se pudo entrar al servidor", e)),
+            Err(e) => ServerReply::Failed(failure(t!("No se pudo entrar al servidor"), e)),
         },
         ServerOp::Channel {
             guild,
@@ -115,8 +125,8 @@ pub(super) async fn run(
                 Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
                 Err(e) => ServerReply::Failed(failure(
                     match kind {
-                        ops::NewChannel::Category => "No se pudo crear la categoría",
-                        _ => "No se pudo crear el canal",
+                        ops::NewChannel::Category => t!("No se pudo crear la categoría"),
+                        _ => t!("No se pudo crear el canal"),
                     },
                     e,
                 )),
@@ -132,7 +142,7 @@ pub(super) async fn run(
                         ServerReply::Edited(guild)
                     }
                     Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-                    Err(e) => ServerReply::Failed(failure("No se pudo guardar el servidor", e)),
+                    Err(e) => ServerReply::Failed(failure(t!("No se pudo guardar el servidor"), e)),
                 },
             }
         }
@@ -140,12 +150,12 @@ pub(super) async fn run(
             Ok(body) => match ops::created_invite(&body) {
                 Some(code) => ServerReply::InviteLink(ops::invite_url(&code)),
                 None => ServerReply::Failed(failure(
-                    "No se pudo crear la invitación",
+                    t!("No se pudo crear la invitación"),
                     NetError::BadResponse,
                 )),
             },
             Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-            Err(e) => ServerReply::Failed(failure("No se pudo crear la invitación", e)),
+            Err(e) => ServerReply::Failed(failure(t!("No se pudo crear la invitación"), e)),
         },
         ServerOp::Leave(guild) => match rest.call(&ops::leave_guild(guild)).await {
             Ok(_) => {
@@ -154,7 +164,7 @@ pub(super) async fn run(
                 ServerReply::Left(guild)
             }
             Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-            Err(e) => ServerReply::Failed(failure("No se pudo salir del servidor", e)),
+            Err(e) => ServerReply::Failed(failure(t!("No se pudo salir del servidor"), e)),
         },
     };
     emit(UiUpdate::Server(reply));

@@ -2,7 +2,7 @@
 // `ui/inbox.rs` la rellena al abrirla y suelta las filas al cerrarla.
 
 import { ListView } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { GhostButton, IconButton, Avatar, Badge } from "common.slint";
 import { Check } from "social.slint";
 
@@ -45,7 +45,7 @@ export global InboxOps {
 
 // Botón de la cabecera.
 export component InboxButton inherits IconButton {
-    label: InboxOps.open ? "Cerrar la bandeja" : "Bandeja: menciones y no leídos";
+    label: InboxOps.open ? @tr("Cerrar la bandeja") : @tr("Bandeja: menciones y no leídos");
     glyph: "M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10z";
     active: InboxOps.open;
     slashed: false;
@@ -59,7 +59,7 @@ component InboxTab inherits Rectangle {
     property <bool> on: InboxOps.tab == root.index;
     height: 28px;
     width: label.preferred-width + 20px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     border-width: focus.has-focus ? 1px : 0px;
     border-color: Theme.accent;
     background: root.on ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
@@ -93,7 +93,7 @@ component MentionView inherits Rectangle {
     in property <MentionRow> item;
     height: 88px;
     accessible-role: button;
-    accessible-label: "Mención de " + root.item.author + " en " + root.item.place + ": " + root.item.text;
+    accessible-label: @tr("Mención de {} en {}: {}", root.item.author, root.item.place, root.item.text);
     accessible-action-default => { InboxOps.action("jump", root.item.id); }
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -104,7 +104,7 @@ component MentionView inherits Rectangle {
         y: 2px;
         width: parent.width - 12px;
         height: parent.height - 4px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : Theme.card;
         animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         HorizontalLayout {
@@ -114,7 +114,7 @@ component MentionView inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 Avatar {
-                    size: 32px;
+                    size: Theme.list-size * 1px;
                     source: root.item.avatar;
                     initials: root.item.initials;
                 }
@@ -157,7 +157,7 @@ component MentionView inherits Rectangle {
                 IconButton {
                     width: 24px;
                     height: 24px;
-                    label: "Quitar esta mención de la bandeja";
+                    label: @tr("Quitar esta mención de la bandeja");
                     glyph: "M18 7.4 16.6 6 12 10.6 7.4 6 6 7.4 10.6 12 6 16.6 7.4 18 12 13.4 16.6 18 18 16.6 13.4 12z";
                     slashed: false;
                     clicked => { InboxOps.action("drop", root.item.id); }
@@ -182,7 +182,7 @@ component UnreadView inherits Rectangle {
         y: 2px;
         width: parent.width - 12px;
         height: parent.height - 4px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : Theme.card;
         animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         VerticalLayout {
@@ -211,7 +211,7 @@ component UnreadView inherits Rectangle {
                     vertical-alignment: center;
                 }
                 GhostButton {
-                    text: "Marcar como leído";
+                    text: @tr("Marcar como leído");
                     clicked => { InboxOps.action("read", root.item.channel); }
                 }
             }
@@ -228,25 +228,23 @@ component UnreadView inherits Rectangle {
 
 // Panel bajo el botón de la cabecera. Entra con un fundido corto.
 export component InboxPanel inherits Rectangle {
-    property <float> appear: 0;
+    popup-fade := FadeIn { }
     property <int> count: InboxOps.tab == 0 ? InboxOps.mentions.length : InboxOps.unreads.length;
-    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     init => {
-        self.appear = 1;
         focus.focus();
     }
 
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.surface;
     border-width: 1px;
     border-color: Theme.divider;
     drop-shadow-blur: 16px;
     drop-shadow-color: Theme.shadow;
     drop-shadow-offset-y: 4px;
-    opacity: root.appear;
+    opacity: popup-fade.progress;
     clip: true;
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Bandeja";
+    accessible-label: @tr("Bandeja");
 
     focus := FocusScope {
         key-pressed(event) => {
@@ -266,20 +264,20 @@ export component InboxPanel inherits Rectangle {
                 padding-left: 10px;
                 padding-right: 8px;
                 spacing: 4px;
-                VerticalLayout { alignment: center; InboxTab { index: 0; text: "Menciones"; } }
-                VerticalLayout { alignment: center; InboxTab { index: 1; text: "No leídos"; } }
+                VerticalLayout { alignment: center; InboxTab { index: 0; text: @tr("Menciones"); } }
+                VerticalLayout { alignment: center; InboxTab { index: 1; text: @tr("No leídos"); } }
                 Rectangle { horizontal-stretch: 1; }
                 if InboxOps.tab == 1 && InboxOps.unreads.length > 0: VerticalLayout {
                     alignment: center;
                     GhostButton {
-                        text: "Marcar todo como leído";
+                        text: @tr("Marcar todo como leído");
                         clicked => { InboxOps.action("read-all", ""); }
                     }
                 }
                 VerticalLayout {
                     alignment: center;
                     GhostButton {
-                        text: "Cerrar";
+                        text: @tr("Cerrar");
                         clicked => { InboxOps.action("close", ""); }
                     }
                 }
@@ -297,7 +295,7 @@ export component InboxPanel inherits Rectangle {
             spacing: 18px;
             alignment: start;
             Check {
-                text: "Incluir @everyone y @here";
+                text: @tr("Incluir @everyone y @here");
                 checked: InboxOps.everyone;
                 clicked => {
                     InboxOps.everyone = !InboxOps.everyone;
@@ -305,7 +303,7 @@ export component InboxPanel inherits Rectangle {
                 }
             }
             Check {
-                text: "Incluir roles";
+                text: @tr("Incluir roles");
                 checked: InboxOps.roles;
                 clicked => {
                     InboxOps.roles = !InboxOps.roles;
@@ -317,9 +315,9 @@ export component InboxPanel inherits Rectangle {
             height: 90px;
             width: root.width;
             text: InboxOps.error != "" ? InboxOps.error
-                : InboxOps.loading ? "Cargando…"
-                : InboxOps.tab == 0 ? "Nadie te ha mencionado últimamente."
-                : "Estás al día: no hay mensajes sin leer.";
+                : InboxOps.loading ? @tr("Cargando…")
+                : InboxOps.tab == 0 ? @tr("Nadie te ha mencionado últimamente.")
+                : @tr("Estás al día: no hay mensajes sin leer.");
             color: InboxOps.error != "" ? Theme.danger : Theme.text-faint;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -337,7 +335,7 @@ export component InboxPanel inherits Rectangle {
             alignment: center;
             padding: 6px;
             GhostButton {
-                text: InboxOps.loading ? "Cargando…" : "Cargar menciones anteriores";
+                text: InboxOps.loading ? @tr("Cargando…") : @tr("Cargar menciones anteriores");
                 clicked => { if !InboxOps.loading { InboxOps.action("more", ""); } }
             }
         }

@@ -5,6 +5,75 @@
 export global Theme {
     in-out property <bool> reduce-motion: false;
 
+    in-out property <int> servers-alpha: -1;
+    in-out property <int> channels-alpha: -1;
+    in-out property <int> chat-alpha: -1;
+    in-out property <int> members-alpha: -1;
+    in-out property <int> header-alpha: -1;
+    in-out property <int> editor-alpha: -1;
+    in-out property <int> call-alpha: -1;
+    in-out property <int> avatar-shape: 0;
+    in-out property <int> avatar-round: 25;
+    in-out property <int> chat-size: 40;
+    in-out property <int> list-size: 32;
+    in-out property <int> call-size: 64;
+    in-out property <int> corners: -1;
+    in-out property <int> body-weight: 400;
+    in-out property <int> role-mode: 0;
+    in-out property <bool> gray-servers: false;
+    in-out property <int> vision: 0;
+    in-out property <int> movement: 0;
+    in-out property <bool> enter-messages: true;
+    in-out property <bool> switch-channels: true;
+    in-out property <bool> open-popups: true;
+    in-out property <bool> bounce-reactions: false;
+    in-out property <bool> smooth-scroll: true;
+    in-out property <int> snow-mode: 0;
+    in-out property <int> snow-intensity: 35;
+    in-out property <int> battery-limit: 20;
+    in-out property <bool> welcome-enabled: true;
+    in-out property <string> welcome-name;
+    in-out property <int> battery-percent: -1;
+    out property <bool> low-power: root.battery-limit > 0 && root.battery-percent >= 0 && root.battery-percent <= root.battery-limit;
+    callback save-visual();
+    in-out property <int> roles-version;
+    pure callback member-color(string, int) -> color;
+    pure callback grayscale(image) -> image;
+    pure callback outline(color, color, int) -> color;
+    pure callback accessible-role-color(color, int) -> color;
+
+    public pure function panel-color(c: color, transparency: int) -> color {
+        return transparency < 0 ? c : c.with-alpha(1 - transparency / 100);
+    }
+    public pure function corner(original: length) -> length {
+        return root.corners < 0 ? original : root.corners * 1px;
+    }
+    public pure function avatar-radius(side: length) -> length {
+        return root.avatar-shape == 0 ? side / 2 : root.avatar-shape == 1 ? side * root.avatar-round / 100 : 0px;
+    }
+    public pure function role(c: color) -> color {
+        return root.vision == 0 ? c : root.accessible-role-color(c, root.vision);
+    }
+    out property <duration> motion-duration: root.reduce-motion ? 0ms : root.movement == 1 ? 120ms : root.movement == 2 ? 240ms : 180ms;
+    // Progreso lineal de entrada. La curva elástica sobrepasa el destino un 8 %.
+    public pure function curve(t: float) -> float {
+        if root.movement == 2 {
+            return 1 + (t - 1) * (t - 1) * (2.5 * (t - 1) + 1.5);
+        }
+        if root.movement == 1 { return 1 - (1 - t) * (1 - t) * (1 - t); }
+        return t * t * (3 - 2 * t);
+    }
+
+    out property <color> mention-text: root.vision == 0 ? root.accent-hover : root.vision == 3 ? #9edfff : #e0c1ff;
+    out property <color> mention-line: root.vision == 0 ? root.accent : root.mention-text;
+    out property <color> chat-outline: root.outline(root.text, root.surface-2, root.chat-alpha);
+    out property <color> channels-outline: root.outline(root.text-muted, root.surface, root.channels-alpha);
+    out property <color> members-outline: root.outline(root.text-muted, root.surface, root.members-alpha);
+    out property <color> header-outline: root.outline(root.text, root.surface-2, root.header-alpha);
+    out property <color> call-outline: root.outline(root.text, root.bg, root.call-alpha);
+    out property <color> editor-outline: root.outline(root.text, root.surface-3, root.editor-alpha);
+    out property <color> servers-outline: root.outline(root.text, root.bg, root.servers-alpha);
+
     // Colores · tema «OLED black»: fondo negro puro (los píxeles OLED se
     // apagan) y superficies casi negras. Contrastes medidos (WCAG 2.2):
     // text 17:1, text-muted 7,1:1 y text-faint 5,5:1 sobre surface-3;
@@ -35,13 +104,19 @@ export global Theme {
     in-out property <color> on-accent: #ffffff;
     // Peligro: texto e iconos (7:1 sobre negro); el relleno lleva texto
     // blanco (5:1).
-    in-out property <color> danger: #ff5d5d;
-    in-out property <color> danger-fill: #c93b3b;
+    out property <color> danger: root.vision == 1 ? #ff9c75 : root.vision == 2 ? #ff9580 : root.vision == 3 ? #ff8da7 : root.base-danger;
+    in-out property <color> base-danger: #ff5d5d;
+    out property <color> danger-fill: root.vision == 1 ? #a53a13 : root.vision == 2 ? #ad341b : root.vision == 3 ? #ae2452 : root.base-danger-fill;
+    in-out property <color> base-danger-fill: #c93b3b;
     // Voz: anillo de «hablando» y estado conectado; relleno de «aceptar».
-    in-out property <color> voice: #3fbf6f;
-    in-out property <color> voice-fill: #248046;
-    in-out property <color> warning: #f0b232;
-    in-out property <color> mention-bg: #5b8cff26;
+    out property <color> voice: root.vision == 1 ? #68caff : root.vision == 2 ? #65caff : root.vision == 3 ? #52e3ca : root.base-voice;
+    in-out property <color> base-voice: #3fbf6f;
+    out property <color> voice-fill: root.vision == 1 ? #16669c : root.vision == 2 ? #11679c : root.vision == 3 ? #007663 : root.base-voice-fill;
+    in-out property <color> base-voice-fill: #248046;
+    out property <color> warning: root.vision == 1 ? #ffda61 : root.vision == 2 ? #ffe16e : root.vision == 3 ? #ffcf91 : root.base-warning;
+    in-out property <color> base-warning: #f0b232;
+    out property <color> mention-bg: root.vision == 1 ? #cba4ff45 : root.vision == 2 ? #d8baff45 : root.vision == 3 ? #9edfff45 : root.base-mention-bg;
+    in-out property <color> base-mention-bg: #5b8cff26;
     in-out property <color> hover: #ffffff0d;
     in-out property <color> selected: #ffffff1a;
     in-out property <color> divider: #ffffff14;
@@ -70,12 +145,17 @@ export global Theme {
     out property <length> font-size: 14px * root.zoom;
     out property <length> font-size-small: 12px * root.zoom;
     out property <length> font-size-title: 16px * root.zoom;
-    out property <int> weight-title: 600;
-    out property <int> weight-bold: 700;
+    // Las seis familias incluidas tienen eje wght 400–700.
+    out property <bool> system-font: root.font-family == "Segoe UI";
+    out property <int> weight: root.system-font ? root.body-weight : clamp(root.body-weight, 400, 700);
+    out property <int> weight-title: min(root.system-font ? 800 : 700, root.weight + 200);
+    out property <int> weight-bold: min(root.system-font ? 800 : 700, root.weight + 300);
 
     // Movimiento: corto, ease-out, sin bucles en reposo.
     // Curva común en todos los `animate`: cubic-bezier(0.2, 0, 0, 1)
     // (el tipo easing no se puede exponer en un global).
+    in-out property <bool> animate-hover: true;
+    out property <duration> hover-duration: root.animate-hover ? root.fast : 0ms;
     out property <duration> fast: root.reduce-motion ? 0ms : 120ms;
     out property <duration> normal: root.reduce-motion ? 0ms : 160ms;
     out property <duration> slow: root.reduce-motion ? 0ms : 200ms;
@@ -92,19 +172,21 @@ export global Theme {
 // reinicia solo el fundido del contenido, sin guardar la vista anterior.
 export component FadeIn inherits Rectangle {
     in property <string> channel;
-    out property <float> progress: 0;
+    in property <bool> enabled: Theme.open-popups;
+    private property <float> phase: 0;
+    out property <float> progress: root.enabled && !Theme.reduce-motion ? min(1, Theme.curve(root.phase)) : 1;
     width: 0px;
     height: 0px;
     private property <bool> entering;
-    animate progress { duration: root.entering ? Theme.normal : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-    init => { root.entering = true; root.progress = 1; }
+    animate phase { duration: root.enabled && root.entering ? Theme.motion-duration : 0ms; easing: linear; }
+    init => { root.entering = true; root.phase = 1; }
     changed channel => {
-        root.entering = false;
-        root.progress = Theme.reduce-motion ? 1 : 0;
+        root.entering = !root.enabled || Theme.reduce-motion;
+        root.phase = root.entering ? 1 : 0;
     }
     Timer {
         interval: 1ms;
         running: !root.entering;
-        triggered => { root.entering = true; root.progress = 1; }
+        triggered => { root.entering = true; root.phase = 1; }
     }
 }

@@ -5,6 +5,9 @@
 
 use crate::markdown::{self, Span};
 
+#[path = "blank.rs"]
+mod blank;
+
 /// Stands in for a bidi control, so the trick stays visible.
 pub const BIDI_MARK: char = '\u{FFFD}';
 
@@ -13,16 +16,10 @@ pub(crate) fn is_bidi(c: char) -> bool {
 }
 
 /// `true` if something of `s` can be seen. Some people are called with
-/// characters that draw nothing (Hangul filler, zero width, blank Braille…).
+/// characters that draw nothing (Hangul filler, zero width, blank Braille,
+/// lone combining marks, private use…): something must draw by itself.
 pub fn visible(s: &str) -> bool {
-    s.chars().any(|c| {
-        !(c.is_whitespace()
-            || c.is_control()
-            || matches!(c, '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{115F}' | '\u{1160}'
-                | '\u{17B4}' | '\u{17B5}' | '\u{180B}'..='\u{180F}' | '\u{200B}'..='\u{200F}'
-                | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{2800}' | '\u{3164}'
-                | '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}' | '\u{FFA0}' | '\u{E0000}'..='\u{E0FFF}'))
-    })
+    s.chars().any(blank::draws)
 }
 
 /// One line of plain text: NUL, control characters and U+2028/2029 become a
@@ -79,9 +76,9 @@ pub fn preview(content: &str) -> String {
             | Span::Link(t) => out.push_str(t),
             Span::CodeBlock { code, .. } => out.push_str(code),
             Span::Spoiler(_) => out.push_str("[spoiler]"),
-            Span::UserMention(_) => out.push_str("@usuario"),
-            Span::RoleMention(_) => out.push_str("@rol"),
-            Span::ChannelMention(_) => out.push_str("#canal"),
+            Span::UserMention(_) => out.push_str(t!("@usuario")),
+            Span::RoleMention(_) => out.push_str(t!("@rol")),
+            Span::ChannelMention(_) => out.push_str(t!("#canal")),
             Span::CustomEmoji { name, .. } => {
                 out.push(':');
                 out.push_str(name);
@@ -127,10 +124,40 @@ mod tests {
             "\u{3164}",
             "\u{200B}\u{2800} ",
             "\u{FFA0}\u{E0020}",
+            "\u{115F}\u{1160}\u{17B4}\u{180E}",
+            "\u{301}\u{20DD}\u{FE0F}",
+            "\u{1D159}\u{1D173}\u{1D17A}",
+            "\u{13441}\u{13446}\u{13430}",
+            "\u{16FE4}\u{FFF9}\u{2065}",
+            "\u{E000}\u{F8FF}\u{10FFFD}",
+            "\u{378}\u{E0FFF}\u{FFFE}",
+            "\u{202E}\u{200D}\u{AD}\u{34F}\u{3000}",
         ] {
             assert!(!visible(s), "{s:?}");
         }
-        for s in ["a", "...", "\u{200B}x", "𝓓𝓪𝓶", "🔥"] {
+        for s in [
+            "a",
+            "...",
+            "\u{200B}x",
+            "𝓓𝓪𝓶",
+            "🔥",
+            "ñ",
+            "e\u{301}",
+            "わたし",
+            "دمشق",
+            "한",
+            "꧁",
+            "♡",
+            "㋡",
+            "¿",
+            "٣",
+            "✿",
+            "🇨🇴",
+            "ツ",
+            "─",
+            "\u{6DD}",
+            "\u{13000}",
+        ] {
             assert!(visible(s), "{s:?}");
         }
     }

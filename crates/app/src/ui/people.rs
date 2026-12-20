@@ -69,7 +69,7 @@ pub fn known_people(store: &Store, open: Option<u64>, query: &str) -> Vec<Person
                     id: *id,
                     name,
                     avatar: Some(hash.clone()),
-                    from: "Mensaje directo".into(),
+                    from: t!("Mensaje directo").into(),
                 },
             ));
         }
@@ -91,7 +91,7 @@ pub fn known_people(store: &Store, open: Option<u64>, query: &str) -> Vec<Person
                         id: m.author.id,
                         name,
                         avatar,
-                        from: "De esta conversación".into(),
+                        from: t!("De esta conversación").into(),
                     },
                 ));
             }
@@ -225,7 +225,7 @@ impl Controller {
                 id,
                 name: display_line(&name),
                 avatar,
-                from: "De tus servidores".into(),
+                from: t!("De tus servidores").into(),
             })
             .collect();
         match for_ {
@@ -260,7 +260,14 @@ impl Controller {
         let list = self.state.borrow().people.list.clone();
         let reqs: Vec<ImageReq> = list
             .iter()
-            .filter_map(|p| voice_avatar_req(p.id, p.avatar.as_deref()?, PEOPLE_AVATAR_SIDE, scale))
+            .filter_map(|p| {
+                voice_avatar_req(
+                    p.id,
+                    p.avatar.as_deref()?,
+                    super::visual::list(PEOPLE_AVATAR_SIDE),
+                    scale,
+                )
+            })
             .collect();
         let items: Vec<SuggestItem> = {
             let mut cache = self.images.borrow_mut();
@@ -269,7 +276,14 @@ impl Controller {
                     let image = p
                         .avatar
                         .as_deref()
-                        .and_then(|h| voice_avatar_req(p.id, h, PEOPLE_AVATAR_SIDE, scale))
+                        .and_then(|h| {
+                            voice_avatar_req(
+                                p.id,
+                                h,
+                                super::visual::list(PEOPLE_AVATAR_SIDE),
+                                scale,
+                            )
+                        })
                         .and_then(|r| cache.get(&r.key).map(|px| px.image()))
                         .unwrap_or_default();
                     SuggestItem {

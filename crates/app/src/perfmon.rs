@@ -33,7 +33,10 @@ fn line(usage: Usage, before: Option<(u64, u64)>, cores: u64) -> String {
     match before {
         Some((cpu, elapsed)) => {
             let t = cpu_tenths(cpu, usage.cpu, elapsed, cores);
-            format!("RAM {ram}   ·   CPU {},{} %", t / 10, t % 10)
+            {
+                let coma = dl_core::idioma::separadores().1;
+                format!("RAM {ram}   ·   CPU {}{coma}{} %", t / 10, t % 10)
+            }
         }
         None => format!("RAM {ram}"),
     }
@@ -55,7 +58,7 @@ impl Meter {
             .unwrap_or_default();
         match helpers() {
             Some(u) => {
-                text.push_str("      Vídeo: ");
+                text.push_str(t!("      Vídeo: "));
                 text.push_str(&line(u, step(&mut self.helper, u.cpu), cores));
             }
             None => self.helper = None,

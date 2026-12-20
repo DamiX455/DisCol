@@ -11,6 +11,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use dl_core::idioma::Idioma;
+
 /// Tamaño de la interfaz en %: de 80 a 150, en pasos de 10.
 pub const ZOOM_MIN: u8 = 80;
 pub const ZOOM_MAX: u8 = 150;
@@ -27,8 +29,12 @@ pub struct AppPrefs {
     pub compact: bool,
     /// Sin animaciones aunque Windows no lo pida.
     pub reduce_motion: bool,
+    /// Animar aunque Windows tenga apagados sus efectos de animación.
+    pub always_animate: bool,
     /// Mensajes seguidos de una persona dentro de una burbuja.
     pub bubbles: bool,
+    /// Idioma de la interfaz; `None`, el de Windows.
+    pub language: Option<Idioma>,
 }
 
 impl Default for AppPrefs {
@@ -38,7 +44,9 @@ impl Default for AppPrefs {
             zoom: ZOOM_DEFAULT,
             compact: false,
             reduce_motion: false,
+            always_animate: false,
             bubbles: false,
+            language: None,
         }
     }
 }
@@ -61,7 +69,16 @@ impl AppPrefs {
                 ("bandeja", Some(on)) => p.start_in_tray = on,
                 ("compacto", Some(on)) => p.compact = on,
                 ("sin_movimiento", Some(on)) => p.reduce_motion = on,
+                ("animar_siempre", Some(on)) => p.always_animate = on,
                 ("burbujas", Some(on)) => p.bubbles = on,
+                ("idioma", _) => {
+                    p.language = match v {
+                        "es" => Some(Idioma::Es),
+                        "en" => Some(Idioma::En),
+                        "pt" => Some(Idioma::Pt),
+                        _ => None,
+                    }
+                }
                 ("tamano", _) => {
                     if let Ok(z) = v.parse::<u32>() {
                         p.zoom = clamp_zoom(u8::try_from(z).unwrap_or(u8::MAX));
@@ -75,12 +92,19 @@ impl AppPrefs {
 
     pub fn to_text(self) -> String {
         format!(
-            "bandeja={}\ntamano={}\ncompacto={}\nsin_movimiento={}\nburbujas={}\n",
+            "bandeja={}\ntamano={}\ncompacto={}\nsin_movimiento={}\nanimar_siempre={}\nburbujas={}\nidioma={}\n",
             u8::from(self.start_in_tray),
             self.zoom,
             u8::from(self.compact),
             u8::from(self.reduce_motion),
-            u8::from(self.bubbles)
+            u8::from(self.always_animate),
+            u8::from(self.bubbles),
+            match self.language {
+                None => "auto",
+                Some(Idioma::Es) => "es",
+                Some(Idioma::En) => "en",
+                Some(Idioma::Pt) => "pt",
+            }
         )
     }
 }
@@ -156,6 +180,39 @@ pub fn set(p: AppPrefs) {
         .and_then(|_| std::fs::write(&path, p.to_text()));
     if let Err(e) = saved {
         eprintln!("ajustes: no se pudieron guardar: {e}");
+    }
+}
+
+// ------------------------------------------------- archivos de otros ajustes
+
+/// `%LOCALAPPDATA%\\DiscordLigero\\<name>`; `None` en las pruebas y en la app
+/// falsa, que nunca tocan los ajustes reales.
+pub fn file(name: &str) -> Option<PathBuf> {
+    if is_volatile() {
+        return None;
+    }
+    let base = std::env::var_os("LOCALAPPDATA")?;
+    Some(PathBuf::from(base).join("DiscordLigero").join(name))
+}
+
+pub fn read(name: &str) -> Option<String> {
+    std::fs::read_to_string(file(name)?).ok()
+}
+
+/// Guarda el archivo entero o deja el anterior: se escribe al lado y se
+/// cambia de una vez. Un fallo solo se anota.
+pub fn save(name: &str, text: &str) {
+    let Some(path) = file(name) else {
+        return;
+    };
+    let new = path.with_extension("nuevo");
+    let saved = path
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|_| std::fs::write(&new, text))
+        .and_then(|_| std::fs::rename(&new, &path));
+    if let Err(e) = saved {
+        eprintln!("{name}: no se pudo guardar: {e}");
     }
 }
 
@@ -244,7 +301,7 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
     if r == 0 {
         Ok(())
     } else {
-        Err(format!("error {r} del registro"))
+        Err(tf!("error {} del registro", r))
     }
 }
 
@@ -255,7 +312,7 @@ pub fn autostart() -> bool {
 
 #[cfg(not(windows))]
 pub fn set_autostart(_on: bool) -> Result<(), String> {
-    Err("solo en Windows".into())
+    Err(t!("solo en Windows").into())
 }
 
 #[cfg(test)]
@@ -270,7 +327,9 @@ mod tests {
             zoom: 120,
             compact: true,
             reduce_motion: true,
+            always_animate: true,
             bubbles: true,
+            language: Some(Idioma::Pt),
         };
         assert_eq!(AppPrefs::parse(&p.to_text()), p);
     }
@@ -280,6 +339,7 @@ mod tests {
         let p = AppPrefs::parse("basura\nbandeja=sí\ntamano=300\ncompacto = 1\r\nsin_movimiento=0");
         assert!(!p.start_in_tray);
         assert_eq!(p.zoom, ZOOM_MAX);
+        assert_eq!(AppPrefs::parse("idioma=fr").language, None);
         assert!(p.compact);
         assert_eq!(AppPrefs::parse("tamano=10").zoom, ZOOM_MIN);
         assert_eq!(AppPrefs::parse("tamano=114").zoom, 110);

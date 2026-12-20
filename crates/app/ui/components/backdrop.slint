@@ -6,7 +6,7 @@
 // El renderizador por software no compone capas: la opacidad de un
 // contenedor se multiplica en cada hijo.
 import { Theme } from "../theme.slint";
-import { AppPrefs } from "settings-controls.slint";
+import { Action, AppPrefs, Card, Heading, Hint } from "settings-controls.slint";
 
 // Una mota: `x`/`y` de 0 a 1 sobre el área. `size` y `len` en px lógicos.
 export struct Mote {
@@ -18,20 +18,28 @@ export struct Mote {
 }
 
 export global Backdrop {
-    // Fondo de la ventana (animated_bg/wallpaper.rs): el fotograma actual.
-    in-out property <image> wallpaper;
+    // Fondo de la ventana (animated_bg/wallpaper.rs), pintado por Rust
+    // detrás de toda la interfaz (animated_bg/engine.rs).
     // 0 ninguno · 1–6 incluidos · 7 imagen propia · 8 bucle de la carpeta.
     in-out property <int> photo;
     in-out property <int> dim: 70;
     // Se mueve aunque Windows tenga apagadas las animaciones.
     in-out property <bool> force-motion;
+    // Un perfil de ajustes (modes.slint) lo deja quieto.
+    in-out property <bool> still;
+    // «Fluidez del fondo»: 15, 30 o 60 pasos por segundo como mucho.
+    in-out property <int> fluency: 60;
     // Los bucles de la carpeta «fondos» del usuario y el elegido (o -1).
     in-out property <[string]> loops;
     in-out property <int> loop-index: -1;
-    // none · built n · loop n · pick · dim n · force 0/1 · list
+    // none · built n · loop n · pick · dim n · force 0/1
+    // · fps 15/30/60 · list
     callback wallpaper-action(string, int);
     pure public function panel(c: color) -> color {
         return self.photo > 0 ? c.with-alpha(0.30) : c;
+    }
+    pure public function layer(c: color, transparency: int) -> color {
+        return transparency < 0 ? self.panel(c) : c.with-alpha(1 - transparency / 100);
     }
     // 0 Ninguno (OLED estático) · 1 Agujero negro · 2 Nebulosa · 3 Lluvia
     // · 4 Aurora.
@@ -203,7 +211,7 @@ export component AnimatedBackdrop inherits Rectangle {
     in property <bool> dm;
     changed dm => { Backdrop.wake(); }
     visible: Backdrop.active;
-    property <bool> still: AppPrefs.reduce-motion;
+    property <bool> still: AppPrefs.reduce-motion || Theme.low-power;
     changed still => { Backdrop.wake(); }
     property <color> chat: Theme.surface-2;
     changed chat => { Backdrop.wake(); }
@@ -219,4 +227,19 @@ export component AnimatedBackdrop inherits Rectangle {
     if Backdrop.kind == 2: Nebula { glow: root.glow; }
     if Backdrop.kind == 3: Rain { glow: root.glow; }
     if Backdrop.kind == 4: Aurora { glow: root.glow; }
+}
+
+// Para Ajustes > Animaciones.
+export component BackdropFluency inherits Card {
+    Heading { text: @tr("Fluidez del fondo"); }
+    Hint { text: @tr("Cuántas veces por segundo se mueve el fondo de la ventana. Si tu PC va justo, baja sola y vuelve a subir."); }
+    HorizontalLayout {
+        spacing: 8px;
+        for fps[i] in [15, 30, 60]: Action {
+            property <[string]> names: [@tr("Ahorro (15)"), @tr("Media (30)"), @tr("Suave (60)")];
+            label: self.names[i];
+            active: Backdrop.fluency == fps;
+            clicked => { Backdrop.wallpaper-action("fps", fps); }
+        }
+    }
 }

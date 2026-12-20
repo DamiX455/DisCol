@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { FadeImage } from "common.slint";
 
 // Una celda. kind: "emoji" (carácter), "image" (emoji o sticker), "gif",
@@ -59,7 +59,7 @@ component Tab inherits Rectangle {
     in property <bool> active;
     callback clicked();
     height: 28px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     border-width: focus.has-focus ? 1px : 0px;
     border-color: Theme.accent;
     background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
@@ -94,7 +94,7 @@ component Cell inherits Rectangle {
     callback clicked();
     callback hovered();
 
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: root.active ? Theme.selected : transparent;
     accessible-role: button;
     accessible-label: root.item.label + (root.item.blocked != "" ? ". " + root.item.blocked : "");
@@ -116,7 +116,7 @@ component Cell inherits Rectangle {
     if root.item.kind == "gif" || root.item.kind == "category": Rectangle {
         width: parent.width - 6px;
         height: parent.height - 6px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: Theme.card;
         clip: true;
         Image {
@@ -148,7 +148,7 @@ component Cell inherits Rectangle {
             }
         }
         if root.active: Rectangle {
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             border-width: 2px;
             border-color: Theme.accent;
         }
@@ -156,7 +156,7 @@ component Cell inherits Rectangle {
     if root.item.kind == "name": Rectangle {
         width: parent.width - 6px;
         height: parent.height - 6px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: Theme.card;
         opacity: root.item.blocked != "" ? 0.4 : 1;
         Text {
@@ -193,7 +193,7 @@ export component EmojiPicker inherits Rectangle {
     callback closed();
 
     property <int> hover-index: 0;
-    property <float> appear: 0;
+    popup-fade := FadeIn { }
     property <int> top-row: max(0, floor(-grid.content-y / Selector.cell-h));
     property <PickCell> cur: Selector.cells[max(0, min(root.hover-index - Selector.first, Selector.cells.length - 1))];
 
@@ -220,27 +220,25 @@ export component EmojiPicker inherits Rectangle {
 
     width: 404px;
     height: 440px;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: Theme.surface-3;
     border-width: 1px;
     border-color: Theme.divider;
     drop-shadow-blur: 16px;
     drop-shadow-color: Theme.shadow.with-alpha(0.6);
     drop-shadow-offset-y: 4px;
-    opacity: root.appear;
-    animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    opacity: popup-fade.progress;
 
     property <int> epoch: Selector.epoch;
     changed epoch => { root.restart(); }
     changed top-row => { Selector.view(root.top-row); }
 
     init => {
-        root.appear = 1;
         query.focus();
     }
 
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: Selector.reacting ? "Reaccionar" : "GIF, stickers y emojis";
+    accessible-label: Selector.reacting ? @tr("Reaccionar") : @tr("GIF, stickers y emojis");
 
     // Tragarse los clics para que no lleguen a la capa que cierra.
     TouchArea { }
@@ -268,11 +266,11 @@ export component EmojiPicker inherits Rectangle {
             Rectangle {
                 horizontal-stretch: 1;
                 height: 32px;
-                border-radius: 6px;
+                border-radius: Theme.corner(6px);
                 background: Theme.bg;
                 border-width: 1px;
                 border-color: query.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
-                property <string> hint: Selector.tab == 0 ? "Buscar GIF" : Selector.tab == 1 ? "Buscar sticker" : "Buscar emoji";
+                property <string> hint: Selector.tab == 0 ? @tr("Buscar GIF") : Selector.tab == 1 ? @tr("Buscar sticker") : @tr("Buscar emoji");
                 if query.text == "": Text {
                     x: 10px;
                     text: parent.hint;
@@ -325,7 +323,7 @@ export component EmojiPicker inherits Rectangle {
 
         if Selector.tab == 0 && !Selector.reacting && query.text == "": HorizontalLayout {
             spacing: 4px;
-            for name[i] in ["★ Favoritos", "Tendencias", "Categorías"]: Tab {
+            for name[i] in [@tr("★ Favoritos"), @tr("Tendencias"), @tr("Categorías")]: Tab {
                 horizontal-stretch: 1;
                 text: name;
                 active: Selector.gif-view == i;
@@ -376,7 +374,7 @@ export component EmojiPicker inherits Rectangle {
         // Lo señalado: nombre y origen, o por qué está apagado.
         Rectangle {
             height: 34px;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             background: Theme.bg;
             if Selector.cells.length > 0: HorizontalLayout {
                 padding-left: 10px;

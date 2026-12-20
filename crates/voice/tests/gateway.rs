@@ -163,14 +163,17 @@ fn video_sources_focus_replacement_and_disconnect() {
     assert_eq!(s.video_source(30).unwrap().user, 7);
     assert_eq!(s.video_source(41).unwrap().user, 8);
     assert_eq!(
-        sent(&[s.focus_video(Some(30))]),
-        json!({"op":15,"d":{"10":0,"30":100,"40":0}})
+        sent(&[s.focus_video(Some(30), 921_600)]),
+        json!({"op":15,"d":{"10":0,"30":100,"40":0,"any":100,"pixelCounts":{"30":921_600}}})
     );
     s.on_text(r#"{"op":12,"d":{"user_id":7,"video_ssrc":0,"streams":[]}}"#);
     for ssrc in [0, 10, 20, 30, 31] {
         assert!(s.video_source(ssrc).is_none());
     }
-    assert_eq!(sent(&[s.focus_video(None)])["d"], json!({"40":0}));
+    assert_eq!(
+        sent(&[s.focus_video(None, 0)])["d"],
+        json!({"40":0,"any":100})
+    );
     s.on_text(r#"{"op":13,"d":{"user_id":"8"}}"#);
     assert!(s.video_source(40).is_none());
     assert!(s.video_source(41).is_none());
@@ -184,7 +187,10 @@ fn a_paused_camera_can_still_be_asked_for() {
         "streams":[{"ssrc":10,"rtx_ssrc":11,"active":false}]}}"#,
     );
     assert_eq!(s.video_source(11).unwrap().stream.ssrc, 10);
-    assert_eq!(sent(&[s.focus_video(Some(10))])["d"], json!({"10":100}));
+    assert_eq!(
+        sent(&[s.focus_video(Some(10), 0)])["d"],
+        json!({"10":100,"any":100})
+    );
     // Con otra capa activa, la parada no cuenta.
     s.on_text(
         r#"{"op":12,"d":{"user_id":"7","video_ssrc":10,
@@ -198,6 +204,38 @@ fn a_paused_camera_can_still_be_asked_for() {
         "streams":[{"ssrc":10,"active":false}]}}"#,
     );
     assert!(s.video_source(10).is_none());
+}
+
+#[test]
+fn the_best_simulcast_layer_is_chosen() {
+    let mut s = connected();
+    // La capa reducida tiene el SSRC más bajo: antes se elegía esa.
+    s.on_text(
+        r#"{"op":12,"d":{"user_id":"7","video_ssrc":10,"streams":[
+        {"ssrc":10,"rtx_ssrc":11,"rid":"50","quality":50,"active":true},
+        {"ssrc":12,"rtx_ssrc":13,"rid":"100","quality":100,"active":true}]}}"#,
+    );
+    assert_eq!(s.video_of(7).unwrap().ssrc, 12);
+    // Solo se emite la reducida.
+    s.on_text(
+        r#"{"op":12,"d":{"user_id":"7","video_ssrc":10,"streams":[
+        {"ssrc":10,"quality":50,"active":true},
+        {"ssrc":12,"quality":100,"active":false}]}}"#,
+    );
+    assert_eq!(s.video_of(7).unwrap().ssrc, 10);
+    // Las dos en pausa y sin capa principal reconocible: se pide la mejor.
+    s.on_text(
+        r#"{"op":12,"d":{"user_id":"7","video_ssrc":99,"streams":[
+        {"ssrc":10,"quality":50,"active":false},
+        {"ssrc":12,"quality":100,"active":false}]}}"#,
+    );
+    assert!(s.video_of(7).is_some());
+    s.on_text(
+        r#"{"op":12,"d":{"user_id":"7","streams":[
+        {"ssrc":10,"quality":50,"active":false},
+        {"ssrc":12,"quality":100,"active":false}]}}"#,
+    );
+    assert_eq!(s.video_of(7).unwrap().ssrc, 12);
 }
 
 #[test]

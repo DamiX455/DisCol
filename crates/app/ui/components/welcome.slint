@@ -1,0 +1,77 @@
+import { Theme } from "../theme.slint";
+
+// La muestra en Ajustes también se detiene al perder el foco.
+export global SnowState {
+    in-out property <bool> active;
+}
+
+// De 6 a 46 partículas, sin imágenes ni lienzos intermedios. Un único reloj.
+export component Snowfall inherits Rectangle {
+    clip: true;
+    accessible-role: none;
+    visible: SnowState.active && !Theme.reduce-motion;
+    property <int> tick;
+    Timer {
+        running: root.visible;
+        interval: 33ms;
+        triggered => { root.tick = mod(root.tick + 1, 1200); }
+    }
+    for i in 6 + floor(Theme.snow-intensity * 0.4): Rectangle {
+        property <int> depth: mod(i * 7, 3);
+        width: (2.5 + self.depth * 1.25) * 1px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.text.with-alpha(0.26 + self.depth * 0.1);
+        x: root.width * (mod(617 * i + 43, 1000) / 1000)
+            + 9px * sin(root.tick * 2.1deg + i * 133deg);
+        y: (root.height + self.height) * (mod(i * 479 + root.tick * (1 + self.depth), 1200) / 1200) - self.height;
+    }
+}
+
+// La carga y el foco siguen en la aplicación. Rust retira la tarjeta a los
+// 2,7 s como máximo (1 s con movimiento reducido) o con la primera entrada.
+export component Welcome inherits Rectangle {
+    in property <string> name;
+    out property <length> ideal-width: label.preferred-width + 72px;
+    property <float> phase: 0;
+    property <float> progress: Theme.reduce-motion ? 1 : Theme.curve(root.phase);
+    property <bool> exiting;
+    height: 84px;
+    init => { root.phase = 1; }
+    animate phase { duration: Theme.motion-duration; easing: linear; }
+    Timer {
+        running: !Theme.reduce-motion && !root.exiting;
+        interval: 2350ms;
+        triggered => { root.exiting = true; root.phase = 0; }
+    }
+    opacity: clamp(root.progress, 0, 1);
+    Rectangle {
+        width: root.width;
+        height: root.height;
+        y: (1 - root.progress) * 16px;
+        background: Theme.surface-3;
+        border-width: 1px;
+        border-color: Theme.divider;
+        border-radius: Theme.corner(16px);
+        label := Text {
+            x: 16px;
+            width: parent.width - 32px;
+            height: parent.height - 6px;
+            text: @tr("¡Hola, {}!", root.name);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            color: Theme.text;
+            font-size: 30px;
+            font-weight: 800;
+        }
+        Rectangle {
+            width: max(0px, (parent.width - 48px) * 0.60 * root.progress);
+            x: (parent.width - self.width) / 2;
+            y: parent.height - 13px;
+            height: 3px;
+            border-radius: 1.5px;
+            background: Theme.accent;
+        }
+    }
+}

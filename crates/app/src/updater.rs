@@ -53,15 +53,15 @@ fn numbers(v: &str) -> Option<[u32; 3]> {
 /// Lo publicado, si está bien firmado con `key`.
 fn parse(data: &[u8], key: &[u8]) -> Result<Release> {
     const BAD: &str = "La información de la versión nueva no es válida.";
-    let cut = data.iter().position(|&b| b == b'\n').ok_or(BAD)?;
+    let cut = data.iter().position(|&b| b == b'\n').ok_or(t!(BAD))?;
     let (sig, body) = (&data[..cut], &data[cut + 1..]);
-    let sig = B64.decode(sig.trim_ascii_end()).map_err(|_| BAD)?;
+    let sig = B64.decode(sig.trim_ascii_end()).map_err(|_| t!(BAD))?;
     signature::UnparsedPublicKey::new(&signature::ED25519, key)
         .verify(body, &sig)
-        .map_err(|_| "La versión nueva no lleva la firma de DisCol: no se instala.")?;
-    let r: Release = serde_json::from_slice(body).map_err(|_| BAD)?;
+        .map_err(|_| t!("La versión nueva no lleva la firma de DisCol: no se instala."))?;
+    let r: Release = serde_json::from_slice(body).map_err(|_| t!(BAD))?;
     if numbers(&r.version).is_none() || r.size == 0 || r.size > MAX_INSTALLER {
-        return Err(BAD);
+        return Err(t!(BAD));
     }
     Ok(r)
 }
@@ -79,7 +79,7 @@ fn client(timeout: Duration) -> Result<reqwest::Client> {
         .connect_timeout(Duration::from_secs(15))
         .timeout(timeout)
         .build()
-        .map_err(|_| "No se pudo iniciar HTTPS.")
+        .map_err(|_| t!("No se pudo iniciar HTTPS."))
 }
 
 async fn latest() -> Result<Release> {
@@ -88,14 +88,14 @@ async fn latest() -> Result<Release> {
         .get(format!("{REPO}/latest/download/version.txt"))
         .send()
         .await
-        .map_err(|_| DOWN)?;
+        .map_err(|_| t!(DOWN))?;
     if !r.status().is_success() {
-        return Err(DOWN);
+        return Err(t!(DOWN));
     }
     let mut data = Vec::new();
-    while let Some(chunk) = r.chunk().await.map_err(|_| DOWN)? {
+    while let Some(chunk) = r.chunk().await.map_err(|_| t!(DOWN))? {
         if data.len() + chunk.len() > MAX_INFO {
-            return Err(DOWN);
+            return Err(t!(DOWN));
         }
         data.extend_from_slice(&chunk);
     }
@@ -111,20 +111,20 @@ async fn download(r: &Release, to: &Path, progress: impl Fn(u8)) -> Result<()> {
         .get(url)
         .send()
         .await
-        .map_err(|_| DOWN)?;
+        .map_err(|_| t!(DOWN))?;
     if !answer.status().is_success() {
-        return Err(DOWN);
+        return Err(t!(DOWN));
     }
-    let mut file = std::fs::File::create(to).map_err(|_| DISK)?;
+    let mut file = std::fs::File::create(to).map_err(|_| t!(DISK))?;
     let mut hash = digest::Context::new(&digest::SHA256);
     let (mut got, mut shown) = (0u64, 0u8);
-    while let Some(chunk) = answer.chunk().await.map_err(|_| DOWN)? {
+    while let Some(chunk) = answer.chunk().await.map_err(|_| t!(DOWN))? {
         got += chunk.len() as u64;
         if got > r.size {
-            return Err("El instalador descargado no es el publicado.");
+            return Err(t!("El instalador descargado no es el publicado."));
         }
         hash.update(&chunk);
-        file.write_all(&chunk).map_err(|_| DISK)?;
+        file.write_all(&chunk).map_err(|_| t!(DISK))?;
         let percent = (got * 100 / r.size) as u8;
         if percent != shown {
             shown = percent;
@@ -132,7 +132,7 @@ async fn download(r: &Release, to: &Path, progress: impl Fn(u8)) -> Result<()> {
         }
     }
     if got != r.size || B64.encode(hash.finish()) != r.sha256 {
-        return Err("El instalador descargado no es el publicado.");
+        return Err(t!("El instalador descargado no es el publicado."));
     }
     Ok(())
 }
@@ -166,17 +166,17 @@ fn launch(file: &Path, r: &Release, everyone: bool) -> Result<()> {
         .read(true)
         .share_mode(1) // FILE_SHARE_READ: nadie lo cambia ni lo borra.
         .open(file)
-        .map_err(|_| FAILED)?;
+        .map_err(|_| t!(FAILED))?;
     let mut hash = digest::Context::new(&digest::SHA256);
     let mut buffer = [0; 16 * 1024];
     loop {
-        match lock.read(&mut buffer).map_err(|_| FAILED)? {
+        match lock.read(&mut buffer).map_err(|_| t!(FAILED))? {
             0 => break,
             n => hash.update(&buffer[..n]),
         }
     }
     if B64.encode(hash.finish()) != r.sha256 {
-        return Err("El instalador descargado no es el publicado.");
+        return Err(t!("El instalador descargado no es el publicado."));
     }
     let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
     let path = wide(file.as_os_str());
@@ -201,7 +201,7 @@ fn launch(file: &Path, r: &Release, everyone: bool) -> Result<()> {
         )
     };
     if code as isize <= 32 {
-        Err(FAILED)
+        Err(t!(FAILED))
     } else {
         Ok(())
     }
@@ -209,7 +209,7 @@ fn launch(file: &Path, r: &Release, everyone: bool) -> Result<()> {
 
 #[cfg(not(windows))]
 fn launch(_: &Path, _: &Release, _: bool) -> Result<()> {
-    Err("Solo en Windows.")
+    Err(t!("Solo en Windows."))
 }
 
 thread_local! {
@@ -230,7 +230,7 @@ fn in_background(work: impl Future<Output = ()> + Send + 'static) -> Result<()> 
             }
         })
         .map(drop)
-        .map_err(|_| "No se pudo iniciar el hilo.")
+        .map_err(|_| t!("No se pudo iniciar el hilo."))
 }
 
 /// `asked`: lo pidió el usuario (se le cuenta también que está al día).
@@ -241,7 +241,7 @@ fn check(w: &AppWindow, asked: bool) {
     }
     g.set_busy(true);
     if asked {
-        g.set_status("Comprobando…".into());
+        g.set_status(t!("Comprobando…").into());
     }
     let weak = w.as_weak();
     let started = in_background(async move {
@@ -262,7 +262,7 @@ fn check(w: &AppWindow, asked: bool) {
                     g.set_status(slint::SharedString::new());
                     STATE.with_borrow_mut(|s| s.1 = Some(r));
                 }
-                Ok(_) if asked => g.set_status("Tienes la última versión.".into()),
+                Ok(_) if asked => g.set_status(t!("Tienes la última versión.").into()),
                 Err(e) if asked => g.set_status(e.into()),
                 _ => {}
             }
@@ -282,7 +282,7 @@ fn install(w: &AppWindow) {
         return;
     }
     if crate::ui::in_call() {
-        g.set_status("Estás en una llamada. Cuelga y vuelve a pulsar Actualizar.".into());
+        g.set_status(t!("Estás en una llamada. Cuelga y vuelve a pulsar Actualizar.").into());
         return;
     }
     let Some(dir) = installed_dir() else {
@@ -292,7 +292,7 @@ fn install(w: &AppWindow) {
     };
     g.set_busy(true);
     g.set_percent(0);
-    g.set_status("Descargando…".into());
+    g.set_status(t!("Descargando…").into());
     let weak = w.as_weak();
     let started = in_background(async move {
         let file = installer_path(&release.version);
@@ -308,7 +308,9 @@ fn install(w: &AppWindow) {
             let g = w.global::<Updates>();
             g.set_busy(false);
             if done.is_ok() && crate::ui::in_call() {
-                done = Err("Ha empezado una llamada. Cuelga y vuelve a pulsar Actualizar.");
+                done = Err(t!(
+                    "Ha empezado una llamada. Cuelga y vuelve a pulsar Actualizar."
+                ));
             }
             match done.and_then(|()| launch(&file, &release, for_everyone(&dir))) {
                 // El instalador espera a que salgamos y nos vuelve a abrir.

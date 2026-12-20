@@ -59,7 +59,7 @@ pub fn kind_label(kind: u32) -> &'static str {
     KINDS
         .iter()
         .find(|k| k.0 == kind)
-        .map_or("Regla de otro tipo", |k| k.1)
+        .map_or(t!("Regla de otro tipo"), |k| t!(k.1))
 }
 
 fn block_type(kind: u32) -> u64 {
@@ -170,20 +170,20 @@ impl Rule {
                 out.push_str(&format!(" · {n} {}", if n == 1 { one } else { many }));
             }
         };
-        part(count("keyword_filter"), "palabra", "palabras");
-        part(count("regex_patterns"), "expresión", "expresiones");
-        part(count("presets"), "lista", "listas");
+        part(count("keyword_filter"), t!("palabra"), t!("palabras"));
+        part(count("regex_patterns"), t!("expresión"), t!("expresiones"));
+        part(count("presets"), t!("lista"), t!("listas"));
         if self.kind() == MENTIONS {
             part(
                 meta["mention_total_limit"].as_u64().unwrap_or(0) as usize,
-                "mención por mensaje",
-                "menciones por mensaje",
+                t!("mención por mensaje"),
+                t!("menciones por mensaje"),
             );
         }
         let acts: Vec<&str> = [
-            (block_type(self.kind()), "bloquea"),
-            (ALERT, "avisa"),
-            (TIMEOUT, "aísla"),
+            (block_type(self.kind()), t!("bloquea")),
+            (ALERT, t!("avisa")),
+            (TIMEOUT, t!("aísla")),
         ]
         .into_iter()
         .filter(|(t, _)| self.action(*t).is_some())
@@ -287,8 +287,10 @@ fn words(text: &str, old: &[&str], max: usize, what: &str) -> Result<Vec<String>
         };
         for p in parts.into_iter().filter(|p| !p.is_empty()) {
             if p.chars().count() > MAX_WORD && !old.contains(&p) {
-                return Err(format!(
-                    "Cada una de las {what} puede tener hasta {MAX_WORD} caracteres."
+                return Err(tf!(
+                    "Cada una de las {} puede tener hasta {} caracteres.",
+                    what,
+                    MAX_WORD
                 ));
             }
             if !out.iter().any(|o| o == p) {
@@ -297,7 +299,7 @@ fn words(text: &str, old: &[&str], max: usize, what: &str) -> Result<Vec<String>
         }
     }
     if out.len() > max {
-        return Err(format!("Hay demasiadas {what}: el máximo es {max}."));
+        return Err(tf!("Hay demasiadas {}: el máximo es {}.", what, max));
     }
     Ok(out)
 }
@@ -305,25 +307,25 @@ fn words(text: &str, old: &[&str], max: usize, what: &str) -> Result<Vec<String>
 fn check(d: &Draft) -> Result<(), String> {
     let n = d.name.trim().chars().count();
     if n == 0 || n > MAX_RULE_NAME {
-        return Err("Ponle a la regla un nombre de 1 a 100 caracteres.".into());
+        return Err(t!("Ponle a la regla un nombre de 1 a 100 caracteres.").into());
     }
     if d.block_message.chars().count() > MAX_BLOCK_MESSAGE {
-        return Err("El mensaje al bloquear tiene más de 150 caracteres.".into());
+        return Err(t!("El mensaje al bloquear tiene más de 150 caracteres.").into());
     }
     if d.timeout > MAX_TIMEOUT {
-        return Err("El aislamiento puede durar como mucho 4 semanas.".into());
+        return Err(t!("El aislamiento puede durar como mucho 4 semanas.").into());
     }
     if d.exempt_roles.len() > MAX_EXEMPT_ROLES {
-        return Err("Puede haber hasta 20 roles exentos.".into());
+        return Err(t!("Puede haber hasta 20 roles exentos.").into());
     }
     if d.exempt_channels.len() > MAX_EXEMPT_CHANNELS {
-        return Err("Puede haber hasta 50 canales exentos.".into());
+        return Err(t!("Puede haber hasta 50 canales exentos.").into());
     }
     if d.kind == MENTIONS && !(1..=MAX_MENTIONS).contains(&d.mentions) {
-        return Err("El límite de menciones va de 1 a 50.".into());
+        return Err(t!("El límite de menciones va de 1 a 50.").into());
     }
     if d.kind == PRESET && !d.presets.contains(&true) {
-        return Err("Elige al menos una lista predefinida.".into());
+        return Err(t!("Elige al menos una lista predefinida.").into());
     }
     Ok(())
 }
@@ -334,7 +336,7 @@ fn metadata(raw: &Value, old: &Draft, d: &Draft) -> Result<Map<String, Value>, S
     if has_words(d.kind) {
         if d.words != old.words {
             let before = texts(&raw["keyword_filter"]);
-            let list = words(&d.words, &before, MAX_WORDS, "palabras bloqueadas")?;
+            let list = words(&d.words, &before, MAX_WORDS, t!("palabras bloqueadas"))?;
             m.insert("keyword_filter".into(), json!(list));
         }
         if d.regex != old.regex {
@@ -345,10 +347,10 @@ fn metadata(raw: &Value, old: &Draft, d: &Draft) -> Result<Map<String, Value>, S
                 .filter(|l| !l.is_empty())
                 .collect();
             if list.len() > MAX_REGEX {
-                return Err("Puede haber hasta 10 expresiones regulares.".into());
+                return Err(t!("Puede haber hasta 10 expresiones regulares.").into());
             }
             if list.iter().any(|l| l.chars().count() > MAX_REGEX_CHARS) {
-                return Err("Cada expresión regular puede tener hasta 260 caracteres.".into());
+                return Err(t!("Cada expresión regular puede tener hasta 260 caracteres.").into());
             }
             m.insert("regex_patterns".into(), json!(list));
         }
@@ -358,13 +360,13 @@ fn metadata(raw: &Value, old: &Draft, d: &Draft) -> Result<Map<String, Value>, S
                 .is_none_or(|a| a.is_empty())
         };
         if empty("keyword_filter") && empty("regex_patterns") {
-            return Err("Escribe al menos una palabra o una expresión regular.".into());
+            return Err(t!("Escribe al menos una palabra o una expresión regular.").into());
         }
     }
     if has_allow_list(d.kind) && d.allow != old.allow {
         let max = if d.kind == PRESET { MAX_WORDS } else { 100 };
         let before = texts(&raw["allow_list"]);
-        let list = words(&d.allow, &before, max, "palabras permitidas")?;
+        let list = words(&d.allow, &before, max, t!("palabras permitidas"))?;
         m.insert("allow_list".into(), json!(list));
     }
     if d.kind == PRESET && d.presets != old.presets {
@@ -437,7 +439,7 @@ pub fn save_rule(guild: u64, rule: Option<&Rule>, d: &Draft) -> Result<Option<Re
     let raw = rule.map_or(&Value::Null, |r| &r.raw);
     let acts = actions(&raw["actions"], d);
     if acts.is_empty() {
-        return Err("Elige al menos una acción: bloquear, avisar o aislar.".into());
+        return Err(t!("Elige al menos una acción: bloquear, avisar o aislar.").into());
     }
     let meta = metadata(&raw["trigger_metadata"], &old, d)?;
     let ids = |l: &[u64]| json!(l.iter().map(u64::to_string).collect::<Vec<_>>());

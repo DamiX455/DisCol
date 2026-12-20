@@ -1,0 +1,63 @@
+// Ajustes › Diseño de la app: columnas, barras que se esconden solas y los
+// dos chats en paralelo.
+import { Slider } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Sidebar } from "sidebar.slint";
+import { Action, Toggle, Hint, Heading } from "settings-controls.slint";
+
+export component ColumnsCard inherits VerticalLayout {
+    spacing: 8px;
+    Heading { text: @tr("Columnas"); }
+    Toggle {
+        label: @tr("Plegar la columna de canales");
+        checked: Sidebar.folded;
+        toggled => { Sidebar.fold(!Sidebar.folded); }
+    }
+    Hint { text: @tr("Arrastra el borde de una columna para cambiar su ancho; con doble clic vuelve al de fábrica."); }
+    Action {
+        label: @tr("Restablecer los anchos");
+        clicked => {
+            Sidebar.channels-width = Sidebar.factory;
+            Sidebar.members-width = Sidebar.factory;
+            Sidebar.split = 0.5;
+            Sidebar.resized();
+        }
+    }
+    Toggle {
+        label: @tr("Esconder solos los servidores y canales");
+        checked: Sidebar.auto-left;
+        toggled => { Sidebar.set-auto("left", !Sidebar.auto-left); }
+    }
+    Toggle {
+        label: @tr("Esconder sola la lista de miembros");
+        checked: Sidebar.auto-right;
+        toggled => { Sidebar.set-auto("right", !Sidebar.auto-right); }
+    }
+    Hint { text: @tr("Aparecen encima del chat al llevar el ratón al borde de la ventana. En una llamada, los canales se quedan a la vista si el micrófono y colgar solo están ahí."); }
+    if Sidebar.auto-left || Sidebar.auto-right: HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: @tr("Retardo al esconderse");
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        Slider {
+            horizontal-stretch: 1;
+            minimum: 200;
+            maximum: 3000;
+            step: 100;
+            value: Sidebar.auto-delay / 1ms;
+            accessible-label: @tr("Retardo al esconderse");
+            released(v) => { Sidebar.set-delay(round(v)); }
+        }
+        Text {
+            width: 64px;
+            text: round(Sidebar.auto-delay / 1ms) + " ms";
+            color: Theme.text-muted;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+    Heading { text: @tr("Dos chats en paralelo"); }
+    Hint { text: @tr("Clic derecho en un canal, un hilo o un mensaje directo y «Abrir al lado», o Ctrl + clic. Con la ventana por debajo de 900 px se ve solo el chat activo."); }
+}

@@ -1,0 +1,187 @@
+// Privacidad: difuminar imágenes, limpiar fotos y caché, y las preguntas de
+// antes de llamar y de abrir un enlace. Rust (`ui/privacy_ui.rs`) rellena
+// `Privacy`.
+
+import { Theme } from "../theme.slint";
+import { Action, Toggle, Hint, Heading, Card } from "settings-controls.slint";
+import { Sheet } from "sounds.slint";
+
+export struct TrustRow {
+    id: string,
+    name: string,
+}
+
+export global Privacy {
+    // 0 nunca, 1 todas, 2 las de quien no es amigo.
+    in-out property <int> blur;
+    in-out property <bool> strip: true;
+    in-out property <bool> clean-cache;
+    in-out property <bool> ask-call: true;
+    in-out property <bool> ask-link: true;
+    in-out property <[TrustRow]> people;
+    in-out property <[TrustRow]> domains;
+    // La pregunta abierta: "", "call" o "link".
+    in-out property <string> ask;
+    // A quién se llama, o el dominio de verdad.
+    in-out property <string> name;
+    // El dominio como se lee, si está en otro alfabeto.
+    in-out property <string> readable;
+    in-out property <string> url;
+    // Por qué no es de fiar; "": solo es desconocido.
+    in-out property <string> reason;
+    // "load" | "blur" | "strip" | "cache" | "call" | "link"
+    callback set(string, int);
+    // ("person" | "domain", id)
+    callback forget(string, string);
+    // (seguir, recordarlo)
+    callback answer(bool, bool);
+    // Las imágenes de este mensaje, nítidas.
+    callback reveal(string);
+}
+
+component TrustLine inherits HorizontalLayout {
+    in property <string> name;
+    callback removed();
+    height: 32px;
+    spacing: 8px;
+    Text {
+        horizontal-stretch: 1;
+        text: root.name;
+        color: Theme.text;
+        font-size: 13px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Action { width: 76px; height: 30px; label: @tr("Quitar"); clicked => { root.removed(); } }
+}
+
+export component PrivacyCard inherits Card {
+    Heading { text: @tr("Imágenes y fotos"); }
+    Text {
+        text: @tr("Difuminar las imágenes del chat hasta pulsarlas");
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        for label[i] in [@tr("Nunca"), @tr("Todas"), @tr("Solo de desconocidos")]: Action {
+            horizontal-stretch: 1;
+            label: label;
+            active: Privacy.blur == i;
+            clicked => { Privacy.set("blur", i); }
+        }
+    }
+    Hint { text: @tr("Desconocido es quien no está en tu lista de amigos. La imagen nítida no se descarga hasta que la pulsas."); }
+    Toggle {
+        label: @tr("Borrar los datos GPS de tus fotos");
+        checked: Privacy.strip;
+        toggled => { Privacy.set("strip", Privacy.strip ? 0 : 1); }
+    }
+    Hint { text: @tr("Quita el lugar, la cámara y la fecha de las fotos jpg, png y webp que adjuntas, sin perder calidad. No cambia tu archivo. Los vídeos se envían como están."); }
+    Toggle {
+        label: @tr("Limpiar la caché al cerrar");
+        checked: Privacy.clean-cache;
+        toggled => { Privacy.set("cache", Privacy.clean-cache ? 0 : 1); }
+    }
+    Hint { text: @tr("Borra las imágenes pegadas, los instaladores ya usados y los restos del inicio de sesión. Tus ajustes, tus fondos y tu sesión se quedan."); }
+}
+
+export component TrustCard inherits Card {
+    init => { Privacy.set("load", 0); }
+    Heading { text: @tr("Preguntar antes"); }
+    Toggle {
+        label: @tr("Confirmar antes de llamar");
+        checked: Privacy.ask-call;
+        toggled => { Privacy.set("call", Privacy.ask-call ? 0 : 1); }
+    }
+    if Privacy.ask-call && Privacy.people.length > 0: Hint { text: @tr("Se les llama sin preguntar:"); }
+    if Privacy.ask-call: VerticalLayout {
+        for p in Privacy.people: TrustLine {
+            name: p.name;
+            removed => { Privacy.forget("person", p.id); }
+        }
+    }
+    Toggle {
+        label: @tr("Avisar antes de abrir un enlace desconocido");
+        checked: Privacy.ask-link;
+        toggled => { Privacy.set("link", Privacy.ask-link ? 0 : 1); }
+    }
+    if Privacy.ask-link && Privacy.domains.length > 0: Hint { text: @tr("Dominios en los que confías:"); }
+    if Privacy.ask-link: VerticalLayout {
+        for d in Privacy.domains: TrustLine {
+            name: d.name;
+            removed => { Privacy.forget("domain", d.id); }
+        }
+    }
+}
+
+export component PrivacyAsk inherits Sheet {
+    property <bool> danger: Privacy.ask == "link" && Privacy.reason != "";
+    property <bool> remember;
+    callback done();
+    function finish(go: bool) {
+        Privacy.answer(go, root.remember && go);
+        root.done();
+    }
+    sheet-width: 440px;
+    title: Privacy.ask == "call" ? @tr("¿Llamar ahora?") : root.danger ? @tr("Este enlace parece peligroso") : @tr("Vas a salir a otra web");
+    closed => { root.finish(false); }
+
+    Rectangle {
+        height: names.preferred-height;
+        border-radius: 8px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: root.danger ? Theme.danger : Theme.divider;
+        names := VerticalLayout {
+            padding: 10px;
+            spacing: 2px;
+            Text {
+                text: Privacy.name;
+                color: root.danger ? Theme.danger : Theme.text;
+                font-size: 18px;
+                font-weight: Theme.weight-bold;
+                wrap: char-wrap;
+            }
+            if Privacy.ask == "link" && Privacy.readable != "": Text {
+                text: @tr("Se lee: {}", Privacy.readable);
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                wrap: char-wrap;
+            }
+            if Privacy.ask == "link": Text {
+                text: Privacy.url;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                wrap: char-wrap;
+                max-height: 48px;
+                overflow: elide;
+            }
+        }
+    }
+    if root.danger: Hint { text: Privacy.reason; color: Theme.text; }
+    if root.danger: Hint { text: @tr("No escribas ahí tu contraseña ni escanees un código QR."); color: Theme.warning; }
+    if Privacy.ask == "link" && !root.danger: Hint { text: @tr("DisCol no conoce esta web. Mira que sea la que esperas."); }
+    if Privacy.ask == "call": Toggle {
+        label: @tr("No volver a preguntar con esta persona");
+        checked: root.remember;
+        toggled => { root.remember = !root.remember; }
+    }
+    if Privacy.ask == "link" && !root.danger: Toggle {
+        label: @tr("Confiar en este dominio");
+        checked: root.remember;
+        toggled => { root.remember = !root.remember; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Rectangle { horizontal-stretch: 1; }
+        if root.danger: Action { width: 180px; label: @tr("Abrir de todas formas"); danger: true; clicked => { root.finish(true); } }
+        if root.danger: Action { width: 110px; label: @tr("No abrir"); primary: true; clicked => { root.finish(false); } }
+        if !root.danger: Action { width: 100px; label: @tr("Cancelar"); clicked => { root.finish(false); } }
+        if !root.danger: Action {
+            width: 120px;
+            label: Privacy.ask == "call" ? @tr("Llamar") : @tr("Abrir");
+            primary: true;
+            clicked => { root.finish(true); }
+        }
+    }
+}

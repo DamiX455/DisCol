@@ -102,7 +102,7 @@ export component PlatformIcons inherits HorizontalLayout {
     // Justo lo que ocupan: el sitio que sobra es para el texto de al lado.
     width: ((root.pc ? 1 : 0) + (root.phone ? 1 : 0) + (root.web ? 1 : 0)) * 15px;
     accessible-role: AccessibleRole.text;
-    accessible-label: (root.pc ? "PC " : "") + (root.phone ? "móvil " : "") + (root.web ? "web" : "");
+    accessible-label: (root.pc ? "PC " : "") + (root.phone ? @tr("móvil ") : "") + (root.web ? @tr("web") : "");
     if root.pc: Device { tint: root.tint; glyph: Glyphs.screen; }
     if root.phone: Device {
         tint: root.tint;
@@ -129,7 +129,7 @@ component Cover inherits Rectangle {
     in property <length> side;
     width: root.side;
     height: root.side;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: Theme.surface-3;
     clip: true;
     if root.item.image.width > 0: Image {
@@ -169,7 +169,7 @@ component Line inherits Text {
 // Tarjeta de una actividad: qué, detalles, estado y tiempo.
 export component RichCard inherits Rectangle {
     in property <RichItem> item;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.surface-2;
     height: column.preferred-height;
     accessible-role: AccessibleRole.groupbox;
@@ -198,7 +198,7 @@ export component RichCard inherits Rectangle {
                 if root.item.sub != "": Line { text: root.item.sub; }
                 if root.item.note != "": Line { text: root.item.note; }
                 if root.item.timed && !root.item.ends: Text {
-                    text: Activity.clock(Activity.now - root.item.start) + " transcurrido";
+                    text: @tr("{} transcurrido", Activity.clock(Activity.now - root.item.start));
                     color: Theme.voice;
                     font-size: Theme.font-size-small;
                 }
@@ -236,7 +236,7 @@ export component MyActivity inherits Rectangle {
             background: touch.has-hover ? Theme.hover : transparent;
             animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
             accessible-role: button;
-            accessible-label: "Tu actividad: " + Activity.headline(r);
+            accessible-label: @tr("Tu actividad: {}", Activity.headline(r));
             accessible-action-default => { Activity.open-me(); }
             Rectangle {
                 y: 0;
@@ -284,7 +284,7 @@ component ActiveRow inherits Rectangle {
         x: 8px;
         width: parent.width - 16px;
         height: parent.height - 6px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         background: touch.has-hover ? Theme.hover : Theme.surface;
         animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         HorizontalLayout {
@@ -294,7 +294,7 @@ component ActiveRow inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 StatusAvatar {
-                    size: 32px;
+                    size: Theme.list-size * 1px;
                     source: root.item.avatar;
                     initials: root.item.initials;
                     status: root.item.status;
@@ -336,7 +336,7 @@ component ActiveRow inherits Rectangle {
 // «Activos ahora»: columna derecha de la página de amigos.
 export component ActiveNow inherits Rectangle {
     accessible-role: AccessibleRole.list;
-    accessible-label: "Activos ahora";
+    accessible-label: @tr("Activos ahora");
     Rectangle {
         x: 0;
         width: 1px;
@@ -348,7 +348,7 @@ export component ActiveNow inherits Rectangle {
         HorizontalLayout {
             padding-left: 16px;
             Text {
-                text: "Activos ahora";
+                text: @tr("Activos ahora");
                 color: Theme.text;
                 font-size: Theme.font-size-title;
                 font-weight: Theme.weight-title;
@@ -360,7 +360,7 @@ export component ActiveNow inherits Rectangle {
                 x: 16px;
                 y: 0;
                 width: parent.width - 32px;
-                text: "Ahora mismo nadie juega ni escucha nada.";
+                text: @tr("Ahora mismo nadie juega ni escucha nada.");
                 color: Theme.text-muted;
                 font-size: Theme.font-size-small;
                 wrap: word-wrap;

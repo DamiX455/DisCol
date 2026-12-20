@@ -211,7 +211,7 @@ impl Plugin for Native {
                 // No multiplicar una entrada grande por el tamaño de la sustitución.
                 let count = text.matches(from).count();
                 if text.len() - count * from.len() + count * to.len() > 8000 {
-                    return Err("TextReplace produciría más de 2000 caracteres.");
+                    return Err(t!("TextReplace produciría más de 2000 caracteres."));
                 }
                 *text = text.replace(from, to);
             }

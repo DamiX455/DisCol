@@ -540,9 +540,11 @@ impl Manager {
             }
             steps.push(Step::Emit(UiUpdate::Sharing { target, on: false }));
             steps.push(Step::Emit(UiUpdate::Error(
-                "No se puede compartir todavía: la llamada se está conectando. \
+                t!(
+                    "No se puede compartir todavía: la llamada se está conectando. \
                  Espera a «Conectado» y vuelve a intentarlo."
-                    .into(),
+                )
+                .into(),
             )));
             return steps;
         }
@@ -645,7 +647,7 @@ impl Manager {
             self.stop_streaming(&mut steps, false);
             crate::voice_session::vlog::line("Discord cerró nuestro Go Live (STREAM_DELETE)");
             steps.push(Step::Emit(UiUpdate::Error(
-                "Discord cerró tu transmisión de pantalla.".into(),
+                t!("Discord cerró tu transmisión de pantalla.").into(),
             )));
         }
         steps
@@ -743,9 +745,11 @@ impl Manager {
                 // `Closed`: the capture ended and already said why.
                 if was_on && end != End::Closed {
                     steps.push(Step::Emit(UiUpdate::Error(
-                        "Se cortó la transmisión de pantalla: se perdió la conexión \
+                        t!(
+                            "Se cortó la transmisión de pantalla: se perdió la conexión \
                          con el servidor de Discord."
-                            .into(),
+                        )
+                        .into(),
                     )));
                 }
             }
@@ -774,7 +778,7 @@ impl Manager {
         if late(&self.streaming) {
             self.stop_streaming(&mut steps, true);
             steps.push(Step::Emit(UiUpdate::Error(
-                "Discord no respondió al intentar compartir la pantalla.".into(),
+                t!("Discord no respondió al intentar compartir la pantalla.").into(),
             )));
         }
         if late(&self.watching) {
@@ -814,7 +818,7 @@ impl Manager {
         steps.push(self.leave_op4());
         self.target = None;
         steps.push(Step::Emit(UiUpdate::VoiceDisconnected {
-            reason: "Has salido de la llamada.".into(),
+            reason: t!("Has salido de la llamada.").into(),
         }));
         steps
     }
@@ -823,7 +827,7 @@ impl Manager {
     fn call_ended(&mut self, channel: u64) -> Vec<Step> {
         match self.target {
             Some(t) if t.guild.is_none() && t.channel == channel => {
-                self.drop_call("La llamada ha terminado.", true)
+                self.drop_call(t!("La llamada ha terminado."), true)
             }
             _ => Vec::new(),
         }
@@ -919,7 +923,7 @@ impl Manager {
                 // Our voice moved to that device: Discord already dropped
                 // us, and an op 4 «leave» would kick the other device.
                 (Some(_), Some(_)) => {
-                    self.drop_call("Has entrado a la voz desde otro dispositivo.", false)
+                    self.drop_call(t!("Has entrado a la voz desde otro dispositivo."), false)
                 }
                 _ => Vec::new(),
             };
@@ -943,7 +947,7 @@ impl Manager {
             None if self.use_up_leave(guild) => Vec::new(),
             // Disconnected by a moderator or by Discord, also while waiting
             // for a retry or for the answer to our op 4.
-            None => self.drop_call("Te desconectaron del canal de voz.", false),
+            None => self.drop_call(t!("Te desconectaron del canal de voz."), false),
             Some(channel) => {
                 if guild != target.guild {
                     return Vec::new();
@@ -1133,11 +1137,11 @@ impl Manager {
             }
             // Only Go Live sessions close by themselves: a voice session
             // never returns this, and it must not read as a server close.
-            End::Closed => self.drop_call("La llamada terminó.", true),
+            End::Closed => self.drop_call(t!("La llamada terminó."), true),
             End::Reconnect { counted } => {
                 let now = Instant::now();
                 let Some(at) = retry_time(&self.retries, counted, now) else {
-                    return self.drop_call("No se pudo reconectar a la voz.", true);
+                    return self.drop_call(t!("No se pudo reconectar a la voz."), true);
                 };
                 // VoiceAction::Reconnect ends that session for good: new op 4,
                 // new VOICE_STATE_UPDATE + VOICE_SERVER_UPDATE, new session.
@@ -1184,24 +1188,24 @@ fn stream_user(key: StreamKey) -> u64 {
 /// included so a failure can be reported and looked up.
 fn fatal_text(reason: VoiceFatal, code: Option<u16>) -> String {
     let base = match reason {
-        VoiceFatal::Authentication => "Discord rechazó la conexión de voz",
-        VoiceFatal::Disconnected => "Te desconectaron del canal de voz",
-        VoiceFatal::RateLimited => "Demasiados intentos de conexión de voz. Espera un poco",
+        VoiceFatal::Authentication => t!("Discord rechazó la conexión de voz"),
+        VoiceFatal::Disconnected => t!("Te desconectaron del canal de voz"),
+        VoiceFatal::RateLimited => t!("Demasiados intentos de conexión de voz. Espera un poco"),
         VoiceFatal::DaveRequired | VoiceFatal::UnsupportedDaveVersion => {
-            "La llamada exige un cifrado de extremo a extremo no compatible"
+            t!("La llamada exige un cifrado de extremo a extremo no compatible")
         }
         VoiceFatal::UnknownEncryptionMode if code.is_none() => {
-            "El servidor de voz pidió un cifrado no compatible"
+            t!("El servidor de voz pidió un cifrado no compatible")
         }
         VoiceFatal::BadRequest if code.is_none() => {
-            "Discord envió datos de voz que DisCol no entiende"
+            t!("Discord envió datos de voz que DisCol no entiende")
         }
         VoiceFatal::UnknownProtocol
         | VoiceFatal::UnknownEncryptionMode
-        | VoiceFatal::BadRequest => "El servidor de voz cerró la conexión",
+        | VoiceFatal::BadRequest => t!("El servidor de voz cerró la conexión"),
     };
     match code {
-        Some(code) => format!("{base} (código {code})."),
+        Some(code) => tf!("{} (código {}).", base, code),
         None => format!("{base}."),
     }
 }
@@ -1215,6 +1219,9 @@ pub struct Shared {
     pub active: Cell<u64>,
     /// The store's members of `active` changed: send them again.
     pub dirty: Cell<bool>,
+    /// The sound of the Go Live we watch (and its `server_id`): its session
+    /// fills it and the call's mixes it, the one with the speakers.
+    pub stream_sound: std::cell::RefCell<Option<(u64, crate::audio::Incoming)>>,
 }
 
 type Emit<'a> = &'a dyn Fn(UiUpdate);

@@ -152,6 +152,14 @@ pub(super) fn add_links(
             items.push(gif_item(m.id, i as u8, e, card, gif));
             continue;
         }
+        // Un enlace a una foto: la foto, sin tarjeta.
+        if e.kind.as_deref() == Some("image")
+            && (cards[i].big.is_some() || cards[i].thumb.is_some())
+        {
+            let card = std::mem::take(&mut cards[i]);
+            items.push(gif_item(m.id, i as u8, e, card, gif));
+            continue;
+        }
         let Some((url, kind)) = embed(e) else {
             continue;
         };
@@ -180,7 +188,7 @@ pub(super) fn add_links(
                 duration: video.map_or(0, |v| v.duration),
             }),
             name: if card.title.is_empty() {
-                "Vídeo".to_owned()
+                t!("Vídeo").to_owned()
             } else {
                 card.title.clone()
             },
@@ -217,15 +225,15 @@ pub(super) fn add_links(
                 kind: Kind::Video,
                 duration: 0,
             }),
-            name: "Vídeo".into(),
+            name: t!("Vídeo").into(),
             url: u.clone(),
             ..Default::default()
         });
     }
 }
 
-/// Un GIF que se mueve solo: su imagen fija y de dónde bajarlo. Sin tarjeta,
-/// como en Discord; el clic abre su página.
+/// Un GIF que se mueve solo (su imagen fija y de dónde bajarlo) o la foto de
+/// un enlace (`gif` vacío). Sin tarjeta, como en Discord.
 fn gif_item(
     message: u64,
     index: u8,
@@ -266,7 +274,7 @@ fn gif_item(
     });
     AttachmentData {
         name: if card.title.is_empty() {
-            "GIF".to_owned()
+            if gif.is_empty() { t!("Imagen") } else { "GIF" }.to_owned()
         } else {
             card.title
         },
@@ -338,14 +346,9 @@ pub(super) fn connect(c: &Rc<Controller>) {
     let weak = Rc::downgrade(c);
     g.on_start(move |id, index| {
         let Some(c) = weak.upgrade() else { return };
-        let item = c
-            .state
-            .borrow()
-            .data
-            .iter()
-            .find(|r| r.id == id.as_str())
-            .and_then(|r| r.attachments.get(index as usize))
-            .cloned();
+        let item = panes::any_row(&c, &|r| {
+            (r.id == id.as_str()).then(|| r.attachments.get(index as usize).cloned())?
+        });
         if let Some(a) = item
             && let Some(clip) = a.clip
             && safe(&a.url)
@@ -408,7 +411,7 @@ fn start(c: &Rc<Controller>, message: SharedString, index: i32, a: AttachmentDat
     g.set_message(message);
     g.set_index(index);
     g.set_name(a.name.into());
-    g.set_notice("Cargando vídeo…".into());
+    g.set_notice(t!("Cargando vídeo…").into());
     g.set_paused(false);
     g.set_silent(clip.kind == Kind::Loop);
     g.set_position(0);
@@ -471,14 +474,12 @@ fn tick(c: &Controller, rx: &Receiver<Frame>, bounds: u32) {
                 bounds
             };
             let id = g.get_message();
-            let current = c
-                .state
-                .borrow()
-                .data
-                .iter()
-                .find(|r| r.id == id.as_str())
-                .and_then(|r| r.attachments.get(g.get_index() as usize))
-                .is_some_and(|a| a.url == p.url);
+            let index = g.get_index() as usize;
+            let current = panes::any_row(c, &|r| {
+                let a = (r.id == id.as_str()).then(|| r.attachments.get(index))??;
+                (a.url == p.url).then_some(())
+            })
+            .is_some();
             current && (g.get_full() || p.last_seen.elapsed() < Duration::from_millis(750))
         })
     });
@@ -513,7 +514,7 @@ fn tick(c: &Controller, rx: &Receiver<Frame>, bounds: u32) {
         Err(TryRecvError::Disconnected) => {
             g.set_frame(Image::default());
             g.set_failed(true);
-            g.set_notice("No se puede reproducir este formato".into());
+            g.set_notice(t!("No se puede reproducir este formato").into());
         }
         Err(TryRecvError::Empty) => {}
     }
@@ -633,7 +634,9 @@ fn download(c: &Controller, url: String) {
             };
             if save().is_none() {
                 let _ = weak.upgrade_in_event_loop(|w| {
-                    w.set_error_text("No se pudo guardar el vídeo. Elige un archivo nuevo.".into());
+                    w.set_error_text(
+                        t!("No se pudo guardar el vídeo. Elige un archivo nuevo.").into(),
+                    );
                     w.invoke_show_toast();
                 });
             }

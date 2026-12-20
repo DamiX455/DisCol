@@ -211,11 +211,11 @@ fn main_activity(acts: &[RawActivity]) -> Option<&RawActivity> {
 /// «Jugando a …», «Escuchando …».
 pub fn headline(kind: u8, name: &str) -> CompactString {
     clip(&match kind {
-        0 => format!("Jugando a {name}"),
-        1 => format!("En directo: {name}"),
-        2 => format!("Escuchando {name}"),
-        3 => format!("Viendo {name}"),
-        5 => format!("Compitiendo en {name}"),
+        0 => tf!("Jugando a {}", name),
+        1 => tf!("En directo: {}", name),
+        2 => tf!("Escuchando {}", name),
+        3 => tf!("Viendo {}", name),
+        5 => tf!("Compitiendo en {}", name),
         _ => name.to_owned(),
     })
 }
@@ -261,7 +261,7 @@ fn parse_item(raw: &RawValue, guild: u64, color_of: &dyn Fn(&[u64]) -> Option<u3
     let p = presence_of(m.presence.as_ref());
     let name = m
         .nick
-        .filter(|n| !n.trim().is_empty())
+        .filter(|n| crate::text::visible(n))
         .unwrap_or_else(|| CompactString::from(user.display_name()));
     Row::Member(Box::new(ListMember {
         id: user.id,

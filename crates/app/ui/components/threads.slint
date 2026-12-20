@@ -3,7 +3,7 @@
 // los permisos y atiende `action`. Lista y diálogo existen solo abiertos.
 
 import { ListView } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { AccentButton, GhostButton } from "common.slint";
 import { Field } from "add-server-dialog.slint";
 import { Toggle } from "settings-controls.slint";
@@ -155,12 +155,12 @@ export component Pager inherits HorizontalLayout {
         alignment: center;
         opacity: root.page > 1 ? 1 : 0.4;
         GhostButton {
-            text: "Anterior";
+            text: @tr("Anterior");
             clicked => { if root.page > 1 { root.step(-1); } }
         }
     }
     Text {
-        text: root.pages > 0 ? "Página " + root.page + " de " + root.pages : "Página " + root.page;
+        text: root.pages > 0 ? @tr("Página {} de {}", root.page, root.pages) : @tr("Página {}", root.page);
         color: Theme.text-muted;
         font-size: Theme.font-size-small;
         vertical-alignment: center;
@@ -169,7 +169,7 @@ export component Pager inherits HorizontalLayout {
         alignment: center;
         opacity: root.more ? 1 : 0.4;
         GhostButton {
-            text: "Siguiente";
+            text: @tr("Siguiente");
             clicked => { if root.more { root.step(1); } }
         }
     }
@@ -185,7 +185,7 @@ export component ListNote inherits VerticalLayout {
     spacing: 8px;
     padding: 20px;
     Text {
-        text: root.note != "" ? root.note : root.loading ? "Cargando…" : "";
+        text: root.note != "" ? root.note : root.loading ? @tr("Cargando…") : "";
         color: root.failed ? Theme.danger : Theme.text-muted;
         horizontal-alignment: center;
         wrap: word-wrap;
@@ -193,7 +193,7 @@ export component ListNote inherits VerticalLayout {
     if root.failed: HorizontalLayout {
         alignment: center;
         GhostButton {
-            text: "Reintentar";
+            text: @tr("Reintentar");
             text-color: Theme.accent-hover;
             clicked => { root.retry(); }
         }
@@ -203,7 +203,7 @@ export component ListNote inherits VerticalLayout {
 component Row inherits Rectangle {
     in property <ThreadRow> item;
     height: 54px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
@@ -228,7 +228,7 @@ component Row inherits Rectangle {
                 overflow: elide;
             }
             Text {
-                text: (root.item.private ? "privado · " : "") + (root.item.locked ? "bloqueado · " : "") + root.item.detail;
+                text: (root.item.private ? @tr("privado · ") : "") + (root.item.locked ? @tr("bloqueado · ") : "") + root.item.detail;
                 color: Theme.text-faint;
                 font-size: Theme.font-size-small;
                 overflow: elide;
@@ -237,7 +237,7 @@ component Row inherits Rectangle {
         if root.item.join: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Unirse";
+                text: @tr("Unirse");
                 text-color: Theme.accent-hover;
                 clicked => { ThreadOps.action("join", root.item.id); }
             }
@@ -245,21 +245,21 @@ component Row inherits Rectangle {
         if root.item.leave: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Salir";
+                text: @tr("Salir");
                 clicked => { ThreadOps.action("leave", root.item.id); }
             }
         }
         if root.item.archive: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Archivar";
+                text: @tr("Archivar");
                 clicked => { ThreadOps.action("archive", root.item.id); }
             }
         }
         if root.item.reopen: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Reabrir";
+                text: @tr("Reabrir");
                 clicked => { ThreadOps.action("reopen", root.item.id); }
             }
         }
@@ -278,7 +278,7 @@ component TabButton inherits Rectangle {
     label := Text {
         text: root.text;
         color: root.selected ? Theme.text : touch.has-hover ? Theme.text : Theme.text-muted;
-        font-weight: root.selected ? Theme.weight-title : 400;
+        font-weight: root.selected ? Theme.weight-title : Theme.weight;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -297,7 +297,7 @@ component TabButton inherits Rectangle {
 export component ThreadsPanel inherits Rectangle {
     callback closed();
     width: 460px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.surface;
     border-width: 1px;
     border-color: Theme.divider;
@@ -305,15 +305,13 @@ export component ThreadsPanel inherits Rectangle {
     drop-shadow-color: Theme.shadow;
     drop-shadow-offset-y: 4px;
     clip: true;
-    property <float> appear: 0;
-    opacity: root.appear;
-    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     init => {
-        self.appear = 1;
         keys.focus();
     }
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Hilos de #" + ThreadOps.channel;
+    accessible-label: @tr("Hilos de #{}", ThreadOps.channel);
 
     keys := FocusScope {
         key-pressed(event) => {
@@ -334,7 +332,7 @@ export component ThreadsPanel inherits Rectangle {
             spacing: 4px;
             Text {
                 horizontal-stretch: 1;
-                text: "Hilos de #" + ThreadOps.channel;
+                text: @tr("Hilos de #{}", ThreadOps.channel);
                 color: Theme.text;
                 font-weight: Theme.weight-title;
                 vertical-alignment: center;
@@ -343,7 +341,7 @@ export component ThreadsPanel inherits Rectangle {
             if ThreadOps.can-create: VerticalLayout {
                 alignment: center;
                 GhostButton {
-                    text: "Crear hilo";
+                    text: @tr("Crear hilo");
                     text-color: Theme.accent-hover;
                     clicked => { ThreadOps.action("new", ""); }
                 }
@@ -351,7 +349,7 @@ export component ThreadsPanel inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 GhostButton {
-                    text: "Cerrar";
+                    text: @tr("Cerrar");
                     clicked => { root.closed(); }
                 }
             }
@@ -361,12 +359,12 @@ export component ThreadsPanel inherits Rectangle {
             padding-left: 6px;
             alignment: start;
             TabButton {
-                text: "Activos";
+                text: @tr("Activos");
                 selected: ThreadOps.tab == 0;
                 clicked => { ThreadOps.action("tab", "0"); }
             }
             TabButton {
-                text: "Archivados";
+                text: @tr("Archivados");
                 selected: ThreadOps.tab == 1;
                 clicked => { ThreadOps.action("tab", "1"); }
             }
@@ -425,7 +423,7 @@ export component ThreadBar inherits Rectangle {
         if ThreadOps.bar-join: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Unirse";
+                text: @tr("Unirse");
                 text-color: Theme.accent-hover;
                 clicked => { ThreadOps.action("join", ""); }
             }
@@ -433,28 +431,28 @@ export component ThreadBar inherits Rectangle {
         if ThreadOps.bar-leave: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Salir del hilo";
+                text: @tr("Salir del hilo");
                 clicked => { ThreadOps.action("leave", ""); }
             }
         }
         if ThreadOps.bar-lock > 0: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: ThreadOps.bar-lock == 2 ? "Desbloquear" : "Bloquear";
+                text: ThreadOps.bar-lock == 2 ? @tr("Desbloquear") : @tr("Bloquear");
                 clicked => { ThreadOps.action("lock", ""); }
             }
         }
         if ThreadOps.bar-archive: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Archivar";
+                text: @tr("Archivar");
                 clicked => { ThreadOps.action("archive", ""); }
             }
         }
         if ThreadOps.bar-reopen: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Reabrir";
+                text: @tr("Reabrir");
                 text-color: Theme.accent-hover;
                 clicked => { ThreadOps.action("reopen", ""); }
             }
@@ -473,7 +471,7 @@ component TextBox inherits Rectangle {
     in property <string> label;
     in-out property <string> text;
     height: 110px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: Theme.bg;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.divider;
@@ -517,13 +515,11 @@ component TextBox inherits Rectangle {
 // Crear un hilo o una publicación, sobre toda la ventana.
 export component CreateThreadDialog inherits Rectangle {
     property <bool> post: ThreadOps.create == 3;
-    property <[string]> durations: ["1 hora", "1 día", "3 días", "7 días"];
+    property <[string]> durations: [@tr("1 hora"), @tr("1 día"), @tr("3 días"), @tr("7 días")];
     background: Theme.scrim;
-    property <float> appear: 0;
-    opacity: root.appear;
-    animate appear { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     init => {
-        root.appear = 1;
         name.focus-it();
     }
     function close() {
@@ -547,7 +543,7 @@ export component CreateThreadDialog inherits Rectangle {
             y: max(16px, (parent.height - self.height) / 2 - 16px);
             width: min(500px, parent.width - 48px);
             height: layout.preferred-height;
-            border-radius: 12px;
+            border-radius: Theme.corner(12px);
             background: Theme.surface-3;
             border-width: 1px;
             border-color: Theme.divider;
@@ -561,7 +557,7 @@ export component CreateThreadDialog inherits Rectangle {
                 padding: 18px;
                 spacing: 12px;
                 title := Text {
-                    text: root.post ? "Nueva publicación" : "Crear hilo";
+                    text: root.post ? @tr("Nueva publicación") : @tr("Crear hilo");
                     color: Theme.text;
                     font-size: Theme.font-size-title * 1.15;
                     font-weight: Theme.weight-bold;
@@ -573,29 +569,29 @@ export component CreateThreadDialog inherits Rectangle {
                     wrap: word-wrap;
                 }
                 name := Field {
-                    label: root.post ? "Título" : "Nombre del hilo";
-                    placeholder: root.post ? "Resume de qué va" : "Nuevo hilo";
+                    label: root.post ? @tr("Título") : @tr("Nombre del hilo");
+                    placeholder: root.post ? @tr("Resume de qué va") : @tr("Nuevo hilo");
                     text <=> ThreadOps.create-name;
                     accepted => { if !root.post { ThreadOps.action("confirm", ""); } }
                 }
                 if ThreadOps.create != 2: VerticalLayout {
                     spacing: 6px;
                     Text {
-                        text: root.post ? "Mensaje" : "Primer mensaje (opcional)";
+                        text: root.post ? @tr("Mensaje") : @tr("Primer mensaje (opcional)");
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         font-weight: Theme.weight-bold;
                     }
                     TextBox {
-                        label: "Mensaje";
-                        placeholder: root.post ? "Cuenta los detalles" : "Escribe el primer mensaje";
+                        label: @tr("Mensaje");
+                        placeholder: root.post ? @tr("Cuenta los detalles") : @tr("Escribe el primer mensaje");
                         text <=> ThreadOps.create-text;
                     }
                 }
                 if ThreadOps.create-tags.length > 0: VerticalLayout {
                     spacing: 6px;
                     Text {
-                        text: "Etiquetas (hasta 5)";
+                        text: @tr("Etiquetas (hasta 5)");
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         font-weight: Theme.weight-bold;
@@ -607,14 +603,14 @@ export component CreateThreadDialog inherits Rectangle {
                     }
                 }
                 if ThreadOps.can-private: Toggle {
-                    label: "Privado: solo entra quien esté invitado";
+                    label: @tr("Privado: solo entra quien esté invitado");
                     checked: ThreadOps.create-private;
                     toggled => { ThreadOps.create-private = !ThreadOps.create-private; }
                 }
                 VerticalLayout {
                     spacing: 6px;
                     Text {
-                        text: "Archivar tras este tiempo sin actividad";
+                        text: @tr("Archivar tras este tiempo sin actividad");
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         font-weight: Theme.weight-bold;
@@ -640,12 +636,12 @@ export component CreateThreadDialog inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         GhostButton {
-                            text: "Cancelar";
+                            text: @tr("Cancelar");
                             clicked => { root.close(); }
                         }
                     }
                     AccentButton {
-                        text: ThreadOps.busy ? "Creando…" : root.post ? "Publicar" : "Crear hilo";
+                        text: ThreadOps.busy ? @tr("Creando…") : root.post ? @tr("Publicar") : @tr("Crear hilo");
                         min-width: 120px;
                         enabled: !ThreadOps.busy && ThreadOps.create-name != "";
                         clicked => { ThreadOps.action("confirm", ""); }

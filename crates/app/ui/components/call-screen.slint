@@ -1,15 +1,18 @@
-// Pantalla de llamada (MD o grupo) en el área del chat, como Discord:
-// rejilla de participantes con el anillo verde de quien habla, iconos de
-// silenciado y ensordecido, quien está sonando todavía, duración y barra
-// de controles. Se pliega a una barra fina para ver el chat debajo.
-// Con cámaras o pantallas (`video-active`) se queda plegada y deja el hueco
-// al escenario de vídeo, que va justo debajo en app.slint.
-// Sin animaciones en bucle: solo el alto al plegar y los colores al pasar.
+// La llamada en el área del chat, como Discord: tarjetas 16:9 iguales que
+// llenan el hueco, cada directo en la suya; al ver algo, se ve en grande y el
+// resto pasa a una tira. Debajo, la barra de controles en grupos. El alto lo
+// pone el usuario con el tirador (plegada, es una barra de 60 px).
+//
+// No tiene fondo propio: se ve el de la aplicación. Sin animaciones en
+// bucle: solo el alto, los colores y los fundidos al cambiar de estado.
 
+import { ComboBox, Switch } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Avatar, Glyphs } from "common.slint";
-import { CallMeter } from "call-stats.slint";
-import { UserAudio, UserAudioPopup, OutputVolumePopup, AudioGlyphs } from "user-audio.slint";
+import { Avatar, FadeImage, Glyphs } from "common.slint";
+import { CallMeter, CallStats } from "call-stats.slint";
+import { AudioSettings } from "voice-panel.slint";
+import { UserAudio, UserAudioPopup, PercentSlider } from "user-audio.slint";
+import { LiveBadge, OverButton, VideoGlyphs, VideoPane } from "video-stage.slint";
 import { ModOps } from "moderation.slint";
 import { Person } from "person.slint";
 import { Soundboard } from "soundboard.slint";
@@ -30,18 +33,89 @@ export struct CallTile {
     deaf: bool,
     pending: bool,
     me: bool,
+    camera: bool,
+    // Comparte su pantalla (Go Live).
+    stream: bool,
 }
 
-// Botón redondo de la barra de la llamada.
-component CallButton inherits Rectangle {
+// Una tarjeta: una persona o, aparte, su directo. La enfocada va la última
+// para que la tira pueda saltársela sin dejar un hueco.
+export struct CallCard {
+    id: string,
+    name: string,
+    avatar: image,
+    initials: string,
+    stream: bool,
+    camera: bool,
+    speaking: bool,
+    level: int,
+    tinted: bool,
+    tint: color,
+    mute: bool,
+    deaf: bool,
+    pending: bool,
+    me: bool,
+    focused: bool,
+}
+
+// Estado de la vista que lleva Rust (`ui/call_view.rs`).
+export global CallUi {
+    // La llamada se enseña en la conversación abierta.
+    in-out property <bool> shown;
+    in-out property <[CallCard]> cards;
+    // Personas de una llamada en la que no estamos.
+    in-out property <[CallCard]> waiting;
+    // Alto como fracción del sitio libre; 0: plegada.
+    in-out property <float> height;
+    in-out property <bool> strip: true;
+    in-out property <bool> hide-idle;
+    // El vídeo está en su propia ventana.
+    in-out property <bool> popped;
+    // «1080p 60 FPS» de lo que se ve.
+    in-out property <string> label;
+    in-out property <int> stream-volume: 100;
+    in-out property <bool> stream-silent;
+    // Nuestra cámara, pequeña (la manda el auxiliar).
+    in-out property <image> preview;
+    in-out property <[string]> cameras;
+    in-out property <int> camera-index;
+    // Alguien emite y no lo estamos viendo: su id.
+    in-out property <string> live;
+    // El botón bajo el ratón, con palabras.
+    in-out property <string> hint;
+
+    // Columnas con las que las tarjetas quedan más grandes.
+    pure callback columns(int, float, float) -> int;
+    // Alto elegido con el tirador.
+    callback resized(float);
+    // default · fold · unfold · big · strip · idle · popout
+    callback action(string);
+    // Ver la cámara o el directo de alguien.
+    callback open(string, bool);
+    callback set-stream-volume(int);
+    callback toggle-stream-silent();
+    callback load-cameras();
+    callback pick-camera(int);
+}
+
+global CallGlyphs {
+    out property <string> up: "M7 14l5-5 5 5z";
+    out property <string> down: "M7 10l5 5 5-5z";
+    out property <string> people: "M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5c0-2.3-4.7-3.5-7-3.5zm8 0-1 .05c1.2.84 2 1.97 2 3.45V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z";
+    out property <string> more: "M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+    out property <string> tall: "M12 2l4 4h-3v12h3l-4 4-4-4h3V6H8z";
+}
+
+// Un botón de una píldora de la barra. `arrow`: el estrecho de la flecha.
+component BarButton inherits Rectangle {
     in property <string> glyph;
     in property <string> label;
-    // Encendido en rojo (micro o auriculares apagados) o en verde (cámara).
+    // Encendido: rojo (micro apagado, colgar) o el color que se diga.
     in property <bool> active;
     in property <bool> slashed;
     in property <bool> enabled: true;
+    in property <bool> arrow;
     in property <color> active-fill: Theme.danger-fill;
-    in property <length> size: 44px;
     callback clicked();
 
     accessible-role: button;
@@ -50,34 +124,32 @@ component CallButton inherits Rectangle {
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
 
-    width: root.size;
-    height: root.size;
-    border-radius: root.size / 2;
+    width: root.arrow ? 20px : 38px;
+    height: 36px;
+    border-radius: 8px;
     border-width: focus.has-focus ? 2px : 0px;
     border-color: Theme.accent;
     opacity: root.enabled ? 1 : 0.45;
-    property <color> base: root.active ? root.active-fill : Theme.surface-3;
-    background: touch.pressed ? root.base.darker(0.25) : touch.has-hover ? (root.active ? root.base.darker(0.12) : Theme.surface-3-hover) : root.base;
+    background: root.active ? (touch.has-hover ? root.active-fill.darker(0.15) : root.active-fill) : touch.has-hover ? Theme.selected : transparent;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     Path {
-        width: root.size * 0.48;
-        height: root.size * 0.48;
+        width: root.arrow ? 16px : 21px;
+        height: self.width;
         viewbox-width: 24;
         viewbox-height: 24;
-        fill: root.active ? Theme.on-accent : Theme.text;
+        fill: Theme.text;
         commands: root.glyph;
     }
     if root.slashed: Path {
-        width: root.size * 0.48;
-        height: root.size * 0.48;
+        width: 21px;
+        height: 21px;
         viewbox-width: 24;
         viewbox-height: 24;
-        stroke: Theme.on-accent;
+        stroke: Theme.text;
         stroke-width: 2.4px;
         commands: Glyphs.slash;
     }
-
     focus := FocusScope {
         enabled: root.enabled;
         key-pressed(event) => {
@@ -88,77 +160,310 @@ component CallButton inherits Rectangle {
             return reject;
         }
     }
-
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => {
+            CallUi.hint = "";
+            root.clicked();
+        }
+        changed has-hover => {
+            if self.has-hover {
+                CallUi.hint = root.label;
+            } else if CallUi.hint == root.label {
+                CallUi.hint = "";
+            }
+        }
+    }
+}
+
+// Botón suelto de las esquinas de la barra, con su explicación al señalarlo.
+component BarCorner inherits OverButton {
+    changed hovered => {
+        if self.hovered {
+            CallUi.hint = self.label;
+        } else if CallUi.hint == self.label {
+            CallUi.hint = "";
+        }
+    }
+}
+
+// Píldora oscura que agrupa botones: se lee sobre cualquier fondo.
+component Pill inherits Rectangle {
+    height: 44px;
+    border-radius: Theme.corner(12px);
+    background: Theme.surface-3.with-alpha(0.82);
+    border-width: 1px;
+    border-color: Theme.divider;
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 2px;
+        @children
     }
 }
 
 // Insignia redonda (micro o auriculares tachados) sobre un avatar.
 component StateBadge inherits Rectangle {
     in property <string> glyph;
-    in property <length> size: 20px;
-    width: root.size;
-    height: root.size;
-    border-radius: root.size / 2;
+    width: 16px;
+    height: 16px;
+    border-radius: 8px;
     background: Theme.bg;
     Rectangle {
-        width: root.size - 4px;
-        height: root.size - 4px;
-        border-radius: self.width / 2;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
         background: Theme.danger-fill;
         Path {
-            width: parent.width * 0.7;
-            height: parent.height * 0.7;
+            width: 8px;
+            height: 8px;
             viewbox-width: 24;
             viewbox-height: 24;
-            fill: Theme.on-accent;
+            fill: Theme.text;
             commands: root.glyph;
         }
     }
 }
 
-// Avatar con anillo verde al hablar e insignia de silenciado/ensordecido.
-component CallAvatar inherits Rectangle {
-    in property <CallTile> tile;
-    in property <length> size: 64px;
-    width: root.size + 8px;
-    height: root.size + 8px;
-    // Anillo de «hablando»: crece hacia fuera con el volumen, a escalones y
-    // sin animar (diez cambios por segundo ya se ven seguidos).
-    property <length> grow: root.tile.level * (root.size >= 48px ? 1px : 0.5px);
+// Cara de la barra plegada, con el aro verde de quien habla.
+component Face inherits Rectangle {
+    in property <CallCard> card;
+    width: 38px;
+    height: 38px;
+    property <length> grow: Theme.reduce-motion ? 0px : root.card.level * 0.5px;
     Rectangle {
         x: -root.grow;
         y: -root.grow;
         width: parent.width + 2 * root.grow;
         height: self.width;
-        border-radius: self.width / 2;
+        border-radius: Theme.avatar-radius(self.width);
         border-width: 3px + root.grow;
-        border-color: root.tile.speaking && !root.tile.pending ? Theme.voice : transparent;
+        border-color: root.card.speaking && !root.card.pending ? Theme.voice : transparent;
         animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     }
     Avatar {
         x: 4px;
         y: 4px;
-        size: root.size;
-        source: root.tile.avatar;
-        initials: root.tile.initials;
-        opacity: root.tile.pending ? 0.45 : 1;
+        size: 30px;
+        source: root.card.avatar;
+        initials: root.card.initials;
+        opacity: root.card.pending ? 0.45 : 1;
     }
-    if root.tile.deaf || root.tile.mute: StateBadge {
+    if root.card.deaf || root.card.mute: StateBadge {
         x: parent.width - self.width;
         y: parent.height - self.height;
-        size: root.size >= 48px ? 22px : 16px;
-        glyph: root.tile.deaf ? Glyphs.headphones : Glyphs.mic;
+        glyph: root.card.deaf ? Glyphs.headphones : Glyphs.mic;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Person.show("user", root.card.id, self.absolute-position.x, self.absolute-position.y + 46px); }
     }
 }
 
-export component CallScreen inherits Rectangle {
-    in property <[CallTile]> tiles;
+// Una tarjeta 16:9. Un clic en cualquier parte abre lo que enseña: el
+// directo, la cámara o, si no hay vídeo, la ficha de la persona.
+component CardView inherits Rectangle {
+    in property <CallCard> card;
+    // Clic derecho, en coordenadas de la ventana.
+    callback menu(length, length);
+
+    property <bool> opens: !root.card.me && (root.card.stream || root.card.camera);
+    property <color> base: root.card.tinted ? root.card.tint : Theme.surface-3;
+    property <bool> small: root.height < 96px;
+    property <bool> narrow: root.width < 150px;
+    property <bool> own-picture: root.card.me && root.card.camera && !root.card.stream && CallUi.preview.width > 0;
+
+    border-radius: Theme.corner(10px);
+    background: Theme.panel-color(touch.has-hover ? root.base.brighter(0.18) : root.base, Theme.call-alpha);
+    animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: list-item;
+    accessible-label: root.card.name + (root.card.stream ? @tr(", en directo") : "") + (root.card.camera ? @tr(", cámara encendida") : "") + (root.card.pending ? @tr(", llamando") : root.card.speaking ? @tr(", hablando") : "") + (root.card.deaf ? @tr(", ensordecido") : root.card.mute ? @tr(", silenciado") : "") + (root.card.focused ? @tr(", en grande") : "");
+    accessible-action-default => { root.activate(); }
+
+    function activate() {
+        if root.opens {
+            CallUi.open(root.card.id, root.card.stream);
+        } else if !root.card.stream {
+            Person.show("user", root.card.id, root.absolute-position.x + root.width, root.absolute-position.y);
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.activate(); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && !root.card.pending {
+                UserAudio.load(root.card.id, root.card.name);
+                ModOps.load("voice", root.card.id, root.card.name);
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+
+    if root.own-picture: FadeImage {
+        width: root.width;
+        height: root.height;
+        radius: Theme.corner(10px);
+        source: CallUi.preview;
+    }
+    if !root.card.stream && !root.own-picture: Avatar {
+        size: max(28px, min(Theme.call-size * 1.25px, root.height * 0.46));
+        source: root.card.avatar;
+        initials: root.card.initials;
+        opacity: root.card.pending ? 0.45 : 1;
+    }
+
+    // El directo: un botón grande (toda la tarjeta lo abre).
+    if root.card.stream: VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        if root.height >= 130px: HorizontalLayout {
+            alignment: center;
+            Path {
+                width: 30px;
+                height: 30px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: Theme.text;
+                commands: Glyphs.screen;
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: min(root.width - 12px, watch.preferred-width + (root.small ? 16px : 28px));
+                height: root.small ? 24px : 34px;
+                border-radius: self.height / 2;
+                background: !root.opens || root.card.focused ? Theme.scrim : touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
+                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                watch := Text {
+                    text: root.card.me ? (root.narrow ? @tr("Tu directo") : @tr("Estás compartiendo")) : root.card.focused ? (root.narrow ? @tr("Viendo") : @tr("En su ventana")) : root.narrow ? @tr("Ver") : @tr("Ver transmisión");
+                    color: !root.opens || root.card.focused ? Theme.text : Theme.on-accent;
+                    font-size: root.small ? Theme.font-size-small : Theme.font-size;
+                    font-weight: Theme.weight-title;
+                }
+            }
+        }
+    }
+
+    if root.card.stream: LiveBadge {
+        x: parent.width - self.width - 6px;
+        y: 6px;
+    }
+    if root.card.stream && root.card.focused && CallUi.label != "" && !root.narrow: Rectangle {
+        x: 6px;
+        y: 6px;
+        width: quality.preferred-width + 10px;
+        height: 16px;
+        border-radius: 4px;
+        background: Theme.scrim;
+        quality := Text {
+            text: CallUi.label;
+            color: Theme.text;
+            font-size: 10px;
+        }
+    }
+    if root.card.camera && !root.card.stream: Path {
+        x: parent.width - 24px;
+        y: 8px;
+        width: 16px;
+        height: 16px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: Theme.text;
+        commands: Glyphs.camera;
+    }
+
+    // Nombre, con el micro o los cascos tachados.
+    Rectangle {
+        x: 6px;
+        y: parent.height - self.height - 6px;
+        width: min(root.width - 12px, tag.preferred-width);
+        height: root.small ? 18px : 22px;
+        border-radius: 5px;
+        background: Theme.scrim;
+        tag := HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            spacing: 4px;
+            if (root.card.mute || root.card.deaf) && !root.card.stream: Rectangle {
+                width: 13px;
+                Path {
+                    width: 13px;
+                    height: 13px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    fill: Theme.danger;
+                    commands: root.card.deaf ? Glyphs.headphones : Glyphs.mic;
+                }
+                Path {
+                    width: 13px;
+                    height: 13px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: Theme.danger;
+                    stroke-width: 2px;
+                    commands: Glyphs.slash;
+                }
+            }
+            Text {
+                text: root.card.pending ? @tr("{} · llamando…", root.card.name) : root.card.name;
+                color: Theme.text;
+                font-size: root.small ? 11px : Theme.font-size-small;
+                font-weight: root.card.speaking ? Theme.weight-title : 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    // Aro de quien habla (engorda con su volumen) o de lo que se ve.
+    Rectangle {
+        border-radius: Theme.corner(10px);
+        border-width: root.card.focused ? 2px : 2px + root.card.level * 0.5px;
+        border-color: root.card.focused ? Theme.accent : root.card.speaking && !root.card.pending ? Theme.voice : transparent;
+        animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+}
+
+// Fila con interruptor del menú «más».
+component ToggleRow inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> checked;
+    callback toggled();
+    height: 28px;
+    spacing: 8px;
+    Text {
+        horizontal-stretch: 1;
+        text: root.text;
+        color: Theme.text;
+        font-size: Theme.font-size-small;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Switch {
+        checked: root.checked;
+        accessible-label: root.text;
+        toggled => { root.toggled(); }
+    }
+}
+
+component MenuTitle inherits Text {
+    color: Theme.text-muted;
+    font-size: Theme.font-size-small;
+    font-weight: Theme.weight-title;
+}
+
+// Caja de los menús de la barra.
+component MenuBox inherits Rectangle {
+    background: Theme.surface-3;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.divider;
+}
+
+export component CallView inherits Rectangle {
     in property <string> title;
-    // «12:34» desde que entramos; vacío mientras conecta.
     in property <string> duration;
     in property <string> status;
     in property <bool> connected;
@@ -166,44 +471,187 @@ export component CallScreen inherits Rectangle {
     in property <bool> deafened;
     in property <bool> sharing-screen;
     in property <bool> sharing-camera;
-    // Hay cámaras o pantallas: plegada, el escenario de vídeo va debajo.
-    in property <bool> video-active;
-    // Mostrar la ventana flotante al salir de DisCol.
     in property <bool> overlay-enabled;
-    in-out property <bool> collapsed;
+    in property <image> frame;
+    // Lo que se ve en grande; vacío: nada.
+    in property <string> focus-name;
+    in property <bool> focus-stream;
+    in property <string> notice;
+    // El vídeo está a pantalla completa: aquí no se dibuja.
+    in property <bool> full;
+    // Sitio para la llamada y el chat juntos.
+    in property <length> room: 600px;
     callback toggle-mute();
     callback toggle-deaf();
     callback toggle-camera();
     callback toggle-screen();
     callback hang-up();
     callback toggle-overlay();
+    callback stop-watching();
+    callback fullscreen();
+    callback panel-resized(float, float);
 
-    property <bool> compact: root.collapsed || root.video-active;
-    // Desplegada reparte el alto con el chat (entre 180 y 380 px).
-    min-height: root.compact ? 60px : 180px;
-    max-height: root.compact ? 60px : 380px;
-    vertical-stretch: root.compact ? 0 : 0.8;
+    property <bool> dragging;
+    property <length> drag-h;
+    // Siempre queda el editor y algo del chat.
+    property <length> max-h: max(180px, root.room - 170px);
+    property <bool> folded: root.dragging ? root.drag-h < 110px : CallUi.height <= 0;
+    property <length> open-h: max(180px, min(root.max-h, root.dragging ? root.drag-h : CallUi.height * root.room));
+    height: root.folded ? 60px : root.open-h;
+    animate height { duration: root.dragging ? 0ms : Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
     clip: true;
-    animate min-height, max-height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
-    background: Theme.bg;
+
+    property <bool> watching: root.focus-name != "";
+    property <bool> big: root.watching && !CallUi.popped && !root.folded && !root.full;
+    property <bool> wide: root.width >= 640px;
+    property <length> bar-top: root.height - 58px;
+    property <length> top: root.big ? 4px : 38px;
+    property <length> inner: max(0px, root.bar-top - 6px - root.top);
+    property <int> others: CallUi.cards.length - 1;
+    property <length> strip-h: root.big && CallUi.strip && root.others > 0 && root.inner >= 190px ? 80px : 0px;
 
     accessible-role: groupbox;
     accessible-label: root.title + (root.duration != "" ? ", " + root.duration : "");
 
-    // Rejilla: columnas que caben, centrada.
-    property <length> tile-w: 132px;
-    property <length> tile-h: 116px;
-    property <int> cols: max(1, min(root.tiles.length, floor((root.width - 32px) / root.tile-w)));
-    property <int> rows: ceil(root.tiles.length / max(1, root.cols));
-    property <length> grid-top: 44px;
-    property <length> grid-h: root.height - root.grid-top - 72px;
+    // --- Menús (uno de cada para toda la vista).
+    property <length> menu-x;
+    property <length> menu-y;
+    function person-menu(x: length, y: length) {
+        root.menu-x = x - root.absolute-position.x;
+        root.menu-y = y - root.absolute-position.y;
+        tile-menu.show();
+    }
+    tile-menu := UserAudioPopup {
+        x: max(4px, min(root.menu-x, root.width - self.width - 4px));
+        y: root.menu-y;
+    }
+    property <length> bar-x: (root.width - bar.preferred-width) / 2;
+    mic-menu := PopupWindow {
+        x: max(4px, root.bar-x);
+        y: root.bar-top - self.height - 6px;
+        width: 260px;
+        height: 146px;
+        close-policy: close-on-click-outside;
+        MenuBox {
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                MenuTitle { text: @tr("Micrófono"); }
+                ComboBox {
+                    model: AudioSettings.inputs;
+                    current-index: AudioSettings.input-index;
+                    selected => {
+                        AudioSettings.input-index = self.current-index;
+                        AudioSettings.pick-input(self.current-index);
+                    }
+                }
+                MenuTitle { text: @tr("Altavoces"); }
+                ComboBox {
+                    model: AudioSettings.outputs;
+                    current-index: AudioSettings.output-index;
+                    selected => {
+                        AudioSettings.output-index = self.current-index;
+                        AudioSettings.pick-output(self.current-index);
+                    }
+                }
+            }
+        }
+    }
+    camera-menu := PopupWindow {
+        x: max(4px, root.bar-x + 100px);
+        y: root.bar-top - self.height - 6px;
+        width: 260px;
+        height: 42px + max(1, CallUi.cameras.length) * 32px;
+        close-policy: close-on-click-outside;
+        MenuBox {
+            VerticalLayout {
+                padding: 10px;
+                spacing: 4px;
+                alignment: start;
+                MenuTitle { text: @tr("Cámara"); }
+                if CallUi.cameras.length == 0: Text {
+                    height: 28px;
+                    text: @tr("No hay ninguna cámara conectada.");
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                }
+                for name[i] in CallUi.cameras: Rectangle {
+                    height: 28px;
+                    border-radius: 5px;
+                    background: row.has-hover ? Theme.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: name;
+                    accessible-checked: i == CallUi.camera-index;
+                    accessible-action-default => { CallUi.pick-camera(i); }
+                    Text {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: name;
+                        color: i == CallUi.camera-index ? Theme.accent : Theme.text;
+                        font-size: Theme.font-size-small;
+                        font-weight: i == CallUi.camera-index ? Theme.weight-title : 400;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    row := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            CallUi.pick-camera(i);
+                            camera-menu.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    more-menu := PopupWindow {
+        x: max(4px, min(root.bar-x + 190px, root.width - self.width - 4px));
+        y: root.bar-top - self.height - 6px;
+        width: 270px;
+        height: 190px;
+        close-policy: close-on-click-outside;
+        MenuBox {
+            VerticalLayout {
+                padding: 10px;
+                spacing: 4px;
+                alignment: start;
+                MenuTitle { text: @tr("Volumen de la llamada"); }
+                PercentSlider {
+                    label: @tr("Volumen de la llamada");
+                    value: AudioSettings.output-volume;
+                    changed(v) => {
+                        AudioSettings.output-volume = v;
+                        AudioSettings.set-output-volume(v);
+                    }
+                }
+                ToggleRow {
+                    text: @tr("Ventana flotante al salir de DisCol");
+                    checked: root.overlay-enabled;
+                    toggled => { root.toggle-overlay(); }
+                }
+                ToggleRow {
+                    text: @tr("Ocultar personas sin vídeo");
+                    checked: CallUi.hide-idle;
+                    toggled => { CallUi.action("idle"); }
+                }
+                MenuTitle { text: @tr("Estadísticas"); }
+                if CallStats.duration != "": CallMeter { wide: true; }
+                if CallStats.duration == "": Text {
+                    text: root.status;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                }
+            }
+        }
+    }
 
-    // Desplegada: cabecera.
-    if !root.compact: HorizontalLayout {
+    // --- Cabecera (sin nada en grande).
+    if !root.folded && !root.big: HorizontalLayout {
         y: 0;
-        height: 44px;
-        padding-left: 16px;
-        padding-right: 8px;
+        height: 36px;
+        padding-left: 14px;
+        padding-right: 10px;
         spacing: 8px;
         Path {
             width: 16px;
@@ -222,138 +670,157 @@ export component CallScreen inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
-        Text {
-            text: root.duration != "" ? root.duration : root.status;
-            color: root.connected ? Theme.voice : Theme.text-muted;
+        if root.duration == "": Text {
+            text: root.status;
+            color: Theme.text-muted;
             font-size: Theme.font-size-small;
-            font-weight: Theme.weight-title;
             vertical-alignment: center;
         }
-        if root.duration != "": CallMeter { show-duration: false; wide: true; }
-        // Volumen general de la llamada.
-        volume-button := CallButton {
-            y: (parent.height - self.height) / 2;
-            size: 28px;
-            glyph: AudioGlyphs.speaker;
-            label: "Volumen de la llamada";
-            clicked => { volume-popup.show(); }
-        }
-        CallButton {
-            y: (parent.height - self.height) / 2;
-            size: 28px;
-            glyph: "M3 5h18v11H3z M8 20h8";
-            label: root.overlay-enabled ? "Desactivar la ventana flotante" : "Activar la ventana flotante al salir de DisCol";
-            active: root.overlay-enabled;
-            active-fill: Theme.accent-fill;
-            clicked => { root.toggle-overlay(); }
-        }
-        CallButton {
-            y: (parent.height - self.height) / 2;
-            size: 28px;
-            glyph: "M7 14l5-5 5 5z";
-            label: "Plegar la llamada";
-            clicked => { root.collapsed = true; }
-        }
-    }
-
-    // Menú de la persona del clic derecho (uno para toda la rejilla).
-    property <length> menu-x;
-    property <length> menu-y;
-    tile-menu := UserAudioPopup {
-        x: min(root.menu-x, root.width - self.width - 4px);
-        y: root.menu-y;
-    }
-    volume-popup := OutputVolumePopup {
-        x: root.width - self.width - 8px;
-        y: 44px;
-    }
-
-    // Desplegada: rejilla de participantes.
-    if !root.compact: Rectangle {
-        y: root.grid-top;
-        height: root.grid-h;
-        for t[i] in root.tiles: Rectangle {
-            property <int> tcol: mod(i, root.cols);
-            property <int> trow: floor(i / root.cols);
-            // La última fila, incompleta, también va centrada.
-            property <int> in-row: min(root.cols, root.tiles.length - self.trow * root.cols);
-            x: (parent.width - self.in-row * root.tile-w) / 2 + self.tcol * root.tile-w;
-            y: max(0px, (parent.height - root.rows * root.tile-h) / 2) + self.trow * root.tile-h;
-            width: root.tile-w;
-            height: root.tile-h;
-            accessible-role: list-item;
-            accessible-label: t.name + (t.pending ? ", llamando" : t.speaking ? ", hablando" : "") + (t.deaf ? ", ensordecido" : t.mute ? ", silenciado" : "");
-            Rectangle {
-                x: 4px;
-                y: 4px;
-                width: parent.width - 8px;
-                height: parent.height - 8px;
-                border-radius: 12px;
-                background: t.tinted ? t.tint : Theme.surface-3;
-                animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
-            }
-            // Clic: su ficha. Clic derecho: su volumen y silenciarla.
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => { Person.show("user", t.id, self.absolute-position.x + root.tile-w, self.absolute-position.y); }
-                pointer-event(e) => {
-                    if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && !t.pending {
-                        UserAudio.load(t.id, t.name);
-                        ModOps.load("voice", t.id, t.name);
-                        root.menu-x = parent.x + self.mouse-x;
-                        root.menu-y = root.grid-top + parent.y + self.mouse-y;
-                        tile-menu.show();
-                    }
-                }
-            }
-            VerticalLayout {
-                alignment: center;
-                spacing: 6px;
-                padding-left: 10px;
-                padding-right: 10px;
-                HorizontalLayout {
-                    alignment: center;
-                    CallAvatar {
-                        tile: t;
-                        size: 64px;
-                    }
-                }
-                Text {
-                    text: t.pending ? t.name + " · llamando…" : t.name;
-                    color: t.tinted ? Theme.on-accent.with-alpha(t.pending ? 0.7 : 1) : t.pending ? Theme.text-faint : Theme.text;
-                    font-size: Theme.font-size-small;
-                    font-weight: t.speaking ? Theme.weight-title : 400;
-                    horizontal-alignment: center;
-                    overflow: elide;
-                }
-            }
-        }
-    }
-
-    // Plegada: avatares pequeños, título y duración a la izquierda.
-    if root.compact: HorizontalLayout {
-        x: 0;
-        width: root.width - controls.width - 16px;
-        height: 60px;
-        padding-left: 12px;
-        spacing: 2px;
-        for t in root.tiles: VerticalLayout {
+        if root.duration != "": CallMeter { wide: root.wide; }
+        if !root.wide: VerticalLayout {
             alignment: center;
-            horizontal-stretch: 0;
-            width: 40px;
-            CallAvatar {
-                tile: t;
-                size: 32px;
-                TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { Person.show("user", t.id, self.absolute-position.x, self.absolute-position.y + 48px); }
+            HorizontalLayout {
+                if root.watching && CallUi.popped: OverButton {
+                    glyph: VideoGlyphs.back;
+                    label: @tr("Traer el vídeo aquí");
+                    clicked => { CallUi.action("popout"); }
+                }
+                OverButton {
+                    glyph: CallGlyphs.tall;
+                    label: @tr("Llamada grande o de tamaño normal");
+                    clicked => { CallUi.action("big"); }
+                }
+                OverButton {
+                    glyph: CallGlyphs.up;
+                    label: @tr("Plegar la llamada");
+                    clicked => { CallUi.action("fold"); }
                 }
             }
+        }
+    }
+
+    // --- Todas las tarjetas, iguales y centradas.
+    if !root.folded && !root.big: grid := Flickable {
+        x: 10px;
+        y: root.top;
+        width: root.width - 20px;
+        height: root.inner;
+        property <int> n: CallUi.cards.length;
+        property <int> cols: max(1, CallUi.columns(self.n, self.width / 1px, self.height / 1px));
+        property <int> rows: max(1, ceil(self.n / self.cols));
+        property <length> col-w: (self.width - (self.cols - 1) * 8px) / self.cols;
+        property <length> row-h: (self.height - (self.rows - 1) * 8px) / self.rows;
+        property <length> card-w: max(min(112px, self.col-w), min(self.col-w, self.row-h * 16 / 9));
+        property <length> card-h: self.card-w * 9 / 16;
+        property <length> all-h: self.rows * (self.card-h + 8px) - 8px;
+        content-width: self.width;
+        content-height: max(self.height, self.all-h);
+        interactive: self.all-h > self.height + 1px;
+        for card[i] in CallUi.cards: CardView {
+            property <int> trow: floor(i / grid.cols);
+            // La última fila, incompleta, también va centrada.
+            property <int> in-row: min(grid.cols, grid.n - self.trow * grid.cols);
+            x: (grid.width - self.in-row * (grid.card-w + 8px) + 8px) / 2 + mod(i, grid.cols) * (grid.card-w + 8px);
+            y: max(0px, (grid.height - grid.all-h) / 2) + self.trow * (grid.card-h + 8px);
+            width: grid.card-w;
+            height: grid.card-h;
+            card: card;
+            menu(x, y) => { root.person-menu(x, y); }
+        }
+    }
+
+    // --- Lo que se ve, en grande.
+    if root.big: VideoPane {
+        x: 6px;
+        y: root.top;
+        width: root.width - 12px;
+        height: root.inner - root.strip-h;
+        border-radius: Theme.corner(8px);
+        frame: root.frame;
+        name: root.focus-name;
+        stream: root.focus-stream;
+        label: CallUi.label;
+        notice: root.notice;
+        volume: CallUi.stream-volume;
+        silent: CallUi.stream-silent;
+        set-volume(v) => { CallUi.set-stream-volume(v); }
+        toggle-silent => { CallUi.toggle-stream-silent(); }
+        double-clicked => { root.fullscreen(); }
+        panel-resized(w, h) => { root.panel-resized(w, h); }
+        if !root.wide: Rectangle {
+            visible: parent.near;
+            x: parent.width - self.width - 8px;
+            y: 8px;
+            width: 154px;
+            height: 34px;
+            border-radius: 8px;
+            background: Theme.scrim;
+            HorizontalLayout {
+                padding: 2px;
+                OverButton {
+                    glyph: CallGlyphs.people;
+                    label: CallUi.strip ? @tr("Ocultar a los demás") : @tr("Mostrar a los demás");
+                    active: CallUi.strip;
+                    clicked => { CallUi.action("strip"); }
+                }
+                OverButton {
+                    glyph: VideoGlyphs.window;
+                    label: @tr("Ver en una ventana aparte");
+                    clicked => { CallUi.action("popout"); }
+                }
+                OverButton {
+                    glyph: VideoGlyphs.full;
+                    label: @tr("Pantalla completa");
+                    clicked => { root.fullscreen(); }
+                }
+                OverButton {
+                    glyph: CallGlyphs.tall;
+                    label: @tr("Llamada grande o de tamaño normal");
+                    clicked => { CallUi.action("big"); }
+                }
+                OverButton {
+                    glyph: CallGlyphs.up;
+                    label: @tr("Plegar la llamada");
+                    clicked => { CallUi.action("fold"); }
+                }
+            }
+        }
+    }
+    if root.strip-h > 0px: strip := Flickable {
+        x: 6px;
+        y: root.top + root.inner - 72px;
+        width: root.width - 12px;
+        height: 72px;
+        property <length> all-w: root.others * 136px - 8px;
+        content-width: max(self.width, self.all-w);
+        content-height: self.height;
+        for card[i] in CallUi.cards: CardView {
+            // La enfocada es la última: ni se ve ni ocupa sitio.
+            visible: !card.focused;
+            x: max(0px, (strip.width - strip.all-w) / 2) + min(i, root.others - 1) * 136px;
+            width: 128px;
+            height: 72px;
+            card: card;
+            menu(x, y) => { root.person-menu(x, y); }
+        }
+    }
+
+    // --- Plegada: caras, título y lo imprescindible.
+    if root.folded: HorizontalLayout {
+        x: 0;
+        width: root.width - small-bar.width - 14px;
+        height: 60px;
+        padding-left: 10px;
+        for card[i] in CallUi.cards: Rectangle {
+            property <bool> seen: !card.stream && i < (root.width < 620px ? 3 : 8);
+            width: self.seen ? 44px : 0px;
+            if self.seen: Face { card: card; }
         }
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
             padding-left: 8px;
+            padding-right: 8px;
             Text {
                 text: root.title;
                 color: Theme.text;
@@ -369,150 +836,322 @@ export component CallScreen inherits Rectangle {
             }
             if root.duration != "": CallMeter { }
         }
+        if CallUi.live != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: see.preferred-width + 20px;
+                height: 28px;
+                border-radius: 14px;
+                background: see-touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
+                accessible-role: button;
+                accessible-label: @tr("Ver transmisión");
+                accessible-action-default => { CallUi.open(CallUi.live, true); }
+                see := Text {
+                    text: root.wide ? @tr("Ver transmisión") : @tr("Ver");
+                    color: Theme.on-accent;
+                    font-size: Theme.font-size-small;
+                    font-weight: Theme.weight-title;
+                }
+                see-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { CallUi.open(CallUi.live, true); }
+                }
+            }
+        }
     }
-
-    // Barra de controles: abajo y centrada desplegada, a la derecha plegada.
-    controls := HorizontalLayout {
-        width: self.preferred-width;
-        x: root.compact ? root.width - self.preferred-width - 12px : (root.width - self.preferred-width) / 2;
-        y: root.compact ? (60px - 44px) / 2 : root.height - 44px - 16px;
+    small-bar := Rectangle {
+        visible: root.folded;
+        x: root.width - self.width - 10px;
+        y: 6px;
+        width: root.watching ? 208px : 168px;
         height: 44px;
-        spacing: root.compact ? 6px : 12px;
-        CallButton {
-            size: root.compact ? 36px : 44px;
-            y: (44px - self.height) / 2;
-            glyph: Glyphs.mic;
-            label: root.muted ? "Activar micrófono (Ctrl+Mayús+M)" : "Silenciar (Ctrl+Mayús+M)";
-            active: root.muted;
-            slashed: root.muted;
-            clicked => { root.toggle-mute(); }
-        }
-        CallButton {
-            size: root.compact ? 36px : 44px;
-            y: (44px - self.height) / 2;
-            glyph: Glyphs.headphones;
-            label: root.deafened ? "Dejar de ensordecer (Ctrl+Mayús+D)" : "Ensordecer (Ctrl+Mayús+D)";
-            active: root.deafened;
-            slashed: root.deafened;
-            clicked => { root.toggle-deaf(); }
-        }
-        CallButton {
-            size: root.compact ? 36px : 44px;
-            y: (44px - self.height) / 2;
-            glyph: Glyphs.camera;
-            label: root.sharing-camera ? "Apagar la cámara" : "Encender la cámara";
-            active: root.sharing-camera;
-            active-fill: Theme.voice-fill;
-            enabled: root.connected || root.sharing-camera;
-            clicked => { root.toggle-camera(); }
-        }
-        CallButton {
-            size: root.compact ? 36px : 44px;
-            y: (44px - self.height) / 2;
-            glyph: Glyphs.screen;
-            label: root.sharing-screen ? "Dejar de compartir la pantalla" : "Compartir pantalla";
-            active: root.sharing-screen;
-            active-fill: Theme.voice-fill;
-            enabled: root.connected || root.sharing-screen;
-            clicked => { root.toggle-screen(); }
-        }
-        CallButton {
-            size: root.compact ? 36px : 44px;
-            y: (44px - self.height) / 2;
-            glyph: Soundboard.glyph;
-            label: "Soundboard";
-            active: Soundboard.shown;
-            active-fill: Theme.accent-fill;
-            enabled: root.connected || Soundboard.shown;
-            clicked => { Soundboard.toggle(); }
-        }
-        CallButton {
-            size: root.compact ? 36px : 44px;
-            y: (44px - self.height) / 2;
-            glyph: Glyphs.hang-up;
-            label: "Colgar";
-            active: true;
-            clicked => { root.hang-up(); }
-        }
-        if root.compact && !root.video-active: CallButton {
-            size: 28px;
-            y: (44px - self.height) / 2;
-            glyph: "M7 10l5 5 5-5z";
-            label: "Desplegar la llamada";
-            clicked => { root.collapsed = false; }
+        if root.folded: Pill {
+            BarButton {
+                glyph: Glyphs.mic;
+                label: root.muted ? @tr("Activar micrófono (Ctrl+Mayús+M)") : @tr("Silenciar (Ctrl+Mayús+M)");
+                active: root.muted;
+                slashed: root.muted;
+                clicked => { root.toggle-mute(); }
+            }
+            BarButton {
+                glyph: Glyphs.headphones;
+                label: root.deafened ? @tr("Dejar de ensordecer (Ctrl+Mayús+D)") : @tr("Ensordecer (Ctrl+Mayús+D)");
+                active: root.deafened;
+                slashed: root.deafened;
+                clicked => { root.toggle-deaf(); }
+            }
+            if root.watching: BarButton {
+                glyph: VideoGlyphs.stop;
+                label: root.focus-stream ? @tr("Dejar de ver la transmisión") : @tr("Dejar de ver la cámara");
+                active: true;
+                clicked => { root.stop-watching(); }
+            }
+            BarButton {
+                glyph: Glyphs.hang-up;
+                label: @tr("Colgar");
+                active: true;
+                clicked => { root.hang-up(); }
+            }
+            BarButton {
+                glyph: CallGlyphs.down;
+                label: @tr("Desplegar la llamada");
+                clicked => { CallUi.action("unfold"); }
+            }
         }
     }
 
-    Rectangle {
-        y: parent.height - 1px;
-        height: 1px;
-        background: Theme.divider;
+    // --- Barra de controles, centrada, en píldoras.
+    bar := HorizontalLayout {
+        x: root.bar-x;
+        y: root.bar-top;
+        width: self.preferred-width;
+        height: 44px;
+        spacing: 8px;
+        if !root.folded: Pill {
+            BarButton {
+                glyph: Glyphs.mic;
+                label: root.muted ? @tr("Activar micrófono (Ctrl+Mayús+M)") : @tr("Silenciar (Ctrl+Mayús+M)");
+                active: root.muted;
+                slashed: root.muted;
+                clicked => { root.toggle-mute(); }
+            }
+            BarButton {
+                arrow: true;
+                glyph: CallGlyphs.down;
+                label: @tr("Elegir micrófono y altavoces");
+                clicked => {
+                    AudioSettings.opened();
+                    mic-menu.show();
+                }
+            }
+            BarButton {
+                glyph: Glyphs.headphones;
+                label: root.deafened ? @tr("Dejar de ensordecer (Ctrl+Mayús+D)") : @tr("Ensordecer (Ctrl+Mayús+D)");
+                active: root.deafened;
+                slashed: root.deafened;
+                clicked => { root.toggle-deaf(); }
+            }
+            BarButton {
+                glyph: Glyphs.camera;
+                label: root.sharing-camera ? @tr("Apagar la cámara") : @tr("Encender la cámara");
+                active: root.sharing-camera;
+                active-fill: Theme.voice-fill;
+                enabled: root.connected || root.sharing-camera;
+                clicked => { root.toggle-camera(); }
+            }
+            BarButton {
+                arrow: true;
+                glyph: CallGlyphs.down;
+                label: @tr("Elegir cámara");
+                clicked => {
+                    CallUi.load-cameras();
+                    camera-menu.show();
+                }
+            }
+        }
+        if !root.folded: Pill {
+            BarButton {
+                glyph: Glyphs.screen;
+                label: root.sharing-screen ? @tr("Dejar de compartir la pantalla") : @tr("Compartir pantalla");
+                active: root.sharing-screen;
+                active-fill: Theme.voice-fill;
+                enabled: root.connected || root.sharing-screen;
+                clicked => { root.toggle-screen(); }
+            }
+            BarButton {
+                glyph: Soundboard.glyph;
+                label: @tr("Panel de sonidos");
+                active: Soundboard.shown;
+                active-fill: Theme.accent-fill;
+                enabled: root.connected || Soundboard.shown;
+                clicked => { Soundboard.toggle(); }
+            }
+            BarButton {
+                glyph: CallGlyphs.more;
+                label: @tr("Más opciones");
+                clicked => { more-menu.show(); }
+            }
+        }
+        if !root.folded: Pill {
+            if root.watching: BarButton {
+                glyph: VideoGlyphs.stop;
+                label: root.focus-stream ? @tr("Dejar de ver la transmisión") : @tr("Dejar de ver la cámara");
+                active: true;
+                clicked => { root.stop-watching(); }
+            }
+            BarButton {
+                glyph: Glyphs.hang-up;
+                label: @tr("Colgar");
+                active: true;
+                clicked => { root.hang-up(); }
+            }
+        }
+    }
+
+    // --- Esquinas: tamaño a la izquierda, vídeo a la derecha.
+    if !root.folded && root.wide: HorizontalLayout {
+        x: 10px;
+        y: root.bar-top + 7px;
+        height: 30px;
+        width: 60px;
+        BarCorner {
+            glyph: CallGlyphs.up;
+            label: @tr("Plegar la llamada");
+            clicked => { CallUi.action("fold"); }
+        }
+        BarCorner {
+            glyph: CallGlyphs.tall;
+            label: @tr("Llamada grande o de tamaño normal");
+            clicked => { CallUi.action("big"); }
+        }
+    }
+    if root.big && root.wide: HorizontalLayout {
+        x: root.width - 100px;
+        y: root.bar-top + 7px;
+        height: 30px;
+        width: 90px;
+        BarCorner {
+            glyph: CallGlyphs.people;
+            label: CallUi.strip ? @tr("Ocultar a los demás") : @tr("Mostrar a los demás");
+            active: CallUi.strip;
+            clicked => { CallUi.action("strip"); }
+        }
+        BarCorner {
+            glyph: VideoGlyphs.window;
+            label: @tr("Ver en una ventana aparte");
+            clicked => { CallUi.action("popout"); }
+        }
+        BarCorner {
+            glyph: VideoGlyphs.full;
+            label: @tr("Pantalla completa");
+            clicked => { root.fullscreen(); }
+        }
+    }
+    if root.watching && CallUi.popped && !root.folded && root.wide: BarCorner {
+        x: root.width - 40px;
+        y: root.bar-top + 7px;
+        glyph: VideoGlyphs.back;
+        label: @tr("Traer el vídeo aquí");
+        clicked => { CallUi.action("popout"); }
+    }
+
+    // Qué hace el botón que se señala.
+    if CallUi.hint != "": Rectangle {
+        x: root.folded ? small-bar.x - self.width - 6px : max(4px, (root.width - self.width) / 2);
+        y: root.folded ? 16px : root.bar-top - 30px;
+        width: tip.preferred-width + 16px;
+        height: 24px;
+        border-radius: 6px;
+        background: Theme.surface-3;
+        border-width: 1px;
+        border-color: Theme.divider;
+        tip := Text {
+            text: CallUi.hint;
+            color: Theme.text;
+            font-size: Theme.font-size-small;
+        }
+    }
+
+    // --- Tirador: arrastrar cambia el alto; doble clic, el de siempre.
+    handle := TouchArea {
+        y: parent.height - 10px;
+        height: 10px;
+        mouse-cursor: ns-resize;
+        moved => {
+            root.drag-h = root.height + self.mouse-y - self.pressed-y;
+            root.dragging = true;
+        }
+        pointer-event(e) => {
+            if root.dragging && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                CallUi.height = root.folded ? 0 : root.open-h / root.room;
+                CallUi.resized(CallUi.height);
+                root.dragging = false;
+            }
+        }
+        double-clicked => { CallUi.action("default"); }
+        Rectangle {
+            y: 4px;
+            width: handle.has-hover || handle.pressed ? 64px : 40px;
+            height: 3px;
+            border-radius: 1.5px;
+            background: handle.has-hover || handle.pressed ? Theme.text-muted : Theme.text-faint.with-alpha(0.45);
+            accessible-role: groupbox;
+            accessible-label: @tr("Alto de la llamada: arrastra para cambiarlo; doble clic, tamaño normal");
+            animate width, background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
     }
 }
 
-// Aviso de llamada en curso en un MD en el que no estamos: «Unirse».
+// Llamada en curso en un MD en el que no estamos: quién hay y «Unirse».
 export component CallBanner inherits Rectangle {
     in property <string> text;
     callback join();
 
-    height: 40px;
-    background: Theme.surface-3;
+    property <int> people: CallUi.waiting.length;
+    property <int> fits: max(1, min(self.people, floor((root.width - 24px) / 168px)));
+    height: 186px;
     accessible-role: groupbox;
     accessible-label: root.text;
 
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 8px;
-        spacing: 8px;
+    for card[i] in CallUi.waiting: CardView {
+        visible: i < root.fits;
+        x: (root.width - root.fits * 168px + 8px) / 2 + min(i, root.fits - 1) * 168px;
+        y: 10px;
+        width: 160px;
+        height: 90px;
+        card: card;
+    }
+    Text {
+        y: 106px;
+        height: 18px;
+        width: root.width;
+        text: root.text;
+        color: Theme.text;
+        font-size: Theme.font-size-small;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: 132px;
+        width: join.preferred-width + 60px;
+        height: 40px;
+        border-radius: 20px;
+        border-width: focus.has-focus ? 2px : 0px;
+        border-color: Theme.text;
+        background: touch.pressed ? Theme.voice-fill.darker(0.25) : touch.has-hover ? Theme.voice-fill.darker(0.12) : Theme.voice-fill;
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        accessible-role: button;
+        accessible-label: @tr("Unirse a la llamada");
+        accessible-action-default => { root.join(); }
         Path {
+            x: 20px;
             width: 16px;
             height: 16px;
-            y: (parent.height - self.height) / 2;
             viewbox-width: 24;
             viewbox-height: 24;
-            fill: Theme.voice;
+            fill: Theme.text;
             commands: Glyphs.phone;
         }
-        Text {
-            horizontal-stretch: 1;
-            text: root.text;
+        join := Text {
+            x: 42px;
+            text: @tr("Unirse");
             color: Theme.text;
-            font-size: Theme.font-size-small;
             font-weight: Theme.weight-title;
-            vertical-alignment: center;
-            overflow: elide;
         }
-        Rectangle {
-            width: 84px;
-            height: 28px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 14px;
-            border-width: focus.has-focus ? 2px : 0px;
-            border-color: Theme.text;
-            background: touch.pressed ? Theme.voice-fill.darker(0.25) : touch.has-hover ? Theme.voice-fill.darker(0.12) : Theme.voice-fill;
-            animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-            accessible-role: button;
-            accessible-label: "Unirse a la llamada";
-            accessible-action-default => { root.join(); }
-            Text {
-                text: "Unirse";
-                color: Theme.on-accent;
-                font-size: Theme.font-size-small;
-                font-weight: Theme.weight-title;
-            }
-            focus := FocusScope {
-                key-pressed(event) => {
-                    if event.text == Key.Return || event.text == " " {
-                        root.join();
-                        return accept;
-                    }
-                    return reject;
+        focus := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == " " {
+                    root.join();
+                    return accept;
                 }
+                return reject;
             }
-            touch := TouchArea {
-                mouse-cursor: pointer;
-                clicked => { root.join(); }
-            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.join(); }
         }
     }
 }

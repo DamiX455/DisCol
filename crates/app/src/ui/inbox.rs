@@ -183,7 +183,7 @@ fn ask_mentions(c: &Controller, before: Option<u64>) {
     }));
     g.set_loading(sent);
     if !sent {
-        g.set_error("No se pudieron pedir las menciones.".into());
+        g.set_error(t!("No se pudieron pedir las menciones.").into());
     }
 }
 
@@ -207,8 +207,8 @@ pub fn place(s: &Store, ch: u64) -> Option<String> {
             let hash = if s.thread(ch).is_some() { "" } else { "#" };
             format!("{guild} › {hash}{name}")
         }
-        None if r.kind == dl_core::model::ChannelKind::GroupDm => format!("Grupo · {name}"),
-        None => format!("Mensaje directo · {name}"),
+        None if r.kind == dl_core::model::ChannelKind::GroupDm => tf!("Grupo · {}", name),
+        None => tf!("Mensaje directo · {}", name),
     })
 }
 
@@ -239,7 +239,7 @@ pub fn plain(s: &Store, channel: u64, text: &str) -> String {
 
 fn text_or_file(text: String) -> String {
     if text.trim().is_empty() {
-        "(archivo o contenido sin texto)".into()
+        t!("(archivo o contenido sin texto)").into()
     } else {
         text
     }
@@ -319,7 +319,7 @@ fn unread_row(c: &Controller, ch: u64) -> UnreadRow {
     };
     let preview = preview.unwrap_or_else(|| {
         want_preview(ch);
-        "Cargando…".into()
+        t!("Cargando…").into()
     });
     UnreadRow {
         channel: ch.to_string().into(),
@@ -488,7 +488,7 @@ pub fn preview_text(s: &Store, channel: u64, messages: &[InboxMessage]) -> Strin
         .into_iter()
         .map(|m| {
             if s.is_blocked(m.author_id) {
-                "Mensaje bloqueado".into()
+                t!("Mensaje bloqueado").into()
             } else {
                 format!(
                     "{}: {}",
@@ -499,7 +499,7 @@ pub fn preview_text(s: &Store, channel: u64, messages: &[InboxMessage]) -> Strin
         })
         .collect();
     if lines.is_empty() {
-        "Sin vista previa.".into()
+        t!("Sin vista previa.").into()
     } else {
         lines.join("\n")
     }

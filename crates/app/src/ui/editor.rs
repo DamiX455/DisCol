@@ -132,7 +132,7 @@ fn paste(c: &Controller) -> bool {
         });
     if spawned.is_err() {
         EDITOR.with(|e| e.borrow_mut().pasting = false);
-        c.show_error(crate::clipboard::UNREADABLE);
+        c.show_error(t!(crate::clipboard::UNREADABLE));
     }
     true
 }
@@ -191,7 +191,7 @@ fn attach_paths(c: &Controller, paths: Vec<PathBuf>) {
             });
         });
     if spawned.is_err() {
-        c.show_error(files::UNREADABLE);
+        c.show_error(t!(files::UNREADABLE));
     }
 }
 
@@ -300,10 +300,10 @@ fn show_hit(c: &Controller, asked: bool) {
         match e.hits.get(e.at) {
             // Contadas desde la más reciente: la primera es la de abajo.
             Some(id) => (
-                format!("{} de {}", e.hits.len() - e.at, e.hits.len()),
+                tf!("{} de {}", e.hits.len() - e.at, e.hits.len()),
                 id.clone(),
             ),
-            None if asked => ("Sin resultados".to_owned(), String::new()),
+            None if asked => (t!("Sin resultados").to_owned(), String::new()),
             None => (String::new(), String::new()),
         }
     });
@@ -351,7 +351,7 @@ pub fn editor_script(action: EditorScript, drop_paths: fn() -> Vec<PathBuf>) {
     match action {
         EditorScript::Paste => {
             if !paste(&c) {
-                c.show_error("El portapapeles no tiene una imagen ni archivos.");
+                c.show_error(t!("El portapapeles no tiene una imagen ni archivos."));
             }
         }
         EditorScript::Find(text) => {
@@ -360,7 +360,7 @@ pub fn editor_script(action: EditorScript, drop_paths: fn() -> Vec<PathBuf>) {
         }
         EditorScript::FindStep(d) => step(&c, d),
         EditorScript::EditLast => {
-            c.window.set_draft(SharedString::new());
+            c.set_draft(SharedString::new());
             c.window.invoke_edit_last();
         }
         EditorScript::Drop => {

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use dl_names::{AppFont, Picture, Prepared, Style};
 use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
-use super::{Controller, card, current, lock, members};
+use super::{Controller, card, current, lock, members, panes};
 use crate::{NameArt, NamePicture, Theme};
 
 /// Personas con estilo que se guardan.
@@ -296,15 +296,20 @@ pub(super) fn apply_font(theme: &Theme<'_>) {
 
 // ----------------------------------------------------------------- enlaces
 
-pub(super) fn connect(c: &Rc<Controller>) {
-    apply_font(&c.window.global::<Theme>());
-    let g = c.window.global::<NameArt>();
+pub(super) fn fill_fonts(w: &crate::AppWindow) {
     let labels = AppFont::ALL.iter().map(|f| f.label);
-    let fonts: Vec<slint::SharedString> = std::iter::once("Segoe UI (la de Windows)")
+    let fonts: Vec<slint::SharedString> = std::iter::once(t!("Segoe UI (la de Windows)"))
         .chain(labels)
         .map(Into::into)
         .collect();
-    g.set_fonts(ModelRc::new(VecModel::from(fonts)));
+    w.global::<NameArt>()
+        .set_fonts(ModelRc::new(VecModel::from(fonts)));
+}
+
+pub(super) fn connect(c: &Rc<Controller>) {
+    apply_font(&c.window.global::<Theme>());
+    let g = c.window.global::<NameArt>();
+    fill_fonts(&c.window);
     g.set_font(book(|b| b.font) as i32);
     let weak = Rc::downgrade(c);
     let scale = move || weak.upgrade().map_or(1.0, |c| c.scale());
@@ -316,7 +321,7 @@ pub(super) fn connect(c: &Rc<Controller>) {
         let font = usize::try_from(i).ok().and_then(|i| i.checked_sub(1));
         let rgb = [color.red(), color.green(), color.blue()];
         font.and_then(|i| AppFont::ALL.get(i))
-            .and_then(|f| dl_names::sample(f.data, SAMPLE, size * scale(), rgb))
+            .and_then(|f| dl_names::sample(f.data, t!(SAMPLE), size * scale(), rgb))
             .map(|p| image(&p))
             .unwrap_or_default()
     });
@@ -348,19 +353,24 @@ fn choose(c: &Controller, user: u64, style: Option<Style>) {
     g.set_version(g.get_version().wrapping_add(1));
     let look = look(user);
     // Los mensajes a la vista, sin rehacer la lista.
-    let rows: Vec<usize> = {
-        let st = c.state.borrow();
-        let mine = st.data.iter().enumerate();
-        mine.filter(|(_, r)| r.author_id == user)
-            .map(|(i, _)| i)
-            .collect()
-    };
-    for i in rows {
-        if let Some(mut row) = c.messages.row_data(i) {
-            row.name_style = look;
-            c.messages.set_row_data(i, row);
+    let restyle = || {
+        let rows: Vec<usize> = {
+            let st = c.state.borrow();
+            let mine = st.data.iter().enumerate();
+            mine.filter(|(_, r)| r.author_id == user)
+                .map(|(i, _)| i)
+                .collect()
+        };
+        let messages = Rc::clone(&c.messages.borrow());
+        for i in rows {
+            if let Some(mut row) = messages.row_data(i) {
+                row.name_style = look;
+                messages.set_row_data(i, row);
+            }
         }
-    }
+    };
+    restyle();
+    panes::in_idle(c, restyle);
     members::refresh(c);
     card::restyle(c, user, look);
 }

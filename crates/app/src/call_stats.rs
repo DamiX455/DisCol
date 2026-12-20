@@ -94,10 +94,10 @@ pub fn ping_text(ms: Option<u32>) -> String {
     ms.map_or_else(|| "— ms".into(), |ms| format!("{ms} ms"))
 }
 
-/// «0 %», «1,5 %», «12 %».
+/// «0 %», «1,5 %», «12 %»; nada mientras no se sepa.
 pub fn loss_text(permille: Option<u32>) -> String {
     match permille {
-        None => "— %".into(),
+        None => String::new(),
         Some(p) if p >= 100 || p % 10 == 0 => format!("{} %", p / 10),
         Some(p) => format!("{},{} %", p / 10, p % 10),
     }
@@ -143,7 +143,7 @@ mod tests {
     fn texts_and_levels() {
         assert_eq!(ping_text(None), "— ms");
         assert_eq!(ping_text(Some(38)), "38 ms");
-        assert_eq!(loss_text(None), "— %");
+        assert_eq!(loss_text(None), "");
         assert_eq!(loss_text(Some(0)), "0 %");
         assert_eq!(loss_text(Some(15)), "1,5 %");
         assert_eq!(loss_text(Some(123)), "12 %");

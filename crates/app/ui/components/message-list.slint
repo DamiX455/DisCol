@@ -1,5 +1,6 @@
+import { Snowfall } from "welcome.slint";
 import { ListView } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { MessageItem } from "../types.slint";
 import { MessageRow } from "message-item.slint";
 import { Extras } from "extras.slint";
@@ -42,8 +43,8 @@ component MenuRow inherits Rectangle {
 // Solo el usuario suelta el final. El ListView también mueve `content-y` por
 // su cuenta (al medir filas más altas o más bajas de lo estimado), así que no
 // basta con mirar la posición: la rueda y el touchpad llegan por `scrolled`
-// del Flickable (antes de moverse; la animación sigue después) y la barra
-// es propia, con su arrastre y su rueda. Mientras `driving` está activo, cada
+// del Flickable (antes de moverse; la animación sigue después), incluso
+// sobre la barra propia. Mientras `driving` está activo, cada
 // cambio de `content-y` decide si sigue pegada; se apaga cuando la lista lleva
 // un rato quieta en el final (`settle`).
 //
@@ -55,11 +56,17 @@ component MenuRow inherits Rectangle {
 // Pregunta qué filas están en pantalla (`ui/image_rest.rs`): al cambiar
 // `tick`, cada fila existente llama a `on-screen` con su id.
 export global RowProbe {
+    callback claim-live(string) -> bool;
+    in property <string> reaction-id;
+    in property <string> reaction-key;
+    in property <int> reaction-tick;
     in property <int> tick;
     callback on-screen(string);
 }
 
 export component MessageList inherits Rectangle {
+    in property <bool> snowing;
+    if root.snowing: Snowfall { }
     in property <[MessageItem]> messages;
     // Cambia cada vez que termina una petición de mensajes antiguos (bien o
     // mal): la lista puede volver a pedir (M1).
@@ -112,6 +119,10 @@ export component MessageList inherits Rectangle {
     property <length> menu-y;
     // El menú se cerró: el foco vuelve al editor.
     callback refocus();
+
+    // Con dos chats en paralelo, el menú se cierra al pasar al otro lado.
+    in property <bool> active: true;
+    changed active => { if !root.active { root.menu-open = false; } }
 
     function close-menu() {
         root.menu-open = false;
@@ -292,8 +303,17 @@ export component MessageList inherits Rectangle {
         single-line: false;
     }
 
-    // Id del último mensaje que ya hizo su animación de entrada.
-    property <string> last-animated-id;
+    // Una sola trayectoria para la última reacción del lote, sin temporizador por emoji.
+    property <int> reaction-tick: RowProbe.reaction-tick;
+    property <float> bounce: 1;
+    property <bool> jumping-chip;
+    animate bounce { duration: root.jumping-chip ? Theme.motion-duration : 0ms; easing: linear; }
+    changed reaction-tick => {
+        root.jumping-chip = false;
+        root.bounce = 0;
+        root.jumping-chip = true;
+        root.bounce = 1;
+    }
     property <bool> stick-bottom: true;
     // El usuario está moviendo la lista (rueda, touchpad o barra).
     property <bool> driving: false;
@@ -339,10 +359,10 @@ export component MessageList inherits Rectangle {
     // Fundido corto del área al cambiar de canal: la lista se vacía y, al
     // llegar las filas del canal nuevo, entra de 0 a 1 (0 ms con
     // reduce-motion). Solo anima en ese cambio, nunca en reposo.
-    property <float> reveal: 0;
+    property <float> reveal: root.count > 0 ? 1 : 0;
     // Siluetas mientras no hay filas: se van mientras entra lo real.
-    property <float> ghost: 1 - root.reveal;
-    animate ghost { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    property <float> ghost: 1 - min(1, Theme.curve(root.reveal));
+    animate reveal { duration: Theme.switch-channels ? Theme.motion-duration : 0ms; easing: linear; }
 
     changed older-epoch => {
         root.asked-older = false;
@@ -353,16 +373,9 @@ export component MessageList inherits Rectangle {
         // Lista vacía (cambio de canal): la siguiente carga no anima y
         // vuelve a quedarse abajo.
         if root.count == 0 {
-            root.last-animated-id = "";
             root.first-id = "";
             root.stick-bottom = true;
             root.driving = false;
-            root.reveal = 0;
-        } else if root.reveal < 1 {
-            root.reveal = 1;
-        }
-        if root.last-animated-id == "" && root.count > 0 {
-            root.last-animated-id = root.messages[root.count - 1].id;
         }
         if root.stick-bottom {
             root.scroll-to-bottom();
@@ -399,8 +412,7 @@ export component MessageList inherits Rectangle {
             // La barra es propia (abajo): así cada uso de la barra cuenta como
             // gesto del usuario.
             vertical-scrollbar-policy: always-off;
-            opacity: root.reveal;
-            animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+            opacity: 1 - root.ghost;
             changed content-height => {
                 if root.stick-bottom && !root.driving {
                     root.scroll-to-bottom();
@@ -474,11 +486,15 @@ export component MessageList inherits Rectangle {
                     clip-bottom: root.absolute-position.y + root.height;
                     msg: msg;
                     highlight: msg.id == root.find-current-id || msg.id == root.flash-id;
-                    fresh: i == root.count - 1 && root.last-animated-id != "" && msg.id != root.last-animated-id;
+                    claim(id) => {
+                        return root.stick-bottom && !root.driving && !root.seeking && !root.jumping
+                            && Theme.enter-messages && !Theme.reduce-motion && RowProbe.claim-live(id);
+                    }
+                    bouncing-key: msg.id == RowProbe.reaction-id ? RowProbe.reaction-key : "";
+                    bounce: root.bounce;
                     // Fin del grupo: ahí cierra la burbuja.
                     last: AppPrefs.bubbles && (i == root.count - 1 || root.messages[i + 1].group-start
                         || root.messages[i + 1].reply-to != "" || root.messages[i + 1].new-marker);
-                    entered => { root.last-animated-id = msg.id; }
                     reply(id, author) => { root.reply(id, author); }
                     react(id, emoji) => { root.react(id, emoji); }
                     retry(id) => { root.retry(id); }
@@ -510,7 +526,7 @@ export component MessageList inherits Rectangle {
         x: 16px;
         width: parent.width - 32px;
         y: (parent.height - self.height) / 2;
-        text: "Este es el principio de la conversación. ¡Saluda!";
+        text: @tr("Este es el principio de la conversación. ¡Saluda!");
         color: Theme.text-muted;
         horizontal-alignment: center;
         wrap: word-wrap;
@@ -531,7 +547,7 @@ export component MessageList inherits Rectangle {
         accessible-role: AccessibleRole.text;
         accessible-label: pill.text;
         pill := Text {
-            text: root.asked-older ? "Cargando mensajes anteriores…" : "Principio de la conversación";
+            text: root.asked-older ? @tr("Cargando mensajes anteriores…") : @tr("Principio de la conversación");
             color: Theme.text-muted;
             font-size: Theme.font-size-small;
             horizontal-alignment: center;
@@ -555,7 +571,7 @@ export component MessageList inherits Rectangle {
         accessible-label: jump-text.text;
         accessible-action-default => { root.jump-unread(); }
         jump-text := Text {
-            text: "Mensajes nuevos · Saltar a no leídos";
+            text: @tr("Mensajes nuevos · Saltar a no leídos");
             color: Theme.on-accent;
             font-size: Theme.font-size-small;
             font-weight: Theme.weight-title;
@@ -594,34 +610,33 @@ export component MessageList inherits Rectangle {
             y: max(4px, min(root.menu-y, parent.height - self.height - 8px));
             width: 220px;
             height: menu-items.preferred-height;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             border-width: 1px;
             border-color: Theme.divider;
             background: Theme.surface-3;
-            opacity: 0;
-            init => { self.opacity = 1; }
-            animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            menu-fade := FadeIn { }
+            opacity: menu-fade.progress;
             accessible-role: AccessibleRole.list;
-            accessible-label: "Opciones del mensaje";
+            accessible-label: @tr("Opciones del mensaje");
             // Un clic en el menú no lo cierra por debajo.
             TouchArea { }
             menu-items := VerticalLayout {
                 padding: 4px;
                 spacing: 1px;
                 MenuRow {
-                    text: "Responder";
+                    text: @tr("Responder");
                     clicked => { root.close-menu(); root.reply(root.menu-id, root.menu-author); }
                 }
                 MenuRow {
-                    text: "Reaccionar";
+                    text: @tr("Reaccionar");
                     clicked => { root.close-menu(); root.react-pick(root.menu-id); }
                 }
                 if root.menu-mine: MenuRow {
-                    text: "Editar";
+                    text: @tr("Editar");
                     clicked => { root.close-menu(); root.edit-request(root.menu-id); }
                 }
                 if ThreadOps.message-create || ThreadOps.message-view: MenuRow {
-                    text: ThreadOps.message-view ? "Ver hilo" : "Crear hilo";
+                    text: ThreadOps.message-view ? @tr("Ver hilo") : @tr("Crear hilo");
                     clicked => {
                         root.close-menu();
                         ThreadOps.action(ThreadOps.message-view ? "view-message" : "from-message", root.menu-id);
@@ -632,19 +647,19 @@ export component MessageList inherits Rectangle {
                     Rectangle { height: 1px; background: Theme.divider; }
                 }
                 MenuRow {
-                    text: "Copiar texto";
+                    text: @tr("Copiar texto");
                     clicked => { root.close-menu(); root.copy-text(root.copy-text-of("text", root.menu-id)); }
                 }
                 MenuRow {
-                    text: Extras.translated(root.menu-id) ? "Ocultar traducción" : "Traducir";
+                    text: Extras.translated(root.menu-id) ? @tr("Ocultar traducción") : @tr("Traducir");
                     clicked => { root.close-menu(); Extras.translate(root.menu-id); }
                 }
                 MenuRow {
-                    text: "Copiar enlace del mensaje";
+                    text: @tr("Copiar enlace del mensaje");
                     clicked => { root.close-menu(); root.copy-text(root.copy-text-of("link", root.menu-id)); }
                 }
                 MenuRow {
-                    text: "Copiar ID";
+                    text: @tr("Copiar ID");
                     clicked => { root.close-menu(); root.copy-text(root.copy-text-of("id", root.menu-id)); }
                 }
                 if root.menu-mine: Rectangle {
@@ -652,7 +667,7 @@ export component MessageList inherits Rectangle {
                     Rectangle { height: 1px; background: Theme.divider; }
                 }
                 if root.menu-mine: MenuRow {
-                    text: "Borrar mensaje";
+                    text: @tr("Borrar mensaje");
                     danger: true;
                     clicked => { root.close-menu(); root.delete(root.menu-id); }
                 }
@@ -682,7 +697,7 @@ export component MessageList inherits Rectangle {
         accessible-role: AccessibleRole.text;
         accessible-label: copied-text.text;
         copied-text := Text {
-            text: "Copiado";
+            text: @tr("Copiado");
             color: Theme.text;
             font-size: Theme.font-size-small;
             horizontal-alignment: center;
@@ -706,7 +721,7 @@ export component MessageList inherits Rectangle {
         accessible-label: newer-text.text;
         accessible-action-default => { root.load-newer(); }
         newer-text := Text {
-            text: "Ver mensajes más recientes";
+            text: @tr("Ver mensajes más recientes");
             color: Theme.on-accent;
             font-size: Theme.font-size-small;
             font-weight: Theme.weight-title;
@@ -733,7 +748,7 @@ export component MessageList inherits Rectangle {
         property <float> pressed-pos;
 
         accessible-role: slider;
-        accessible-label: "Desplazamiento de los mensajes";
+        accessible-label: @tr("Desplazamiento de los mensajes");
         accessible-value-minimum: 0;
         accessible-value-maximum: 100;
         accessible-value: round(bar.pos * 100);
@@ -776,13 +791,8 @@ export component MessageList inherits Rectangle {
                     bar.drag-to(self.mouse-y);
                 }
             }
-            scroll-event(event) => {
-                if event.delta-y == 0 {
-                    return reject;
-                }
-                root.user-scroll-to(list.content-y + event.delta-y);
-                accept
-            }
+            // La rueda pasa al ListView de debajo, con la misma inercia y
+            // seguimiento del final que sobre el texto. Solo capturamos clic y arrastre.
         }
 
         // Cambió el recorrido a mitad de arrastre: recolocar con el ratón.
@@ -794,11 +804,4 @@ export component MessageList inherits Rectangle {
         }
     }
 
-    // Marca el último mensaje inicial como ya visto: así la primera carga no anima.
-    init => {
-        if root.count > 0 {
-            root.last-animated-id = root.messages[root.count - 1].id;
-            root.reveal = 1;
-        }
-    }
 }

@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { ServerOps } from "add-server-dialog.slint";
 import { RolesOps } from "roles-editor.slint";
 import { GuildAdmin } from "guild-settings.slint";
@@ -58,7 +58,11 @@ component MenuSeparator inherits Rectangle {
 // servidor y 41 mi perfil en él (`GuildAdmin.menu-*`). 50–59 hilos, foros y
 // búsqueda (`ThreadOps.menu-*`). Grupos de MD
 // (`SocialOps.menu-kind`): 60 editar, 61 añadir personas, 62 ver personas,
-// 63 salir y, en un MD, 64 crear un grupo con esa persona.
+// 63 salir y, en un MD, 64 crear un grupo con esa persona. 70 avisos y
+// sonidos propios (servidor o persona de un MD).
+// 71: abrir al lado (dos chats en paralelo).
+import { Panes } from "panes.slint";
+
 export component ContextMenu inherits Rectangle {
     // "server" | "category" | "channel" | "dms"
     in property <string> kind;
@@ -71,26 +75,24 @@ export component ContextMenu inherits Rectangle {
     callback closed();
 
     property <bool> can-mute: root.kind != "dms";
-    property <string> what: root.kind == "server" ? "servidor" : root.kind == "category" ? "categoría" : "canal";
-    property <float> appear: 0;
-    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    property <string> what: root.kind == "server" ? @tr("servidor") : root.kind == "category" ? @tr("categoría") : @tr("canal");
+    popup-fade := FadeIn { }
     init => {
-        self.appear = 1;
         focus.focus();
     }
 
     width: 220px;
     height: column.preferred-height;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.surface;
     border-width: 1px;
     border-color: Theme.divider;
     drop-shadow-blur: 16px;
     drop-shadow-color: Theme.shadow;
     drop-shadow-offset-y: 4px;
-    opacity: root.appear;
+    opacity: popup-fade.progress;
     accessible-role: AccessibleRole.groupbox;
-    accessible-label: "Opciones de " + root.name;
+    accessible-label: @tr("Opciones de {}", root.name);
 
     // Esc cierra el menú.
     focus := FocusScope {
@@ -119,9 +121,13 @@ export component ContextMenu inherits Rectangle {
             overflow: elide;
         }
         MenuRow {
-            text: root.kind == "server" || root.kind == "dms" || root.kind == "category" ? "Marcar todo como leído" : "Marcar como leído";
+            text: root.kind == "server" || root.kind == "dms" || root.kind == "category" ? @tr("Marcar todo como leído") : @tr("Marcar como leído");
             enabled: root.unread;
             clicked => { root.action(10); }
+        }
+        if Panes.menu-aside && root.kind == "channel": MenuRow {
+            text: @tr("Abrir al lado");
+            clicked => { root.action(71); }
         }
         if root.can-mute: MenuSeparator { }
         if root.can-mute && root.muted && root.muted-until != "": HorizontalLayout {
@@ -135,141 +141,146 @@ export component ContextMenu inherits Rectangle {
             }
         }
         if root.can-mute && root.muted: MenuRow {
-            text: "Dejar de silenciar " + root.what;
+            text: @tr("Dejar de silenciar {}", root.what);
             clicked => { root.action(5); }
         }
         if root.can-mute && !root.muted: HorizontalLayout {
             padding-left: 8px;
             Text {
                 height: 24px;
-                text: "Silenciar " + root.what;
+                text: @tr("Silenciar {}", root.what);
                 color: Theme.text-muted;
                 font-size: Theme.font-size-small;
                 vertical-alignment: center;
             }
         }
         if root.can-mute && !root.muted: MenuRow {
-            text: "Durante 15 minutos";
+            text: @tr("Durante 15 minutos");
             indent: true;
             clicked => { root.action(0); }
         }
         if root.can-mute && !root.muted: MenuRow {
-            text: "Durante 1 hora";
+            text: @tr("Durante 1 hora");
             indent: true;
             clicked => { root.action(1); }
         }
         if root.can-mute && !root.muted: MenuRow {
-            text: "Durante 8 horas";
+            text: @tr("Durante 8 horas");
             indent: true;
             clicked => { root.action(2); }
         }
         if root.can-mute && !root.muted: MenuRow {
-            text: "Durante 24 horas";
+            text: @tr("Durante 24 horas");
             indent: true;
             clicked => { root.action(3); }
         }
         if root.can-mute && !root.muted: MenuRow {
-            text: "Hasta que lo vuelva a activar";
+            text: @tr("Hasta que lo vuelva a activar");
             indent: true;
             clicked => { root.action(4); }
         }
         // Hilos, publicaciones y búsqueda.
         if ThreadOps.menu-any: MenuSeparator { }
         if ThreadOps.menu-find: MenuRow {
-            text: root.kind == "server" ? "Buscar en el servidor" : "Buscar mensajes aquí";
+            text: root.kind == "server" ? @tr("Buscar en el servidor") : @tr("Buscar mensajes aquí");
             clicked => { root.action(root.kind == "server" ? 59 : 58); }
         }
         if ThreadOps.menu-list: MenuRow {
-            text: "Ver hilos";
+            text: @tr("Ver hilos");
             clicked => { root.action(50); }
         }
         if ThreadOps.menu-create: MenuRow {
-            text: "Crear hilo";
+            text: @tr("Crear hilo");
             clicked => { root.action(51); }
         }
         if ThreadOps.menu-post: MenuRow {
-            text: "Nueva publicación";
+            text: @tr("Nueva publicación");
             clicked => { root.action(57); }
         }
         if ThreadOps.menu-join: MenuRow {
-            text: "Unirse al hilo";
+            text: @tr("Unirse al hilo");
             clicked => { root.action(52); }
         }
         if ThreadOps.menu-leave: MenuRow {
-            text: "Salir del hilo";
+            text: @tr("Salir del hilo");
             clicked => { root.action(53); }
         }
         if ThreadOps.menu-archive: MenuRow {
-            text: "Archivar hilo";
+            text: @tr("Archivar hilo");
             clicked => { root.action(54); }
         }
         if ThreadOps.menu-reopen: MenuRow {
-            text: "Reabrir hilo";
+            text: @tr("Reabrir hilo");
             clicked => { root.action(55); }
         }
         if ThreadOps.menu-lock > 0: MenuRow {
-            text: ThreadOps.menu-lock == 2 ? "Desbloquear hilo" : "Bloquear hilo";
+            text: ThreadOps.menu-lock == 2 ? @tr("Desbloquear hilo") : @tr("Bloquear hilo");
             clicked => { root.action(56); }
         }
         // Gestión del servidor (o crear canal en la categoría).
         if ServerOps.menu-invite || ServerOps.menu-create || ServerOps.menu-edit || ServerOps.menu-leave || GuildAdmin.menu-profile: MenuSeparator { }
         if ServerOps.menu-invite: MenuRow {
-            text: "Invitar gente";
+            text: @tr("Invitar gente");
             clicked => { root.action(24); }
         }
         if ServerOps.menu-create: MenuRow {
-            text: "Crear canal";
+            text: @tr("Crear canal");
             clicked => { root.action(20); }
         }
         if ServerOps.menu-create && root.kind == "server": MenuRow {
-            text: "Crear categoría";
+            text: @tr("Crear categoría");
             clicked => { root.action(22); }
         }
         if ServerOps.menu-edit && !GuildAdmin.menu-settings: MenuRow {
-            text: "Editar servidor";
+            text: @tr("Editar servidor");
             clicked => { root.action(23); }
         }
         if RolesOps.menu-rules && !ServerOps.menu-create: MenuSeparator { }
         if RolesOps.menu-roles: MenuRow {
-            text: "Roles y permisos";
+            text: @tr("Roles y permisos");
             clicked => { root.action(30); }
         }
         if RolesOps.menu-rules: MenuRow {
-            text: root.kind == "category" ? "Permisos de la categoría" : "Permisos del canal";
+            text: root.kind == "category" ? @tr("Permisos de la categoría") : @tr("Permisos del canal");
             clicked => { root.action(31); }
         }
         if GuildAdmin.menu-settings: MenuRow {
-            text: "Ajustes del servidor";
+            text: @tr("Ajustes del servidor");
             clicked => { root.action(40); }
         }
         if GuildAdmin.menu-profile: MenuRow {
-            text: "Mi perfil en este servidor";
+            text: @tr("Mi perfil en este servidor");
             clicked => { root.action(41); }
+        }
+        if root.kind == "server" || SocialOps.menu-kind == 2: MenuSeparator { }
+        if root.kind == "server" || SocialOps.menu-kind == 2: MenuRow {
+            text: @tr("Avisos y sonido…");
+            clicked => { root.action(70); }
         }
         if SocialOps.menu-kind > 0: MenuSeparator { }
         if SocialOps.menu-kind == 1: MenuRow {
-            text: "Editar grupo";
+            text: @tr("Editar grupo");
             clicked => { root.action(60); }
         }
         if SocialOps.menu-kind == 1: MenuRow {
-            text: "Añadir personas";
+            text: @tr("Añadir personas");
             clicked => { root.action(61); }
         }
         if SocialOps.menu-kind == 1: MenuRow {
-            text: "Ver personas del grupo";
+            text: @tr("Ver personas del grupo");
             clicked => { root.action(62); }
         }
         if SocialOps.menu-kind == 1: MenuRow {
-            text: "Salir del grupo";
+            text: @tr("Salir del grupo");
             danger: true;
             clicked => { root.action(63); }
         }
         if SocialOps.menu-kind == 2: MenuRow {
-            text: "Crear grupo con esta persona";
+            text: @tr("Crear grupo con esta persona");
             clicked => { root.action(64); }
         }
         if ServerOps.menu-leave: MenuRow {
-            text: "Salir del servidor";
+            text: @tr("Salir del servidor");
             danger: true;
             clicked => { root.action(25); }
         }

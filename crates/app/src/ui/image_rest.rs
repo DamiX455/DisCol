@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use slint::{ComponentHandle, Timer, TimerMode};
 
-use super::{Controller, current};
+use super::{Controller, RowData, current, panes};
 use crate::bridge::ImageKey;
 
 /// Nothing new on screen for this long.
@@ -73,13 +73,19 @@ fn release(c: &Controller) {
         let mut st = c.state.borrow_mut();
         // Only these are asked again for pictures still missing.
         st.shown.retain(|id| on_screen.contains(id));
-        let keep: HashSet<&ImageKey> = st
-            .data
-            .iter()
-            .filter(|r| on_screen.contains(&r.id))
-            .flat_map(|r| r.images())
-            .map(|req| &req.key)
-            .collect();
+        let seen = |rows: &[RowData]| -> Vec<ImageKey> {
+            rows.iter()
+                .filter(|r| on_screen.contains(&r.id))
+                .flat_map(|r| r.images())
+                .map(|req| req.key.clone())
+                .collect()
+        };
+        let mut keys = seen(&st.data);
+        panes::with_idle_rows(c, &mut |shown, data| {
+            shown.retain(|id| on_screen.contains(id));
+            keys.extend(seen(data));
+        });
+        let keep: HashSet<&ImageKey> = keys.iter().collect();
         c.images.borrow_mut().keep_only(&keep)
     };
     if gone {

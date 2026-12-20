@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { Action, Card, Heading, Hint, Settings, Toggle } from "settings-controls.slint";
 
 // Versiones nuevas (updater.rs).
@@ -33,22 +33,20 @@ component Progress inherits Rectangle {
 export component UpdateNotice inherits Rectangle {
     width: 340px;
     height: body.preferred-height;
-    border-radius: 12px;
+    border-radius: Theme.corner(12px);
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.divider;
     drop-shadow-blur: 0px;
-    property <float> appear: 0;
-    opacity: root.appear;
-    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
-    init => { root.appear = 1; }
+    popup-fade := FadeIn { }
+    opacity: popup-fade.progress;
     accessible-role: groupbox;
-    accessible-label: "DisCol " + Updates.version + " ya está disponible";
+    accessible-label: @tr("DisCol {} ya está disponible", Updates.version);
     TouchArea {}
     body := VerticalLayout {
         padding: 16px;
         spacing: 10px;
-        Heading { text: "DisCol " + Updates.version + " ya está disponible"; }
+        Heading { text: @tr("DisCol {} ya está disponible", Updates.version); }
         if Updates.notes != "": Hint {
             text: Updates.notes;
             max-height: 160px;
@@ -59,8 +57,8 @@ export component UpdateNotice inherits Rectangle {
         HorizontalLayout {
             spacing: 8px;
             alignment: end;
-            if !Updates.busy: Action { label: "Más tarde"; clicked => { Updates.open = false; } }
-            if !Updates.busy: Action { label: "Actualizar"; primary: true; clicked => { Updates.install(); } }
+            if !Updates.busy: Action { label: @tr("Más tarde"); clicked => { Updates.open = false; } }
+            if !Updates.busy: Action { label: @tr("Actualizar"); primary: true; clicked => { Updates.install(); } }
         }
     }
 }
@@ -68,20 +66,20 @@ export component UpdateNotice inherits Rectangle {
 // Ajustes > Actualizador.
 export component UpdateCard inherits Card {
     Heading { text: "DisCol " + Settings.version; }
-    if Updates.version != "": Hint { text: "Hay una versión nueva: " + Updates.version + (Updates.notes != "" ? "\n" + Updates.notes : ""); color: Theme.text; }
+    if Updates.version != "": Hint { text: @tr("Hay una versión nueva: {}{}", Updates.version, (Updates.notes != "" ? "\n" + Updates.notes : "")); color: Theme.text; }
     if Updates.status != "": Hint { text: Updates.status; }
     if Updates.busy && Updates.version != "": Progress { }
     HorizontalLayout {
         spacing: 8px;
         alignment: start;
-        if !Updates.busy && Updates.version != "": Action { label: "Actualizar a " + Updates.version; primary: true; clicked => { Updates.install(); } }
-        if !Updates.busy: Action { label: "Buscar ahora"; clicked => { Updates.check(); } }
+        if !Updates.busy && Updates.version != "": Action { label: @tr("Actualizar a {}", Updates.version); primary: true; clicked => { Updates.install(); } }
+        if !Updates.busy: Action { label: @tr("Buscar ahora"); clicked => { Updates.check(); } }
     }
     Rectangle { height: 1px; background: Theme.divider; }
     Toggle {
-        label: "Avisarme de versiones nuevas";
+        label: @tr("Avisarme de versiones nuevas");
         checked: Updates.automatic;
         toggled => { Settings.action("updates", "", ""); }
     }
-    Hint { text: "Mira en GitHub al abrir DisCol y cada 6 horas. No envía nada de tu cuenta, y solo acepta versiones firmadas. Nunca se instala sin que pulses Actualizar."; }
+    Hint { text: @tr("Mira en GitHub al abrir DisCol y cada 6 horas. No envía nada de tu cuenta, y solo acepta versiones firmadas. Nunca se instala sin que pulses Actualizar."); }
 }

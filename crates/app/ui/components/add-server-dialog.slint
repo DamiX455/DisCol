@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { AccentButton, GhostButton, Glyphs } from "common.slint";
 
 // Estado de los diálogos de servidores. Rust (`ui/servers.rs`) lo rellena
@@ -49,7 +49,7 @@ component OptionCard inherits Rectangle {
     callback clicked();
 
     height: 64px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     border-width: 1px;
     border-color: touch.has-hover ? Theme.accent : Theme.divider;
     background: touch.pressed ? Theme.surface-3-hover : touch.has-hover ? Theme.hover : Theme.card;
@@ -131,7 +131,7 @@ export component Field inherits VerticalLayout {
     }
     Rectangle {
         height: 38px;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: Theme.bg;
         border-width: 1px;
         border-color: input.has-focus ? Theme.accent : Theme.divider;
@@ -203,7 +203,7 @@ component KindOption inherits Rectangle {
     callback clicked();
 
     height: 48px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     border-width: root.selected ? 2px : 1px;
     border-color: root.selected ? Theme.accent : Theme.divider;
     background: touch.has-hover ? Theme.hover : Theme.card;
@@ -268,7 +268,7 @@ export component DangerButton inherits Rectangle {
     accessible-action-default => { if root.enabled { root.clicked(); } }
     min-height: 36px;
     min-width: 96px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: !root.enabled ? Theme.surface-3 : touch.pressed ? Theme.danger-fill.darker(0.2) : touch.has-hover ? Theme.danger-fill.darker(0.1) : Theme.danger-fill;
     Text {
         x: 14px;
@@ -290,7 +290,7 @@ export component DangerButton inherits Rectangle {
 // panel centrado que entra con un fundido (0 ms con reduce-motion). Esc,
 // la «×» o un clic fuera lo cierran (salvo mientras Discord responde).
 export component ServerDialog inherits Rectangle {
-    property <float> appear: 0;
+    popup-fade := FadeIn { }
     property <int> page: ServerOps.page;
     property <string> link: ServerOps.link;
     property <bool> copied;
@@ -301,10 +301,8 @@ export component ServerDialog inherits Rectangle {
         page == 4 || page == 5 ? ServerOps.name != "" : true);
 
     background: Theme.scrim;
-    opacity: root.appear;
-    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    opacity: popup-fade.progress;
     init => {
-        root.appear = 1;
         keys.focus();
     }
 
@@ -384,7 +382,7 @@ export component ServerDialog inherits Rectangle {
             y: max(24px, (parent.height - self.height) / 2 - 24px);
             width: min(440px, parent.width - 48px);
             height: layout.preferred-height;
-            border-radius: 12px;
+            border-radius: Theme.corner(12px);
             background: Theme.surface-3;
             border-width: 1px;
             border-color: Theme.divider;
@@ -404,13 +402,13 @@ export component ServerDialog inherits Rectangle {
                     spacing: 8px;
                     title := Text {
                         horizontal-stretch: 1;
-                        text: root.page == 1 ? "Añade un servidor"
-                            : root.page == 2 ? "Personaliza tu servidor"
-                            : root.page == 3 ? "Unirse a un servidor"
-                            : root.page == 4 ? (ServerOps.channel-kind == 4 ? "Crear categoría" : "Crear canal")
-                            : root.page == 5 ? "Editar servidor"
-                            : root.page == 6 ? "Invitar a «" + ServerOps.target + "»"
-                            : "Salir de «" + ServerOps.target + "»";
+                        text: root.page == 1 ? @tr("Añade un servidor")
+                            : root.page == 2 ? @tr("Personaliza tu servidor")
+                            : root.page == 3 ? @tr("Unirse a un servidor")
+                            : root.page == 4 ? (ServerOps.channel-kind == 4 ? @tr("Crear categoría") : @tr("Crear canal"))
+                            : root.page == 5 ? @tr("Editar servidor")
+                            : root.page == 6 ? @tr("Invitar a «{}»", ServerOps.target)
+                            : @tr("Salir de «{}»", ServerOps.target);
                         color: Theme.text;
                         font-size: Theme.font-size-title * 1.15;
                         font-weight: Theme.weight-bold;
@@ -423,7 +421,7 @@ export component ServerDialog inherits Rectangle {
                         border-radius: 14px;
                         background: x-touch.has-hover ? Theme.hover : transparent;
                         accessible-role: button;
-                        accessible-label: "Cerrar";
+                        accessible-label: @tr("Cerrar");
                         accessible-action-default => { root.close(); }
                         Text {
                             text: "×";
@@ -443,20 +441,20 @@ export component ServerDialog inherits Rectangle {
                 if root.page == 1: VerticalLayout {
                     spacing: 10px;
                     Text {
-                        text: "Tu servidor es donde te reúnes con tus amigos. Crea uno o únete con una invitación.";
+                        text: @tr("Tu servidor es donde te reúnes con tus amigos. Crea uno o únete con una invitación.");
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         wrap: word-wrap;
                     }
                     OptionCard {
-                        title: "Crear mi servidor";
-                        detail: "Para ti y tus amigos, con canales por defecto";
+                        title: @tr("Crear mi servidor");
+                        detail: @tr("Para ti y tus amigos, con canales por defecto");
                         glyph: Glyphs.plus;
                         clicked => { ServerOps.action("page", "2"); }
                     }
                     OptionCard {
-                        title: "Unirse a un servidor";
-                        detail: "Con un enlace discord.gg o el código de invitación";
+                        title: @tr("Unirse a un servidor");
+                        detail: @tr("Con un enlace discord.gg o el código de invitación");
                         glyph: "M10 14 L21 3 M15 3h6v6 M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5";
                         clicked => { ServerOps.action("page", "3"); }
                     }
@@ -466,7 +464,7 @@ export component ServerDialog inherits Rectangle {
                 if root.page == 2 || root.page == 5: VerticalLayout {
                     spacing: 12px;
                     if root.page == 2: Text {
-                        text: "Ponle nombre e icono. Podrás cambiarlos cuando quieras.";
+                        text: @tr("Ponle nombre e icono. Podrás cambiarlos cuando quieras.");
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         wrap: word-wrap;
@@ -481,7 +479,7 @@ export component ServerDialog inherits Rectangle {
                             border-width: ServerOps.has-icon ? 0px : 2px;
                             border-color: pick-touch.has-hover ? Theme.accent : Theme.text-faint;
                             accessible-role: button;
-                            accessible-label: ServerOps.has-icon ? "Cambiar icono" : "Subir icono";
+                            accessible-label: ServerOps.has-icon ? @tr("Cambiar icono") : @tr("Subir icono");
                             accessible-action-default => { ServerOps.action("pick-icon", ""); }
                             if ServerOps.has-icon: GuildBadge {
                                 size: 80px;
@@ -498,7 +496,7 @@ export component ServerDialog inherits Rectangle {
                                     horizontal-alignment: center;
                                 }
                                 Text {
-                                    text: "SUBIR";
+                                    text: @tr("SUBIR");
                                     color: pick-touch.has-hover ? Theme.accent : Theme.text-muted;
                                     font-size: Theme.font-size-small;
                                     font-weight: Theme.weight-bold;
@@ -515,29 +513,29 @@ export component ServerDialog inherits Rectangle {
                             alignment: center;
                             spacing: 6px;
                             GhostButton {
-                                text: ServerOps.has-icon ? "Cambiar icono" : "Elegir icono…";
+                                text: ServerOps.has-icon ? @tr("Cambiar icono") : @tr("Elegir icono…");
                                 clicked => { ServerOps.action("pick-icon", ""); }
                             }
                             if ServerOps.has-icon: GhostButton {
-                                text: "Quitar icono";
+                                text: @tr("Quitar icono");
                                 clicked => { ServerOps.action("remove-icon", ""); }
                             }
                             Text {
-                                text: ServerOps.status != "" ? ServerOps.status : "PNG, JPG o WEBP · se recorta a 128 px";
+                                text: ServerOps.status != "" ? ServerOps.status : @tr("PNG, JPG o WEBP · se recorta a 128 px");
                                 color: Theme.text-faint;
                                 font-size: Theme.font-size-small;
                             }
                         }
                     }
                     name-field := Field {
-                        label: "NOMBRE DEL SERVIDOR";
-                        placeholder: "Mi servidor";
+                        label: @tr("NOMBRE DEL SERVIDOR");
+                        placeholder: @tr("Mi servidor");
                         text <=> ServerOps.name;
                         accepted => { root.submit(); }
                         init => { self.focus-it(); }
                     }
                     if root.page == 2: Text {
-                        text: "Al crear un servidor aceptas las Normas de la comunidad de Discord.";
+                        text: @tr("Al crear un servidor aceptas las Normas de la comunidad de Discord.");
                         color: Theme.text-faint;
                         font-size: Theme.font-size-small;
                         wrap: word-wrap;
@@ -548,7 +546,7 @@ export component ServerDialog inherits Rectangle {
                 if root.page == 3: VerticalLayout {
                     spacing: 12px;
                     Field {
-                        label: "ENLACE DE INVITACIÓN";
+                        label: @tr("ENLACE DE INVITACIÓN");
                         placeholder: "https://discord.gg/hTKzmak";
                         text <=> ServerOps.invite-input;
                         accepted => { root.submit(); }
@@ -558,13 +556,13 @@ export component ServerDialog inherits Rectangle {
                     if !ServerOps.preview-ready && !ServerOps.captcha: VerticalLayout {
                         spacing: 2px;
                         Text {
-                            text: "LAS INVITACIONES SE PARECEN A";
+                            text: @tr("LAS INVITACIONES SE PARECEN A");
                             color: Theme.text-muted;
                             font-size: Theme.font-size-small;
                             font-weight: Theme.weight-bold;
                         }
                         Text {
-                            text: "hTKzmak · https://discord.gg/hTKzmak · https://discord.gg/gente-genial";
+                            text: @tr("hTKzmak · https://discord.gg/hTKzmak · https://discord.gg/gente-genial");
                             color: Theme.text-faint;
                             font-size: Theme.font-size-small;
                             wrap: word-wrap;
@@ -572,12 +570,12 @@ export component ServerDialog inherits Rectangle {
                     }
                     if ServerOps.preview-ready: Rectangle {
                         height: 84px;
-                        border-radius: 8px;
+                        border-radius: Theme.corner(8px);
                         background: Theme.card;
                         border-width: 1px;
                         border-color: Theme.divider;
                         accessible-role: AccessibleRole.text;
-                        accessible-label: "Invitación a " + ServerOps.preview-name + ". " + ServerOps.preview-counts;
+                        accessible-label: @tr("Invitación a {}. {}", ServerOps.preview-name, ServerOps.preview-counts);
                         HorizontalLayout {
                             padding: 12px;
                             spacing: 12px;
@@ -591,7 +589,7 @@ export component ServerDialog inherits Rectangle {
                                 alignment: center;
                                 spacing: 3px;
                                 Text {
-                                    text: "TE HAN INVITADO A";
+                                    text: @tr("TE HAN INVITADO A");
                                     color: Theme.text-faint;
                                     font-size: Theme.font-size-small;
                                     font-weight: Theme.weight-bold;
@@ -625,13 +623,13 @@ export component ServerDialog inherits Rectangle {
                     }
                     if ServerOps.captcha: Rectangle {
                         height: captcha-layout.preferred-height;
-                        border-radius: 8px;
+                        border-radius: Theme.corner(8px);
                         background: Theme.warning.with-alpha(0.12);
                         captcha-layout := VerticalLayout {
                             padding: 10px;
                             spacing: 8px;
                             Text {
-                                text: "Discord pide captcha: únete desde el navegador. DisCol no resuelve captchas.";
+                                text: @tr("Discord pide captcha: únete desde el navegador. DisCol no resuelve captchas.");
                                 color: Theme.warning;
                                 font-size: Theme.font-size-small;
                                 wrap: word-wrap;
@@ -641,7 +639,7 @@ export component ServerDialog inherits Rectangle {
                                 alignment: start;
                                 AccentButton {
                                     min-width: 180px;
-                                    text: "Abrir en el navegador";
+                                    text: @tr("Abrir en el navegador");
                                     clicked => { ServerOps.action("browser", ""); }
                                 }
                             }
@@ -653,32 +651,32 @@ export component ServerDialog inherits Rectangle {
                 if root.page == 4: VerticalLayout {
                     spacing: 10px;
                     if ServerOps.target != "": Text {
-                        text: (ServerOps.channel-kind == 4 ? "En el servidor «" : "En «") + ServerOps.target + "»";
+                        text: (ServerOps.channel-kind == 4 ? @tr("En el servidor «") : @tr("En «")) + ServerOps.target + "»";
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         overflow: elide;
                     }
                     if ServerOps.channel-kind != 4: Text {
-                        text: "TIPO DE CANAL";
+                        text: @tr("TIPO DE CANAL");
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         font-weight: Theme.weight-bold;
                     }
                     if ServerOps.channel-kind != 4: KindOption {
                         title: "# Texto";
-                        detail: "Mensajes, imágenes, GIF, emojis y opiniones";
+                        detail: @tr("Mensajes, imágenes, GIF, emojis y opiniones");
                         selected: ServerOps.channel-kind == 0;
                         clicked => { ServerOps.channel-kind = 0; }
                     }
                     if ServerOps.channel-kind != 4: KindOption {
-                        title: "🔊 Voz";
-                        detail: "Pasar el rato juntos con voz, vídeo y pantalla";
+                        title: @tr("🔊 Voz");
+                        detail: @tr("Pasar el rato juntos con voz, vídeo y pantalla");
                         selected: ServerOps.channel-kind == 2;
                         clicked => { ServerOps.channel-kind = 2; }
                     }
                     Field {
-                        label: ServerOps.channel-kind == 4 ? "NOMBRE DE LA CATEGORÍA" : "NOMBRE DEL CANAL";
-                        placeholder: ServerOps.channel-kind == 0 ? "nuevo-canal" : ServerOps.channel-kind == 2 ? "Sala de voz" : "Nueva categoría";
+                        label: ServerOps.channel-kind == 4 ? @tr("NOMBRE DE LA CATEGORÍA") : @tr("NOMBRE DEL CANAL");
+                        placeholder: ServerOps.channel-kind == 0 ? @tr("nuevo-canal") : ServerOps.channel-kind == 2 ? @tr("Sala de voz") : @tr("Nueva categoría");
                         prefix: ServerOps.channel-kind == 0 ? "#" : "";
                         text <=> ServerOps.name;
                         accepted => { root.submit(); }
@@ -690,14 +688,14 @@ export component ServerDialog inherits Rectangle {
                 if root.page == 6: VerticalLayout {
                     spacing: 10px;
                     Text {
-                        text: "Comparte este enlace para que otros entren. Caduca en 7 días.";
+                        text: @tr("Comparte este enlace para que otros entren. Caduca en 7 días.");
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         wrap: word-wrap;
                     }
                     Rectangle {
                         height: 42px;
-                        border-radius: 6px;
+                        border-radius: Theme.corner(6px);
                         background: Theme.bg;
                         border-width: 1px;
                         border-color: root.copied ? Theme.voice : Theme.divider;
@@ -707,7 +705,7 @@ export component ServerDialog inherits Rectangle {
                             spacing: 8px;
                             Text {
                                 horizontal-stretch: 1;
-                                text: ServerOps.link != "" ? ServerOps.link : ServerOps.busy ? "Creando la invitación…" : "";
+                                text: ServerOps.link != "" ? ServerOps.link : ServerOps.busy ? @tr("Creando la invitación…") : "";
                                 color: ServerOps.link != "" ? Theme.text : Theme.text-faint;
                                 vertical-alignment: center;
                                 overflow: elide;
@@ -718,10 +716,10 @@ export component ServerDialog inherits Rectangle {
                                 if root.copied: Rectangle {
                                     width: 96px;
                                     height: 34px;
-                                    border-radius: 6px;
+                                    border-radius: Theme.corner(6px);
                                     background: Theme.voice-fill;
                                     Text {
-                                        text: "¡Copiado!";
+                                        text: @tr("¡Copiado!");
                                         color: Theme.on-accent;
                                         font-weight: Theme.weight-title;
                                         horizontal-alignment: center;
@@ -730,7 +728,7 @@ export component ServerDialog inherits Rectangle {
                                 }
                                 if !root.copied: AccentButton {
                                     height: 34px;
-                                    text: "Copiar";
+                                    text: @tr("Copiar");
                                     enabled: ServerOps.link != "";
                                     clicked => { root.copy(); }
                                 }
@@ -741,14 +739,14 @@ export component ServerDialog inherits Rectangle {
 
                 // 7 · Confirmar la salida.
                 if root.page == 7: Text {
-                    text: "¿Seguro que quieres salir de «" + ServerOps.target + "»? No podrás volver a entrar a menos que te vuelvan a invitar.";
+                    text: @tr("¿Seguro que quieres salir de «{}»? No podrás volver a entrar a menos que te vuelvan a invitar.", ServerOps.target);
                     color: Theme.text-muted;
                     wrap: word-wrap;
                 }
 
                 if ServerOps.error != "": Rectangle {
                     height: err.preferred-height + 16px;
-                    border-radius: 8px;
+                    border-radius: Theme.corner(8px);
                     background: Theme.danger.with-alpha(0.12);
                     err := Text {
                         x: 10px;
@@ -766,7 +764,7 @@ export component ServerDialog inherits Rectangle {
                     spacing: 8px;
                     if root.page == 2 || root.page == 3: GhostButton {
                         y: (parent.height - self.height) / 2;
-                        text: "Atrás";
+                        text: @tr("Atrás");
                         clicked => { ServerOps.action("page", "1"); }
                     }
                     Rectangle {
@@ -774,26 +772,26 @@ export component ServerDialog inherits Rectangle {
                     }
                     if root.page == 4 || root.page == 5 || root.page == 7: GhostButton {
                         y: (parent.height - self.height) / 2;
-                        text: "Cancelar";
+                        text: @tr("Cancelar");
                         clicked => { root.close(); }
                     }
                     if root.page == 7: DangerButton {
-                        text: ServerOps.busy ? "Saliendo…" : "Salir del servidor";
+                        text: ServerOps.busy ? @tr("Saliendo…") : @tr("Salir del servidor");
                         enabled: !ServerOps.busy;
                         clicked => { root.submit(); }
                     }
                     if root.page == 6: AccentButton {
-                        text: "Listo";
+                        text: @tr("Listo");
                         clicked => { root.close(); }
                     }
                     if root.page != 6 && root.page != 7: AccentButton {
                         min-width: 148px;
                         opacity: self.enabled ? 1 : 0.5;
-                        text: ServerOps.busy ? "Un momento…"
-                            : root.page == 2 ? "Crear"
-                            : root.page == 3 ? (ServerOps.preview-ready ? "Unirse" : "Buscar invitación")
-                            : root.page == 4 ? (ServerOps.channel-kind == 4 ? "Crear categoría" : "Crear canal")
-                            : "Guardar cambios";
+                        text: ServerOps.busy ? @tr("Un momento…")
+                            : root.page == 2 ? @tr("Crear")
+                            : root.page == 3 ? (ServerOps.preview-ready ? @tr("Unirse") : @tr("Buscar invitación"))
+                            : root.page == 4 ? (ServerOps.channel-kind == 4 ? @tr("Crear categoría") : @tr("Crear canal"))
+                            : @tr("Guardar cambios");
                         enabled: root.ready && !(root.page == 3 && ServerOps.captcha);
                         clicked => { root.submit(); }
                     }

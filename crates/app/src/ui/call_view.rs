@@ -17,16 +17,17 @@ use dl_core::store::Store;
 use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
+use super::call_cards::{self, Mode, Prefs};
 use super::{
-    Controller, Selection, avatar_tint, current, initials, lock, show_channel, sync_model,
-    user_info, voice_avatar_req,
+    Controller, Focus, Selection, auto_camera, avatar_tint, call_popout, current, initials, lock,
+    panes, show_channel, sync_model, user_info, voice_avatar_req,
 };
 use crate::call::Shortcut;
 use crate::call_stats;
-use crate::{AudioSettings, CallOverlay, CallTile, ChannelItem};
+use crate::{AudioSettings, CallCard, CallOverlay, CallTile, CallUi, ChannelItem};
 
 /// Lado del avatar de la rejilla (lógicos); la ventana flotante lo reduce.
-const GRID_AVATAR_SIDE: u32 = 64;
+const GRID_AVATAR_SIDE: u32 = 80;
 /// Espera tras perder el foco antes de sacar la ventana flotante: un clic
 /// en el timbre o un menú no la hace parpadear.
 const OVERLAY_DELAY: Duration = Duration::from_millis(450);
@@ -34,6 +35,8 @@ const OVERLAY_DELAY: Duration = Duration::from_millis(450);
 const MAX_TILES: usize = 25;
 /// Cada cuánto crece o encoge el aro de quien habla.
 const LEVEL_EVERY: Duration = Duration::from_millis(100);
+/// Los deslizadores cambian en cada paso: se guarda cuando paran.
+const SAVE_AFTER: Duration = Duration::from_millis(600);
 
 // ------------------------------------------------------------ lógica pura
 
@@ -64,8 +67,8 @@ pub fn speaker_line(names: &[String]) -> Option<String> {
     match names {
         [] => None,
         [one] => Some(one.clone()),
-        [a, b] => Some(format!("{a} y {b}")),
-        [a, rest @ ..] => Some(format!("{a} y {} más", rest.len())),
+        [a, b] => Some(tf!("{} y {}", a, b)),
+        [a, rest @ ..] => Some(tf!("{} y {} más", a, rest.len())),
     }
 }
 
@@ -73,8 +76,8 @@ pub fn speaker_line(names: &[String]) -> Option<String> {
 pub fn banner_text(people: usize) -> String {
     match people {
         0 => String::new(),
-        1 => "Llamada en curso · 1 persona dentro".into(),
-        n => format!("Llamada en curso · {n} personas dentro"),
+        1 => t!("Llamada en curso · 1 persona dentro").into(),
+        n => tf!("Llamada en curso · {} personas dentro", n),
     }
 }
 
@@ -89,20 +92,11 @@ pub fn overlay_wanted(
     in_call && enabled && !(main_visible && main_focused)
 }
 
-/// `flotante=0|1` en `llamada.ini`; por defecto, activada.
-pub fn parse_prefs(s: &str) -> bool {
-    s.lines()
-        .filter_map(|l| l.split_once('='))
-        .filter(|(k, _)| k.trim() == "flotante")
-        .map(|(_, v)| v.trim() != "0")
-        .next_back()
-        .unwrap_or(true)
-}
-
 // ------------------------------------------------------------ preferencias
 
 fn prefs_path() -> Option<PathBuf> {
-    if cfg!(test) {
+    // Ni las pruebas ni la app falsa tocan lo guardado de verdad.
+    if cfg!(test) || crate::prefs::is_volatile() {
         return None;
     }
     let base = std::env::var_os("LOCALAPPDATA")?;
@@ -113,28 +107,51 @@ fn prefs_path() -> Option<PathBuf> {
     )
 }
 
-fn load_pref() -> bool {
+fn load_prefs() -> Prefs {
     prefs_path()
         .and_then(|p| std::fs::read_to_string(p).ok())
-        .is_none_or(|s| parse_prefs(&s))
+        .map(|s| Prefs::parse(&s))
+        .unwrap_or_default()
 }
 
-fn save_pref(on: bool) {
+fn store_prefs(prefs: &Prefs) {
     let Some(path) = prefs_path() else {
         return;
     };
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if std::fs::write(&path, format!("flotante={}\n", u8::from(on))).is_err() {
-        eprintln!("ui: no se pudo guardar la preferencia de la ventana flotante");
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    if std::fs::write(&path, prefs.text(&old)).is_err() {
+        eprintln!("ui: no se pudieron guardar las preferencias de la llamada");
     }
+}
+
+fn prefs<T>(f: impl FnOnce(&mut Prefs) -> T) -> T {
+    VIEW.with_borrow_mut(|v| f(v.prefs.get_or_insert_with(load_prefs)))
+}
+
+/// Cambia una preferencia y la guarda cuando deje de cambiar.
+fn change<T>(f: impl FnOnce(&mut Prefs) -> T) -> T {
+    let out = prefs(f);
+    VIEW.with_borrow(|v| {
+        v.save_timer.start(TimerMode::SingleShot, SAVE_AFTER, || {
+            store_prefs(&prefs(|p| p.clone()))
+        });
+    });
+    out
 }
 
 // ------------------------------------------------------------------ estado
 
 struct CallView {
     tiles: Rc<VecModel<CallTile>>,
+    cards: Rc<VecModel<CallCard>>,
+    /// Quién hay en la llamada del MD abierto, si no estamos en ella.
+    waiting: Rc<VecModel<CallCard>>,
+    /// La situación actual: qué alto se está usando.
+    mode: Option<(Mode, bool)>,
+    save_timer: Timer,
     /// La llamada en la que estamos y desde cuándo (primer «Conectado»).
     since: Option<(u64, Instant)>,
     clock: Timer,
@@ -143,7 +160,7 @@ struct CallView {
     overlay_pos: Option<slint::PhysicalPosition>,
     overlay_timer: Timer,
     /// `None` hasta leer el archivo la primera vez.
-    enabled: Option<bool>,
+    prefs: Option<Prefs>,
     /// Apertura de la ventana flotante ya pedida (fuera del evento actual).
     opening: bool,
     /// MD con gente en llamada la última vez (para no rehacer la lista de
@@ -160,12 +177,16 @@ impl Default for CallView {
     fn default() -> Self {
         Self {
             tiles: Rc::new(VecModel::default()),
+            cards: Rc::new(VecModel::default()),
+            waiting: Rc::new(VecModel::default()),
+            mode: None,
+            save_timer: Timer::default(),
             since: None,
             clock: Timer::default(),
             overlay: None,
             overlay_pos: None,
             overlay_timer: Timer::default(),
-            enabled: None,
+            prefs: None,
             opening: false,
             active_dms: Vec::new(),
             levels: Vec::new(),
@@ -182,7 +203,7 @@ thread_local! {
 }
 
 fn enabled() -> bool {
-    VIEW.with_borrow_mut(|v| *v.enabled.get_or_insert_with(load_pref))
+    prefs(|p| p.overlay)
 }
 
 /// Gancho de atributos de winit: la ventana flotante no sale en la barra
@@ -207,9 +228,9 @@ pub(super) fn window_attributes(
 
 pub(super) fn connect(ctrl: &Rc<Controller>) {
     let w = &ctrl.window;
-    w.set_call_tiles(VIEW.with_borrow(|v| ModelRc::from(Rc::clone(&v.tiles))));
     show_enabled(ctrl, enabled());
     let generation = ctrl.generation;
+    connect_ui(ctrl);
     w.on_join_call(move || {
         if let Some(c) = current().filter(|c| c.generation == generation) {
             let open = c.state.borrow().open;
@@ -220,15 +241,238 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
     });
     let toggle = move || {
         if let Some(c) = current().filter(|c| c.generation == generation) {
-            let on = !enabled();
-            VIEW.with_borrow_mut(|v| v.enabled = Some(on));
-            save_pref(on);
+            let on = change(|p| {
+                p.overlay = !p.overlay;
+                p.overlay
+            });
             show_enabled(&c, on);
             check_overlay(&c);
         }
     };
     w.on_toggle_call_overlay(toggle);
     w.global::<AudioSettings>().on_toggle_overlay(toggle);
+}
+
+/// La vista de llamada (`CallUi`): altos, tarjetas, sonido del directo,
+/// cámaras y ventana aparte.
+fn connect_ui(ctrl: &Controller) {
+    let g = ctrl.window.global::<CallUi>();
+    VIEW.with_borrow(|v| {
+        g.set_cards(ModelRc::from(Rc::clone(&v.cards)));
+        g.set_waiting(ModelRc::from(Rc::clone(&v.waiting)));
+    });
+    let p = prefs(|p| p.clone());
+    g.set_strip(p.strip);
+    g.set_hide_idle(p.hide_idle);
+    crate::cameras::choose(p.camera);
+    show_sound(ctrl);
+    let generation = ctrl.generation;
+    let with = move |f: &dyn Fn(&Controller)| {
+        if let Some(c) = current().filter(|c| c.generation == generation) {
+            f(&c);
+        }
+    };
+    g.on_columns(call_cards::columns);
+    g.on_resized(move |f| {
+        with(&|c| {
+            if let Some((mode, _)) = VIEW.with_borrow(|v| v.mode) {
+                change(|p| p.set_height(mode, f));
+                show_height(c);
+            }
+        });
+    });
+    g.on_action(move |what| with(&|c| action(c, &what)));
+    g.on_open(move |id, stream| {
+        with(&|c| {
+            if let Ok(user) = id.parse() {
+                open_video(c, user, stream);
+            }
+        });
+    });
+    g.on_set_stream_volume(move |v| with(&|c| set_stream_volume(c, v)));
+    g.on_toggle_stream_silent(move || with(&|c| toggle_stream_silent(c)));
+    g.on_load_cameras(move || with(&|c| load_cameras(c)));
+    g.on_pick_camera(move |i| with(&|c| pick_camera(c, i)));
+}
+
+fn action(ctrl: &Controller, what: &str) {
+    let g = ctrl.window.global::<CallUi>();
+    let Some((mode, any_video)) = VIEW.with_borrow(|v| v.mode) else {
+        return;
+    };
+    match what {
+        "default" => change(|p| {
+            p.reset(mode);
+            // En un servidor lo de siempre es plegada: doble clic la abre.
+            p.unfold(mode, any_video);
+        }),
+        "fold" => change(|p| p.set_height(mode, 0.0)),
+        "unfold" => change(|p| p.unfold(mode, any_video)),
+        "big" => change(|p| p.toggle_big(mode)),
+        "strip" => g.set_strip(change(|p| {
+            p.strip = !p.strip;
+            p.strip
+        })),
+        "idle" => {
+            g.set_hide_idle(change(|p| {
+                p.hide_idle = !p.hide_idle;
+                p.hide_idle
+            }));
+            refresh(ctrl);
+        }
+        "popout" => {
+            if call_popout::open() {
+                attach(ctrl);
+            } else {
+                // Crear una ventana, fuera del evento de la principal.
+                let generation = ctrl.generation;
+                Timer::single_shot(Duration::ZERO, move || {
+                    if let Some(c) = current().filter(|c| c.generation == generation) {
+                        detach(&c);
+                    }
+                });
+            }
+        }
+        _ => {}
+    }
+    g.set_hint(SharedString::default());
+    show_height(ctrl);
+}
+
+/// Pone el alto de la situación actual.
+fn show_height(ctrl: &Controller) {
+    if let Some((mode, any_video)) = VIEW.with_borrow(|v| v.mode) {
+        let h = prefs(|p| p.height(mode, any_video));
+        ctrl.window.global::<CallUi>().set_height(h);
+    }
+}
+
+/// El usuario pidió ver algo: lo que elige se ve, aunque la última vez
+/// plegara la llamada.
+fn open_video(ctrl: &Controller, user: u64, stream: bool) {
+    prefs(|p| {
+        if p.height(Mode::Video, true) <= 0.0 {
+            p.unfold(Mode::Video, true);
+        }
+    });
+    let focus = Focus { user, stream };
+    if call_popout::open() && ctrl.video.borrow().focus == Some(focus) {
+        attach(ctrl);
+        return;
+    }
+    if !stream {
+        auto_camera::chosen(user);
+        ctrl.set_focus(Some(focus));
+        return;
+    }
+    let channel = ctrl.panel.borrow().channel;
+    if let Some(ch) = channel {
+        ctrl.join_stream(ch, user);
+    }
+}
+
+// ------------------------------------------------- ventana aparte del vídeo
+
+pub(super) fn detach(ctrl: &Controller) {
+    if ctrl.video.borrow().focus.is_none() || call_popout::open() {
+        return;
+    }
+    ctrl.set_video_full(false);
+    if call_popout::detach(ctrl, prefs(|p| p.topmost)) {
+        show_sound(ctrl);
+        refresh(ctrl);
+    }
+}
+
+/// El vídeo vuelve a la ventana principal.
+pub(super) fn attach(ctrl: &Controller) {
+    if call_popout::close(ctrl) {
+        refresh(ctrl);
+    }
+}
+
+pub(super) fn set_topmost(on: bool) {
+    change(|p| p.topmost = on);
+}
+
+// ------------------------------------------------------- sonido del directo
+
+fn show_sound(ctrl: &Controller) {
+    let (volume, silent) = prefs(|p| (p.stream_volume, p.stream_silent));
+    crate::audio::set_stream_volume(if silent { 0 } else { volume });
+    let g = ctrl.window.global::<CallUi>();
+    g.set_stream_volume(i32::from(volume));
+    g.set_stream_silent(silent);
+    call_popout::fill_sound(volume, silent);
+}
+
+pub(super) fn set_stream_volume(ctrl: &Controller, percent: i32) {
+    change(|p| {
+        p.stream_volume = percent.clamp(0, 200) as u16;
+        // Moverlo es querer oírlo.
+        p.stream_silent = false;
+    });
+    show_sound(ctrl);
+}
+
+pub(super) fn toggle_stream_silent(ctrl: &Controller) {
+    change(|p| p.stream_silent = !p.stream_silent);
+    show_sound(ctrl);
+}
+
+// ---------------------------------------------------------------- cámaras
+
+fn load_cameras(ctrl: &Controller) {
+    let all = crate::cameras::list();
+    let chosen = crate::cameras::chosen();
+    let at = all.iter().position(|c| c.id == chosen).unwrap_or(0);
+    let g = ctrl.window.global::<CallUi>();
+    g.set_camera_index(at as i32);
+    g.set_cameras(ModelRc::new(VecModel::from(
+        all.into_iter()
+            .map(|c| SharedString::from(c.name))
+            .collect::<Vec<_>>(),
+    )));
+}
+
+/// Cambia de cámara; si la nuestra está encendida, pasa a la nueva.
+fn pick_camera(ctrl: &Controller, index: i32) {
+    let Some(camera) = usize::try_from(index)
+        .ok()
+        .and_then(|i| crate::cameras::list().into_iter().nth(i))
+    else {
+        return;
+    };
+    ctrl.window.global::<CallUi>().set_camera_index(index);
+    if camera.id == crate::cameras::chosen() {
+        return;
+    }
+    crate::cameras::choose(camera.id);
+    change(|p| p.camera = camera.id);
+    let channel = ctrl.panel.borrow().channel;
+    if ctrl.video.borrow().camera && channel.is_some() {
+        ctrl.command(crate::bridge::UiCommand::Share {
+            target: crate::bridge::ShareTarget::Camera,
+            on: true,
+            channel,
+        });
+    }
+}
+
+/// Nuestra cámara en pequeño, del auxiliar; solo si hay quien la mire.
+pub(super) fn camera_preview(ctrl: &Controller, rgb: &[u8]) {
+    let g = ctrl.window.global::<CallUi>();
+    let (w, h) = crate::share::PREVIEW_SIZE;
+    if !ctrl.video.borrow().camera
+        || !g.get_shown()
+        || g.get_height() <= 0.0
+        || rgb.len() != (w * h * 3) as usize
+    {
+        return;
+    }
+    g.set_preview(slint::Image::from_rgb8(
+        slint::SharedPixelBuffer::clone_from_slice(rgb, w, h),
+    ));
 }
 
 /// El botón de la llamada y el interruptor de Ajustes dicen lo mismo.
@@ -339,11 +583,12 @@ pub(super) fn refresh(ctrl: &Controller) {
         _ => {}
     });
     let open = ctrl.state.borrow().open;
-    let here = channel.is_some() && open == channel;
+    let shown = fill_stage(ctrl, channel, connected);
     let tiles = match channel {
-        Some(ch) if here || VIEW.with_borrow(|v| v.overlay.is_some()) => build_tiles(ctrl, ch),
+        Some(ch) if shown || VIEW.with_borrow(|v| v.overlay.is_some()) => build_tiles(ctrl, ch),
         _ => Vec::new(),
     };
+    fill_cards(ctrl, &tiles);
     VIEW.with_borrow(|v| sync_model(&v.tiles, tiles));
     // Aviso del MD abierto con una llamada en la que no estamos.
     let banner = match open {
@@ -357,13 +602,105 @@ pub(super) fn refresh(ctrl: &Controller) {
         }
         _ => String::new(),
     };
+    let waiting = match open {
+        Some(o) if !banner.is_empty() => call_cards::cards(&build_tiles(ctrl, o), None, false),
+        _ => Vec::new(),
+    };
+    VIEW.with_borrow(|v| sync_model(&v.waiting, waiting));
     ctrl.window.set_call_banner(banner.into());
-    if channel.is_none() {
-        ctrl.window.set_call_collapsed(false);
-    }
     tick(ctrl);
     check_overlay(ctrl);
     arm_levels(ctrl);
+}
+
+/// Lo que se ve en grande, dónde está el vídeo y qué alto toca. `true`: la
+/// llamada se enseña en la conversación abierta.
+fn fill_stage(ctrl: &Controller, channel: Option<u64>, connected: bool) -> bool {
+    let w = &ctrl.window;
+    let g = w.global::<CallUi>();
+    let (focus, unsupported, camera) = {
+        let v = ctrl.video.borrow();
+        (v.focus, v.unsupported, v.camera)
+    };
+    if focus.is_none() {
+        ctrl.set_video_full(false);
+        call_popout::close(ctrl);
+        g.set_label(SharedString::default());
+    }
+    if !camera {
+        g.set_preview(slint::Image::default());
+    }
+    let (guild, any_video, name) = {
+        let s = lock(&ctrl.store);
+        let guild = channel.and_then(|ch| s.channel_ref(ch)?.guild);
+        let any_video =
+            channel.is_some_and(|ch| s.voice().in_channel(ch).any(|v| v.video || v.stream));
+        let name = focus.map_or_else(String::new, |f| {
+            user_info(&s, f.user, guild).map_or_else(|| t!("Alguien").into(), |(name, _)| name)
+        });
+        (guild, any_video, name)
+    };
+    let notice = if unsupported {
+        t!("Códec no soportado")
+    } else {
+        ""
+    };
+    let stream = focus.is_some_and(|f| f.stream);
+    let popped = call_popout::open();
+    call_popout::fill(&name, stream, notice, &g.get_label());
+    w.set_video_focus_name(name.into());
+    w.set_video_focus_stream(stream);
+    w.set_video_notice(notice.into());
+    g.set_popped(popped);
+
+    let big = focus.is_some() && !popped;
+    let (selection, open) = {
+        let s = ctrl.state.borrow();
+        (s.selection, s.open)
+    };
+    // En su conversación, o en cualquier sitio de su servidor; en otro lado,
+    // solo si se está viendo algo.
+    let here = match guild {
+        Some(id) => connected && selection == Some(Selection::Guild(id)),
+        None => {
+            (selection == Some(Selection::Dms) && open.is_some() && open == channel)
+                || (channel.is_some() && panes::idle_open(ctrl) == channel)
+        }
+    };
+    let shown = channel.is_some() && (here || big);
+    let mode = if big {
+        Mode::Video
+    } else if guild.is_some() {
+        Mode::Guild
+    } else {
+        Mode::Plain
+    };
+    VIEW.with_borrow_mut(|v| v.mode = Some((mode, any_video)));
+    show_height(ctrl);
+    if g.get_shown() != shown {
+        g.set_hint(SharedString::default());
+        g.set_shown(shown);
+    }
+    shown
+}
+
+fn fill_cards(ctrl: &Controller, tiles: &[CallTile]) {
+    let focus = ctrl.video.borrow().focus.map(|f| (f.user, f.stream));
+    let cards = call_cards::cards(tiles, focus, prefs(|p| p.hide_idle));
+    ctrl.window
+        .global::<CallUi>()
+        .set_live(call_cards::unwatched(&cards).into());
+    VIEW.with_borrow(|v| sync_model(&v.cards, cards));
+}
+
+/// «1080p 60 FPS» del vídeo que llega.
+pub(super) fn stream_label(ctrl: &Controller, info: crate::video::StreamInfo) {
+    let g = ctrl.window.global::<CallUi>();
+    let label = info.label();
+    if g.get_label() != label.as_str() {
+        call_popout::fill_label(&label);
+        g.set_label(label.into());
+    }
 }
 
 // ------------------------------------------------------- volumen de los aros
@@ -372,7 +709,7 @@ pub(super) fn refresh(ctrl: &Controller) {
 fn levels_wanted(ctrl: &Controller) -> bool {
     ctrl.panel.borrow().connected
         && ctrl.visible.get()
-        && (ctrl.window.get_call_here() || ctrl.window.get_video_visible())
+        && ctrl.window.global::<CallUi>().get_shown()
         && !ctrl.window.window().is_minimized()
 }
 
@@ -388,7 +725,7 @@ pub(super) fn arm_levels(ctrl: &Controller) {
             .start(TimerMode::Repeated, LEVEL_EVERY, move || {
                 let c = current().filter(|c| c.generation == generation);
                 match c.filter(|c| levels_wanted(c)) {
-                    Some(c) => level_tick(&c),
+                    Some(_) => level_tick(),
                     None => {
                         call_stats::watch_levels(false);
                         VIEW.with_borrow_mut(|v| {
@@ -417,7 +754,7 @@ fn level_in(levels: &[(u64, u8)], user: u64) -> i32 {
 }
 
 /// Diez veces por segundo: solo se tocan las tarjetas cuyo escalón cambió.
-fn level_tick(ctrl: &Controller) {
+fn level_tick() {
     let changed = VIEW.with_borrow_mut(|v| {
         call_stats::voice_levels(&mut v.fresh);
         std::mem::swap(&mut v.levels, &mut v.fresh);
@@ -436,11 +773,12 @@ fn level_tick(ctrl: &Controller) {
             }
         }
     }
-    for i in 0..ctrl.video_tiles.row_count() {
-        if let Some(mut t) = ctrl.video_tiles.row_data(i) {
+    let cards = VIEW.with_borrow(|v| Rc::clone(&v.cards));
+    for i in 0..cards.row_count() {
+        if let Some(mut t) = cards.row_data(i) {
             let now = level(&t.id, t.speaking);
             if std::mem::replace(&mut t.level, now) != now {
-                ctrl.video_tiles.set_row_data(i, t);
+                cards.set_row_data(i, t);
             }
         }
     }
@@ -459,14 +797,20 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
     let speaking = ctrl.speaking.borrow();
     let scale = ctrl.scale();
     let mut cache = ctrl.images.borrow_mut();
+    let mut names = ctrl.names.borrow_mut();
+    let my_camera = ctrl.video.borrow().camera;
     let mut wanted = Vec::new();
-    let mut tile = |user: u64, mute: bool, deaf: bool, pending: bool| {
-        let (name, hash) = user_info(&s, user, guild).unwrap_or_else(|| ("Alguien".into(), None));
+    let mut tile = |user: u64, [mute, deaf, pending, camera, stream]: [bool; 5]| {
+        let info = match guild {
+            Some(g) => names.get(&s, g, user),
+            None => user_info(&s, user, None),
+        };
+        let (name, hash) = info.unwrap_or_else(|| (t!("Alguien").into(), None));
         let mut avatar = slint::Image::default();
         let mut tint = None;
         if let Some(req) = hash
             .as_deref()
-            .and_then(|h| voice_avatar_req(user, h, GRID_AVATAR_SIDE, scale))
+            .and_then(|h| voice_avatar_req(user, h, super::visual::call(GRID_AVATAR_SIDE), scale))
         {
             match cache.get(&req.key) {
                 Some(px) => {
@@ -489,6 +833,8 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
             deaf,
             pending,
             me: user == me,
+            camera: camera || user == me && my_camera,
+            stream,
         }
     };
     let mut out = Vec::new();
@@ -501,7 +847,7 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
         } else {
             (v.mute, v.deaf)
         };
-        out.push(tile(v.user, mute, deaf, false));
+        out.push(tile(v.user, [mute, deaf, false, v.video, v.stream]));
     }
     let ringing = s
         .voice()
@@ -512,8 +858,9 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
         if out.len() >= MAX_TILES {
             break;
         }
-        out.push(tile(user, false, false, true));
+        out.push(tile(user, [false, false, true, false, false]));
     }
+    drop(names);
     drop(cache);
     drop(speaking);
     drop(s);
@@ -612,6 +959,7 @@ fn check_overlay(ctrl: &Controller) {
 }
 
 pub(super) fn refresh_colors(ctrl: &Controller) {
+    call_popout::refresh_colors(&ctrl.window);
     VIEW.with_borrow(|v| {
         if let Some(o) = &v.overlay {
             crate::plugins::inherit(&ctrl.window, &o.global::<crate::Theme>());
@@ -760,7 +1108,15 @@ fn close_overlay() {
 #[allow(dead_code, reason = "solo lo usa el ejemplo app_mock")]
 pub fn call_script(folded: bool) {
     if let Some(c) = current() {
-        c.window.set_call_collapsed(folded);
+        action(&c, if folded { "fold" } else { "unfold" });
+    }
+}
+
+/// La app falsa pone la ventana a una medida lógica (capturas).
+#[allow(dead_code, reason = "solo lo usa el ejemplo app_mock")]
+pub fn size_script(w: f32, h: f32) {
+    if let Some(c) = current() {
+        c.window.window().set_size(slint::LogicalSize::new(w, h));
     }
 }
 
@@ -769,13 +1125,13 @@ pub(super) fn ring_subtitle(s: &Store, channel: u64) -> String {
     match s.dm(channel) {
         Some(c) if c.kind == ChannelKind::GroupDm => {
             let name = dl_core::text::display_line(&c.name);
-            if name.is_empty() {
-                "te llama al grupo".into()
+            if !dl_core::text::visible(&name) {
+                t!("te llama al grupo").into()
             } else {
-                format!("te llama a «{name}»")
+                tf!("te llama a «{}»", name)
             }
         }
-        _ => "te está llamando…".into(),
+        _ => t!("te está llamando…").into(),
     }
 }
 
@@ -851,14 +1207,5 @@ mod tests {
         assert_eq!(level_in(&levels, 9), 0);
         VIEW.with_borrow_mut(|v| v.levels = levels.to_vec());
         assert_eq!((level_of(7, true), level_of(7, false)), (3, 0));
-    }
-
-    #[test]
-    fn prefs_default_on() {
-        assert!(parse_prefs(""));
-        assert!(parse_prefs("otra=0\n"));
-        assert!(!parse_prefs("flotante=0\n"));
-        assert!(parse_prefs("flotante=1\n"));
-        assert!(parse_prefs("flotante=basura"));
     }
 }

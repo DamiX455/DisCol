@@ -416,10 +416,10 @@ pub fn parse_effect(data: &str) -> Option<Effect> {
 pub fn board_block(guild: Option<&Guild>, channel: u64, me: u64) -> Option<&'static str> {
     let guild = guild?;
     if !has_channel(guild, channel, me, SPEAK) {
-        return Some("No tienes permiso para hablar en este canal.");
+        return Some(t!("No tienes permiso para hablar en este canal."));
     }
     (!has_channel(guild, channel, me, USE_SOUNDBOARD))
-        .then_some("Este canal no te deja usar el soundboard.")
+        .then_some(t!("Este canal no te deja usar el soundboard."))
 }
 
 /// Por qué no se puede usar `sound` en la llamada de `guild`.
@@ -431,18 +431,20 @@ pub fn sound_block(
     premium_type: u8,
 ) -> Option<&'static str> {
     if !sound.available {
-        return Some("El servidor ya no tiene las mejoras que pide este sonido.");
+        return Some(t!(
+            "El servidor ya no tiene las mejoras que pide este sonido."
+        ));
     }
     let from = sound.guild?;
     if guild.is_some_and(|g| g.id == from) {
         return None;
     }
     if !sounds_anywhere(premium_type) {
-        return Some("Los sonidos de otros servidores necesitan Nitro.");
+        return Some(t!("Los sonidos de otros servidores necesitan Nitro."));
     }
     guild
         .is_some_and(|g| !has_channel(g, channel, me, USE_EXTERNAL_SOUNDS))
-        .then_some("Este canal no admite sonidos de otros servidores.")
+        .then_some(t!("Este canal no admite sonidos de otros servidores."))
 }
 
 /// Permiso `needed` en el canal de texto; en un MD (`None`) siempre. Sin

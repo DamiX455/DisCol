@@ -119,7 +119,7 @@ pub fn save_guild(
     let name = if new.name == old.name {
         None
     } else {
-        Some(guild_name(&new.name).ok_or("El nombre debe tener entre 2 y 100 caracteres.")?)
+        Some(guild_name(&new.name).ok_or(t!("El nombre debe tener entre 2 y 100 caracteres."))?)
     };
     let mut body = Map::new();
     let channel = |id: Option<u64>| id.map_or(Value::Null, |id| json!(id.to_string()));

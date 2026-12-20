@@ -11,6 +11,14 @@ macro_rules! palette {
         pub fn inherit(w:&AppWindow,to:&Theme<'_>){
             let from=w.global::<Theme>();
             $(to.$set(from.$get());)*
+            to.set_vision(from.get_vision());
+            to.set_movement(from.get_movement());
+            to.set_open_popups(from.get_open_popups());
+            to.set_avatar_shape(from.get_avatar_shape());
+            to.set_avatar_round(from.get_avatar_round());
+            to.set_body_weight(from.get_body_weight());
+            to.set_corners(from.get_corners());
+            to.set_reduce_motion(from.get_reduce_motion());
             to.set_font_family(from.get_font_family());
             to.set_on_accent(from.get_on_accent());
             to.set_accent_fill_pressed(from.get_accent_fill_pressed());
@@ -48,11 +56,15 @@ palette!(
         get_accent_fill_hover,
         set_accent_fill_hover
     ),
-    ("--status-danger", get_danger, set_danger),
-    ("--status-positive", get_voice, set_voice),
-    ("--status-warning", get_warning, set_warning),
+    ("--status-danger", get_base_danger, set_base_danger),
+    ("--status-positive", get_base_voice, set_base_voice),
+    ("--status-warning", get_base_warning, set_base_warning),
     ("--scrollbar-thin-thumb", get_scroll_thumb, set_scroll_thumb),
-    ("--background-mentioned", get_mention_bg, set_mention_bg)
+    (
+        "--background-mentioned",
+        get_base_mention_bg,
+        set_base_mention_bg
+    )
 );
 
 const ACCENT: &str = "--discol-accent";
@@ -105,7 +117,7 @@ fn finish(t: &Theme<'_>, custom: Option<Color>) {
         }
         t.set_accent(link);
         let overlay = |a| Color::from_argb_u8(a, link.red(), link.green(), link.blue());
-        t.set_mention_bg(overlay(38));
+        t.set_base_mention_bg(overlay(38));
         t.set_selected(overlay(48));
     }
     let fill = t.get_accent_fill();
@@ -263,11 +275,13 @@ fn parse(css: &str) -> BTreeMap<&'static str, Color> {
 
 pub fn normalize(css: &str) -> Result<String> {
     if css.len() > LIMIT {
-        return Err("Máximo 512 KiB de CSS.");
+        return Err(t!("Máximo 512 KiB de CSS."));
     }
     let colors = parse(css);
     if !css.trim().is_empty() && colors.is_empty() {
-        return Err("No se encontraron variables compatibles. Usa colores HEX, RGB o HSL.");
+        return Err(t!(
+            "No se encontraron variables compatibles. Usa colores HEX, RGB o HSL."
+        ));
     }
     Ok(colors
         .into_iter()
@@ -278,8 +292,8 @@ pub fn normalize(css: &str) -> Result<String> {
 // Cliente aislado, solo tras pulsar Importar. No sigue redirecciones ni
 // hereda proxy, cookies o cabeceras de la sesión de Discord.
 pub async fn fetch(link: &str) -> Result<String> {
-    let url = reqwest::Url::parse(link).map_err(|_| "Enlace inválido.")?;
-    let host = url.host_str().ok_or("Falta el servidor.")?;
+    let url = reqwest::Url::parse(link).map_err(|_| t!("Enlace inválido."))?;
+    let host = url.host_str().ok_or(t!("Falta el servidor."))?;
     if url.scheme() != "https"
         || url.port().is_some()
         || !url.username().is_empty()
@@ -289,9 +303,9 @@ pub async fn fetch(link: &str) -> Result<String> {
             "raw.githubusercontent.com" | "gist.githubusercontent.com" | "cdn.jsdelivr.net"
         ) || host.ends_with(".github.io"))
     {
-        return Err(
-            "Usa HTTPS de GitHub Raw, GitHub Pages, Gist o jsDelivr. Para otros sitios, importa el archivo.",
-        );
+        return Err(t!(
+            "Usa HTTPS de GitHub Raw, GitHub Pages, Gist o jsDelivr. Para otros sitios, importa el archivo."
+        ));
     }
     let client = crate::tls::client()
         .https_only(true)
@@ -299,23 +313,23 @@ pub async fn fetch(link: &str) -> Result<String> {
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(12))
         .build()
-        .map_err(|_| "No se pudo iniciar HTTPS.")?;
+        .map_err(|_| t!("No se pudo iniciar HTTPS."))?;
     let mut response = client
         .get(url)
         .send()
         .await
-        .map_err(|_| "No se pudo leer el tema.")?;
+        .map_err(|_| t!("No se pudo leer el tema."))?;
     if !response.status().is_success() {
-        return Err("Se necesita un enlace directo al CSS.");
+        return Err(t!("Se necesita un enlace directo al CSS."));
     }
     let mut data = vec![];
-    while let Some(chunk) = response.chunk().await.map_err(|_| "Tema incompleto.")? {
+    while let Some(chunk) = response.chunk().await.map_err(|_| t!("Tema incompleto."))? {
         if data.len() + chunk.len() > LIMIT {
-            return Err("Máximo 512 KiB de CSS.");
+            return Err(t!("Máximo 512 KiB de CSS."));
         }
         data.extend_from_slice(&chunk);
     }
-    normalize(std::str::from_utf8(&data).map_err(|_| "CSS no válido.")?)
+    normalize(std::str::from_utf8(&data).map_err(|_| t!("CSS no válido."))?)
 }
 
 #[cfg(test)]

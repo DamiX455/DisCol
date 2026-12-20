@@ -1,24 +1,38 @@
-//! Fondo de la ventana: un bucle (`bucle.rs`) incluido, de la carpeta
-//! `fondos` de los datos del usuario, o su imagen. Hay un solo fotograma en
-//! memoria, en un búfer que se reutiliza; los demás siguen en el disco.
+//! Fondo de la ventana: uno incluido, uno de la carpeta `fondos` de los datos
+//! del usuario, o su imagen. Aquí están la elección y cuándo se mueve; lo
+//! pinta `engine.rs`.
 //!
 //! Se mueve solo con la ventana visible y con el foco, y sin «reducir
 //! movimiento» (el de DisCol o, salvo que el usuario diga lo contrario, el
-//! de Windows). Si no, no hay temporizador y queda quieto. En la bandeja
-//! también suelta el búfer.
+//! de Windows). Si no, no hay hilo ni temporizador y queda quieto. Con un
+//! juego a pantalla completa la ventana no tiene el foco. En la bandeja
+//! suelta también la imagen.
 //!
 //! La elección vive en `ventana.ini`, junto a `fondo.ini`.
 #[path = "bucle.rs"]
 mod bucle;
+#[path = "engine.rs"]
+mod engine;
+#[path = "escena.rs"]
+mod escena;
+#[path = "pace.rs"]
+mod pace;
+#[path = "pages.rs"]
+mod pages;
 
-use super::{AppPrefs, AppWindow, Backdrop, ComponentHandle, Image, Rgb8Pixel, SharedPixelBuffer};
-use bucle::Bucle;
+use super::{AppPrefs, AppWindow, Backdrop, ComponentHandle};
+use bucle::Source;
+use engine::Engine;
+use i_slint_backend_winit::live;
+use pace::{Governor, Pace, STEPS};
+use slint::winit_030::WinitWindowAccessor;
 use slint::{ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 /// Los incluidos, dibujados por `tools/bucles_propios.py`.
 const BUILT: [(&str, &[u8]); 6] = [
@@ -35,6 +49,11 @@ const FOLDER: i32 = 8;
 /// Oscurecido por defecto: el fondo se nota y hasta el texto atenuado se
 /// lee sobre una zona blanca (ver `text_is_readable_at_the_default`).
 const DIM: u8 = 70;
+/// Parte de la ventana que repinta la interfaz (al desplazarse, con un vídeo
+/// de la llamada) desde la que el fondo cede la mitad de sus pasos.
+const BUSY: f32 = 0.25;
+/// Intentos, cada 100 ms, de encontrar la ventana recién creada.
+const RETRIES: u32 = 30;
 /// Bucles de la carpeta que se listan.
 const MAX_LISTED: usize = 30;
 
@@ -56,6 +75,8 @@ struct Choice {
     dim: u8,
     /// Se mueve aunque Windows tenga apagadas las animaciones.
     force: bool,
+    /// «Fluidez del fondo»: 15, 30 o 60 pasos por segundo como mucho.
+    fps: u32,
 }
 
 impl Default for Choice {
@@ -64,6 +85,7 @@ impl Default for Choice {
             what: What::None,
             dim: DIM,
             force: false,
+            fps: 60,
         }
     }
 }
@@ -100,6 +122,11 @@ impl Choice {
                     }
                 }
                 "mover" => c.force = v == "1",
+                "fps" => {
+                    if let Some(n) = v.parse().ok().filter(|n| STEPS.contains(n)) {
+                        c.fps = n;
+                    }
+                }
                 _ => {}
             }
         }
@@ -114,9 +141,10 @@ impl Choice {
             What::None | What::Path(_) => "ninguno".into(),
         };
         format!(
-            "fondo={what}\noscurecido={}\nmover={}\n",
+            "fondo={what}\noscurecido={}\nmover={}\nfps={}\n",
             self.dim,
-            u8::from(self.force)
+            u8::from(self.force),
+            self.fps
         )
     }
 
@@ -129,15 +157,15 @@ impl Choice {
         }
     }
 
-    fn open(&self) -> io::Result<Bucle> {
+    fn open(&self) -> io::Result<Source> {
         let dir = || folder().ok_or(io::ErrorKind::NotFound);
-        Bucle::file(File::open(match &self.what {
+        Ok(Source::File(File::open(match &self.what {
             What::None => return Err(io::ErrorKind::NotFound.into()),
-            What::Built(i) => return Bucle::built(BUILT[*i].1),
+            What::Built(i) => return Ok(Source::Built(BUILT[*i].1)),
             What::Image => dir()?.with_file_name("propia.bucle"),
             What::Folder(name) => dir()?.join(name),
             What::Path(path) => path.clone(),
-        })?)
+        })?))
     }
 }
 
@@ -208,23 +236,23 @@ fn save(c: &Choice) -> io::Result<()> {
 
 // ------------------------------------------------- imagen del usuario
 
-/// La reduce al tope de un bucle, con su proporción.
+/// La reduce a 2560×1440 (o esos píxeles con otra forma), con su proporción.
 fn shrink(image: image::DynamicImage) -> image::RgbImage {
     let (w, h) = (f64::from(image.width()), f64::from(image.height()));
-    let scale = (400_000. / (w * h))
+    let scale = (f64::from(escena::MAX_PIXELS) / (w * h))
         .sqrt()
-        .min(f64::from(bucle::MAX_SIDE) / w.max(h));
-    if scale >= 1. {
+        .min(f64::from(escena::MAX_SIDE) / w.max(h));
+    if scale >= 1. && w.min(h) >= 2. {
         return image.into_rgb8();
     }
-    let side = |n: f64| ((n * scale) as u32).max(1);
+    let side = |n: f64| ((n * scale.min(1.)) as u32).max(2);
     image.thumbnail_exact(side(w), side(h)).into_rgb8()
 }
 
 fn save_image(dir: &Path, rgb: image::RgbImage) -> io::Result<()> {
     let rgb = shrink(rgb.into());
     let tmp = dir.join("propia.tmp");
-    bucle::write_still(File::create(&tmp)?, &rgb)?;
+    escena::write_still(io::BufWriter::new(File::create(&tmp)?), &rgb)?;
     fs::rename(tmp, dir.join("propia.bucle"))
 }
 
@@ -244,7 +272,7 @@ fn read_image(source: &Path) -> io::Result<image::RgbImage> {
 }
 
 /// Guarda lo elegido en los datos del usuario: un bucle entra en su carpeta
-/// y una imagen se convierte en uno de un solo fotograma.
+/// y una imagen se convierte en uno que no se mueve.
 fn import(source: &Path, dir: &Path) -> io::Result<What> {
     let name = source.file_name().and_then(|n| n.to_str()).unwrap_or("");
     if !safe_name(name) {
@@ -252,8 +280,7 @@ fn import(source: &Path, dir: &Path) -> io::Result<What> {
         save_image(dir, read_image(source)?)?;
         return Ok(What::Image);
     }
-    let mut b = Bucle::file(File::open(source)?)?;
-    b.frame(0, &mut vec![0; (b.width * b.height * 3) as usize])?;
+    engine::check(Source::File(File::open(source)?))?;
     let dir = dir.join("fondos");
     fs::create_dir_all(&dir)?;
     // Elegido en la propia carpeta: copiarlo sobre sí mismo lo vaciaría.
@@ -289,65 +316,84 @@ fn title(name: &str) -> SharedString {
 
 // ------------------------------------------------------- reproductor
 
-struct Player {
-    bucle: Bucle,
-    pixels: SharedPixelBuffer<Rgb8Pixel>,
-    tone: [u8; 256],
-}
-
 #[derive(Default)]
 struct State {
     choice: RefCell<Choice>,
-    player: RefCell<Option<Player>>,
+    engine: RefCell<Option<Rc<Engine>>>,
+    /// Segundos de animación: sigue por donde iba tras una pausa.
+    clock: Cell<f64>,
+    last: Cell<Option<Instant>>,
+    governor: RefCell<Option<Governor>>,
+    pace: RefCell<Option<Pace>>,
+    /// Marca el paso mientras no haya una ventana de Windows (pruebas).
     timer: Timer,
-    at: Cell<usize>,
+    /// La ventana que ya pinta este fondo.
+    installed: Cell<Option<live::WindowId>>,
+    retry: Timer,
+    tries: Cell<u32>,
+    /// El paso anterior se cedió a la interfaz.
+    yielded: Cell<bool>,
     focused: Cell<bool>,
     listed: RefCell<Vec<String>>,
+    #[cfg(feature = "mock")]
+    log: RefCell<Vec<(Instant, f32)>>,
 }
 
 thread_local! {
     static STATE: State = State::default();
 }
 
-/// Comprime las luces y conserva el detalle de lo que ya es oscuro. Al 70 %
-/// ningún canal pasa de 76, incluso en una foto blanca.
-fn tone(dim: u8) -> [u8; 256] {
-    let ceiling = 255 * (100 - u32::from(dim.min(95))) / 100;
-    std::array::from_fn(|x| {
-        let x = x as u32;
-        (x * ceiling * 255 / (ceiling * (255 - x) + x * 255)) as u8
-    })
-}
-
-/// Pinta el fotograma actual en el mismo búfer, sin copiarlo: antes lo
-/// sueltan la propiedad y la Image (que la relee al llamarla).
-fn draw(w: &AppWindow, s: &State) -> io::Result<()> {
-    let g = w.global::<Backdrop>();
-    let mut slot = s.player.borrow_mut();
-    let Some(p) = slot.as_mut() else {
-        return Ok(());
-    };
-    g.set_wallpaper(Image::default());
-    w.invoke_release_wallpaper();
-    let out = p.pixels.make_mut_bytes();
-    p.bucle.frame(s.at.get() % p.bucle.frames(), out)?;
-    dl_pixels::tone(&p.tone, out);
-    g.set_wallpaper(Image::from_rgb8(p.pixels.clone()));
-    Ok(())
-}
-
+/// Abre el fondo elegido. Se verá cuando `install` lo ponga en la ventana.
 fn start(w: &AppWindow, s: &State) -> io::Result<()> {
     let choice = s.choice.borrow();
-    let bucle = choice.open()?;
-    let pixels = SharedPixelBuffer::new(bucle.width, bucle.height);
-    s.player.replace(Some(Player {
-        bucle,
-        pixels,
-        tone: tone(choice.dim),
-    }));
-    draw(w, s)?;
+    let weak = w.as_weak();
+    let engine = Engine::open(choice.open()?, choice.dim, move || {
+        let _ = weak.upgrade_in_event_loop(|w| STATE.with(|s| arrived(&w, s)));
+    })?;
+    s.engine.replace(Some(Rc::new(engine)));
+    s.tries.set(0);
     w.global::<Backdrop>().set_photo(choice.photo());
     Ok(())
+}
+
+/// La imagen de la escena está lista (o el archivo no servía).
+fn arrived(w: &AppWindow, s: &State) {
+    let engine = s.engine.borrow().clone();
+    match engine.map(|e| e.arrived()) {
+        Some(Ok(true)) => install(w, s, true),
+        Some(Err(_)) => release(w),
+        _ => {}
+    }
+}
+
+/// Pone el fondo detrás de la ventana, que se repinta entera. Nada, si ya lo
+/// tiene y no es `again`.
+fn install(w: &AppWindow, s: &State, again: bool) {
+    let Some(engine) = s.engine.borrow().clone() else {
+        return;
+    };
+    let id = w.window().with_winit_window(|win| {
+        if again || s.installed.get() != Some(win.id()) {
+            live::set_backdrop(win, Some(engine));
+            w.window().request_redraw();
+        }
+        win.id()
+    });
+    s.installed.set(id);
+    if id.is_none() && s.tries.replace(s.tries.get() + 1) < RETRIES {
+        let weak = w.as_weak();
+        s.retry.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(100),
+            move || {
+                if let Some(w) = weak.upgrade() {
+                    STATE.with(|s| {
+                        let _ = refresh(&w, s);
+                    });
+                }
+            },
+        );
+    }
 }
 
 fn may_move(w: &AppWindow, s: &State) -> bool {
@@ -356,50 +402,115 @@ fn may_move(w: &AppWindow, s: &State) -> bool {
         && w.window().is_visible()
         && !w.window().is_minimized()
         && !g.get_reduce_motion()
+        && !w.global::<Backdrop>().get_still()
         && (s.choice.borrow().force || !g.get_system_reduce_motion())
-        && s.player
-            .borrow()
-            .as_ref()
-            .is_some_and(|p| p.bucle.frames() > 1)
+        && !w.global::<crate::Theme>().get_low_power()
+        && s.engine.borrow().as_ref().is_some_and(|e| e.top_fps() > 0)
+}
+
+fn pause(s: &State) {
+    s.timer.stop();
+    s.pace.take();
+    s.governor.take();
+    s.last.set(None);
+    if let Some(e) = &*s.engine.borrow() {
+        e.set_moving(false);
+    }
 }
 
 /// Muestra el fondo si falta y lo pone en marcha o en pausa.
 fn refresh(w: &AppWindow, s: &State) -> io::Result<()> {
-    let missing = s.player.borrow().is_none() && s.choice.borrow().what != What::None;
-    if missing && w.window().is_visible() {
+    let visible = w.window().is_visible();
+    if visible && s.engine.borrow().is_none() && s.choice.borrow().what != What::None {
         start(w, s).inspect_err(|_| release(w))?;
     }
+    let Some(engine) = s.engine.borrow().clone().filter(|_| visible) else {
+        pause(s);
+        return Ok(());
+    };
     if !may_move(w, s) {
-        s.timer.stop();
+        pause(s);
+        install(w, s, false);
         return Ok(());
     }
-    if s.timer.running() {
-        return Ok(());
+    // Al volver de una pausa hay que pintar otra vez la interfaz: se guarda
+    // para moverse detrás de ella.
+    let again = engine.set_moving(true);
+    install(w, s, again);
+    if s.governor.borrow().is_none() {
+        let top = s.choice.borrow().fps.min(engine.top_fps());
+        engine.fps.set(top);
+        s.governor.replace(Some(Governor::new(top)));
     }
-    let fps = s.player.borrow().as_ref().map_or(1, |p| p.bucle.fps);
+    let fps = engine.fps.get();
     let weak = w.as_weak();
-    s.timer.start(
-        TimerMode::Repeated,
-        Duration::from_millis(1000 / u64::from(fps)),
-        move || {
+    if s.installed.get().is_some() {
+        s.timer.stop();
+        if s.pace.borrow().is_none() {
+            let notify = move |at| {
+                let _ = weak.upgrade_in_event_loop(move |w| STATE.with(|s| tick(&w, s, at)));
+            };
+            s.pace.replace(Pace::start(fps, notify).ok());
+        }
+    } else if !s.timer.running() {
+        let every = Duration::from_millis(1000 / u64::from(fps));
+        s.timer.start(TimerMode::Repeated, every, move || {
             if let Some(w) = weak.upgrade() {
-                STATE.with(|s| tick(&w, s));
+                STATE.with(|s| tick(&w, s, Instant::now()));
             }
-        },
-    );
+        });
+    }
     Ok(())
 }
 
-fn tick(w: &AppWindow, s: &State) {
+/// Un paso: avanza hasta `at` y pinta lo que se movió.
+fn tick(w: &AppWindow, s: &State, at: Instant) {
+    let Some(engine) = s.engine.borrow().clone() else {
+        return;
+    };
     if !may_move(w, s) {
-        s.timer.stop();
+        pause(s);
         return;
     }
-    let frames = s.player.borrow().as_ref().map_or(1, |p| p.bucle.frames());
-    s.at.set((s.at.get() + 1) % frames);
+    let busy = engine.take_touched() > BUSY;
+    // Desplazarse, escribir y el vídeo de la llamada van antes.
+    if busy && !s.yielded.replace(true) {
+        attended(s);
+        return;
+    }
+    s.yielded.set(false);
+    let begin = Instant::now();
+    let dt = match s.last.replace(Some(at)) {
+        Some(last) => at.saturating_duration_since(last).as_secs_f64(),
+        None => 0.,
+    };
+    // Tras un tirón sigue desde donde estaba, sin dar un salto.
+    s.clock.set(s.clock.get() + dt.min(0.1));
     // El archivo se rompió en marcha: sin fondo.
-    if draw(w, s).is_err() {
+    if engine.advance(s.clock.get()).is_err() {
         release(w);
+        return;
+    }
+    if s.installed.get().is_some() {
+        w.window().with_winit_window(live::step);
+    }
+    let ms = begin.elapsed().as_secs_f32() * 1000.;
+    #[cfg(feature = "mock")]
+    s.log.borrow_mut().push((Instant::now(), ms));
+    if let Some(g) = &mut *s.governor.borrow_mut()
+        && g.feed(ms)
+    {
+        engine.fps.set(g.fps);
+        if let Some(p) = &*s.pace.borrow() {
+            p.set_fps(g.fps);
+        }
+    }
+    attended(s);
+}
+
+fn attended(s: &State) {
+    if let Some(p) = &*s.pace.borrow() {
+        p.attended();
     }
 }
 
@@ -416,16 +527,18 @@ pub(super) fn wake(w: &AppWindow, focused: bool) {
     });
 }
 
-/// Suelta el fotograma y el archivo. La elección se conserva.
+/// Suelta la imagen y el archivo. La elección se conserva.
 pub(super) fn release(w: &AppWindow) {
     STATE.with(|s| {
-        s.timer.stop();
-        s.player.take();
+        pause(s);
+        s.retry.stop();
+        live::clear_backdrops();
+        if s.installed.take().is_some() {
+            w.window().request_redraw();
+        }
+        s.engine.take();
     });
-    let g = w.global::<Backdrop>();
-    g.set_photo(0);
-    g.set_wallpaper(Image::default());
-    w.invoke_release_wallpaper();
+    w.global::<Backdrop>().set_photo(0);
 }
 
 fn publish(w: &AppWindow, s: &State) {
@@ -433,6 +546,7 @@ fn publish(w: &AppWindow, s: &State) {
     let c = s.choice.borrow();
     g.set_dim(c.dim.into());
     g.set_force_motion(c.force);
+    g.set_fluency(c.fps as i32);
     let name = match &c.what {
         What::Folder(name) => Some(name.as_str()),
         What::Path(path) => path.file_name().and_then(|n| n.to_str()),
@@ -446,21 +560,36 @@ fn publish(w: &AppWindow, s: &State) {
     g.set_loop_index(at.map_or(-1, |i| i as i32));
 }
 
-/// Cambia de fondo. Si el nuevo no se puede leer, sigue el de antes.
+/// Cambia de fondo o cómo se ve. Si el nuevo no se puede leer, sigue el de
+/// antes.
 fn set(w: &AppWindow, s: &State, next: Choice) -> io::Result<()> {
-    release(w);
-    let at = if s.choice.borrow().what == next.what {
-        s.at.get()
-    } else {
-        0
+    let old = s.choice.replace(next);
+    let same = s.choice.borrow().what == old.what;
+    let engine = s.engine.borrow().clone();
+    let done = match engine {
+        // Solo el oscurecido, el movimiento o la fluidez: sin parpadeo.
+        Some(engine) if same => {
+            pause(s);
+            let dim = s.choice.borrow().dim;
+            let redraw = if dim == old.dim {
+                Ok(())
+            } else {
+                engine.set_dim(dim).map(|()| install(w, s, true))
+            };
+            redraw.and_then(|()| refresh(w, s))
+        }
+        _ => {
+            release(w);
+            refresh(w, s)
+        }
     };
-    let old = (s.choice.replace(next), s.at.replace(at));
-    let done = refresh(w, s).and_then(|()| save(&s.choice.borrow()));
+    let done = done.and_then(|()| save(&s.choice.borrow()));
     if done.is_err() {
         release(w);
-        s.choice.replace(old.0);
-        s.at.set(old.1);
+        s.choice.replace(old);
         let _ = refresh(w, s);
+    } else if !same {
+        s.clock.set(0.);
     }
     publish(w, s);
     done
@@ -489,6 +618,7 @@ fn act(w: &AppWindow, s: &State, action: &str, n: i32) -> io::Result<()> {
         }
         ("dim", _) => next.dim = n.clamp(40, 95) as u8,
         ("force", _) => next.force = n == 1,
+        ("fps", n) if STEPS.contains(&(n as u32)) => next.fps = n as u32,
         // app_mock no tiene carpeta: conserva la lista que le dieron.
         ("list", _) => {
             if let Some(dir) = folder() {
@@ -504,7 +634,7 @@ fn act(w: &AppWindow, s: &State, action: &str, n: i32) -> io::Result<()> {
             };
             let Some(source) = rfd::FileDialog::new()
                 .add_filter(
-                    "Imágenes y bucles",
+                    t!("Imágenes y bucles"),
                     &["jpg", "jpeg", "png", "webp", "bucle"],
                 )
                 .pick_file()
@@ -541,7 +671,7 @@ pub(super) fn connect(w: &AppWindow) {
         s.set_error(error);
         s.set_status(
             if error {
-                "No se pudo leer o guardar el fondo. Usa una imagen de hasta 20 MB o un archivo .bucle."
+                t!("No se pudo leer o guardar el fondo. Usa una imagen de hasta 20 MB o un archivo .bucle.")
             } else {
                 ""
             }
@@ -562,9 +692,55 @@ pub(super) fn mock(w: &AppWindow, what: &str, dim: u8, force: bool) {
         if let What::Path(p) = &what {
             show_list(w, s, p.parent().map(list).unwrap_or_default());
         }
-        if let Err(e) = set(w, s, Choice { what, dim, force }) {
+        let fps = std::env::var("DL_MOCK_FONDO_FPS").ok();
+        let next = Choice {
+            what,
+            dim,
+            force,
+            fps: fps.and_then(|v| v.parse().ok()).unwrap_or(60),
+        };
+        if let Err(e) = set(w, s, next) {
             eprintln!("fondo: {e}");
         }
+    });
+    #[cfg(feature = "mock")]
+    if let Ok(v) = std::env::var("DL_MOCK_FONDO_MEDIDA")
+        && let Some((seconds, file)) = v.split_once(':')
+    {
+        measure(seconds.parse().unwrap_or(10), file.into());
+    }
+}
+
+/// `DL_MOCK_FONDO_MEDIDA=10:archivo`: tras 5 s de calma, mide 10 s de pasos.
+#[cfg(feature = "mock")]
+fn measure(seconds: u64, file: PathBuf) {
+    Timer::single_shot(Duration::from_secs(5), || {
+        STATE.with(|s| s.log.borrow_mut().clear());
+    });
+    Timer::single_shot(Duration::from_secs(5 + seconds), move || {
+        STATE.with(|s| {
+            let log = s.log.take();
+            let mut gaps: Vec<f64> = log
+                .windows(2)
+                .map(|p| (p[1].0 - p[0].0).as_secs_f64() * 1000.)
+                .collect();
+            let mut costs: Vec<f64> = log.iter().map(|l| l.1.into()).collect();
+            gaps.sort_by(f64::total_cmp);
+            costs.sort_by(f64::total_cmp);
+            let at = |v: &[f64], k: f64| v.get((v.len() as f64 * k) as usize).copied();
+            let line = |v: &[f64]| {
+                let [a, b, c] = [0.5, 0.95, 0.99].map(|k| at(v, k).unwrap_or(0.));
+                let worst = v.last().copied().unwrap_or(0.);
+                format!("p50 {a:.2} p95 {b:.2} p99 {c:.2} peor {worst:.2} ms")
+            };
+            let text = format!(
+                "{:.1} pasos/s; intervalo {}; coste {}\n",
+                log.len() as f64 / seconds as f64,
+                line(&gaps),
+                line(&costs)
+            );
+            let _ = fs::write(&file, text);
+        });
     });
 }
 
@@ -593,28 +769,11 @@ mod tests {
     }
 
     #[test]
-    fn the_built_in_loops_are_valid_and_dark() {
+    fn the_built_in_ones_are_valid_and_move() {
         for (key, data) in BUILT {
-            let mut b = Bucle::built(data).unwrap();
-            assert!(b.frames() >= 30, "{key}");
-            let mut out = vec![0; (b.width * b.height * 3) as usize];
-            let mut first = Vec::new();
-            let len = out.len() as u64;
-            for i in 0..b.frames() {
-                b.frame(i, &mut out).unwrap();
-                let mean = out.iter().map(|x| u64::from(*x)).sum::<u64>() / len;
-                assert!(mean < 60, "{key} {i}: {mean}");
-                if i == 0 {
-                    first = out.clone();
-                }
-            }
-            // Del último al primero no hay salto.
-            let jump = out
-                .iter()
-                .zip(&first)
-                .map(|(a, b)| u64::from(a.abs_diff(*b)))
-                .sum::<u64>();
-            assert!(jump / len < 6, "{key}");
+            engine::check(Source::Built(data)).unwrap();
+            let e = Engine::open(Source::Built(data), DIM, || {}).unwrap();
+            assert_eq!(e.top_fps(), 60, "{key}");
         }
     }
 
@@ -623,14 +782,15 @@ mod tests {
         let l = |v: f64| ((v / 255. + 0.055) / 1.055).powf(2.4);
         // Lo más claro que deja el oscurecido, bajo el velo del 30 % de los
         // paneles, contra `text-muted` (#9aa1ab) y `text` (#e6e8eb).
-        let white = f64::from(tone(DIM)[255]) * 0.7;
+        let top = dl_pixels::still::ceiling(DIM);
+        let white = f64::from(top) * 0.7;
         let ratio =
             |r, g, b| (0.2126 * l(r) + 0.7152 * l(g) + 0.0722 * l(b) + 0.05) / (l(white) + 0.05);
         assert!(ratio(154., 161., 171.) >= 4.5);
         assert!(ratio(230., 232., 235.) >= 7.);
         // Y se nota: los tonos medios conservan buena parte de su luz.
-        assert!(tone(DIM)[60] >= 30, "{}", tone(DIM)[60]);
-        assert!(tone(90)[255] <= 25);
+        assert!(dl_pixels::still::tone(60., top) >= 30.);
+        assert!(dl_pixels::still::ceiling(90) <= 25.);
     }
 
     #[test]
@@ -645,10 +805,11 @@ mod tests {
                 what,
                 dim: 80,
                 force: true,
+                fps: 30,
             };
             assert_eq!(Choice::parse(&c.to_text()), c);
         }
-        let c = Choice::parse("basura\nfondo=seda\noscurecido=7\n");
+        let c = Choice::parse("basura\nfondo=seda\noscurecido=7\nfps=59\n");
         assert_eq!(c, Choice::default());
         for evil in ["..\\x.bucle", "C:x.bucle", "a/b.bucle", ".bucle", "x.exe"] {
             let c = Choice::parse(&format!("fondo=bucle:{evil}"));
@@ -673,11 +834,12 @@ mod tests {
         fs::write(&old, old_file(7, 75, 40, 20)).unwrap();
         let c = load_from(&dir);
         assert_eq!((c.what, c.dim), (What::Image, 75));
-        let mut b = Bucle::file(File::open(dir.join("propia.bucle")).unwrap()).unwrap();
-        let mut out = vec![0; 40 * 20 * 3];
-        b.frame(0, &mut out).unwrap();
-        assert!(out.iter().all(|v| v.abs_diff(200) <= 2));
-        drop(b);
+        let own = |dir: &Path| {
+            let file = File::open(dir.join("propia.bucle")).unwrap();
+            escena::Escena::open(Source::File(file)).unwrap()
+        };
+        let planes = own(&dir).still((40, 20), 0).unwrap();
+        assert!(planes.as_ref()[..800].iter().all(|v| v.abs_diff(200) <= 2));
         fs::remove_file(&ini).unwrap();
         // Roto o cortado: sin fondo y sin error.
         let cut = &old_file(7, 75, 40, 20)[..99];
@@ -700,7 +862,7 @@ mod tests {
         // Otra vez, ya desde la carpeta: no se vacía.
         let inside = folder.join("mar-de_noche.bucle");
         import(&inside, &dir).unwrap();
-        assert!(Bucle::file(File::open(&inside).unwrap()).is_ok());
+        assert!(engine::check(Source::File(File::open(&inside).unwrap())).is_ok());
         fs::write(folder.join("nota.txt"), "x").unwrap();
         assert_eq!(list(&folder), ["mar-de_noche.bucle"]);
         assert_eq!(title("mar-de_noche.bucle"), "Mar de noche");
@@ -711,11 +873,12 @@ mod tests {
         assert_eq!(list(&folder).len(), 1);
         // Una imagen grande se reduce al tope.
         let photo = from.join("foto.png");
-        image::RgbImage::new(1200, 1900).save(&photo).unwrap();
+        image::RgbImage::new(2000, 3900).save(&photo).unwrap();
         assert_eq!(import(&photo, &dir).unwrap(), What::Image);
-        let b = Bucle::file(File::open(dir.join("propia.bucle")).unwrap()).unwrap();
-        assert!(b.width * b.height <= bucle::MAX_PIXELS && b.height > b.width);
-        drop(b);
+        let file = File::open(dir.join("propia.bucle")).unwrap();
+        let e = escena::Escena::open(Source::File(file)).unwrap();
+        assert!(e.width * e.height > 3_000_000 && e.height > e.width);
+        drop(e);
         fs::remove_dir_all(from).unwrap();
         fs::remove_dir_all(dir).unwrap();
     }
@@ -732,37 +895,29 @@ mod tests {
         fs::write(&path, bucle::tests::sample(16, 8, &[20, 120, 220])).unwrap();
         let good = path.to_str().unwrap();
         let running = || STATE.with(|s| s.timer.running());
-        let at = || STATE.with(|s| s.at.get());
-        let pixel = || g.get_wallpaper().to_rgb8().unwrap().as_bytes()[0];
+        let at = || STATE.with(|s| s.clock.get());
+        let pixel = || STATE.with(|s| s.engine.borrow().as_ref().unwrap().first_byte());
+        // El reloj de los pasos es el real.
+        let pass = |ms| {
+            std::thread::sleep(Duration::from_millis(ms));
+            mock_elapsed_time(ms);
+        };
         wake(&w, true);
         assert!(!running() && g.get_photo() == 0);
         mock(&w, good, 70, false);
         assert!(running() && g.get_photo() == FOLDER);
         assert_eq!((g.get_loops().row_count(), g.get_loop_index()), (1, 0));
         let first = pixel();
-        mock_elapsed_time(100);
-        assert_eq!(at(), 1);
-        assert!(pixel() > first);
-        // Siempre el mismo búfer.
-        let address = || {
-            STATE.with(|s| {
-                let p = s.player.borrow();
-                p.as_ref().unwrap().pixels.as_bytes().as_ptr()
-            })
-        };
-        let buffer = address();
-        for _ in 0..6 {
-            // Como al pintar: la Image lee y retiene el fotograma.
-            assert_eq!(w.invoke_release_wallpaper(), 16);
-            mock_elapsed_time(100);
-            assert_eq!(address(), buffer);
-        }
+        pass(100);
+        assert_eq!((at(), pixel()), (0., first));
+        pass(110);
+        assert!(at() > 0.09 && pixel() > first);
         // Sin foco: sin temporizador y con el último fotograma puesto.
         wake(&w, false);
-        let still = at();
+        let still = (at(), pixel());
         assert!(!running() && g.get_photo() == FOLDER);
-        mock_elapsed_time(1000);
-        assert_eq!(at(), still);
+        pass(200);
+        assert_eq!((at(), pixel()), still);
         // «Reducir movimiento», de DisCol y de Windows, en marcha.
         let dis = |on| prefs.set_reduce_motion(on);
         let win = |on| prefs.set_system_reduce_motion(on);
@@ -770,7 +925,7 @@ mod tests {
             wake(&w, true);
             assert!(running());
             set(true);
-            mock_elapsed_time(100);
+            pass(100);
             assert!(!running() && pixel() > 0);
             wake(&w, true);
             assert!(!running());
@@ -786,18 +941,18 @@ mod tests {
         assert!(!running());
         dis(false);
         win(false);
-        // En la bandeja suelta el búfer; al volver sigue por donde iba.
+        // En la bandeja suelta la imagen; al volver sigue por donde iba.
         wake(&w, true);
-        mock_elapsed_time(100);
+        pass(100);
+        pass(100);
         let seen = at();
         w.hide().unwrap();
         release(&w);
         wake(&w, true);
-        assert!(!running() && STATE.with(|s| s.player.borrow().is_none()));
-        assert_eq!(w.invoke_release_wallpaper(), 0);
+        assert!(!running() && STATE.with(|s| s.engine.borrow().is_none()));
         w.show().unwrap();
         wake(&w, true);
-        assert!(running() && at() == seen);
+        assert!(running() && at() == seen && seen > 0.);
         // Un archivo roto no quita el fondo que había.
         let broken = dir.join("b.bucle");
         fs::write(&broken, "nada").unwrap();
@@ -810,7 +965,8 @@ mod tests {
         fs::write(&broken, data).unwrap();
         mock(&w, broken.to_str().unwrap(), 70, false);
         assert!(running());
-        mock_elapsed_time(100);
+        pass(100);
+        pass(110);
         assert!(!running() && g.get_photo() == 0);
         // Los incluidos y «Sin fondo», desde Ajustes.
         STATE.with(|s| {
@@ -818,6 +974,10 @@ mod tests {
             assert_eq!(g.get_photo(), 4);
             act(&w, s, "dim", 90).unwrap();
             assert_eq!(g.get_dim(), 90);
+            act(&w, s, "fps", 30).unwrap();
+            assert!(running() && g.get_fluency() == 30);
+            act(&w, s, "fps", 31).unwrap();
+            assert_eq!(s.engine.borrow().as_ref().unwrap().fps.get(), 30);
             act(&w, s, "loop", 99).unwrap();
             assert!(running());
             act(&w, s, "none", 0).unwrap();

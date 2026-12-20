@@ -16,9 +16,9 @@ export struct UserVolume {
 // Ajustes de audio (función 17): Rust rellena las listas al abrirlos y
 // atiende las elecciones. El índice 0 es «Predeterminado» (el de Windows).
 export global AudioSettings {
-    in-out property <[string]> inputs: ["Predeterminado"];
+    in-out property <[string]> inputs: [@tr("Predeterminado")];
     in-out property <int> input-index;
-    in-out property <[string]> outputs: ["Predeterminado"];
+    in-out property <[string]> outputs: [@tr("Predeterminado")];
     in-out property <int> output-index;
     in-out property <[UserVolume]> volumes;
     // Con una llamada en curso, el cambio de dispositivo espera a la próxima.
@@ -34,7 +34,7 @@ export global AudioSettings {
     // Supresión de ruido (RNNoise) en cuatro niveles (índice de
     // `noise-levels`) y umbral de voz en dBFS: por debajo no se transmite.
     // Se aplican también a una llamada en curso.
-    out property <[string]> noise-levels: ["Desactivada", "Baja", "Media", "Alta"];
+    out property <[string]> noise-levels: [@tr("Desactivada"), @tr("Baja"), @tr("Media"), @tr("Alta")];
     in-out property <int> noise-level: 2;
     in-out property <int> voice-threshold: -34;
     callback noise-changed(int, int);
@@ -65,7 +65,7 @@ component ShareButton inherits Rectangle {
     accessible-action-default => { if root.enabled { root.clicked(); } }
 
     height: 26px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     border-width: focus.has-focus ? 1px : 0px;
     border-color: Theme.accent;
     background: root.active ? root.active-color.with-alpha(0.22) : touch.pressed ? Theme.selected : touch.has-hover || focus.has-focus ? Theme.hover : Theme.surface-2;
@@ -158,8 +158,8 @@ export component VoicePanel inherits Rectangle {
         ShareButton {
             horizontal-stretch: 1;
             glyph: Glyphs.camera;
-            text: root.sharing-camera ? "Apagar" : "Cámara";
-            label: root.sharing-camera ? "Apagar la cámara" : "Encender la cámara";
+            text: root.sharing-camera ? @tr("Apagar") : @tr("Cámara");
+            label: root.sharing-camera ? @tr("Apagar la cámara") : @tr("Encender la cámara");
             active: root.sharing-camera;
             // Apagar siempre se puede, también mientras se reconecta.
             enabled: root.connected || root.sharing-camera;
@@ -168,8 +168,8 @@ export component VoicePanel inherits Rectangle {
         ShareButton {
             horizontal-stretch: 1;
             glyph: Glyphs.screen;
-            text: root.sharing-screen ? "Parar" : "Pantalla";
-            label: root.sharing-screen ? "Dejar de compartir la pantalla" : "Compartir pantalla";
+            text: root.sharing-screen ? @tr("Parar") : @tr("Pantalla");
+            label: root.sharing-screen ? @tr("Dejar de compartir la pantalla") : @tr("Compartir pantalla");
             active: root.sharing-screen;
             active-color: Theme.danger;
             enabled: root.connected || root.sharing-screen;
@@ -178,7 +178,7 @@ export component VoicePanel inherits Rectangle {
         ShareButton {
             width: 32px;
             glyph: Soundboard.glyph;
-            label: "Soundboard";
+            label: @tr("Soundboard");
             active: Soundboard.shown;
             active-color: Theme.accent;
             enabled: root.connected || Soundboard.shown;
@@ -187,7 +187,7 @@ export component VoicePanel inherits Rectangle {
         ShareButton {
             width: 32px;
             glyph: "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z";
-            label: "Micrófono, altavoces y volumen de cada persona";
+            label: @tr("Micrófono, altavoces y volumen de cada persona");
             clicked => {
                 AudioSettings.opened();
                 audio-popup.show();
@@ -211,7 +211,7 @@ export component VoicePanel inherits Rectangle {
                 // Mientras emitimos, el estado dice «Compartiendo» en rojo
                 // (conectados ya lo estamos: sin llamada no se comparte).
                 Text {
-                    text: root.sharing-screen || root.sharing-camera ? "Compartiendo" : root.connected ? "Conectado" : root.status;
+                    text: root.sharing-screen || root.sharing-camera ? @tr("Compartiendo") : root.connected ? @tr("Conectado") : root.status;
                     color: root.sharing-screen || root.sharing-camera ? Theme.danger : !root.connected ? Theme.text-muted : Theme.voice;
                     font-size: Theme.font-size-small;
                     font-weight: Theme.weight-title;
@@ -227,7 +227,7 @@ export component VoicePanel inherits Rectangle {
                     border-width: shield-focus.has-focus ? 1px : 0px;
                     border-color: Theme.accent;
                     accessible-role: button;
-                    accessible-label: "Cifrado de extremo a extremo. Código de privacidad: " + root.privacy;
+                    accessible-label: @tr("Cifrado de extremo a extremo. Código de privacidad: {}", root.privacy);
                     accessible-action-default => { root.pinned = !root.pinned; }
                     Path {
                         width: 14px;
@@ -273,7 +273,7 @@ export component VoicePanel inherits Rectangle {
             alignment: center;
             IconButton {
                 glyph: Glyphs.mic;
-                label: root.muted ? "Activar micrófono (Ctrl+Mayús+M)" : "Silenciar (Ctrl+Mayús+M)";
+                label: root.muted ? @tr("Activar micrófono (Ctrl+Mayús+M)") : @tr("Silenciar (Ctrl+Mayús+M)");
                 active: root.muted;
                 clicked => { root.toggle-mute(); }
             }
@@ -282,7 +282,7 @@ export component VoicePanel inherits Rectangle {
             alignment: center;
             IconButton {
                 glyph: Glyphs.headphones;
-                label: root.deafened ? "Dejar de ensordecer (Ctrl+Mayús+D)" : "Ensordecer (Ctrl+Mayús+D)";
+                label: root.deafened ? @tr("Dejar de ensordecer (Ctrl+Mayús+D)") : @tr("Ensordecer (Ctrl+Mayús+D)");
                 active: root.deafened;
                 clicked => { root.toggle-deaf(); }
             }
@@ -291,7 +291,7 @@ export component VoicePanel inherits Rectangle {
             alignment: center;
             IconButton {
                 glyph: Glyphs.hang-up;
-                label: "Colgar";
+                label: @tr("Colgar");
                 slashed: false;
                 tint: Theme.danger;
                 clicked => { root.hang-up(); }
@@ -309,14 +309,14 @@ export component VoicePanel inherits Rectangle {
         close-policy: close-on-click-outside;
         audio-box := Rectangle {
             background: Theme.surface-3;
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             border-width: 1px;
             border-color: Theme.divider;
             VerticalLayout {
                 padding: 10px;
                 spacing: 6px;
                 Text {
-                    text: "Micrófono";
+                    text: @tr("Micrófono");
                     color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                     font-weight: Theme.weight-title;
@@ -330,7 +330,7 @@ export component VoicePanel inherits Rectangle {
                     }
                 }
                 Text {
-                    text: "Altavoces";
+                    text: @tr("Altavoces");
                     color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                     font-weight: Theme.weight-title;
@@ -344,13 +344,13 @@ export component VoicePanel inherits Rectangle {
                     }
                 }
                 if AudioSettings.in-call: Text {
-                    text: "Se aplicará en la próxima llamada.";
+                    text: @tr("Se aplicará en la próxima llamada.");
                     color: Theme.text-faint;
                     font-size: Theme.font-size-small;
                     wrap: word-wrap;
                 }
                 Text {
-                    text: "Supresión de ruido";
+                    text: @tr("Supresión de ruido");
                     color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                     font-weight: Theme.weight-title;
@@ -358,7 +358,7 @@ export component VoicePanel inherits Rectangle {
                 ComboBox {
                     model: AudioSettings.noise-levels;
                     current-index: AudioSettings.noise-level;
-                    accessible-label: "Supresión de ruido";
+                    accessible-label: @tr("Supresión de ruido");
                     selected => {
                         AudioSettings.noise-level = self.current-index;
                         AudioSettings.noise-changed(self.current-index, AudioSettings.voice-threshold);
@@ -367,7 +367,7 @@ export component VoicePanel inherits Rectangle {
                 HorizontalLayout {
                     spacing: 6px;
                     Text {
-                        text: "Umbral de voz";
+                        text: @tr("Umbral de voz");
                         width: 80px;
                         color: Theme.text;
                         font-size: Theme.font-size-small;
@@ -379,7 +379,7 @@ export component VoicePanel inherits Rectangle {
                         maximum: -10;
                         step: 1;
                         value: AudioSettings.voice-threshold;
-                        accessible-label: "Umbral de voz: por debajo no se transmite";
+                        accessible-label: @tr("Umbral de voz: por debajo no se transmite");
                         released(value) => {
                             AudioSettings.voice-threshold = Math.round(value);
                             AudioSettings.noise-changed(AudioSettings.noise-level, AudioSettings.voice-threshold);
@@ -397,7 +397,7 @@ export component VoicePanel inherits Rectangle {
                 HorizontalLayout {
                     spacing: 6px;
                     Text {
-                        text: "Volumen de la llamada";
+                        text: @tr("Volumen de la llamada");
                         width: 80px;
                         color: Theme.text;
                         font-size: Theme.font-size-small;
@@ -410,7 +410,7 @@ export component VoicePanel inherits Rectangle {
                         maximum: 200;
                         step: 5;
                         value: AudioSettings.output-volume;
-                        accessible-label: "Volumen de la llamada";
+                        accessible-label: @tr("Volumen de la llamada");
                         changed(value) => {
                             AudioSettings.output-volume = Math.round(value);
                             AudioSettings.set-output-volume(Math.round(value));
@@ -428,7 +428,7 @@ export component VoicePanel inherits Rectangle {
                 HorizontalLayout {
                     spacing: 6px;
                     Text {
-                        text: "Sonidos de la llamada";
+                        text: @tr("Sonidos de la llamada");
                         horizontal-stretch: 1;
                         color: Theme.text-muted;
                         font-size: Theme.font-size-small;
@@ -437,7 +437,7 @@ export component VoicePanel inherits Rectangle {
                     }
                     Switch {
                         checked: AudioSettings.cues-on;
-                        accessible-label: "Sonidos al silenciar, ensordecer, entrar y salir";
+                        accessible-label: @tr("Sonidos al silenciar, ensordecer, entrar y salir");
                         toggled => {
                             AudioSettings.cues-on = self.checked;
                             AudioSettings.cues-changed(self.checked, AudioSettings.cue-volume);
@@ -445,13 +445,13 @@ export component VoicePanel inherits Rectangle {
                     }
                 }
                 Text {
-                    text: "Volumen de cada persona";
+                    text: @tr("Volumen de cada persona");
                     color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                     font-weight: Theme.weight-title;
                 }
                 if AudioSettings.volumes.length == 0: Text {
-                    text: "Nadie más en la llamada.";
+                    text: @tr("Nadie más en la llamada.");
                     color: Theme.text-faint;
                     font-size: Theme.font-size-small;
                 }
@@ -480,7 +480,7 @@ export component VoicePanel inherits Rectangle {
                             maximum: 200;
                             step: 5;
                             value: v.percent;
-                            accessible-label: "Volumen de " + v.name;
+                            accessible-label: @tr("Volumen de {}", v.name);
                             changed(value) => { AudioSettings.set-volume(v.id, Math.round(value)); }
                         }
                         Text {
@@ -495,7 +495,7 @@ export component VoicePanel inherits Rectangle {
                         IconButton {
                             width: 26px;
                             glyph: Glyphs.headphones;
-                            label: v.muted ? "Dejar de silenciar a " + v.name : "Silenciar a " + v.name + " para ti";
+                            label: v.muted ? @tr("Dejar de silenciar a {}", v.name) : @tr("Silenciar a {} para ti", v.name);
                             active: v.muted;
                             clicked => { AudioSettings.set-muted(v.id, !v.muted); }
                         }

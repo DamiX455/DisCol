@@ -140,7 +140,7 @@ fn load(c: &Controller, kind: &str, id: &str, name: &str) {
             .map(|(guild, user)| (guild, user, offers(&s, guild, user, None)))
     };
     let g = ops_of(c);
-    g.set_name(if name.is_empty() { "Alguien" } else { name }.into());
+    g.set_name(if name.is_empty() { t!("Alguien") } else { name }.into());
     g.set_timed_out(false);
     let Some((guild, user, o)) = found else {
         STATE.with(|s| *s.borrow_mut() = State::default());
@@ -197,8 +197,8 @@ fn open_page(c: &Controller, page: i32) {
     g.set_reason("".into());
     g.set_busy(false);
     let choices: Vec<SharedString> = match page {
-        PAGE_BAN => ops::BAN_DELETE.iter().map(|d| d.1.into()).collect(),
-        PAGE_TIMEOUT => ops::TIMEOUTS.iter().map(|t| t.1.into()).collect(),
+        PAGE_BAN => ops::BAN_DELETE.iter().map(|d| t!(d.1).into()).collect(),
+        PAGE_TIMEOUT => ops::TIMEOUTS.iter().map(|x| t!(x.1).into()).collect(),
         _ => Vec::new(),
     };
     g.set_choices(ModelRc::from(Rc::new(VecModel::from(choices))));
@@ -272,7 +272,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
                     reason,
                 },
                 _ => {
-                    g.set_error(NOT_ALLOWED.into());
+                    g.set_error(t!(NOT_ALLOWED).into());
                     return;
                 }
             };
@@ -304,7 +304,7 @@ fn action(c: &Controller, what: &str, arg: &str) {
                         give: !had,
                     },
                 ),
-                _ => g.set_error(NOT_ALLOWED.into()),
+                _ => g.set_error(t!(NOT_ALLOWED).into()),
             }
         }
         _ => {}
@@ -343,7 +343,7 @@ fn fill_roles(c: &Controller) {
     });
     let g = ops_of(c);
     if rows.is_empty() {
-        g.set_error("Este servidor todavía no tiene roles.".into());
+        g.set_error(t!("Este servidor todavía no tiene roles.").into());
     }
     let old = g.get_roles();
     if old.row_count() == rows.len() {
@@ -364,7 +364,7 @@ fn when(end: u64, now: u64, offset_min: i32) -> String {
     if t.contains('/') {
         format!("el {t}")
     } else {
-        format!("las {t}")
+        tf!("las {}", t)
     }
 }
 
@@ -403,15 +403,16 @@ fn done(c: &Controller, what: RoleDone) {
     }
     let name = g.get_name();
     let text = match what {
-        RoleDone::Kicked => format!("Expulsaste a {name}."),
-        RoleDone::Banned => format!("Baneaste a {name}."),
+        RoleDone::Kicked => tf!("Expulsaste a {}.", name),
+        RoleDone::Banned => tf!("Baneaste a {}.", name),
         RoleDone::Timeout(Some(end)) => {
-            format!(
-                "{name} está en aislamiento hasta {}.",
+            tf!(
+                "{} está en aislamiento hasta {}.",
+                name,
                 when(end, now_ms(), c.offset_min)
             )
         }
-        RoleDone::Timeout(None) => format!("Quitaste el aislamiento a {name}."),
+        RoleDone::Timeout(None) => tf!("Quitaste el aislamiento a {}.", name),
         _ => return,
     };
     open_page(c, PAGE_DONE);

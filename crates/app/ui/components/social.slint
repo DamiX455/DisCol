@@ -3,7 +3,7 @@
 // existen solo abiertos y al cerrarlos se suelta todo.
 
 import { ListView } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
+import { Theme, FadeIn } from "../theme.slint";
 import { AccentButton, GhostButton, Avatar } from "common.slint";
 import { Field, DangerButton } from "add-server-dialog.slint";
 
@@ -92,36 +92,40 @@ export component SocialRows inherits VerticalLayout {
         Rectangle { height: 1px; background: Theme.divider; }
     }
     if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: Row {
-        text: "Enviar mensaje";
+        text: @tr("Enviar mensaje");
         clicked => { root.act("message"); }
     }
+    if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: Row {
+        text: @tr("Sonidos y voz…");
+        clicked => { root.act("sounds"); }
+    }
     if SocialOps.user-relation == 0: Row {
-        text: "Añadir amigo";
+        text: @tr("Añadir amigo");
         clicked => { root.act("ask"); }
     }
     if SocialOps.user-relation == 3: Row {
-        text: "Aceptar solicitud de amistad";
+        text: @tr("Aceptar solicitud de amistad");
         clicked => { root.act("accept"); }
     }
     if SocialOps.user-relation == 3 || SocialOps.user-relation == 4: Row {
-        text: SocialOps.user-relation == 3 ? "Rechazar solicitud" : "Cancelar solicitud";
+        text: SocialOps.user-relation == 3 ? @tr("Rechazar solicitud") : @tr("Cancelar solicitud");
         clicked => { root.act("remove"); }
     }
     if SocialOps.user-relation == 1: Row {
-        text: "Cambiar apodo de amigo";
+        text: @tr("Cambiar apodo de amigo");
         clicked => { root.act("nick"); }
     }
     if SocialOps.user-relation == 1: Row {
-        text: "Eliminar amigo";
+        text: @tr("Eliminar amigo");
         danger: true;
         clicked => { root.act("ask-remove"); }
     }
     if SocialOps.user-relation == 2: Row {
-        text: "Desbloquear";
+        text: @tr("Desbloquear");
         clicked => { root.act("remove"); }
     }
     if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: Row {
-        text: "Bloquear";
+        text: @tr("Bloquear");
         danger: true;
         clicked => { root.act("ask-block"); }
     }
@@ -185,7 +189,7 @@ component PersonPick inherits Rectangle {
     property <bool> full: !root.manage && !root.person.picked && SocialOps.room <= 0;
 
     height: 44px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: !root.manage && !root.full && touch.has-hover ? Theme.hover : transparent;
     accessible-role: checkbox;
     accessible-label: root.person.name;
@@ -205,7 +209,7 @@ component PersonPick inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Avatar {
-                size: 30px;
+                size: round(Theme.list-size * 30 / 32) * 1px;
                 source: root.person.avatar;
                 initials: root.person.initials;
             }
@@ -244,7 +248,7 @@ component PersonPick inherits Rectangle {
             }
         }
         if root.manage && root.person.owner: Text {
-            text: "Dueño";
+            text: @tr("Dueño");
             color: Theme.warning;
             font-size: Theme.font-size-small;
             font-weight: Theme.weight-title;
@@ -252,12 +256,12 @@ component PersonPick inherits Rectangle {
         }
         if root.manage && SocialOps.owner && !root.person.owner: GhostButton {
             y: (parent.height - self.height) / 2;
-            text: "Hacer dueño";
+            text: @tr("Hacer dueño");
             clicked => { SocialOps.action("transfer", root.person.id); }
         }
         if root.manage && SocialOps.owner && !root.person.owner: GhostButton {
             y: (parent.height - self.height) / 2;
-            text: "Quitar";
+            text: @tr("Quitar");
             text-color: Theme.danger;
             clicked => { SocialOps.action("kick", root.person.id); }
         }
@@ -268,16 +272,14 @@ component PersonPick inherits Rectangle {
 // (salvo mientras Discord responde).
 export component SocialDialog inherits Rectangle {
     property <int> page: SocialOps.page;
-    property <float> appear: 0;
+    popup-fade := FadeIn { }
     property <bool> list: root.page == 4 || root.page == 5 || root.page == 7;
     property <bool> danger: root.page == 1 || root.page == 2 || (root.page >= 8 && root.page <= 10);
     property <bool> ready: !SocialOps.busy && ((root.page != 4 && root.page != 5) || SocialOps.picked > 0);
 
     background: Theme.scrim;
-    opacity: root.appear;
-    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    opacity: popup-fade.progress;
     init => {
-        root.appear = 1;
         keys.focus();
     }
     changed page => { keys.focus(); }
@@ -309,7 +311,7 @@ export component SocialDialog inherits Rectangle {
             y: max(16px, (parent.height - self.height) / 2 - 24px);
             width: min(440px, parent.width - 48px);
             height: min(layout.preferred-height, parent.height - 32px);
-            border-radius: 12px;
+            border-radius: Theme.corner(12px);
             background: Theme.surface-3;
             border-width: 1px;
             border-color: Theme.divider;
@@ -328,17 +330,17 @@ export component SocialDialog inherits Rectangle {
                 HorizontalLayout {
                     title := Text {
                         horizontal-stretch: 1;
-                        text: root.page == 1 ? "Eliminar a " + SocialOps.name
-                            : root.page == 2 ? "Bloquear a " + SocialOps.name
-                            : root.page == 3 ? "Apodo de " + SocialOps.name
-                            : root.page == 4 ? "Crear grupo"
-                            : root.page == 5 ? "Añadir a «" + SocialOps.group + "»"
-                            : root.page == 6 ? "Editar grupo"
-                            : root.page == 7 ? "Personas de «" + SocialOps.group + "»"
-                            : root.page == 8 ? "Salir de «" + SocialOps.group + "»"
-                            : root.page == 9 ? "Transferir el grupo"
-                            : root.page == 10 ? "Quitar a " + SocialOps.name
-                            : "Discord pide un captcha";
+                        text: root.page == 1 ? @tr("Eliminar a {}", SocialOps.name)
+                            : root.page == 2 ? @tr("Bloquear a {}", SocialOps.name)
+                            : root.page == 3 ? @tr("Apodo de {}", SocialOps.name)
+                            : root.page == 4 ? @tr("Crear grupo")
+                            : root.page == 5 ? @tr("Añadir a «{}»", SocialOps.group)
+                            : root.page == 6 ? @tr("Editar grupo")
+                            : root.page == 7 ? @tr("Personas de «{}»", SocialOps.group)
+                            : root.page == 8 ? @tr("Salir de «{}»", SocialOps.group)
+                            : root.page == 9 ? @tr("Transferir el grupo")
+                            : root.page == 10 ? @tr("Quitar a {}", SocialOps.name)
+                            : @tr("Discord pide un captcha");
                         color: Theme.text;
                         font-size: Theme.font-size-title * 1.15;
                         font-weight: Theme.weight-bold;
@@ -351,7 +353,7 @@ export component SocialDialog inherits Rectangle {
                         border-radius: 14px;
                         background: x-touch.has-hover ? Theme.hover : transparent;
                         accessible-role: button;
-                        accessible-label: "Cerrar";
+                        accessible-label: @tr("Cerrar");
                         accessible-action-default => { root.close(); }
                         Text {
                             text: "×";
@@ -368,17 +370,17 @@ export component SocialDialog inherits Rectangle {
                 }
 
                 if root.danger || root.page == 11: Text {
-                    text: root.page == 1 ? "Dejaréis de ser amigos. No se le avisa, y la conversación se conserva."
-                        : root.page == 2 ? "No podrá escribirte ni llamarte, dejaréis de ser amigos y sus mensajes quedarán ocultos en los servidores que compartáis."
-                        : root.page == 8 ? (SocialOps.owner ? "El grupo es tuyo: al salir, Discord pasa la propiedad a otra persona. No podrás volver si no te añaden." : "No podrás volver a entrar si no te añaden otra vez.")
-                        : root.page == 9 ? SocialOps.name + " será la única persona que pueda quitar a gente y transferir «" + SocialOps.group + "». Solo esa persona podrá devolvértelo."
-                        : root.page == 10 ? "Dejará de ver «" + SocialOps.group + "» hasta que alguien le vuelva a añadir."
-                        : "DisCol no resuelve captchas. Abre Discord en el navegador, hazlo allí y el cambio aparecerá aquí solo.";
+                    text: root.page == 1 ? @tr("Dejaréis de ser amigos. No se le avisa, y la conversación se conserva.")
+                        : root.page == 2 ? @tr("No podrá escribirte ni llamarte, dejaréis de ser amigos y sus mensajes quedarán ocultos en los servidores que compartáis.")
+                        : root.page == 8 ? (SocialOps.owner ? @tr("El grupo es tuyo: al salir, Discord pasa la propiedad a otra persona. No podrás volver si no te añaden.") : @tr("No podrás volver a entrar si no te añaden otra vez."))
+                        : root.page == 9 ? @tr("{} será la única persona que pueda quitar a gente y transferir «{}». Solo esa persona podrá devolvértelo.", SocialOps.name, SocialOps.group)
+                        : root.page == 10 ? @tr("Dejará de ver «{}» hasta que alguien le vuelva a añadir.", SocialOps.group)
+                        : @tr("DisCol no resuelve captchas. Abre Discord en el navegador, hazlo allí y el cambio aparecerá aquí solo.");
                     color: Theme.text-muted;
                     wrap: word-wrap;
                 }
                 if root.page == 8: Check {
-                    text: "Salir sin avisar al grupo";
+                    text: @tr("Salir sin avisar al grupo");
                     checked: SocialOps.silent;
                     clicked => { SocialOps.silent = !SocialOps.silent; }
                 }
@@ -397,12 +399,12 @@ export component SocialDialog inherits Rectangle {
                             alignment: start;
                             spacing: 8px;
                             GhostButton {
-                                text: "Elegir icono";
+                                text: @tr("Elegir icono");
                                 text-color: Theme.accent;
                                 clicked => { SocialOps.action("pick-icon", ""); }
                             }
                             if SocialOps.icon.width > 0: GhostButton {
-                                text: "Quitar icono";
+                                text: @tr("Quitar icono");
                                 clicked => { SocialOps.action("remove-icon", ""); }
                             }
                         }
@@ -415,21 +417,21 @@ export component SocialDialog inherits Rectangle {
                 }
 
                 if root.page == 3 || root.page == 4 || root.page == 6: Field {
-                    label: root.page == 3 ? "APODO" : "NOMBRE DEL GRUPO";
-                    placeholder: root.page == 3 ? SocialOps.name : "Opcional: los nombres de quienes están";
+                    label: root.page == 3 ? @tr("APODO") : @tr("NOMBRE DEL GRUPO");
+                    placeholder: root.page == 3 ? SocialOps.name : @tr("Opcional: los nombres de quienes están");
                     text <=> SocialOps.text;
                     accepted => { root.submit(); }
                     init => { if root.page != 4 { self.focus-it(); } }
                 }
                 if root.page == 3: Text {
-                    text: "Solo lo ves tú. Vacío, vuelve a su nombre.";
+                    text: @tr("Solo lo ves tú. Vacío, vuelve a su nombre.");
                     color: Theme.text-faint;
                     font-size: Theme.font-size-small;
                 }
 
                 if root.page == 4 || root.page == 5: Field {
-                    label: "BUSCA ENTRE TUS AMIGOS";
-                    placeholder: "Nombre";
+                    label: @tr("BUSCA ENTRE TUS AMIGOS");
+                    placeholder: @tr("Nombre");
                     text <=> SocialOps.query;
                     edited => { SocialOps.action("search", ""); }
                     init => { self.focus-it(); }
@@ -444,11 +446,11 @@ export component SocialDialog inherits Rectangle {
                     }
                 }
                 if root.list: Text {
-                    text: root.page == 7 ? (SocialOps.owner ? "Solo tú puedes quitar personas o transferir el grupo." : "Solo su dueño puede quitar personas.")
-                        : SocialOps.people.length == 0 ? (SocialOps.query != "" ? "Ningún amigo coincide." : "No queda ningún amigo por añadir.")
-                        : SocialOps.room <= 0 ? "El grupo está completo: 10 personas como máximo."
-                        : SocialOps.picked > 0 ? SocialOps.picked + (SocialOps.picked == 1 ? " elegida" : " elegidas") + " · caben " + SocialOps.room + " más"
-                        : "Caben " + SocialOps.room + " personas.";
+                    text: root.page == 7 ? (SocialOps.owner ? @tr("Solo tú puedes quitar personas o transferir el grupo.") : @tr("Solo su dueño puede quitar personas."))
+                        : SocialOps.people.length == 0 ? (SocialOps.query != "" ? @tr("Ningún amigo coincide.") : @tr("No queda ningún amigo por añadir."))
+                        : SocialOps.room <= 0 ? @tr("El grupo está completo: 10 personas como máximo.")
+                        : SocialOps.picked > 0 ? @tr("{}{} · caben {} más", SocialOps.picked, (SocialOps.picked == 1 ? @tr(" elegida") : @tr(" elegidas")), SocialOps.room)
+                        : @tr("Caben {} personas.", SocialOps.room);
                     color: Theme.text-faint;
                     font-size: Theme.font-size-small;
                 }
@@ -466,35 +468,35 @@ export component SocialDialog inherits Rectangle {
                     Rectangle { horizontal-stretch: 1; }
                     if root.page != 7: GhostButton {
                         y: (parent.height - self.height) / 2;
-                        text: "Cancelar";
+                        text: @tr("Cancelar");
                         clicked => { root.close(); }
                     }
                     if root.page == 7: AccentButton {
-                        text: "Listo";
+                        text: @tr("Listo");
                         clicked => { root.close(); }
                     }
                     if root.danger: DangerButton {
                         min-width: 130px;
-                        text: SocialOps.busy ? "Un momento…"
-                            : root.page == 1 ? "Eliminar amigo"
-                            : root.page == 2 ? "Bloquear"
-                            : root.page == 8 ? "Salir del grupo"
-                            : root.page == 9 ? "Transferir"
-                            : "Quitar";
+                        text: SocialOps.busy ? @tr("Un momento…")
+                            : root.page == 1 ? @tr("Eliminar amigo")
+                            : root.page == 2 ? @tr("Bloquear")
+                            : root.page == 8 ? @tr("Salir del grupo")
+                            : root.page == 9 ? @tr("Transferir")
+                            : @tr("Quitar");
                         enabled: !SocialOps.busy;
                         clicked => { root.submit(); }
                     }
                     if root.page == 11: AccentButton {
                         min-width: 180px;
-                        text: "Abrir en el navegador";
+                        text: @tr("Abrir en el navegador");
                         clicked => { SocialOps.action("browser", ""); }
                     }
                     if !root.danger && root.page != 7 && root.page != 11: AccentButton {
                         min-width: 120px;
-                        text: SocialOps.busy ? "Un momento…"
-                            : root.page == 4 ? "Crear grupo"
-                            : root.page == 5 ? "Añadir"
-                            : "Guardar";
+                        text: SocialOps.busy ? @tr("Un momento…")
+                            : root.page == 4 ? @tr("Crear grupo")
+                            : root.page == 5 ? @tr("Añadir")
+                            : @tr("Guardar");
                         enabled: root.ready;
                         clicked => { root.submit(); }
                     }

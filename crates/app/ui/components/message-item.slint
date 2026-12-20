@@ -1,13 +1,15 @@
 import { ClipCard } from "chat-video.slint";
 import { Theme } from "../theme.slint";
 import { MessageItem, SpanItem, ReactionItem, AttachmentItem, EmbedItem } from "../types.slint";
-import { Avatar, FadeImage, GhostButton } from "common.slint";
+import { Avatar, RoleDot, FadeImage, GhostButton } from "common.slint";
 import { Person } from "person.slint";
 import { VoiceNote } from "media.slint";
 import { AppPrefs } from "settings-controls.slint";
 import { GifLayer } from "gif.slint";
 import { QuickBar } from "quick-bar.slint";
+import { Privacy } from "privacy.slint";
 import { StyledName } from "name-style.slint";
+import { InviteCard } from "invite-card.slint";
 
 // Clic en la línea de una respuesta: el id del mensaje que responde.
 export global Replies {
@@ -80,15 +82,17 @@ component Span inherits Rectangle {
 
         if !root.is-emoji-img && !root.is-break: Text {
             text: root.is-secret && !root.revealed ? "••••••••" : root.span.text;
+            stroke: root.is-spoiler && !root.revealed ? transparent : Theme.chat-outline;
+            stroke-width: Theme.chat-outline == transparent ? 0px : 1px;
             wrap: word-wrap;
             font-family: root.is-code || root.is-block ? "Consolas" : Theme.font-family;
             font-size: root.is-code || root.is-block ? 13px : Theme.font-size;
-            font-weight: root.span.kind == "bold" ? Theme.weight-bold : root.is-mention ? Theme.weight-title : 400;
+            font-weight: root.span.kind == "bold" ? Theme.weight-bold : root.is-mention ? Theme.weight-title : Theme.weight;
             font-italic: root.span.kind == "italic" || root.span.kind == "system";
             color: root.is-secret && !root.revealed ? Theme.text-faint
                 : root.is-spoiler && !root.revealed ? transparent
                 : root.span.kind == "system" ? Theme.text-muted
-                : root.is-mention ? Theme.accent-hover
+                : root.is-mention ? Theme.mention-text
                 : root.is-link && root.link-hover ? Theme.accent-hover
                 : root.is-link ? Theme.accent
                 : root.span.kind == "emoji" ? Theme.text-muted
@@ -123,7 +127,7 @@ component Span inherits Rectangle {
     }
     if root.is-link: Rectangle {
         accessible-role: button;
-        accessible-label: "Abrir enlace " + root.span.text;
+        accessible-label: @tr("Abrir enlace {}", root.span.text);
         accessible-action-default => { root.open-url(root.target); }
         TouchArea {
             mouse-cursor: pointer;
@@ -135,11 +139,12 @@ component Span inherits Rectangle {
 
 component ReactionChip inherits Rectangle {
     in property <ReactionItem> reaction;
+    in property <float> bounce: 1;
     callback clicked();
 
     height: 24px;
     width: label.preferred-width;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     border-width: 1px;
     border-color: root.reaction.me ? Theme.accent : touch.has-hover ? Theme.surface-3 : transparent;
     background: root.reaction.me ? Theme.mention-bg : touch.has-hover ? Theme.surface-3 : Theme.card;
@@ -152,6 +157,8 @@ component ReactionChip inherits Rectangle {
     accessible-action-default => { root.clicked(); }
 
     label := HorizontalLayout {
+        y: -round(16 * root.bounce * (1 - root.bounce)) * 1px;
+        height: parent.height;
         padding-left: 8px;
         padding-right: 8px;
         spacing: 4px;
@@ -223,6 +230,8 @@ component ImageBox inherits Rectangle {
     in property <bool> link: true;
     // Spoiler: tapada hasta el primer clic.
     in property <bool> spoiler: false;
+    // Difuminada por privacidad: el mensaje que destapa un clic.
+    in property <string> reveal;
     // GIF: se mueve solo mientras está entre estos bordes de la ventana.
     in property <string> gif;
     in property <length> top-edge;
@@ -235,16 +244,19 @@ component ImageBox inherits Rectangle {
     callback clicked();
 
     function press() {
-        if root.covered {
+        if root.covered || root.reveal != "" {
             root.revealed = true;
+            if root.reveal != "" {
+                Privacy.reveal(root.reveal);
+            }
         } else if root.link {
             root.clicked();
         }
     }
 
     accessible-role: button;
-    accessible-enabled: root.link || root.covered;
-    accessible-label: root.covered ? "Spoiler: mostrar imagen" : root.more > 0 ? root.label + ", y \{root.more} más" : root.label;
+    accessible-enabled: root.link || root.covered || root.reveal != "";
+    accessible-label: root.covered ? @tr("Spoiler: mostrar imagen") : root.reveal != "" ? @tr("Imagen difuminada: pulsa para verla") : root.more > 0 ? @tr("{}, y {} más", root.label, root.more) : root.label;
     accessible-action-default => { root.press(); }
 
     border-radius: 4px;
@@ -261,6 +273,20 @@ component ImageBox inherits Rectangle {
         hovered: root.hovered;
         top-edge: root.top-edge;
         bottom-edge: root.bottom-edge;
+    }
+    if root.reveal != "" && !root.spoiler && root.more == 0 && root.width > 100px && root.height > 50px: Rectangle {
+        width: blur-text.preferred-width + 20px;
+        height: 26px;
+        border-radius: 13px;
+        background: Theme.scrim;
+        blur-text := Text {
+            text: @tr("Pulsa para ver");
+            color: Theme.text;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
     }
     if root.more > 0: Rectangle {
         border-radius: 4px;
@@ -283,7 +309,7 @@ component ImageBox inherits Rectangle {
             border-radius: 13px;
             background: Theme.scrim;
             spoiler-text := Text {
-                text: "SPOILER";
+                text: @tr("SPOILER");
                 color: Theme.text;
                 font-size: Theme.font-size-small;
                 font-weight: Theme.weight-bold;
@@ -292,7 +318,7 @@ component ImageBox inherits Rectangle {
             }
         }
     }
-    if root.link || root.covered: TouchArea {
+    if root.link || root.covered || root.reveal != "": TouchArea {
         mouse-cursor: pointer;
         clicked => { root.press(); }
         changed has-hover => { root.hovered = self.has-hover; }
@@ -305,16 +331,20 @@ component Mosaic inherits Rectangle {
     in property <length> top-edge;
     in property <length> bottom-edge;
     callback open(string);
-    width: 400px;
+    // En una ventana estrecha el mosaico entero encoge a lo que cabe.
+    in property <length> limit: 400px;
+    property <float> k: min(1, root.limit / 400px);
+    width: 400px * root.k;
     for tile in root.tiles: ImageBox {
-        x: tile.x * 1px;
-        y: tile.y * 1px;
-        width: tile.w * 1px;
-        height: tile.h * 1px;
+        x: tile.x * root.k * 1px;
+        y: tile.y * root.k * 1px;
+        width: tile.w * root.k * 1px;
+        height: tile.h * root.k * 1px;
         source: tile.image;
         label: tile.name;
         link: tile.url != "";
         spoiler: tile.spoiler;
+        reveal: tile.reveal;
         gif: tile.gif;
         more: tile.more;
         top-edge: root.top-edge;
@@ -323,43 +353,51 @@ component Mosaic inherits Rectangle {
     }
 }
 
-// Adjunto que no es imagen: nombre, tamaño y enlace.
+// Adjunto que no es imagen: nombre, tamaño y botón de descarga.
 component FileCard inherits Rectangle {
     in property <AttachmentItem> item;
+    in property <length> limit: 432px;
     callback clicked();
 
     accessible-role: button;
-    accessible-label: root.item.name;
+    accessible-label: @tr("Descargar {}", root.item.name);
     accessible-enabled: root.item.url != "";
     accessible-action-default => { if root.item.url != "" { root.clicked(); } }
 
-    width: 360px;
-    height: 56px;
-    border-radius: 6px;
+    width: min(432px, root.limit);
+    height: 64px;
+    border-radius: Theme.corner(8px);
     border-width: 1px;
     border-color: Theme.divider;
     background: touch.has-hover ? Theme.surface-3 : Theme.card;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     HorizontalLayout {
-        padding: 10px;
-        spacing: 10px;
+        padding: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 12px;
         // Hoja con la esquina doblada.
-        Path {
-            width: 24px;
-            height: 30px;
-            viewbox-width: 24;
-            viewbox-height: 30;
-            stroke: Theme.text-muted;
-            stroke-width: 1.5px;
-            commands: "M 2 1 L 15 1 L 22 8 L 22 29 L 2 29 Z M 15 1 L 15 8 L 22 8";
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 24px;
+                height: 30px;
+                viewbox-width: 24;
+                viewbox-height: 30;
+                stroke: Theme.text-muted;
+                stroke-width: 1.5px;
+                commands: "M 2 1 L 15 1 L 22 8 L 22 29 L 2 29 Z M 15 1 L 15 8 L 22 8";
+            }
         }
         VerticalLayout {
+            horizontal-stretch: 1;
             alignment: center;
             spacing: 2px;
             Text {
                 text: root.item.name;
                 color: touch.has-hover ? Theme.accent-hover : Theme.accent;
+                font-size: Theme.font-size;
                 font-weight: Theme.weight-title;
                 overflow: elide;
             }
@@ -367,6 +405,18 @@ component FileCard inherits Rectangle {
                 text: root.item.size;
                 color: Theme.text-faint;
                 font-size: Theme.font-size-small;
+            }
+        }
+        if root.item.url != "": VerticalLayout {
+            alignment: center;
+            Path {
+                width: 20px;
+                height: 20px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: touch.has-hover ? Theme.text : Theme.text-muted;
+                stroke-width: 2px;
+                commands: "M12 3v12M7 10.5l5 5 5-5M4 20h16";
             }
         }
     }
@@ -379,71 +429,91 @@ component FileCard inherits Rectangle {
 }
 
 // Embed: barra de color, proveedor, título (enlace), descripción con
-// markdown y miniatura (máx. 80×80) o imagen grande (máx. 400×300).
+// markdown y miniatura a la derecha (máx. 80×80) o imagen grande debajo
+// (máx. 400×300). Medidas de Discord: 432 px de ancho como mucho.
 component EmbedCard inherits Rectangle {
     in property <EmbedItem> embed;
+    in property <length> limit: 432px;
+    // Lo que cabe dentro: sin la barra (4) ni los márgenes (12 y 16).
+    property <length> inner: min(400px, root.limit - 32px);
+    property <float> k: min(1, root.inner / max(1px, root.embed.big-w * 1px));
+    property <bool> worded: root.embed.provider != "" || root.embed.title != "" || root.embed.spans.length > 0;
     callback open-url(string);
 
-    max-width: 432px;
+    max-width: min(432px, root.limit);
     border-radius: 4px;
+    border-width: 1px;
+    border-color: Theme.divider;
     background: Theme.card;
     clip: true;
 
     HorizontalLayout {
         Rectangle {
             width: 4px;
-            background: root.embed.has-color ? root.embed.color : Theme.surface-3;
+            border-top-left-radius: 4px;
+            border-bottom-left-radius: 4px;
+            background: root.embed.has-color ? root.embed.color : Theme.surface-3-hover;
         }
-        HorizontalLayout {
-            padding: 12px;
-            spacing: 12px;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 4px;
-                alignment: start;
-                if root.embed.provider != "": Text {
-                    text: root.embed.provider;
-                    color: Theme.text-muted;
-                    font-size: Theme.font-size-small;
-                    overflow: elide;
-                }
-                if root.embed.title != "": Text {
-                    text: root.embed.title;
-                    wrap: word-wrap;
-                    font-weight: Theme.weight-title;
-                    color: root.embed.url == "" ? Theme.text : title-touch.has-hover ? Theme.accent-hover : Theme.accent;
-                    accessible-role: button;
-                    accessible-enabled: root.embed.url != "";
-                    accessible-action-default => { root.open-url(root.embed.url); }
-                    title-touch := TouchArea {
-                        enabled: root.embed.url != "";
-                        mouse-cursor: root.embed.url == "" ? default : pointer;
-                        clicked => { root.open-url(root.embed.url); }
+        VerticalLayout {
+            padding-left: 12px;
+            padding-right: 16px;
+            padding-top: 10px;
+            padding-bottom: root.embed.big-w > 0 ? 16px : 12px;
+            // La foto grande va debajo de todo, también de la miniatura.
+            if root.worded || root.embed.thumb-w > 0: HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 6px;
+                    alignment: start;
+                    if root.embed.provider != "": Text {
+                        text: root.embed.provider;
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        overflow: elide;
+                    }
+                    if root.embed.title != "": Text {
+                        text: root.embed.title;
+                        wrap: word-wrap;
+                        font-size: Theme.font-size-title;
+                        font-weight: Theme.weight-title;
+                        color: root.embed.url == "" ? Theme.text : title-touch.has-hover ? Theme.accent-hover : Theme.accent;
+                        accessible-role: button;
+                        accessible-enabled: root.embed.url != "";
+                        accessible-action-default => { root.open-url(root.embed.url); }
+                        title-touch := TouchArea {
+                            enabled: root.embed.url != "";
+                            mouse-cursor: root.embed.url == "" ? default : pointer;
+                            clicked => { root.open-url(root.embed.url); }
+                        }
+                    }
+                    if root.embed.spans.length > 0: SpanFlow {
+                        spans: root.embed.spans;
+                        open-url(url) => { root.open-url(url); }
                     }
                 }
-                if root.embed.spans.length > 0: SpanFlow {
-                    spans: root.embed.spans;
-                    open-url(url) => { root.open-url(url); }
-                }
-                if root.embed.big-w > 0: HorizontalLayout {
+                if root.embed.thumb-w > 0: VerticalLayout {
                     alignment: start;
                     padding-top: 4px;
                     ImageBox {
-                        width: root.embed.big-w * 1px;
-                        height: root.embed.big-h * 1px;
-                        source: root.embed.big;
+                        width: root.embed.thumb-w * 1px;
+                        height: root.embed.thumb-h * 1px;
+                        source: root.embed.thumb;
+                        reveal: root.embed.reveal;
                         label: root.embed.title;
                         link: root.embed.url != "";
                         clicked => { root.open-url(root.embed.url); }
                     }
                 }
             }
-            if root.embed.thumb-w > 0: VerticalLayout {
+            if root.embed.big-w > 0: HorizontalLayout {
                 alignment: start;
+                padding-top: root.worded ? 12px : 2px;
                 ImageBox {
-                    width: root.embed.thumb-w * 1px;
-                    height: root.embed.thumb-h * 1px;
-                    source: root.embed.thumb;
+                    width: root.embed.big-w * root.k * 1px;
+                    height: root.embed.big-h * root.k * 1px;
+                    source: root.embed.big;
+                    reveal: root.embed.reveal;
                     label: root.embed.title;
                     link: root.embed.url != "";
                     clicked => { root.open-url(root.embed.url); }
@@ -467,18 +537,16 @@ component AuthorTouch inherits TouchArea {
     }
 }
 
-// Un mensaje de la lista. Si es `fresh` al crearse, entra con opacidad 0→1 y
-// 6 px→0; el resto aparece sin animar. La decisión se toma una sola vez en
-// `init`: `appear` no depende de `fresh`, así que una fila viva (reciclada por
-// el ListView, o tras borrar o sustituir mensajes) nunca vuelve a ocultarse.
+// Solo anima un id recién recibido, incluso cuando ListView recicla la fila.
 export component MessageRow inherits Rectangle {
     in property <MessageItem> msg;
     in property <length> clip-top;
     in property <length> clip-bottom;
-    in property <bool> fresh;
+    in property <string> bouncing-key;
+    in property <float> bounce: 1;
     // Coincidencia actual de Ctrl+F o fijado recién saltado: fondo de mención.
     in property <bool> highlight;
-    callback entered();
+    callback claim(string) -> bool;
     callback reply(string, string);
     callback react(string, string);
     // Mensaje que no se pudo enviar: reenviarlo, volver a editarlo o quitarlo.
@@ -495,15 +563,20 @@ export component MessageRow inherits Rectangle {
     // (coordenadas de la ventana).
     callback context-menu(length, length);
 
-    property <float> appear: 1;
+    property <float> phase: 1;
+    property <float> appear: Theme.enter-messages && !Theme.reduce-motion ? Theme.curve(root.phase) : 1;
     property <bool> entering: false;
     // Sin animar hasta que empieza la entrada: así el salto a 0 es instantáneo.
-    animate appear { duration: root.entering ? Theme.slow : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    animate phase { duration: root.entering ? Theme.motion-duration : 0ms; easing: linear; }
     // Un mensaje que abre bloque o responde a otro lleva cabecera propia.
     property <bool> header: root.msg.group-start || root.msg.reply-to != "";
     // «Mensajes compactos» (como Discord): hora a la izquierda, nombre en la
     // misma línea que el texto, sin avatar y menos aire entre mensajes.
     property <bool> compact: Theme.compact;
+    // Ancho que queda para adjuntos y tarjetas: en una ventana estrecha
+    // encogen en vez de salirse.
+    property <length> room: max(160px, root.width - (root.compact ? 82px : 32px + Theme.chat-size * 1px) - 48px);
+    pure function fit(w: int) -> float { return w <= 0 ? 1 : min(1, root.room / (w * 1px)); }
     // «Burbujas de mensaje»: los mensajes seguidos de una persona comparten
     // una; el primero redondea arriba y el último (`last`) abajo. La línea
     // de respuesta y el separador «Nuevos» quedan por encima.
@@ -511,25 +584,33 @@ export component MessageRow inherits Rectangle {
     property <bool> bubbles: AppPrefs.bubbles;
     property <bool> opens: root.header || root.msg.new-marker;
     property <length> bubble-pad: root.compact ? 4px : 8px;
-    property <length> bubble-top: root.opens ? (root.compact ? 10px : 14px) : 0px;
-    property <length> bubble-bottom: root.last ? (root.compact ? 10px : 14px) : 0px;
+    property <length> bubble-top: root.opens ? Theme.corner(root.compact ? 10px : 14px) : 0px;
+    property <length> bubble-bottom: root.last ? Theme.corner(root.compact ? 10px : 14px) : 0px;
     property <color> tint: root.msg.mentions-me || root.highlight ? Theme.mention-bg : touch.has-hover ? Theme.hover : transparent;
     // IrcColors: color del autor si el plugin lo da (alfa distinto de 0).
-    property <color> author-color: root.msg.plugin-author-color != transparent ? root.msg.plugin-author-color : Theme.text;
+    property <color> role-tint: Theme.role-mode == 1 || Theme.role-mode == 2 ? Theme.member-color(root.msg.id, Theme.roles-version) : transparent;
+    property <bool> role-dot: Theme.role-mode == 2 && root.role-tint != transparent;
+    property <color> author-color: Theme.role-mode == 1 && root.role-tint != transparent ? Theme.role(root.role-tint)
+        : root.msg.plugin-author-color != transparent ? Theme.role(root.msg.plugin-author-color) : Theme.text;
     property <float> pending-factor: root.msg.pending ? 0.6 : root.msg.failed ? 0.85 : 1;
     animate pending-factor { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     changed msg => { root.shown(root.msg.id); }
 
-    init => {
-        root.shown(root.msg.id);
-        if root.fresh {
-            root.appear = 0;
+    property <string> message-id: root.msg.id;
+    property <string> mounted-id;
+    function mount() {
+        if root.mounted-id == root.message-id { return; }
+        root.mounted-id = root.message-id;
+        root.entering = false;
+        if root.claim(root.message-id) {
+            root.phase = 0;
             root.entering = true;
-            root.appear = 1;
-            root.entered();
         }
+        root.phase = 1;
     }
+    changed message-id => { root.mount(); }
+    init => { root.shown(root.msg.id); root.mount(); }
 
     height: content.preferred-height;
 
@@ -547,17 +628,17 @@ export component MessageRow inherits Rectangle {
         if root.msg.mentions-me || root.highlight: Rectangle {
             x: 0px;
             width: 2px;
-            background: root.highlight ? Theme.warning : Theme.accent;
+            background: root.highlight ? Theme.warning : Theme.mention-line;
         }
 
         body := Rectangle {
             y: (1 - root.appear) * Theme.enter-offset;
             height: parent.height;
-            opacity: root.appear * root.pending-factor;
+            opacity: min(1, root.appear) * root.pending-factor;
 
             // Un px más abajo si sigue otro mensaje: sin junta entre filas.
             if root.bubbles: Rectangle {
-                x: root.compact ? 72px : 62px;
+                x: root.compact ? 72px : 22px + Theme.chat-size * 1px;
                 y: columns.y;
                 width: parent.width - self.x - 38px;
                 height: parent.height - self.y + (root.last ? 0px : 1px);
@@ -590,7 +671,7 @@ export component MessageRow inherits Rectangle {
                     spacing: 6px;
                     padding-bottom: root.header ? 6px : 2px;
                     accessible-role: AccessibleRole.text;
-                    accessible-label: "Mensajes nuevos desde aquí";
+                    accessible-label: @tr("Mensajes nuevos desde aquí");
                     VerticalLayout {
                         alignment: center;
                         horizontal-stretch: 1;
@@ -605,7 +686,7 @@ export component MessageRow inherits Rectangle {
                         border-radius: 4px;
                         background: Theme.danger-fill;
                         new-label := Text {
-                            text: "NUEVOS";
+                            text: @tr("NUEVOS");
                             color: Theme.on-accent;
                             font-size: 10px;
                             font-weight: Theme.weight-bold;
@@ -632,7 +713,7 @@ export component MessageRow inherits Rectangle {
                         horizontal-stretch: 1;
                         height: 18px;
                         accessible-role: button;
-                        accessible-label: "Respuesta a " + root.msg.reply-to;
+                        accessible-label: @tr("Respuesta a {}", root.msg.reply-to);
                         accessible-action-default => { Replies.open(root.msg.id); }
                         Text {
                             width: parent.width;
@@ -672,8 +753,10 @@ export component MessageRow inherits Rectangle {
                         }
                     }
                     if !root.compact: Rectangle {
-                        width: 40px;
+                        width: Theme.chat-size * 1px;
+                        min-height: root.header ? max(0px, (Theme.chat-size - 40) * 1px + 36px) : 0px;
                         if root.header: Avatar {
+                            size: Theme.chat-size * 1px;
                             y: 2px;
                             source: root.msg.avatar;
                             initials: root.msg.initials;
@@ -700,7 +783,7 @@ export component MessageRow inherits Rectangle {
                                 y: -26px;
                                 width: bubble.preferred-width + 16px;
                                 height: 22px;
-                                border-radius: 6px;
+                                border-radius: Theme.corner(6px);
                                 background: Theme.surface-3;
                                 border-width: 1px;
                                 border-color: Theme.divider;
@@ -720,6 +803,7 @@ export component MessageRow inherits Rectangle {
                         if root.header && !root.compact: HorizontalLayout {
                             spacing: 8px;
                             alignment: start;
+                            if root.role-dot: RoleDot { tint: Theme.role(root.role-tint); }
                             if root.msg.name-style != 0: StyledName {
                                 name: root.msg.author;
                                 look: root.msg.name-style;
@@ -733,6 +817,8 @@ export component MessageRow inherits Rectangle {
                             }
                             if root.msg.name-style == 0: Text {
                                 text: root.msg.author;
+                                stroke: Theme.chat-outline;
+                                stroke-width: Theme.chat-outline == transparent ? 0px : 1px;
                                 max-width: 320px;
                                 overflow: elide;
                                 color: root.author-color;
@@ -765,6 +851,7 @@ export component MessageRow inherits Rectangle {
                             spacing-horizontal: 0px;
                             spacing-vertical: 2px;
                             cross-axis-alignment: center;
+                            if root.header && root.compact && root.role-dot: RoleDot { tint: Theme.role(root.role-tint); height: Theme.font-size; }
                             // Compacto: el nombre abre la línea del mensaje.
                             if root.compact && root.header && root.msg.name-style != 0: HorizontalLayout {
                                 padding-right: 8px;
@@ -783,6 +870,8 @@ export component MessageRow inherits Rectangle {
                             }
                             if root.compact && root.header && root.msg.name-style == 0: Text {
                                 text: root.msg.author + "  ";
+                                stroke: Theme.chat-outline;
+                                stroke-width: Theme.chat-outline == transparent ? 0px : 1px;
                                 max-width: 240px;
                                 overflow: elide;
                                 color: root.author-color;
@@ -798,7 +887,7 @@ export component MessageRow inherits Rectangle {
                                 open-url(url) => { root.open-url(url); }
                             }
                             if root.msg.edited: Text {
-                                text: " (editado)";
+                                text: @tr(" (editado)");
                                 color: Theme.text-faint;
                                 font-size: 11px;
                                 vertical-alignment: center;
@@ -809,7 +898,8 @@ export component MessageRow inherits Rectangle {
                             alignment: start;
                             padding-top: 4px;
                             Mosaic {
-                                height: root.msg.gallery-h * 1px;
+                                limit: root.room;
+                                height: root.msg.gallery-h * min(1, root.room / 400px) * 1px;
                                 tiles: root.msg.gallery;
                                 top-edge: root.clip-top;
                                 bottom-edge: root.clip-bottom;
@@ -821,12 +911,13 @@ export component MessageRow inherits Rectangle {
                             alignment: start;
                             padding-top: 4px;
                             if att.is-image: ImageBox {
-                                width: att.w * 1px;
-                                height: att.h * 1px;
+                                width: att.w * root.fit(att.w) * 1px;
+                                height: att.h * root.fit(att.w) * 1px;
                                 source: att.image;
                                 label: att.name;
                                 link: att.url != "";
                                 spoiler: att.spoiler;
+                                reveal: att.reveal;
                                 gif: att.gif;
                                 top-edge: root.clip-top;
                                 bottom-edge: root.clip-bottom;
@@ -839,6 +930,7 @@ export component MessageRow inherits Rectangle {
                                 length: att.voice-len;
                             }
                             if att.clip != 0: ClipCard {
+                                width: min(root.room, max(300px, att.w * 1px));
                                 top-edge: root.clip-top;
                                 bottom-edge: root.clip-bottom;
                                 item: att;
@@ -846,6 +938,7 @@ export component MessageRow inherits Rectangle {
                                 index: i;
                             }
                             if !att.is-image && att.voice == "" && att.clip == 0: FileCard {
+                                limit: root.room;
                                 item: att;
                                 clicked => { root.open-url(att.url); }
                             }
@@ -856,11 +949,21 @@ export component MessageRow inherits Rectangle {
                             padding-top: 4px;
                             EmbedCard {
                                 embed: embed;
+                                limit: root.room;
                                 open-url(url) => { root.open-url(url); }
                             }
                         }
+                        // Invitaciones a servidores, grupos o eventos.
+                        for invite in root.msg.invites: HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            InviteCard {
+                                invite: invite;
+                                limit: root.room;
+                            }
+                        }
                         if root.msg.more-embeds > 0: Text {
-                            text: "+\{root.msg.more-embeds} más";
+                            text: @tr("+{} más", root.msg.more-embeds);
                             color: Theme.text-faint;
                             font-size: Theme.font-size-small;
                         }
@@ -898,23 +1001,23 @@ export component MessageRow inherits Rectangle {
                                 }
                             }
                             Text {
-                                text: "No se envió.";
+                                text: @tr("No se envió.");
                                 color: Theme.danger;
                                 font-size: Theme.font-size-small;
                                 font-weight: Theme.weight-title;
                                 vertical-alignment: center;
                             }
                             GhostButton {
-                                text: "Reintentar";
+                                text: @tr("Reintentar");
                                 text-color: Theme.accent-hover;
                                 clicked => { root.retry(root.msg.id); }
                             }
                             GhostButton {
-                                text: "Editar";
+                                text: @tr("Editar");
                                 clicked => { root.recover(root.msg.id); }
                             }
                             GhostButton {
-                                text: "Descartar";
+                                text: @tr("Descartar");
                                 clicked => { root.discard(root.msg.id); }
                             }
                         }
@@ -925,6 +1028,8 @@ export component MessageRow inherits Rectangle {
                             spacing: 4px;
                             padding-top: 4px;
                             for reaction in root.msg.reactions: ReactionChip {
+                                bounce: Theme.bounce-reactions && !Theme.reduce-motion && reaction.key == root.bouncing-key
+                                    ? Theme.curve(root.bounce) : 1;
                                 reaction: reaction;
                                 clicked => { root.react(root.msg.id, reaction.key); }
                             }

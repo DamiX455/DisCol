@@ -313,7 +313,7 @@ pub fn parse_invite(body: &[u8]) -> Option<InvitePreview> {
         ),
     };
     let name = if name.is_empty() {
-        "Grupo sin nombre".to_owned()
+        t!("Grupo sin nombre").to_owned()
     } else {
         name
     };
@@ -331,28 +331,32 @@ fn valid_hash(h: &str) -> bool {
     (1..=40).contains(&h.len()) && h.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
-/// «1.234 miembros · 56 en línea» (separador de miles español).
+/// «1.234 miembros · 56 en línea» (separador de miles del idioma).
 pub fn member_counts(members: Option<u64>, online: Option<u64>) -> String {
     let mut parts = Vec::new();
     if let Some(o) = online {
-        parts.push(format!("{} en línea", thousands(o)));
+        parts.push(tf!("{} en línea", thousands(o)));
     }
     if let Some(m) = members {
         parts.push(format!(
             "{} {}",
             thousands(m),
-            if m == 1 { "miembro" } else { "miembros" }
+            if m == 1 {
+                t!("miembro")
+            } else {
+                t!("miembros")
+            }
         ));
     }
     parts.join(" · ")
 }
 
-fn thousands(n: u64) -> String {
+pub fn thousands(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, ch) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('.');
+            out.push(crate::idioma::separadores().0);
         }
         out.push(ch);
     }

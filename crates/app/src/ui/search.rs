@@ -20,7 +20,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, Vec
 use super::threads::{INDEX_SLOW, INDEXING, MAX_TRIES, later, pages};
 use super::{
     Controller, Selection, channel_name, channel_selection, current, format_time, lock, menu,
-    messages, now_ms, quick, user_name,
+    messages, now_ms, panes, quick, user_name,
 };
 use crate::bridge::{SearchOp, SearchReply, UiCommand, UiUpdate};
 use crate::{SearchHint, SearchHit, SearchUi};
@@ -273,9 +273,9 @@ pub fn hints(
                 _ => Filter::During(d),
             })
             .collect(),
-        Key::Pinned => [(true, "si"), (false, "no")]
+        Key::Pinned => [(true, t!("sí")), (false, "no")]
             .into_iter()
-            .filter(|(_, w)| w.starts_with(&wanted))
+            .filter(|(_, w)| ops::fold(t!(w)).starts_with(&wanted))
             .map(|(p, _)| Filter::Pinned(p))
             .collect(),
     };
@@ -447,7 +447,7 @@ pub(super) fn action(c: &Controller, what: &str, arg: i32) {
             if at >= 0 {
                 accept(c, usize::try_from(at).unwrap_or(0));
             } else if pending {
-                g.set_note("No encuentro nada con ese filtro.".into());
+                g.set_note(t!("No encuentro nada con ese filtro.").into());
                 g.set_failed(false);
             } else {
                 start(c);
@@ -528,7 +528,7 @@ fn start(c: &Controller) {
         ask(c);
     } else {
         clear_results(c);
-        g.set_note(NOTHING.into());
+        g.set_note(t!(NOTHING).into());
     }
 }
 
@@ -547,7 +547,7 @@ fn ask(c: &Controller) {
         if sent {
             ""
         } else {
-            "No se pudo enviar la búsqueda."
+            t!("No se pudo enviar la búsqueda.")
         }
         .into(),
     );
@@ -633,7 +633,7 @@ fn show_results(c: &Controller) {
                         .find(|t| t.id == h.channel)
                         .map(|t| t.name.clone())
                         .or_else(|| channel_name(&s, h.channel))
-                        .map_or_else(|| "#canal".into(), |n| format!("#{n}"))
+                        .map_or_else(|| t!("#canal").into(), |n| format!("#{n}"))
                 };
                 last = h.channel;
                 let author = user_name(&s, st.guild, None, h.author_id);
@@ -660,7 +660,7 @@ fn show_results(c: &Controller) {
     g.set_failed(false);
     g.set_note(
         if rows.is_empty() {
-            "Sin resultados."
+            t!("Sin resultados.")
         } else {
             ""
         }
@@ -675,12 +675,12 @@ fn show_results(c: &Controller) {
 pub fn total_text(total: u32, partial: bool) -> String {
     let text = match total {
         0 => String::new(),
-        1 => "1 resultado".into(),
-        n => format!("{n} resultados"),
+        1 => t!("1 resultado").into(),
+        n => tf!("{} resultados", n),
     };
     if partial {
         let dash = if text.is_empty() { "" } else { " · " };
-        format!("{text}{dash}aún se indexan mensajes antiguos")
+        tf!("{}{}aún se indexan mensajes antiguos", text, dash)
     } else {
         text
     }
@@ -692,9 +692,13 @@ pub fn total_text(total: u32, partial: bool) -> String {
 /// que lo rodea.
 pub(super) fn jump(c: &Controller, channel: u64, message: u64) {
     let Some(sel) = channel_selection(&lock(&c.store), channel) else {
-        c.show_error("No puedes abrir ese canal.");
+        c.show_error(t!("No puedes abrir ese canal."));
         return;
     };
+    // Está en el otro chat en paralelo: se va a ese lado.
+    if panes::idle_open(c) == Some(channel) {
+        panes::activate(c, 1 - panes::side(c));
+    }
     let id = message.to_string();
     let here = c.state.borrow().open == Some(channel);
     if here && c.state.borrow().data.iter().any(|r| r.id == id) {
@@ -755,7 +759,7 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
                 if *found {
                     c.window.set_jump_to_message(message.to_string().into());
                 } else {
-                    c.show_error("Ese mensaje ya no existe o no se pudo cargar.");
+                    c.show_error(t!("Ese mensaje ya no existe o no se pudo cargar."));
                 }
             }
             true
@@ -770,7 +774,7 @@ fn results(c: &Controller, seq: u64, result: &Result<Answer<Results>, String>) {
             return None;
         }
         Some(match result {
-            Ok(Answer::NotReady(_)) if s.tries >= MAX_TRIES => Err(INDEX_SLOW.to_owned()),
+            Ok(Answer::NotReady(_)) if s.tries >= MAX_TRIES => Err(t!(INDEX_SLOW).to_owned()),
             Ok(Answer::NotReady(ms)) => {
                 s.tries += 1;
                 Ok(Some(*ms))
@@ -786,7 +790,7 @@ fn results(c: &Controller, seq: u64, result: &Result<Answer<Results>, String>) {
     match next {
         None => {}
         Some(Ok(Some(ms))) => {
-            ui(c).set_note(INDEXING.into());
+            ui(c).set_note(t!(INDEXING).into());
             later(c, ms, retry, seq);
         }
         Some(Ok(None)) => show_results(c),
@@ -818,7 +822,7 @@ fn around(c: &Controller, message: u64, lines: Option<&[Hit]>) {
                 .collect();
             row.around = ModelRc::new(VecModel::from(rows));
         }
-        None => c.show_error("No se pudo cargar el contexto."),
+        None => c.show_error(t!("No se pudo cargar el contexto.")),
     }
     model.set_row_data(index, row);
 }
