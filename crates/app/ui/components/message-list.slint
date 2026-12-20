@@ -1,0 +1,804 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { MessageItem } from "../types.slint";
+import { MessageRow } from "message-item.slint";
+import { Extras } from "extras.slint";
+import { ModOps, ModerationRows } from "moderation.slint";
+import { SocialRows } from "social.slint";
+import { ThreadOps } from "threads.slint";
+import { AppPrefs } from "settings-controls.slint";
+import { Skeleton } from "skeleton.slint";
+
+// Una opción del menú contextual.
+component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> danger;
+    callback clicked();
+    height: 30px;
+    border-radius: 4px;
+    background: touch.has-hover ? (root.danger ? Theme.danger-fill : Theme.accent-fill) : transparent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.text;
+        color: touch.has-hover ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
+        font-size: Theme.font-size-small;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Lista virtualizada de mensajes. Se queda pegada abajo mientras el usuario
+// no suba; al llegar arriba pide mensajes más antiguos una vez.
+//
+// Solo el usuario suelta el final. El ListView también mueve `content-y` por
+// su cuenta (al medir filas más altas o más bajas de lo estimado), así que no
+// basta con mirar la posición: la rueda y el touchpad llegan por `scrolled`
+// del Flickable (antes de moverse; la animación sigue después) y la barra
+// es propia, con su arrastre y su rueda. Mientras `driving` está activo, cada
+// cambio de `content-y` decide si sigue pegada; se apaga cuando la lista lleva
+// un rato quieta en el final (`settle`).
+//
+// Mientras el usuario mueve la lista, ningún cambio de altura la devuelve al
+// final: con filas de alturas distintas el ListView cambia `content-height`
+// en el mismo fotograma del primer paso de la rueda, antes de que
+// `content-y` haya decidido soltar el final (con «Efectos de animación» de
+// Windows apagados el paso es instantáneo y se perdía siempre).
+// Pregunta qué filas están en pantalla (`ui/image_rest.rs`): al cambiar
+// `tick`, cada fila existente llama a `on-screen` con su id.
+export global RowProbe {
+    in property <int> tick;
+    callback on-screen(string);
+}
+
+export component MessageList inherits Rectangle {
+    in property <[MessageItem]> messages;
+    // Cambia cada vez que termina una petición de mensajes antiguos (bien o
+    // mal): la lista puede volver a pedir (M1).
+    in property <int> older-epoch;
+    // Discord no tiene nada más antiguo: se muestra el principio.
+    in property <bool> history-start;
+    // La ventana del historial se alejó del presente: hay mensajes más
+    // recientes sin cargar (función 7).
+    in property <bool> has-newer;
+    callback load-newer();
+    callback load-older();
+    callback reply(string, string);
+    callback edit-request(string);
+    callback delete(string);
+    callback react(string, string);
+    callback react-pick(string);
+    callback retry(string);
+    callback recover(string);
+    callback discard(string);
+    callback open-url(string);
+    callback shown(string);
+    // Fila del primer mensaje sin leer al abrir el canal (-1: ninguno).
+    in property <int> unread-index: -1;
+    // Clic en una imagen: verla ampliada (id del mensaje, URL).
+    callback open-image(string, string);
+    // Rust da el texto que copia el menú contextual: (qué, id).
+    pure callback copy-text-of(string, string) -> string;
+    // Buscar en el canal (Ctrl+F): la coincidencia actual se resalta y la
+    // lista salta a ella. `jump-to-message`: un fijado pulsado; la lista
+    // salta a esa fila y lo deja en "". Rust da la fila de un id (-1: no
+    // está cargado).
+    in property <string> find-current-id;
+    in property <string> find-query;
+    in-out property <string> jump-to-message;
+    pure callback index-of(string) -> int;
+
+    // El separador «Nuevos» ya se vio (su fila llegó a crearse).
+    property <bool> unread-seen: false;
+    // Saltando a los no leídos: la fila del separador fija la posición al crearse.
+    property <bool> jumping: false;
+    property <int> jump-tries: 0;
+    // Aviso «Copiado» tras copiar desde el menú.
+    property <bool> copied: false;
+    // Menú contextual abierto: de qué mensaje y dónde (coordenadas de la lista).
+    property <bool> menu-open: false;
+    property <string> menu-id;
+    property <string> menu-author;
+    property <bool> menu-mine;
+    property <length> menu-x;
+    property <length> menu-y;
+    // El menú se cerró: el foco vuelve al editor.
+    callback refocus();
+
+    function close-menu() {
+        root.menu-open = false;
+        root.refocus();
+    }
+
+    // El separador se sigue por el id de su mensaje: el índice cambia
+    // cuando llegan mensajes y se recortan filas viejas, y eso no debe
+    // cortar un salto en curso ni volver a mostrar el botón.
+    property <string> unread-id: root.unread-index >= 0 && root.unread-index < root.messages.length ? root.messages[root.unread-index].id : "";
+    changed unread-id => {
+        root.unread-seen = false;
+        root.jumping = false;
+    }
+
+    // Deja el separador cerca de arriba.
+    function land(y: length) {
+        root.jumping = false;
+        root.unread-seen = true;
+        root.user-scroll-to(-(y - 48px));
+    }
+
+    // El separador siempre queda por encima de lo visible mientras el
+    // botón existe (abajo de todo no hay filas sin crear): se sube a
+    // pasos de casi una pantalla hasta que su fila se crea y `land` la
+    // coloca. Con las alturas ya medidas no hay que adivinar nada.
+    function jump-unread() {
+        if root.unread-index < 0 || root.count == 0 {
+            return;
+        }
+        root.jumping = true;
+        root.jump-tries = 0;
+        root.jump-step();
+    }
+
+    function jump-step() {
+        root.user-scroll-to(list.content-y + list.visible-height * 0.8);
+    }
+
+    // Corre solo mientras se salta; se para al llegar o al rendirse.
+    jump-retry := Timer {
+        interval: 40ms;
+        running: root.jumping;
+        triggered => {
+            if root.jump-tries >= 60 || list.content-y >= 0px {
+                root.jumping = false;
+                return;
+            }
+            root.jump-tries += 1;
+            root.jump-step();
+        }
+    }
+
+    // Salto a una fila por id (Ctrl+F y fijados), con el mismo método que
+    // el salto a no leídos: la fila se coloca sola al crearse (`init`) o,
+    // si ya existe, al marcarse como destino (`changed is-seek`). Mientras
+    // no aparece, la lista avanza casi una pantalla cada 40 ms hacia ella:
+    // la dirección sale de la última fila creada (`seek-seen`) comparada
+    // con la de destino. No pide mensajes antiguos mientras busca.
+    property <string> seek-id;
+    property <int> seek-index: -1;
+    property <bool> seeking: false;
+    property <int> seek-tries: 0;
+    property <int> seek-seen: -1;
+    // Fila recién saltada desde un fijado: se resalta un momento.
+    property <string> flash-id;
+
+    changed find-current-id => { root.seek(root.find-current-id); }
+    changed jump-to-message => {
+        if root.jump-to-message != "" {
+            root.flash-id = root.jump-to-message;
+            flash-timer.restart();
+            root.seek(root.jump-to-message);
+            root.jump-to-message = "";
+        }
+    }
+
+    function seek(id: string) {
+        root.seek-id = id;
+        root.seek-index = id == "" ? -1 : root.index-of(id);
+        root.seeking = root.seek-index >= 0;
+        root.seek-tries = 0;
+        root.seek-seen = -1;
+        root.seek-found = false;
+    }
+
+    // La fila buscada avisa de su `y` (al crearse, al marcarse o al
+    // moverse) y el temporizador la deja a un tercio de la altura en su
+    // siguiente paso: la lista no se mueve en mitad de crear filas.
+    // Durante un momento después se vuelve a colocar si su `y` cambia (el
+    // ListView mide las filas de encima al crearlas y la empuja).
+    property <string> settle-id;
+    property <bool> seek-found: false;
+    property <length> seek-y;
+    function found-at(y: length) {
+        root.seek-y = y;
+        root.seek-found = true;
+    }
+
+    seek-settle := Timer {
+        interval: 500ms;
+        running: false;
+        triggered => {
+            root.settle-id = "";
+            self.running = false;
+        }
+    }
+
+    function seek-step() {
+        let down = root.seek-seen >= 0 ? root.seek-seen < root.seek-index
+            : list.content-height * root.seek-index / max(1, root.count) > -list.content-y + list.visible-height / 2;
+        root.seek-seen = -1;
+        root.user-scroll-to(list.content-y + (down ? -0.8 : 0.8) * list.visible-height);
+    }
+
+    seek-retry := Timer {
+        interval: 40ms;
+        running: root.seeking || root.settle-id != "";
+        triggered => {
+            if root.seek-found {
+                root.seek-found = false;
+                if root.seeking {
+                    root.seeking = false;
+                    root.settle-id = root.seek-id;
+                    seek-settle.restart();
+                }
+                root.user-scroll-to(-(root.seek-y - list.visible-height / 3));
+                return;
+            }
+            if !root.seeking {
+                return;
+            }
+            if root.seek-tries >= 80 {
+                root.seeking = false;
+                return;
+            }
+            root.seek-tries += 1;
+            root.seek-step();
+        }
+    }
+
+    flash-timer := Timer {
+        interval: 1600ms;
+        running: false;
+        triggered => {
+            root.flash-id = "";
+            self.running = false;
+        }
+    }
+
+    // Copia por el portapapeles del sistema con un campo de texto oculto.
+    function copy-text(t: string) {
+        if t == "" {
+            return;
+        }
+        clip.text = t;
+        clip.select-all();
+        clip.copy();
+        clip.text = "";
+        root.copied = true;
+        copied-timer.restart();
+    }
+
+    copied-timer := Timer {
+        interval: 1400ms;
+        running: false;
+        triggered => {
+            root.copied = false;
+            self.running = false;
+        }
+    }
+
+    clip := TextInput {
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        read-only: true;
+        single-line: false;
+    }
+
+    // Id del último mensaje que ya hizo su animación de entrada.
+    property <string> last-animated-id;
+    property <bool> stick-bottom: true;
+    // El usuario está moviendo la lista (rueda, touchpad o barra).
+    property <bool> driving: false;
+    property <bool> asked-older: false;
+    // Para conservar la posición al cargar mensajes antiguos: id del primer
+    // mensaje y altura del contenido la última vez que se midió.
+    property <string> first-id;
+    property <length> prev-height;
+
+    function scroll-to-bottom() {
+        list.content-y = min(0px, list.visible-height - list.content-height);
+    }
+
+    pure function at-bottom(tolerance: length) -> bool {
+        return list.content-y <= list.visible-height - list.content-height + tolerance;
+    }
+
+    property <length> max-scroll: max(0px, list.content-height - list.visible-height);
+
+    // Movimiento del usuario desde la barra propia.
+    function user-scroll-to(y: length) {
+        root.driving = true;
+        settle.restart();
+        list.content-y = max(-root.max-scroll, min(0px, y));
+    }
+
+    // El usuario dejó la lista en el final y no la toca desde hace un
+    // momento (más que la animación de la rueda, 180 ms): vuelve a seguir
+    // los mensajes nuevos. Solo corre en ese caso: en reposo no despierta.
+    settle := Timer {
+        interval: 300ms;
+        running: root.driving && root.stick-bottom;
+        triggered => {
+            if root.at-bottom(8px) {
+                root.driving = false;
+                root.scroll-to-bottom();
+            }
+        }
+    }
+
+    property <int> count: root.messages.length;
+
+    // Fundido corto del área al cambiar de canal: la lista se vacía y, al
+    // llegar las filas del canal nuevo, entra de 0 a 1 (0 ms con
+    // reduce-motion). Solo anima en ese cambio, nunca en reposo.
+    property <float> reveal: 0;
+    // Siluetas mientras no hay filas: se van mientras entra lo real.
+    property <float> ghost: 1 - root.reveal;
+    animate ghost { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    changed older-epoch => {
+        root.asked-older = false;
+    }
+
+    changed count => {
+        root.asked-older = false;
+        // Lista vacía (cambio de canal): la siguiente carga no anima y
+        // vuelve a quedarse abajo.
+        if root.count == 0 {
+            root.last-animated-id = "";
+            root.first-id = "";
+            root.stick-bottom = true;
+            root.driving = false;
+            root.reveal = 0;
+        } else if root.reveal < 1 {
+            root.reveal = 1;
+        }
+        if root.last-animated-id == "" && root.count > 0 {
+            root.last-animated-id = root.messages[root.count - 1].id;
+        }
+        if root.stick-bottom {
+            root.scroll-to-bottom();
+        }
+    }
+
+    // Teclado con la lista enfocada (Tab, un clic en un hueco o en la
+    // barra): AvPág/RePág una pantalla, Inicio/Fin a los extremos.
+    // Sin foco al hacer clic: un clic en un mensaje no quita el foco al
+    // editor. La lista se enfoca con Tab o con un clic en la barra.
+    keys := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.PageUp {
+                root.user-scroll-to(list.content-y + list.visible-height * 0.9);
+                return accept;
+            }
+            if event.text == Key.PageDown {
+                root.user-scroll-to(list.content-y - list.visible-height * 0.9);
+                return accept;
+            }
+            if event.text == Key.Home {
+                root.user-scroll-to(0px);
+                return accept;
+            }
+            if event.text == Key.End {
+                root.user-scroll-to(-root.max-scroll);
+                return accept;
+            }
+            return reject;
+        }
+
+        list := ListView {
+            // La barra es propia (abajo): así cada uso de la barra cuenta como
+            // gesto del usuario.
+            vertical-scrollbar-policy: always-off;
+            opacity: root.reveal;
+            animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+            changed content-height => {
+                if root.stick-bottom && !root.driving {
+                    root.scroll-to-bottom();
+                } else if root.count > 0 && root.first-id != "" && root.messages[0].id != root.first-id {
+                    // Llegaron mensajes antiguos arriba: bajar lo mismo que creció
+                    // la lista para que el usuario siga viendo lo que leía.
+                    self.content-y = self.content-y - (self.content-height - root.prev-height);
+                }
+                root.prev-height = self.content-height;
+                root.first-id = root.count > 0 ? root.messages[0].id : "";
+            }
+            changed visible-height => {
+                if root.stick-bottom && !root.driving {
+                    root.scroll-to-bottom();
+                }
+            }
+            // Rueda, touchpad o arrastre: llega antes de que se mueva.
+            scrolled => {
+                root.driving = true;
+                settle.restart();
+            }
+            changed content-y => {
+                if root.driving {
+                    root.stick-bottom = root.at-bottom(8px);
+                    if self.content-y >= 0px && !root.asked-older && !root.seeking && root.settle-id == "" && root.messages.length > 0 && self.content-height > self.visible-height {
+                        root.asked-older = true;
+                        root.load-older();
+                    }
+                } else if root.stick-bottom && !root.at-bottom(1px) {
+                    // El ListView recolocó las filas: seguir abajo.
+                    root.scroll-to-bottom();
+                }
+            }
+    
+            for msg[i] in root.messages: VerticalLayout {
+                // Solo existen las filas en pantalla: cada una contesta.
+                property <int> probe: RowProbe.tick;
+                changed probe => { RowProbe.on-screen(msg.id); }
+                property <bool> is-seek: root.seeking && msg.id == root.seek-id;
+                changed is-seek => {
+                    if self.is-seek {
+                        root.found-at(self.y);
+                    }
+                }
+                init => {
+                    if root.seeking {
+                        root.seek-seen = i;
+                        if msg.id == root.seek-id {
+                            root.found-at(self.y);
+                        }
+                    }
+                    if msg.new-marker {
+                        root.unread-seen = true;
+                        if root.jumping && (i == 0 || self.y > 0) {
+                            root.land(self.y);
+                        }
+                    }
+                }
+                changed y => {
+                    if (root.settle-id != "" && msg.id == root.settle-id) || self.is-seek {
+                        root.found-at(self.y);
+                    }
+                    if msg.new-marker && root.jumping {
+                        root.land(self.y);
+                    }
+                }
+                // Hueco para la píldora de arriba: no tapa la primera cabecera.
+                if i == 0: Rectangle { height: 40px; }
+                MessageRow {
+                    clip-top: root.absolute-position.y;
+                    clip-bottom: root.absolute-position.y + root.height;
+                    msg: msg;
+                    highlight: msg.id == root.find-current-id || msg.id == root.flash-id;
+                    fresh: i == root.count - 1 && root.last-animated-id != "" && msg.id != root.last-animated-id;
+                    // Fin del grupo: ahí cierra la burbuja.
+                    last: AppPrefs.bubbles && (i == root.count - 1 || root.messages[i + 1].group-start
+                        || root.messages[i + 1].reply-to != "" || root.messages[i + 1].new-marker);
+                    entered => { root.last-animated-id = msg.id; }
+                    reply(id, author) => { root.reply(id, author); }
+                    react(id, emoji) => { root.react(id, emoji); }
+                    retry(id) => { root.retry(id); }
+                    recover(id) => { root.recover(id); }
+                    discard(id) => { root.discard(id); }
+                    open-url(url) => { root.open-url(url); }
+                    shown(id) => { root.shown(id); }
+                    open-image(id, url) => { root.open-image(id, url); }
+                    context-menu(x, y) => {
+                        root.menu-id = msg.id;
+                        root.menu-author = msg.author;
+                        root.menu-mine = msg.mine;
+                        root.menu-x = x - root.absolute-position.x;
+                        root.menu-y = y - root.absolute-position.y;
+                        ModOps.load("message", msg.id, msg.author);
+                        ThreadOps.load-message(msg.id);
+                        root.menu-open = true;
+                    }
+                }
+            }
+        }
+    }
+
+    // Sin mensajes: nunca un hueco en blanco.
+    if root.ghost > 0 && !(root.count == 0 && root.history-start): Skeleton {
+        opacity: root.ghost;
+    }
+    if root.count == 0 && root.history-start: Text {
+        x: 16px;
+        width: parent.width - 32px;
+        y: (parent.height - self.height) / 2;
+        text: "Este es el principio de la conversación. ¡Saluda!";
+        color: Theme.text-muted;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+
+    // Arriba del todo: «Cargando…» mientras llega la página, o el principio
+    // de la conversación. Aparece con un fundido corto; nada se mueve en bucle.
+    if list.content-y >= -4px && root.count > 0 && (root.asked-older || root.history-start): Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 8px;
+        width: pill.preferred-width + 24px;
+        height: 26px;
+        border-radius: 13px;
+        background: Theme.surface-3;
+        opacity: 0;
+        init => { self.opacity = 0.95; }
+        animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        accessible-role: AccessibleRole.text;
+        accessible-label: pill.text;
+        pill := Text {
+            text: root.asked-older ? "Cargando mensajes anteriores…" : "Principio de la conversación";
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // Hay mensajes sin leer por encima de lo visible: saltar a ellos.
+    if root.unread-index >= 0 && !root.unread-seen && root.count > 0: jump := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 8px;
+        width: jump-text.preferred-width + 28px;
+        height: 28px;
+        border-radius: 14px;
+        background: jump-touch.pressed ? Theme.accent-fill-pressed : jump-touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        opacity: 0;
+        init => { self.opacity = 1; }
+        animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        accessible-role: button;
+        accessible-label: jump-text.text;
+        accessible-action-default => { root.jump-unread(); }
+        jump-text := Text {
+            text: "Mensajes nuevos · Saltar a no leídos";
+            color: Theme.on-accent;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        jump-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.jump-unread(); }
+        }
+    }
+
+    // Menú contextual del mensaje (clic derecho). Solo existe abierto; un
+    // clic fuera o Esc lo cierran.
+    if root.menu-open: Rectangle {
+        TouchArea {
+            clicked => { root.close-menu(); }
+            pointer-event(event) => {
+                if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                    root.close-menu();
+                }
+            }
+        }
+        FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    root.close-menu();
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        menu := Rectangle {
+            x: max(4px, min(root.menu-x, parent.width - self.width - 8px));
+            y: max(4px, min(root.menu-y, parent.height - self.height - 8px));
+            width: 220px;
+            height: menu-items.preferred-height;
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Theme.divider;
+            background: Theme.surface-3;
+            opacity: 0;
+            init => { self.opacity = 1; }
+            animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            accessible-role: AccessibleRole.list;
+            accessible-label: "Opciones del mensaje";
+            // Un clic en el menú no lo cierra por debajo.
+            TouchArea { }
+            menu-items := VerticalLayout {
+                padding: 4px;
+                spacing: 1px;
+                MenuRow {
+                    text: "Responder";
+                    clicked => { root.close-menu(); root.reply(root.menu-id, root.menu-author); }
+                }
+                MenuRow {
+                    text: "Reaccionar";
+                    clicked => { root.close-menu(); root.react-pick(root.menu-id); }
+                }
+                if root.menu-mine: MenuRow {
+                    text: "Editar";
+                    clicked => { root.close-menu(); root.edit-request(root.menu-id); }
+                }
+                if ThreadOps.message-create || ThreadOps.message-view: MenuRow {
+                    text: ThreadOps.message-view ? "Ver hilo" : "Crear hilo";
+                    clicked => {
+                        root.close-menu();
+                        ThreadOps.action(ThreadOps.message-view ? "view-message" : "from-message", root.menu-id);
+                    }
+                }
+                Rectangle {
+                    height: 9px;
+                    Rectangle { height: 1px; background: Theme.divider; }
+                }
+                MenuRow {
+                    text: "Copiar texto";
+                    clicked => { root.close-menu(); root.copy-text(root.copy-text-of("text", root.menu-id)); }
+                }
+                MenuRow {
+                    text: Extras.translated(root.menu-id) ? "Ocultar traducción" : "Traducir";
+                    clicked => { root.close-menu(); Extras.translate(root.menu-id); }
+                }
+                MenuRow {
+                    text: "Copiar enlace del mensaje";
+                    clicked => { root.close-menu(); root.copy-text(root.copy-text-of("link", root.menu-id)); }
+                }
+                MenuRow {
+                    text: "Copiar ID";
+                    clicked => { root.close-menu(); root.copy-text(root.copy-text-of("id", root.menu-id)); }
+                }
+                if root.menu-mine: Rectangle {
+                    height: 9px;
+                    Rectangle { height: 1px; background: Theme.divider; }
+                }
+                if root.menu-mine: MenuRow {
+                    text: "Borrar mensaje";
+                    danger: true;
+                    clicked => { root.close-menu(); root.delete(root.menu-id); }
+                }
+                // Amistad y bloqueo de quien lo escribió.
+                if !root.menu-mine: SocialRows {
+                    done => { root.close-menu(); }
+                }
+                // Moderar a quien lo escribió, si se puede.
+                if ModOps.any && !root.menu-mine: ModerationRows {
+                    done => { root.close-menu(); }
+                }
+            }
+        }
+    }
+
+    // Confirmación corta tras copiar.
+    if root.copied: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 48px;
+        width: copied-text.preferred-width + 24px;
+        height: 26px;
+        border-radius: 13px;
+        background: Theme.surface-3;
+        opacity: 0;
+        init => { self.opacity = 0.95; }
+        animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        accessible-role: AccessibleRole.text;
+        accessible-label: copied-text.text;
+        copied-text := Text {
+            text: "Copiado";
+            color: Theme.text;
+            font-size: Theme.font-size-small;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // Más recientes sin cargar: botón abajo. Entra con un fundido corto.
+    if root.has-newer && root.count > 0: newer := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 10px;
+        width: newer-text.preferred-width + 28px;
+        height: 30px;
+        border-radius: 15px;
+        background: newer-touch.pressed ? Theme.accent-fill-pressed : newer-touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        opacity: 0;
+        init => { self.opacity = 1; }
+        animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        accessible-role: button;
+        accessible-label: newer-text.text;
+        accessible-action-default => { root.load-newer(); }
+        newer-text := Text {
+            text: "Ver mensajes más recientes";
+            color: Theme.on-accent;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        newer-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.load-newer(); }
+        }
+    }
+
+    // Barra de desplazamiento propia: fina, se ensancha al pasar el ratón.
+    // La zona táctil (18 px) es más ancha que el pulgar. El arrastre guarda
+    // la fracción del recorrido, no la posición: si `max-scroll` cambia a
+    // mitad de arrastre (llegan mensajes antiguos), el pulgar sigue al ratón.
+    if root.max-scroll > 0: bar := Rectangle {
+        x: parent.width - self.width;
+        width: 18px;
+        property <length> track: self.height - 8px;
+        property <length> thumb-h: max(24px, self.track * list.visible-height / max(1px, list.content-height));
+        property <float> pos: root.max-scroll > 0 ? -list.content-y / root.max-scroll : 0;
+        property <length> pressed-y;
+        property <float> pressed-pos;
+
+        accessible-role: slider;
+        accessible-label: "Desplazamiento de los mensajes";
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 100;
+        accessible-value: round(bar.pos * 100);
+        accessible-action-increment => { root.user-scroll-to(list.content-y - list.visible-height * 0.9); }
+        accessible-action-decrement => { root.user-scroll-to(list.content-y + list.visible-height * 0.9); }
+        accessible-action-set-value(v) => {
+            root.user-scroll-to(-root.max-scroll * max(0, min(100, v.to-float())) / 100);
+        }
+
+        function drag-to(mouse-y: length) {
+            let travel = max(1px, bar.track - bar.thumb-h);
+            let p = max(0, min(1, bar.pressed-pos + (mouse-y - bar.pressed-y) / travel));
+            root.user-scroll-to(-root.max-scroll * p);
+        }
+
+        thumb := Rectangle {
+            x: parent.width - self.width - 3px;
+            y: 4px + (bar.track - bar.thumb-h) * bar.pos;
+            width: bar-touch.has-hover || bar-touch.pressed ? 8px : 5px;
+            height: bar.thumb-h;
+            border-radius: self.width / 2;
+            background: bar-touch.pressed || bar-touch.has-hover ? Theme.scroll-thumb-active : Theme.scroll-thumb;
+            animate width, background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+
+        bar-touch := TouchArea {
+            pointer-event(event) => {
+                if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                    keys.focus();
+                    // Clic fuera del pulgar: salta a esa altura.
+                    if self.mouse-y < thumb.y || self.mouse-y > thumb.y + thumb.height {
+                        root.user-scroll-to(-root.max-scroll * (self.mouse-y - bar.thumb-h / 2 - 4px) / max(1px, bar.track - bar.thumb-h));
+                    }
+                    bar.pressed-y = self.mouse-y;
+                    bar.pressed-pos = bar.pos;
+                }
+            }
+            moved => {
+                if self.pressed {
+                    bar.drag-to(self.mouse-y);
+                }
+            }
+            scroll-event(event) => {
+                if event.delta-y == 0 {
+                    return reject;
+                }
+                root.user-scroll-to(list.content-y + event.delta-y);
+                accept
+            }
+        }
+
+        // Cambió el recorrido a mitad de arrastre: recolocar con el ratón.
+        property <length> range: root.max-scroll;
+        changed range => {
+            if bar-touch.pressed {
+                bar.drag-to(bar-touch.mouse-y);
+            }
+        }
+    }
+
+    // Marca el último mensaje inicial como ya visto: así la primera carga no anima.
+    init => {
+        if root.count > 0 {
+            root.last-animated-id = root.messages[root.count - 1].id;
+            root.reveal = 1;
+        }
+    }
+}

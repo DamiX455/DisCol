@@ -1,0 +1,577 @@
+//! Punto de entrada compartido por el auxiliar y el proceso hijo del ejemplo.
+#![deny(clippy::undocumented_unsafe_blocks)]
+#![warn(unsafe_op_in_unsafe_fn)]
+
+mod audio;
+mod capture;
+mod decode;
+pub mod dipc;
+mod encoder;
+mod gpu;
+pub mod ipc;
+mod login;
+mod mf;
+mod pipe;
+mod play;
+mod play_wire;
+mod scale;
+#[cfg(test)]
+#[path = "../examples/support/mod.rs"]
+mod support;
+mod wgc;
+
+use capture::{Event, Image, Latest, Picked};
+use encoder::{Config, Encoder, Packet};
+use pipe::{Control, Pipe};
+use std::{
+    ffi::OsString,
+    sync::mpsc::{self, Receiver, TryRecvError},
+    thread,
+    time::{Duration, Instant},
+};
+
+pub type Error = Box<dyn std::error::Error + Send + Sync>;
+pub type Result<T> = std::result::Result<T, Error>;
+
+pub fn exit_code(error: &Error) -> std::process::ExitCode {
+    match error.downcast_ref::<capture::SelectionError>() {
+        Some(capture::SelectionError::Refused(_)) => 4.into(),
+        Some(capture::SelectionError::WindowGone) => 6.into(),
+        Some(capture::SelectionError::MonitorGone) => 5.into(),
+        None => std::process::ExitCode::FAILURE,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    Screen,
+    Window,
+    Camera,
+    /// Sin captura: decodifica lo que manda la app (ver `dipc`).
+    Decode,
+    Play,
+    /// Sin vídeo: la página de inicio de sesión de Discord (ver `login`).
+    Login,
+}
+
+struct Options {
+    pipe: String,
+    parent_pid: u32,
+    source: Source,
+    fps: u32,
+    bitrate: u32,
+    /// Tamaño máximo de la imagen codificada (`--max-size 2560x1440`).
+    max: (u32, u32),
+    /// Lo elegido en la app: `--monitor-at X:Y` (un punto de la pantalla
+    /// en coordenadas virtuales) o `--window-id HWND:PID`.
+    picked: Option<Picked>,
+    /// Empezar con el audio de la fuente (`--audio on`).
+    audio: bool,
+}
+
+/// `A:B` (las pantallas a la izquierda tienen coordenadas negativas).
+fn pair(value: &str) -> Result<(&str, &str)> {
+    value
+        .split_once(':')
+        .ok_or_else(|| "se esperaban dos números separados por «:»".into())
+}
+
+/// Los mismos límites al arrancar y al cambiar de calidad en marcha.
+fn check_limits(fps: u32, kbps: u32, max: (u32, u32)) -> Result<()> {
+    if !(1..=MAX_FPS).contains(&fps) || !(1..=MAX_KBPS).contains(&kbps) {
+        return Err("se requieren 1–120 fps y 1–20000 kbit/s".into());
+    }
+    if !(2..=scale::LIMIT.0).contains(&max.0) || !(2..=scale::LIMIT.1).contains(&max.1) {
+        return Err("tamaño máximo fuera de 2×2–3840×2160".into());
+    }
+    Ok(())
+}
+
+impl Options {
+    fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Self> {
+        let mut parent_pid = None;
+        let mut audio = None;
+        let utf8 = |s: OsString| s.into_string().map_err(|_| "argumento no Unicode");
+        let (mut pipe, mut source, mut fps, mut kbps) = (None, None, None, None);
+        let mut max = None;
+        let mut picked = None;
+        while let Some(flag) = args.next() {
+            let flag = utf8(flag)?;
+            let value = utf8(args.next().ok_or("falta un valor de argumento")?)?;
+            match flag.as_str() {
+                "--pipe"
+                    if pipe.is_none()
+                        && (1..=247).contains(&value.len())
+                        && value
+                            .bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+                        && !matches!(value.as_str(), "." | "..") =>
+                {
+                    pipe = Some(value)
+                }
+                "--source" if source.is_none() => {
+                    source = Some(match value.as_str() {
+                        "screen" => Source::Screen,
+                        "window" => Source::Window,
+                        "camera" => Source::Camera,
+                        "decode" => Source::Decode,
+                        "play" => Source::Play,
+                        "login" => Source::Login,
+                        _ => return Err("origen de vídeo desconocido".into()),
+                    })
+                }
+                "--parent-pid" if parent_pid.is_none() => {
+                    parent_pid = Some(value.parse::<std::num::NonZeroU32>()?.get());
+                }
+                "--fps" if fps.is_none() => fps = Some(value.parse::<u32>()?),
+                "--max-bitrate" if kbps.is_none() => kbps = Some(value.parse::<u32>()?),
+                "--max-size" if max.is_none() => {
+                    let (w, h) = value.split_once('x').ok_or("tamaño inválido")?;
+                    max = Some((w.parse::<u32>()?, h.parse::<u32>()?));
+                }
+                "--monitor-at" if picked.is_none() => {
+                    let (x, y) = pair(&value)?;
+                    picked = Some(Picked::Monitor(x.parse()?, y.parse()?));
+                }
+                "--window-id" if picked.is_none() => {
+                    let (hwnd, pid) = pair(&value)?;
+                    picked = Some(Picked::Window(hwnd.parse()?, pid.parse()?));
+                }
+                "--audio" if audio.is_none() => {
+                    audio = Some(match value.as_str() {
+                        "on" => true,
+                        "off" => false,
+                        _ => return Err("--audio admite on u off".into()),
+                    });
+                }
+                _ => return Err("argumento inválido o duplicado".into()),
+            }
+        }
+        let (fps, kbps) = (fps.unwrap_or(30), kbps.unwrap_or(2500));
+        let max = max.unwrap_or(scale::DEFAULT_MAX);
+        check_limits(fps, kbps, max)?;
+        // La cámara solo da 720p30 (NV12 del lector).
+        if source == Some(Source::Camera) && (max != scale::DEFAULT_MAX || fps > 30) {
+            return Err("la cámara solo admite 1280x720 y 30 fps".into());
+        }
+        // La app siempre nombra qué se captura.
+        let coherent = match (source, picked) {
+            (Some(Source::Screen), Some(Picked::Monitor(..)))
+            | (Some(Source::Window), Some(Picked::Window(..))) => true,
+            (Some(Source::Camera | Source::Decode | Source::Play | Source::Login), None) => {
+                audio != Some(true)
+            }
+            (None, _) => return Err("falta --source".into()),
+            _ => false,
+        };
+        if !coherent {
+            return Err("la pantalla o la ventana no corresponde al origen".into());
+        }
+        Ok(Self {
+            parent_pid: parent_pid.ok_or("falta --parent-pid")?,
+            pipe: pipe.ok_or("falta --pipe")?,
+            source: source.ok_or("falta --source")?,
+            fps,
+            bitrate: kbps * 1000,
+            max,
+            picked,
+            audio: audio.unwrap_or(false),
+        })
+    }
+}
+
+/// Ejecutar en un proceso dedicado. El lector del pipe termina el proceso en
+/// cuanto llega Stop o se desconecta el servidor, incluso durante la selección.
+pub fn run() -> Result<()> {
+    let opts = Options::parse(std::env::args_os().skip(1))?;
+    if opts.source == Source::Login {
+        let (pipe, _parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
+        let base = std::env::var_os("LOCALAPPDATA").ok_or("falta LOCALAPPDATA")?;
+        let data = std::path::Path::new(&base).join(r"DiscordLigero\entrar");
+        return login::run(pipe, &data);
+    }
+    if opts.source == Source::Play {
+        let (pipe, parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
+        // Ningún error de la pila HTTP o de Media Foundation sale al registro.
+        return play::run(pipe, parent).map_err(|_| "No se puede reproducir este formato".into());
+    }
+    if opts.source == Source::Decode {
+        let (pipe, parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
+        let _media = mf::Media::start()?;
+        return decode::run(pipe, parent);
+    }
+    let (pipe, control, changes) = Pipe::connect(&opts.pipe, opts.parent_pid)?;
+    let _media = mf::Media::start()?;
+    let (tx, rx) = mpsc::channel();
+    let latest = Latest::default();
+    let feed = capture::Feed {
+        tx: tx.clone(),
+        latest: latest.clone(),
+        fps: opts.fps,
+        max: opts.max,
+        control: control.clone(),
+    };
+    let (source, picked) = (opts.source, opts.picked);
+    let live = capture::Live {
+        changes,
+        pipe: pipe.clone(),
+        parent_pid: opts.parent_pid,
+        audio: opts.audio,
+    };
+    thread::Builder::new()
+        .name("captura".into())
+        .spawn(move || {
+            // Media Foundation ya mantiene vivo el apartamento MTA del proceso.
+            let _ = tx.send(match capture::start(source, picked, feed, live) {
+                Ok(()) => Event::Closed,
+                Err(e) => Event::Failure(e),
+            });
+        })?;
+    stream(&opts, &control, rx, latest, |wire| pipe.send(&wire))
+}
+
+/// 2K a 120 fps necesita unos 20 Mbit/s; es el techo que acepta el auxiliar.
+const MAX_KBPS: u32 = 20_000;
+/// 1080p y 2K se pueden pedir a 60, 90 o 120 fps.
+const MAX_FPS: u32 = 120;
+
+fn start_encoder(config: Config, image: &Image) -> Result<Encoder> {
+    let device = image.native.as_ref().and_then(capture::Native::device);
+    if device.is_some() {
+        eprintln!(
+            "H.264: entrada D3D11 NV12 {}x{}",
+            config.width, config.height
+        );
+    }
+    // Sin textura WGC, el MFT de hardware recibe NV12 compacto en memoria.
+    Encoder::new(config, device)
+}
+
+fn stream(
+    opts: &Options,
+    ctl: &Control,
+    rx: Receiver<Event>,
+    latest: Latest,
+    mut send: impl FnMut(Vec<u8>) -> Result<()>,
+) -> Result<()> {
+    let mut image = Image::default();
+    let mut encoder: Option<(Config, Encoder)> = None;
+    let mut first = None;
+    let mut index = 0u64;
+    let mut next = Instant::now();
+    let (mut fps, mut bitrate) = (opts.fps, opts.bitrate);
+    let period = |fps: u32| Duration::from_secs_f64(1.0 / f64::from(fps));
+    // Marca (90 kHz) del primer fotograma desde el último cambio.
+    let mut base = 0u64;
+    let mut epoch = ctl.epoch();
+    let mut awaiting_idr = true;
+    let mut ts = 0;
+    // Desde el primer fotograma enviado: el arranque no cuenta.
+    let mut rate: Option<Rate> = None;
+    let mut change = false;
+    let emit = |packet: Packet, awaiting: &mut bool, epoch: usize| -> Result<Option<Vec<u8>>> {
+        if ctl.epoch() != epoch || (*awaiting && !packet.keyframe) {
+            return Ok(None);
+        }
+        *awaiting = false;
+        let frame = ipc::Frame {
+            flags: u8::from(packet.keyframe),
+            ts: packet.ts,
+            data: &packet.data,
+        };
+        Ok(Some(frame.encode()?))
+    };
+    loop {
+        thread::sleep(next.saturating_duration_since(Instant::now()));
+        let interval = period(fps);
+        next += interval;
+        if next < Instant::now() {
+            next = Instant::now() + interval;
+        }
+        // Una pausa breve puede empezar y terminar entre dos ticks.
+        // Invalidar también lo que el MFT asíncrono aún no ha entregado.
+        let now = ctl.epoch();
+        if epoch != now {
+            encoder = None;
+            epoch = now;
+            awaiting_idr = true;
+        }
+        match rx.try_recv() {
+            Ok(Event::Closed) => {
+                if let Some((_, mut enc)) = encoder
+                    && let Ok(packets) = enc.finish()
+                {
+                    for p in packets {
+                        if let Some(wire) = emit(p, &mut awaiting_idr, epoch)? {
+                            send(wire)?;
+                        }
+                    }
+                }
+                return send(ipc::Frame::end(ts as u32).encode()?);
+            }
+            Ok(Event::Failure(e)) => return Err(e),
+            Ok(Event::Changed { fps: f, bitrate: b }) => {
+                if first.is_some() {
+                    // Las marcas siguen creciendo con el ritmo nuevo.
+                    base = ts + 90_000 / u64::from(fps);
+                }
+                (fps, bitrate) = (f, b);
+                (first, index, rate) = (None, 0, None);
+                change = true;
+            }
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => return Err("captura interrumpida".into()),
+        }
+        if epoch & 1 != 0 || ctl.epoch() != epoch {
+            continue;
+        }
+        latest.update(&mut image)?;
+        if image.data.is_empty() && image.native.is_none() {
+            continue;
+        }
+        let config = Config {
+            width: image.width,
+            height: image.height,
+            fps,
+            bitrate,
+        };
+        // La captura ya escaló la imagen al tamaño estable, incluso durante un arrastre.
+        let compact_camera = opts.source == Source::Camera && image.native.is_none();
+        if encoder
+            .as_ref()
+            .is_none_or(|(old, enc)| *old != config || (compact_camera && enc.uses_hardware()))
+        {
+            drop(encoder.take());
+            let enc = if compact_camera {
+                Encoder::fallback(config)?
+            } else {
+                start_encoder(config, &image)?
+            };
+            encoder = Some((config, enc));
+            awaiting_idr = true;
+        }
+        let start = first.get_or_insert_with(Instant::now);
+        index = index.max((start.elapsed().as_secs_f64() * f64::from(fps)).round() as u64);
+        ts = base + index * 90_000 / u64::from(fps);
+        index += 1;
+        // Al cambiar de fuente, un IDR: quien mira no arrastra la anterior.
+        let force = ctl.take_request() | std::mem::take(&mut change);
+        let (_, enc) = encoder.as_mut().ok_or("sin codificador")?;
+        if ctl.epoch() != epoch {
+            continue;
+        }
+        for p in enc.push(&mut image, ts, force, ctl)? {
+            if let Some(wire) = emit(p, &mut awaiting_idr, epoch)? {
+                send(wire)?;
+                let now = Instant::now();
+                if let Some(real) = rate.get_or_insert_with(|| Rate::new(now)).frame(now) {
+                    eprintln!("H.264: {real:.1} fps reales de {fps} pedidos");
+                }
+            }
+        }
+    }
+}
+
+/// Fotogramas enviados por segundo, medidos cada [`Rate::WINDOW`].
+struct Rate {
+    since: Instant,
+    frames: u32,
+}
+
+impl Rate {
+    const WINDOW: Duration = Duration::from_secs(5);
+
+    fn new(now: Instant) -> Self {
+        Self {
+            since: now,
+            frames: 0,
+        }
+    }
+
+    /// Cuenta uno; al cerrar una ventana devuelve los fps de esa ventana.
+    fn frame(&mut self, now: Instant) -> Option<f64> {
+        self.frames += 1;
+        let elapsed = now.duration_since(self.since);
+        if elapsed < Self::WINDOW {
+            return None;
+        }
+        let fps = f64::from(self.frames) / elapsed.as_secs_f64();
+        *self = Self::new(now);
+        Some(fps)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn parse(args: &str) -> Result<Options> {
+        Options::parse(args.split_whitespace().map(OsString::from))
+    }
+
+    #[test]
+    fn arguments_and_limits() {
+        let opts =
+            parse("--parent-pid 1 --source window --window-id 1:1 --max-bitrate 1250 --pipe a-b_23 --fps 25")
+                .unwrap();
+        assert_eq!(opts.source, Source::Window);
+        assert_eq!(opts.fps, 25);
+        assert_eq!(opts.bitrate, 1_250_000);
+        assert_eq!(opts.max, (1280, 720));
+        let opts = parse("--parent-pid 1 --source screen --monitor-at 0:0 --pipe p --fps 60 --max-bitrate 10000 --max-size 2560x1440")
+            .unwrap();
+        assert_eq!(
+            (opts.fps, opts.bitrate, opts.max),
+            (60, 10_000_000, (2560, 1440))
+        );
+        for bad in [
+            "--source screen",
+            "--pipe p",
+            "--pipe ../x --source screen",
+            "--pipe p --source file",
+            "--pipe p --source camera --fps 0",
+            "--pipe p --source screen --monitor-at 0:0 --fps 121",
+            "--pipe p --source screen --monitor-at 0:0 --max-bitrate 20001",
+            "--pipe p --source window --monitor-at 0:0",
+            "--pipe p --source camera --monitor-at 0:0",
+            "--pipe p --source screen --monitor-at 0",
+            "--pipe p --source screen --monitor-at a:b",
+            "--pipe p --source screen --monitor-at 0:0 --monitor-at 1:1",
+            "--pipe p --source screen --monitor-at 0:0 --max-size 4000x2000",
+            "--pipe p --source screen --monitor-at 0:0 --max-size 1x720",
+            "--pipe p --source screen --monitor-at 0:0 --max-size 1280",
+            "--pipe p --source camera --max-size 1920x1080",
+            "--pipe p --source camera --fps 60",
+            "--pipe p --source camera --fps",
+        ] {
+            assert!(parse(&format!("--parent-pid 1 {bad}")).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn chosen_monitor_and_high_frame_rates() {
+        let opts = parse(
+            "--parent-pid 1 --source screen --pipe p --fps 120 --max-bitrate 20000 \
+             --max-size 2560x1440 --monitor-at -1920:540",
+        )
+        .unwrap();
+        assert_eq!(opts.picked, Some(Picked::Monitor(-1920, 540)));
+        assert_eq!((opts.fps, opts.bitrate), (120, 20_000_000));
+        let opts =
+            parse("--parent-pid 1 --source screen --monitor-at 0:0 --pipe p --fps 90").unwrap();
+        assert_eq!(opts.fps, 90);
+    }
+
+    #[test]
+    fn rate_reports_each_window() {
+        let t0 = Instant::now();
+        let mut rate = Rate::new(t0);
+        let step = Duration::from_millis(10);
+        let mut reports = Vec::new();
+        for i in 1..=1000u32 {
+            if let Some(fps) = rate.frame(t0 + step * i) {
+                reports.push(fps);
+            }
+        }
+        assert_eq!(reports.len(), 2);
+        assert!(
+            reports.iter().all(|f| (f - 100.0).abs() < 0.5),
+            "{reports:?}"
+        );
+    }
+
+    #[test]
+    fn invalid_os_argument_is_an_error() {
+        use std::os::windows::ffi::OsStringExt;
+        let bad = OsString::from_wide(&[0xd800]);
+        assert!(Options::parse([bad.clone()].into_iter()).is_err());
+        assert!(Options::parse([OsString::from("--pipe"), bad].into_iter()).is_err());
+    }
+
+    #[test]
+    fn source_must_be_named_in_production() {
+        let screen = "--pipe a --source screen --parent-pid 42";
+        assert!(parse(screen).is_err());
+        assert!(parse(&format!("{screen} --monitor-at 0:0")).is_ok());
+        let window = "--pipe a --source window --parent-pid 42";
+        assert!(parse(window).is_err());
+        let opts = parse(&format!("{window} --window-id 65800:77")).unwrap();
+        assert_eq!(opts.picked, Some(Picked::Window(65_800, 77)));
+        for bad in [
+            "--window-id 1",
+            "--window-id 1:-2",
+            "--window-id a:1",
+            "--monitor-at 0:0",
+            "--window-id 1:1 --monitor-at 0:0",
+        ] {
+            assert!(parse(&format!("{window} {bad}")).is_err(), "{bad}");
+        }
+        assert!(!opts.audio);
+        let on = format!("{window} --window-id 1:1 --audio on");
+        assert!(parse(&on).unwrap().audio);
+        assert!(parse("--pipe p --source camera --parent-pid 1 --audio on").is_err());
+        assert!(parse(&format!("{on} --audio off")).is_err());
+        assert!(parse(&format!("{screen} --test-no-picker")).is_err());
+        assert!(parse("--pipe p --source screen --monitor-at 0:0").is_err());
+        assert!(parse("--pipe p --source screen --parent-pid 0 --monitor-at 0:0").is_err());
+    }
+
+    #[cfg(feature = "openh264")]
+    #[test]
+    fn resume_static_screen_starts_with_idr() -> Result<()> {
+        let _media = mf::Media::start()?;
+        let opts = parse("--pipe a --source screen --monitor-at 0:0 --parent-pid 1")?;
+        let (tx, rx) = mpsc::channel();
+        use openh264::formats::YUVSource;
+        let latest = Latest::default();
+        let output = latest.clone();
+        let ctl = std::sync::Arc::new(Control::default());
+        let publish = move |y| {
+            let mut nv12 = vec![128; 640 * 360 * 3 / 2];
+            nv12[..640 * 360].fill(y);
+            latest.publish(640, 360, &mut nv12).unwrap();
+        };
+        publish(128);
+        let mut decoder = openh264::decoder::Decoder::new()?;
+        let mut results = Vec::new();
+        let mut resume = None;
+        let mut producer = Some(publish);
+        stream(&opts, &ctl, rx, output, |wire| {
+            let frame = ipc::Frame::decode(&wire)?;
+            if frame.flags == ipc::END {
+                return Ok(());
+            }
+            let luma = decoder
+                .decode(frame.data)?
+                .ok_or("sin imagen decodificada")?
+                .y()[0];
+            results.push((frame.flags, frame.ts, luma));
+            if results.len() == 1 {
+                ctl.command(ipc::Command::TogglePause);
+                let state = ctl.clone();
+                let events = tx.clone();
+                let publish = producer.take().unwrap();
+                resume = Some(thread::spawn(move || {
+                    // Solo hay un cambio de imagen durante la pausa.
+                    publish(180);
+                    thread::sleep(Duration::from_millis(200));
+                    state.command(ipc::Command::TogglePause);
+                    thread::sleep(Duration::from_millis(600));
+                    let _ = events.send(Event::Closed);
+                }));
+            }
+            Ok(())
+        })?;
+        resume.unwrap().join().unwrap();
+        assert!(results.len() >= 2, "la pantalla estática no se reanudó");
+        assert_eq!(results[1].0, ipc::KEYFRAME);
+        assert!(
+            results[1].2.abs_diff(180) < 5,
+            "la imagen reanudada es antigua"
+        );
+        assert!(
+            results[1].1 >= 15_000,
+            "se envió una muestra previa a la pausa"
+        );
+        Ok(())
+    }
+}

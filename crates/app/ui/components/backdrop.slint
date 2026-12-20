@@ -1,0 +1,222 @@
+// Fondos animados de Temas: agujero negro, nebulosa, lluvia y aurora.
+// Todo es procedural. El agujero negro llega ya pintado por Rust en un
+// búfer pequeño (`animated_bg/hole.rs`); los demás son degradados y unas
+// pocas motas.
+//
+// El renderizador por software no compone capas: la opacidad de un
+// contenedor se multiplica en cada hijo.
+import { Theme } from "../theme.slint";
+import { AppPrefs } from "settings-controls.slint";
+
+// Una mota: `x`/`y` de 0 a 1 sobre el área. `size` y `len` en px lógicos.
+export struct Mote {
+    x: float,
+    y: float,
+    size: float,
+    len: float,
+    alpha: float,
+}
+
+export global Backdrop {
+    // Fondo de la ventana (animated_bg/wallpaper.rs): el fotograma actual.
+    in-out property <image> wallpaper;
+    // 0 ninguno · 1–6 incluidos · 7 imagen propia · 8 bucle de la carpeta.
+    in-out property <int> photo;
+    in-out property <int> dim: 70;
+    // Se mueve aunque Windows tenga apagadas las animaciones.
+    in-out property <bool> force-motion;
+    // Los bucles de la carpeta «fondos» del usuario y el elegido (o -1).
+    in-out property <[string]> loops;
+    in-out property <int> loop-index: -1;
+    // none · built n · loop n · pick · dim n · force 0/1 · list
+    callback wallpaper-action(string, int);
+    pure public function panel(c: color) -> color {
+        return self.photo > 0 ? c.with-alpha(0.30) : c;
+    }
+    // 0 Ninguno (OLED estático) · 1 Agujero negro · 2 Nebulosa · 3 Lluvia
+    // · 4 Aurora.
+    in-out property <int> kind: 0;
+    // 0 suave · 1 media · 2 intensa.
+    in-out property <int> intensity: 1;
+    // 0 quieta · 1 lenta · 2 normal · 3 rápida.
+    in-out property <int> speed: 2;
+    // Segundos de animación, a saltos de 0,25 s: lo grande se mueve 4
+    // veces por segundo y no repinta todo el chat en cada fotograma.
+    in-out property <float> drift;
+    // Agujero negro: el fotograma y lo que mide un píxel físico.
+    in-out property <image> frame;
+    in-out property <float> px: 1;
+    in-out property <[Mote]> motes;
+    // Tema, intensidad y velocidad elegidos en Ajustes > Temas.
+    in-out property <int> scope;
+    in-out property <bool> active;
+    in-out property <float> fade: 1;
+    callback choose(int, int, int, int);
+    // Cambió el color del chat o «reducir movimiento»: repinta y, si toca,
+    // reanuda la animación.
+    callback wake();
+}
+
+component BlackHole inherits Rectangle {
+    in property <float> glow;
+    // El búfer (364×156) se amplía un número entero de píxeles físicos.
+    property <int> zoom: clamp(round(root.width / 1px / Backdrop.px / 364), 1, 3);
+    property <length> cell: root.zoom * Backdrop.px * 1px;
+    // Siempre en un píxel físico exacto.
+    property <length> left: round((root.width - 364 * root.cell) / 2px / Backdrop.px) * Backdrop.px * 1px;
+    property <length> top: round((root.height * 0.46 - 78 * root.cell) / 1px / Backdrop.px) * Backdrop.px * 1px;
+    // Radio de la sombra: `UNIT` en hole.rs.
+    property <length> shadow: 40.6 * root.cell;
+
+    // Cada Image guarda una referencia al fotograma hasta que se vuelve a
+    // leer su `source`. Rust vacía `Backdrop.frame`, llama aquí (al leer,
+    // sueltan el búfer) y lo reescribe en su sitio, sin copiarlo.
+    public function release() -> int {
+        return sharp.source.width + soft.source.width;
+    }
+
+    sharp := Image {
+        x: root.left;
+        y: root.top;
+        width: 364 * root.cell;
+        height: 156 * root.cell;
+        image-fit: fill;
+        source: Backdrop.frame;
+    }
+    // El mismo fotograma desplazado medio píxel del búfer: suaviza los
+    // escalones de la ampliación sin gastar memoria.
+    soft := Image {
+        visible: root.zoom > 1;
+        x: root.left + floor(root.zoom / 2) * Backdrop.px * 1px;
+        y: root.top + floor(root.zoom / 2) * Backdrop.px * 1px;
+        width: 364 * root.cell;
+        height: 156 * root.cell;
+        image-fit: fill;
+        opacity: 0.5;
+        source: Backdrop.frame;
+    }
+    // Anillo de fotones, nítido.
+    Rectangle {
+        x: root.left + 182 * root.cell - root.shadow;
+        y: root.top + 78 * root.cell - root.shadow;
+        width: root.shadow * 2;
+        height: self.width;
+        border-radius: root.shadow;
+        border-width: 1.6px;
+        border-color: #ffe2b0;
+        opacity: root.glow;
+    }
+}
+
+component Nebula inherits Rectangle {
+    in property <float> glow;
+    property <angle> a: Backdrop.drift * 3deg;
+    Rectangle {
+        x: root.width * (0.18 + 0.05 * sin(root.a));
+        y: root.height * (0.05 + 0.04 * cos(root.a * 0.8));
+        width: root.width * 0.75;
+        height: root.height * 0.9;
+        opacity: root.glow;
+        background: @radial-gradient(ellipse, #7a4ae060 0%, #5b34b82e 35%, #5b34b800 70%);
+    }
+    Rectangle {
+        x: root.width * (0.45 + 0.04 * cos(root.a * 1.3));
+        y: root.height * (0.30 + 0.05 * sin(root.a * 0.9));
+        width: root.width * 0.6;
+        height: root.height * 0.75;
+        opacity: root.glow;
+        background: @radial-gradient(ellipse, #1fa0b852 0%, #1a7f9a24 38%, #1a7f9a00 70%);
+    }
+    Rectangle {
+        x: root.width * (0.02 + 0.03 * sin(root.a * 0.7 + 40deg));
+        y: root.height * (0.45 + 0.04 * cos(root.a * 1.1));
+        width: root.width * 0.55;
+        height: root.height * 0.6;
+        opacity: root.glow;
+        background: @radial-gradient(ellipse, #c0408a3f 0%, #9a2e6e1a 40%, #9a2e6e00 70%);
+    }
+    for m in Backdrop.motes: Rectangle {
+        x: m.x * root.width;
+        y: m.y * root.height;
+        width: m.size * 1px;
+        height: m.size * 1px;
+        border-radius: m.size * 0.5px;
+        background: #e8ecff;
+        opacity: m.alpha * root.glow;
+    }
+}
+
+component Rain inherits Rectangle {
+    in property <float> glow;
+    for m in Backdrop.motes: Rectangle {
+        x: m.x * root.width;
+        y: m.y * root.height;
+        width: m.size * 1px;
+        height: m.len * 1px;
+        background: @linear-gradient(180deg, #9cc4ff00 0%, #9cc4ff 100%);
+        opacity: m.alpha * root.glow;
+    }
+}
+
+component Aurora inherits Rectangle {
+    in property <float> glow;
+    property <angle> a: Backdrop.drift * 4deg;
+    Rectangle {
+        x: root.width * (-0.25 + 0.08 * sin(root.a));
+        y: root.height * (-0.12 + 0.03 * cos(root.a * 1.4));
+        width: root.width * 1.1;
+        height: root.height * 0.42;
+        opacity: root.glow;
+        background: @radial-gradient(ellipse, #3fe0a05c 0%, #2fc08a28 40%, #2fc08a00 70%);
+    }
+    Rectangle {
+        x: root.width * (0.2 + 0.07 * cos(root.a * 0.8));
+        y: root.height * (-0.06 + 0.04 * sin(root.a * 1.2));
+        width: root.width * 1.0;
+        height: root.height * 0.36;
+        opacity: root.glow;
+        background: @radial-gradient(ellipse, #46c8e04f 0%, #3aa0c821 42%, #3aa0c800 70%);
+    }
+    Rectangle {
+        x: root.width * (0.05 + 0.06 * sin(root.a * 1.3 + 60deg));
+        y: root.height * (0.04 + 0.03 * cos(root.a));
+        width: root.width * 0.9;
+        height: root.height * 0.3;
+        opacity: root.glow;
+        background: @radial-gradient(ellipse, #9a6ae03f 0%, #7a50c01a 40%, #7a50c000 70%);
+    }
+    for m in Backdrop.motes: Rectangle {
+        x: m.x * root.width;
+        y: m.y * root.height;
+        width: m.size * 1px;
+        height: m.size * 1px;
+        border-radius: m.size * 0.5px;
+        background: #eafff4;
+        opacity: m.alpha * root.glow;
+    }
+}
+
+// Va detrás de la lista de mensajes y no recibe el ratón.
+export component AnimatedBackdrop inherits Rectangle {
+    // El ajuste de DisCol, no el de Windows (ver animated_bg.rs). Puede
+    // volver a apagarse: Rust decide si reanuda.
+    in property <bool> dm;
+    changed dm => { Backdrop.wake(); }
+    visible: Backdrop.active;
+    property <bool> still: AppPrefs.reduce-motion;
+    changed still => { Backdrop.wake(); }
+    property <color> chat: Theme.surface-2;
+    changed chat => { Backdrop.wake(); }
+    property <float> glow: Backdrop.fade * (Backdrop.intensity <= 0 ? 0.45 : Backdrop.intensity == 1 ? 0.7 : 1.0);
+    public function release() -> int { return hole.release(); }
+    clip: true;
+    accessible-role: none;
+    // Siempre creado (sin tema no pinta nada): `release` debe alcanzarlo.
+    hole := BlackHole {
+        visible: Backdrop.kind == 1;
+        glow: Backdrop.fade * (Backdrop.intensity <= 0 ? 0.22 : Backdrop.intensity == 1 ? 0.52 : 0.8);
+    }
+    if Backdrop.kind == 2: Nebula { glow: root.glow; }
+    if Backdrop.kind == 3: Rain { glow: root.glow; }
+    if Backdrop.kind == 4: Aurora { glow: root.glow; }
+}

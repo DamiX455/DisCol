@@ -1,0 +1,404 @@
+import { Theme } from "../theme.slint";
+import { FadeImage } from "common.slint";
+
+// Una celda. kind: "emoji" (carácter), "image" (emoji o sticker), "gif",
+// "category" (una búsqueda de GIF) o "name" (sin imagen que enseñar).
+export struct PickCell {
+    kind: string,
+    label: string,
+    detail: string,
+    // Por qué no se puede usar; vacío si se puede.
+    blocked: string,
+    image: image,
+    // Su sitio en la rejilla.
+    column: int,
+    y: length,
+}
+
+// Título de una sección (el servidor de los stickers que siguen).
+export struct PickTitle {
+    text: string,
+    y: length,
+}
+
+// Rust (`ui/selector.rs`) filtra y entrega solo las filas a la vista.
+export global Selector {
+    // Al reaccionar solo hay emojis.
+    in-out property <bool> reacting;
+    // 0 GIF, 1 stickers, 2 emojis.
+    in-out property <int> tab: 2;
+    in-out property <string> query;
+    in-out property <[PickCell]> cells;
+    // Índice de la primera celda entregada y cuántas hay en total.
+    in-out property <int> first;
+    in-out property <int> total;
+    in-out property <int> columns: 10;
+    in-out property <length> cell-w: 38px;
+    in-out property <length> cell-h: 38px;
+    in-out property <string> status;
+    in-out property <[PickTitle]> titles;
+    in-out property <length> grid-height;
+    // GIF sin buscar: 0 favoritos, 1 tendencias, 2 categorías.
+    in-out property <int> gif-view;
+    // Cambia cuando la lista es otra: la rejilla vuelve arriba.
+    in-out property <int> epoch;
+    callback pick-tab(int);
+    callback search(string);
+    callback pick-view(int);
+    // Altura de la fila de una celda.
+    callback row-y(int) -> length;
+    // Primera fila a la vista.
+    callback view(int);
+    // GIF o sticker elegido: índice, mensaje al que responde y conversación.
+    // `true` si el selector ya puede cerrarse.
+    callback send(int, string, string) -> bool;
+}
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    height: 28px;
+    border-radius: 6px;
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        text: root.text;
+        color: root.active ? Theme.text : Theme.text-muted;
+        font-size: Theme.font-size-small;
+        font-weight: Theme.weight-title;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Cell inherits Rectangle {
+    in property <PickCell> item;
+    in property <bool> active;
+    callback clicked();
+    callback hovered();
+
+    border-radius: 6px;
+    background: root.active ? Theme.selected : transparent;
+    accessible-role: button;
+    accessible-label: root.item.label + (root.item.blocked != "" ? ". " + root.item.blocked : "");
+    accessible-enabled: root.item.blocked == "";
+    accessible-action-default => { root.clicked(); }
+
+    if root.item.kind == "emoji": Text {
+        text: root.item.label;
+        font-size: 22px;
+    }
+    if root.item.kind == "image": FadeImage {
+        property <length> side: min(root.width, root.height) - 10px;
+        width: self.side;
+        height: self.side;
+        source: root.item.image;
+        opacity: root.item.blocked != "" ? 0.3 : 1;
+        background: root.item.image.width > 0 ? transparent : Theme.card;
+    }
+    if root.item.kind == "gif" || root.item.kind == "category": Rectangle {
+        width: parent.width - 6px;
+        height: parent.height - 6px;
+        border-radius: 6px;
+        background: Theme.card;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.item.image;
+            image-fit: cover;
+        }
+        // Mientras llega, o si no se puede dibujar: su título.
+        if root.item.kind == "gif" && root.item.image.width == 0: Text {
+            width: parent.width - 16px;
+            text: root.item.label;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+        if root.item.kind == "category": Rectangle {
+            background: Theme.scrim.with-alpha(0.5);
+            Text {
+                width: parent.width - 12px;
+                text: root.item.label;
+                color: Theme.on-accent;
+                font-size: Theme.font-size;
+                font-weight: Theme.weight-bold;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+        if root.active: Rectangle {
+            border-radius: 6px;
+            border-width: 2px;
+            border-color: Theme.accent;
+        }
+    }
+    if root.item.kind == "name": Rectangle {
+        width: parent.width - 6px;
+        height: parent.height - 6px;
+        border-radius: 6px;
+        background: Theme.card;
+        opacity: root.item.blocked != "" ? 0.4 : 1;
+        Text {
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            text: root.item.label;
+            color: Theme.text-muted;
+            font-size: 11px;
+            wrap: word-wrap;
+            overflow: elide;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: root.item.blocked != "" ? not-allowed : pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if self.has-hover {
+                root.hovered();
+            }
+        }
+    }
+}
+
+// Selector de GIF, stickers y emojis: pestañas, búsqueda, rejilla y una línea
+// con lo señalado (y por qué no se puede usar, si es el caso). Entra con un
+// fundido; nada se mueve en reposo salvo los GIF a la vista. Esc o un clic
+// fuera lo cierran.
+export component EmojiPicker inherits Rectangle {
+    // Emoji elegido (pestaña de emojis) o lo demás.
+    callback picked(int);
+    callback closed();
+
+    property <int> hover-index: 0;
+    property <float> appear: 0;
+    property <int> top-row: max(0, floor(-grid.content-y / Selector.cell-h));
+    property <PickCell> cur: Selector.cells[max(0, min(root.hover-index - Selector.first, Selector.cells.length - 1))];
+
+    function choose(i: int) {
+        if i >= Selector.first && i < Selector.first + Selector.cells.length && Selector.cells[i - Selector.first].blocked == "" {
+            root.picked(i);
+        }
+    }
+
+    function go(i: int) {
+        root.hover-index = max(0, min(Selector.total - 1, i));
+        let top = Selector.row-y(root.hover-index);
+        if top + grid.content-y < 0px {
+            grid.content-y = -top;
+        } else if top + Selector.cell-h + grid.content-y > grid.height {
+            grid.content-y = grid.height - top - Selector.cell-h;
+        }
+    }
+
+    function restart() {
+        root.hover-index = 0;
+        grid.content-y = 0;
+    }
+
+    width: 404px;
+    height: 440px;
+    border-radius: 10px;
+    background: Theme.surface-3;
+    border-width: 1px;
+    border-color: Theme.divider;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: Theme.shadow.with-alpha(0.6);
+    drop-shadow-offset-y: 4px;
+    opacity: root.appear;
+    animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    property <int> epoch: Selector.epoch;
+    changed epoch => { root.restart(); }
+    changed top-row => { Selector.view(root.top-row); }
+
+    init => {
+        root.appear = 1;
+        query.focus();
+    }
+
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: Selector.reacting ? "Reaccionar" : "GIF, stickers y emojis";
+
+    // Tragarse los clics para que no lleguen a la capa que cierra.
+    TouchArea { }
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+
+        if !Selector.reacting: HorizontalLayout {
+            spacing: 4px;
+            for name[i] in ["GIF", "Stickers", "Emojis"]: Tab {
+                horizontal-stretch: 1;
+                text: name;
+                active: Selector.tab == i;
+                clicked => {
+                    Selector.pick-tab(i);
+                    query.focus();
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            // Campo de búsqueda.
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 32px;
+                border-radius: 6px;
+                background: Theme.bg;
+                border-width: 1px;
+                border-color: query.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
+                property <string> hint: Selector.tab == 0 ? "Buscar GIF" : Selector.tab == 1 ? "Buscar sticker" : "Buscar emoji";
+                if query.text == "": Text {
+                    x: 10px;
+                    text: parent.hint;
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                    height: parent.height;
+                }
+                query := TextInput {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    height: parent.height;
+                    single-line: true;
+                    text <=> Selector.query;
+                    color: Theme.text;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                    accessible-label: parent.hint;
+                    edited => { Selector.search(self.text); }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape {
+                            root.closed();
+                            return accept;
+                        }
+                        if event.text == Key.Return {
+                            root.choose(root.hover-index);
+                            return accept;
+                        }
+                        if (event.text == Key.RightArrow && self.text == "") || event.text == Key.Tab {
+                            root.go(root.hover-index + 1);
+                            return accept;
+                        }
+                        if event.text == Key.LeftArrow && self.text == "" {
+                            root.go(root.hover-index - 1);
+                            return accept;
+                        }
+                        if event.text == Key.DownArrow {
+                            root.go(root.hover-index + Selector.columns);
+                            return accept;
+                        }
+                        if event.text == Key.UpArrow {
+                            root.go(root.hover-index - Selector.columns);
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+            }
+        }
+
+        if Selector.tab == 0 && !Selector.reacting && query.text == "": HorizontalLayout {
+            spacing: 4px;
+            for name[i] in ["★ Favoritos", "Tendencias", "Categorías"]: Tab {
+                horizontal-stretch: 1;
+                text: name;
+                active: Selector.gif-view == i;
+                clicked => {
+                    Selector.pick-view(i);
+                    query.focus();
+                }
+            }
+        }
+
+        grid := Flickable {
+            vertical-stretch: 1;
+            content-width: self.width;
+            content-height: Selector.grid-height;
+            for title in Selector.titles: Text {
+                x: 6px;
+                y: title.y;
+                width: grid.width - 12px;
+                height: 28px;
+                text: title.text;
+                color: Theme.text-muted;
+                font-size: 11px;
+                font-weight: Theme.weight-bold;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            for item[i] in Selector.cells: Cell {
+                property <int> index: i + Selector.first;
+                width: Selector.cell-w;
+                height: Selector.cell-h;
+                x: item.column * Selector.cell-w + (grid.width - Selector.columns * Selector.cell-w) / 2;
+                y: item.y;
+                item: item;
+                active: self.index == root.hover-index;
+                clicked => { root.choose(self.index); }
+                hovered => { root.hover-index = self.index; }
+            }
+        }
+
+        if Selector.status != "": Text {
+            text: Selector.status;
+            color: Theme.text-faint;
+            font-size: Theme.font-size-small;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        // Lo señalado: nombre y origen, o por qué está apagado.
+        Rectangle {
+            height: 34px;
+            border-radius: 6px;
+            background: Theme.bg;
+            if Selector.cells.length > 0: HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.cur.blocked != "" ? root.cur.blocked : root.cur.kind == "emoji" ? root.cur.label + "  " + root.cur.detail : root.cur.label;
+                    color: root.cur.blocked != "" ? Theme.warning : Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.cur.blocked == "" && root.cur.kind != "emoji": Text {
+                    text: root.cur.detail;
+                    max-width: 170px;
+                    color: Theme.text-faint;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}

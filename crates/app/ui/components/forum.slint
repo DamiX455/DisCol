@@ -1,0 +1,232 @@
+// Foro o canal multimedia: sus publicaciones en el sitio de los mensajes.
+// Solo vista: `ui/forum.rs` pide las páginas. Existe solo con un foro
+// abierto y las filas se crean solo al verse.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AccentButton, GhostButton } from "common.slint";
+import { TagRow, Chip, ChipFlow, Pager, ListNote } from "threads.slint";
+
+export struct PostRow {
+    id: string,
+    title: string,
+    author: string,
+    // Última actividad.
+    when: string,
+    replies: int,
+    preview: string,
+    tags: [string],
+    pinned: bool,
+    locked: bool,
+    archived: bool,
+    joined: bool,
+    unread: bool,
+    media: bool,
+}
+
+export global ForumUi {
+    in-out property <bool> open;
+    in-out property <string> name;
+    in-out property <string> topic;
+    in-out property <bool> can-post;
+    in-out property <[TagRow]> tags;
+    in-out property <[PostRow]> posts;
+    in-out property <string> filter;
+    // Orden: por creación en vez de por última actividad.
+    in-out property <bool> newest;
+    // 0 todas · 1 activas · 2 archivadas.
+    in-out property <int> scope;
+    in-out property <bool> loading;
+    in-out property <bool> failed;
+    in-out property <string> note;
+    in-out property <int> page: 1;
+    in-out property <int> pages: 1;
+    in-out property <bool> more;
+    callback action(string, string);
+}
+
+component Mark inherits Rectangle {
+    in property <string> text;
+    in property <color> tint;
+    width: label.preferred-width + 12px;
+    height: 18px;
+    border-radius: 9px;
+    background: Theme.selected;
+    label := Text {
+        text: root.text;
+        color: root.tint;
+        font-size: 11px * Theme.zoom;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component Post inherits Rectangle {
+    in property <PostRow> post;
+    height: body.preferred-height + 8px;
+    accessible-role: button;
+    accessible-label: root.post.title + ", " + root.post.replies + " respuestas";
+    accessible-action-default => { ForumUi.action("open", root.post.id); }
+
+    Rectangle {
+        y: 0px;
+        height: parent.height - 8px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: touch.has-hover ? Theme.accent.with-alpha(0.5) : Theme.divider;
+        background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { ForumUi.action("open", root.post.id); }
+        }
+    }
+    body := VerticalLayout {
+        y: 0px;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 4px;
+        if root.post.tags.length > 0 || root.post.pinned || root.post.locked || root.post.archived: HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            if root.post.pinned: Mark { text: "Fijada"; tint: Theme.accent-hover; }
+            if root.post.locked: Mark { text: "Bloqueada"; tint: Theme.warning; }
+            if root.post.archived: Mark { text: "Archivada"; tint: Theme.text-faint; }
+            for t in root.post.tags: Mark { text: t; tint: Theme.text-muted; }
+        }
+        Text {
+            text: root.post.title;
+            color: root.post.unread || !root.post.archived ? Theme.text : Theme.text-muted;
+            font-size: Theme.font-size-title;
+            font-weight: root.post.unread ? Theme.weight-bold : Theme.weight-title;
+            overflow: elide;
+        }
+        if root.post.preview != "": Text {
+            text: (root.post.author != "" ? root.post.author + ": " : "") + root.post.preview;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+        Text {
+            text: (root.post.preview == "" && root.post.author != "" ? root.post.author + " · " : "")
+                + (root.post.replies == 1 ? "1 respuesta" : root.post.replies + " respuestas")
+                + " · última actividad " + root.post.when
+                + (root.post.media ? " · con imágenes" : "")
+                + (root.post.joined ? " · la sigues" : "");
+            color: Theme.text-faint;
+            font-size: Theme.font-size-small;
+            overflow: elide;
+        }
+    }
+}
+
+export component ForumView inherits Rectangle {
+    background: Theme.surface-2;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Publicaciones de " + ForumUi.name;
+    // Nada de lo que tapa recibe clics.
+    TouchArea { }
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        spacing: 10px;
+
+        HorizontalLayout {
+            height: 36px;
+            spacing: 8px;
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 6px;
+                background: Theme.bg;
+                border-width: 1px;
+                border-color: input.has-focus ? Theme.accent : Theme.divider;
+                if input.text == "": Text {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    text: "Buscar por título";
+                    color: Theme.text-faint;
+                    vertical-alignment: center;
+                }
+                input := TextInput {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    text <=> ForumUi.filter;
+                    single-line: true;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    accessible-role: AccessibleRole.text-input;
+                    accessible-label: "Buscar por título";
+                    edited => { ForumUi.action("typed", ""); }
+                }
+            }
+            if ForumUi.can-post: AccentButton {
+                text: "Nueva publicación";
+                width: 160px;
+                clicked => { ForumUi.action("new", ""); }
+            }
+        }
+        if ForumUi.topic != "": Text {
+            text: ForumUi.topic;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            Chip {
+                text: "Última actividad";
+                selected: !ForumUi.newest;
+                clicked => { ForumUi.action("sort", "0"); }
+            }
+            Chip {
+                text: "Más nuevas";
+                selected: ForumUi.newest;
+                clicked => { ForumUi.action("sort", "1"); }
+            }
+            Rectangle { width: 10px; }
+            Chip {
+                text: "Todas";
+                selected: ForumUi.scope == 0;
+                clicked => { ForumUi.action("scope", "0"); }
+            }
+            Chip {
+                text: "Activas";
+                selected: ForumUi.scope == 1;
+                clicked => { ForumUi.action("scope", "1"); }
+            }
+            Chip {
+                text: "Archivadas";
+                selected: ForumUi.scope == 2;
+                clicked => { ForumUi.action("scope", "2"); }
+            }
+        }
+        if ForumUi.tags.length > 0: ChipFlow {
+            tags: ForumUi.tags;
+            toggled(id) => { ForumUi.action("tag", id); }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if ForumUi.posts.length == 0: ListNote {
+                width: 100%;
+                height: 100%;
+                loading: ForumUi.loading;
+                failed: ForumUi.failed;
+                note: ForumUi.note;
+                retry => { ForumUi.action("retry", ""); }
+            }
+            if ForumUi.posts.length > 0: ListView {
+                for post in ForumUi.posts: Post { post: post; }
+            }
+        }
+        if ForumUi.pages > 1 || ForumUi.more: Pager {
+            page: ForumUi.page;
+            pages: ForumUi.pages;
+            more: ForumUi.more;
+            step(d) => { ForumUi.action("page", d > 0 ? "+" : "-"); }
+        }
+    }
+}

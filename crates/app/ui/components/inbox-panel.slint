@@ -1,0 +1,345 @@
+// Bandeja: menciones recientes y canales con mensajes nuevos. Solo vista:
+// `ui/inbox.rs` la rellena al abrirla y suelta las filas al cerrarla.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { GhostButton, IconButton, Avatar, Badge } from "common.slint";
+import { Check } from "social.slint";
+
+export struct MentionRow {
+    id: string,
+    // «Servidor › #canal», «Grupo · nombre» o «Mensaje directo».
+    place: string,
+    author: string,
+    time: string,
+    text: string,
+    avatar: image,
+    initials: string,
+}
+
+export struct UnreadRow {
+    channel: string,
+    place: string,
+    time: string,
+    mentions: int,
+    // Últimos mensajes, uno por línea.
+    preview: string,
+}
+
+export global InboxOps {
+    in-out property <bool> open;
+    // 0 menciones · 1 no leídos.
+    in-out property <int> tab;
+    in property <[MentionRow]> mentions;
+    in property <[UnreadRow]> unreads;
+    in property <bool> loading;
+    // Hay otra página de menciones.
+    in property <bool> more;
+    in property <string> error;
+    in-out property <bool> everyone: true;
+    in-out property <bool> roles: true;
+    // ("toggle" | "close" | "filter" | "more" | "read-all", "") ("tab", n)
+    // ("jump" | "drop", mensaje) ("open" | "read", canal).
+    callback action(string, string);
+}
+
+// Botón de la cabecera.
+export component InboxButton inherits IconButton {
+    label: InboxOps.open ? "Cerrar la bandeja" : "Bandeja: menciones y no leídos";
+    glyph: "M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10z";
+    active: InboxOps.open;
+    slashed: false;
+    active-tint: Theme.text;
+    clicked => { InboxOps.action("toggle", ""); }
+}
+
+component InboxTab inherits Rectangle {
+    in property <string> text;
+    in property <int> index;
+    property <bool> on: InboxOps.tab == root.index;
+    height: 28px;
+    width: label.preferred-width + 20px;
+    border-radius: 6px;
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    background: root.on ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.text;
+    accessible-checked: root.on;
+    accessible-action-default => { InboxOps.action("tab", root.index); }
+    label := Text {
+        text: root.text;
+        color: root.on || touch.has-hover ? Theme.text : Theme.text-muted;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                InboxOps.action("tab", root.index);
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { InboxOps.action("tab", root.index); }
+    }
+}
+
+component MentionView inherits Rectangle {
+    in property <MentionRow> item;
+    height: 88px;
+    accessible-role: button;
+    accessible-label: "Mención de " + root.item.author + " en " + root.item.place + ": " + root.item.text;
+    accessible-action-default => { InboxOps.action("jump", root.item.id); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { InboxOps.action("jump", root.item.id); }
+    }
+    Rectangle {
+        x: 6px;
+        y: 2px;
+        width: parent.width - 12px;
+        height: parent.height - 4px;
+        border-radius: 8px;
+        background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : Theme.card;
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        HorizontalLayout {
+            padding: 8px;
+            padding-left: 10px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Avatar {
+                    size: 32px;
+                    source: root.item.avatar;
+                    initials: root.item.initials;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 1px;
+                Text {
+                    text: root.item.place;
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: root.item.author;
+                        color: Theme.text;
+                        font-weight: Theme.weight-title;
+                        overflow: elide;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.item.time;
+                        color: Theme.text-faint;
+                        font-size: Theme.font-size-small;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    vertical-stretch: 1;
+                    text: root.item.text;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                IconButton {
+                    width: 24px;
+                    height: 24px;
+                    label: "Quitar esta mención de la bandeja";
+                    glyph: "M18 7.4 16.6 6 12 10.6 7.4 6 6 7.4 10.6 12 6 16.6 7.4 18 12 13.4 16.6 18 18 16.6 13.4 12z";
+                    slashed: false;
+                    clicked => { InboxOps.action("drop", root.item.id); }
+                }
+            }
+        }
+    }
+}
+
+component UnreadView inherits Rectangle {
+    in property <UnreadRow> item;
+    height: 100px;
+    accessible-role: button;
+    accessible-label: root.item.place + ": " + root.item.preview;
+    accessible-action-default => { InboxOps.action("open", root.item.channel); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { InboxOps.action("open", root.item.channel); }
+    }
+    Rectangle {
+        x: 6px;
+        y: 2px;
+        width: parent.width - 12px;
+        height: parent.height - 4px;
+        border-radius: 8px;
+        background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : Theme.card;
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        VerticalLayout {
+            padding: 8px;
+            padding-left: 12px;
+            spacing: 4px;
+            HorizontalLayout {
+                height: 24px;
+                spacing: 6px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.item.place;
+                    color: Theme.text;
+                    font-weight: Theme.weight-title;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.item.mentions > 0: VerticalLayout {
+                    alignment: center;
+                    Badge { count: root.item.mentions; }
+                }
+                Text {
+                    text: root.item.time;
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                }
+                GhostButton {
+                    text: "Marcar como leído";
+                    clicked => { InboxOps.action("read", root.item.channel); }
+                }
+            }
+            Text {
+                vertical-stretch: 1;
+                text: root.item.preview;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// Panel bajo el botón de la cabecera. Entra con un fundido corto.
+export component InboxPanel inherits Rectangle {
+    property <float> appear: 0;
+    property <int> count: InboxOps.tab == 0 ? InboxOps.mentions.length : InboxOps.unreads.length;
+    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        self.appear = 1;
+        focus.focus();
+    }
+
+    border-radius: 8px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.divider;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-offset-y: 4px;
+    opacity: root.appear;
+    clip: true;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Bandeja";
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                InboxOps.action("close", "");
+                return accept;
+            }
+            return reject;
+        }
+    }
+    TouchArea { }
+
+    VerticalLayout {
+        Rectangle {
+            height: 44px;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 8px;
+                spacing: 4px;
+                VerticalLayout { alignment: center; InboxTab { index: 0; text: "Menciones"; } }
+                VerticalLayout { alignment: center; InboxTab { index: 1; text: "No leídos"; } }
+                Rectangle { horizontal-stretch: 1; }
+                if InboxOps.tab == 1 && InboxOps.unreads.length > 0: VerticalLayout {
+                    alignment: center;
+                    GhostButton {
+                        text: "Marcar todo como leído";
+                        clicked => { InboxOps.action("read-all", ""); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    GhostButton {
+                        text: "Cerrar";
+                        clicked => { InboxOps.action("close", ""); }
+                    }
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.divider;
+            }
+        }
+        if InboxOps.tab == 0: HorizontalLayout {
+            padding-left: 14px;
+            padding-top: 6px;
+            padding-bottom: 4px;
+            spacing: 18px;
+            alignment: start;
+            Check {
+                text: "Incluir @everyone y @here";
+                checked: InboxOps.everyone;
+                clicked => {
+                    InboxOps.everyone = !InboxOps.everyone;
+                    InboxOps.action("filter", "");
+                }
+            }
+            Check {
+                text: "Incluir roles";
+                checked: InboxOps.roles;
+                clicked => {
+                    InboxOps.roles = !InboxOps.roles;
+                    InboxOps.action("filter", "");
+                }
+            }
+        }
+        if InboxOps.error != "" || root.count == 0: Text {
+            height: 90px;
+            width: root.width;
+            text: InboxOps.error != "" ? InboxOps.error
+                : InboxOps.loading ? "Cargando…"
+                : InboxOps.tab == 0 ? "Nadie te ha mencionado últimamente."
+                : "Estás al día: no hay mensajes sin leer.";
+            color: InboxOps.error != "" ? Theme.danger : Theme.text-faint;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        if InboxOps.tab == 0: ListView {
+            vertical-stretch: 1;
+            for m in InboxOps.mentions: MentionView { item: m; }
+        }
+        if InboxOps.tab == 1: ListView {
+            vertical-stretch: 1;
+            for u in InboxOps.unreads: UnreadView { item: u; }
+        }
+        if InboxOps.tab == 0 && InboxOps.more && root.count > 0: HorizontalLayout {
+            alignment: center;
+            padding: 6px;
+            GhostButton {
+                text: InboxOps.loading ? "Cargando…" : "Cargar menciones anteriores";
+                clicked => { if !InboxOps.loading { InboxOps.action("more", ""); } }
+            }
+        }
+    }
+}

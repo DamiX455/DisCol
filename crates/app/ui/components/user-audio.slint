@@ -1,0 +1,196 @@
+// Volumen de una persona de la llamada (0–200 %) y silenciarla solo para
+// nosotros: clic derecho sobre ella en la pantalla de llamada o en la lista
+// de voz del canal. También el volumen general de la llamada.
+// Rust rellena `UserAudio` en `load` (lo guardado en audio.ini) y guarda
+// cada cambio; el menú no anima nada y se suelta al cerrarse.
+
+import { Slider } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AudioSettings } from "voice-panel.slint";
+import { ModOps, ModerationRows } from "moderation.slint";
+
+export global UserAudio {
+    // La persona del menú abierto.
+    in-out property <string> id;
+    in-out property <string> name;
+    in-out property <int> volume: 100;
+    in-out property <bool> muted;
+    // Somos nosotros: no hay volumen propio que tocar.
+    in-out property <bool> is-me;
+    callback load(string, string);
+    callback set-volume(string, int);
+    callback set-muted(string, bool);
+}
+
+// Icono de altavoz (volumen).
+export global AudioGlyphs {
+    out property <string> speaker: "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z";
+}
+
+// Interruptor compacto con texto (no depende de los ajustes).
+component MuteRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled();
+    height: 28px;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.toggled(); }
+    border-radius: 5px;
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    background: touch.has-hover ? Theme.hover : transparent;
+    Text {
+        x: 6px;
+        width: parent.width - 52px;
+        text: root.label;
+        color: root.checked ? Theme.danger : Theme.text;
+        font-size: Theme.font-size-small;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Rectangle {
+        x: parent.width - self.width - 4px;
+        width: 34px;
+        height: 18px;
+        border-radius: 9px;
+        background: root.checked ? Theme.danger-fill : Theme.text-faint;
+        Rectangle {
+            x: root.checked ? 18px : 2px;
+            width: 14px;
+            height: 14px;
+            border-radius: 7px;
+            background: Theme.on-accent;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.toggled();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+// Deslizador 0–200 % con su etiqueta y el valor a la derecha.
+component PercentSlider inherits HorizontalLayout {
+    in property <string> label;
+    in property <int> value;
+    in property <int> maximum: 200;
+    callback changed(int);
+    spacing: 6px;
+    level := Slider {
+        horizontal-stretch: 1;
+        minimum: 0;
+        maximum: root.maximum;
+        step: 5;
+        value: root.value;
+        accessible-label: root.label;
+        changed(v) => { root.changed(Math.round(v)); }
+    }
+    Text {
+        text: Math.round(level.value) + " %";
+        width: 42px;
+        color: Theme.text-muted;
+        font-size: Theme.font-size-small;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+// Menú de una persona: abrir con `UserAudio.load(id, nombre)` y `show()`.
+export component UserAudioPopup inherits PopupWindow {
+    width: 230px;
+    close-policy: close-on-click-outside;
+    Rectangle {
+        background: Theme.surface-3;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.divider;
+        VerticalLayout {
+            padding: 10px;
+            spacing: 6px;
+            Text {
+                text: UserAudio.name;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+                overflow: elide;
+            }
+            if UserAudio.is-me: Text {
+                text: "Tu micrófono y tus altavoces se ajustan en Audio.";
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                wrap: word-wrap;
+            }
+            if !UserAudio.is-me: Text {
+                text: "Volumen del usuario";
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-title;
+            }
+            if !UserAudio.is-me: PercentSlider {
+                label: "Volumen de " + UserAudio.name;
+                value: UserAudio.volume;
+                changed(v) => {
+                    UserAudio.volume = v;
+                    UserAudio.set-volume(UserAudio.id, v);
+                }
+            }
+            if !UserAudio.is-me: MuteRow {
+                label: UserAudio.muted ? "Silenciado para ti" : "Silenciar para ti";
+                checked: UserAudio.muted;
+                toggled => {
+                    UserAudio.muted = !UserAudio.muted;
+                    UserAudio.set-muted(UserAudio.id, UserAudio.muted);
+                }
+            }
+            // Moderarla, si se puede (no existe sin permisos).
+            if ModOps.any: ModerationRows {
+                done => { root.close(); }
+            }
+        }
+    }
+}
+
+// Volumen general de la llamada (lo que oímos de todos), 0–200 %.
+export component OutputVolumePopup inherits PopupWindow {
+    width: 230px;
+    close-policy: close-on-click-outside;
+    Rectangle {
+        background: Theme.surface-3;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.divider;
+        VerticalLayout {
+            padding: 10px;
+            spacing: 6px;
+            Text {
+                text: "Volumen de la llamada";
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-title;
+            }
+            PercentSlider {
+                label: "Volumen de la llamada";
+                value: AudioSettings.output-volume;
+                changed(v) => {
+                    AudioSettings.output-volume = v;
+                    AudioSettings.set-output-volume(v);
+                }
+            }
+            Text {
+                text: "Clic derecho en una persona para su volumen.";
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

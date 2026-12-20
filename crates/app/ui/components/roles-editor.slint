@@ -1,0 +1,518 @@
+// Editor de roles del servidor y de permisos de un canal o categoría.
+// Solo vista: `ui/roles.rs` rellena `RolesOps` al abrir, guarda el
+// borrador y atiende `action`. Existe solo mientras está abierto.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AccentButton, GhostButton } from "common.slint";
+import { Toggle } from "settings-controls.slint";
+import { ColorPicker } from "color-picker.slint";
+import { Field, DangerButton } from "add-server-dialog.slint";
+
+export struct RoleRow {
+    id: string,
+    name: string,
+    color: color,
+    has-color: bool,
+    // Solo se puede mirar (por encima del nuestro o sin permiso).
+    locked: bool,
+    // Regla de un miembro (permisos de un canal).
+    member: bool,
+}
+
+// Cabecera de grupo o un permiso. state: 0 no / heredar · 1 sí / permitir
+// · 2 denegar (solo en canales).
+export struct PermRow {
+    header: bool,
+    bit: int,
+    name: string,
+    state: int,
+    locked: bool,
+}
+
+export global RolesOps {
+    in-out property <bool> open;
+    // Permisos de un canal o categoría en vez de los roles del servidor.
+    in-out property <bool> channel;
+    in-out property <string> title;
+    in-out property <[RoleRow]> roles;
+    in-out property <string> selected;
+    // Eligiendo a qué rol añadir una regla: la lista enseña candidatos.
+    in-out property <bool> picking;
+    // 0 aspecto · 1 permisos.
+    in-out property <int> tab;
+    in-out property <bool> locked;
+    in-out property <bool> everyone;
+    in-out property <string> name;
+    in-out property <string> color;
+    in-out property <bool> hoist;
+    in-out property <bool> mentionable;
+    in-out property <[PermRow]> perms;
+    in-out property <string> note;
+    in-out property <bool> dirty;
+    in-out property <bool> busy;
+    in-out property <string> error;
+    in-out property <bool> confirm-delete;
+    in-out property <bool> can-create;
+    in-out property <bool> can-delete;
+    in-out property <bool> can-up;
+    in-out property <bool> can-down;
+    // Menú del clic derecho: 30 roles del servidor, 31 permisos del canal.
+    in-out property <bool> menu-roles;
+    in-out property <bool> menu-rules;
+    pure callback to-color(string) -> color;
+    pure callback normalize(string) -> string;
+    // ("close" | "create" | "save" | "discard" | "delete" | "up" | "down"
+    // | "pick" | "edited", "") ("select", id) ("perm", "bit:estado").
+    callback action(string, string);
+}
+
+component RoleItem inherits Rectangle {
+    in property <RoleRow> role;
+    in property <bool> selected;
+    callback clicked();
+    height: 34px;
+    accessible-role: button;
+    accessible-label: root.role.name + (root.role.locked ? ", solo lectura" : "");
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        height: 32px;
+        border-radius: 6px;
+        background: root.selected ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 8px;
+            spacing: 8px;
+            Rectangle {
+                width: 12px;
+                height: 12px;
+                y: (parent.height - self.height) / 2;
+                border-radius: root.role.member ? 3px : 6px;
+                background: root.role.has-color ? root.role.color : Theme.text-faint;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.role.name;
+                color: root.selected ? Theme.text : Theme.text-muted;
+                font-weight: root.selected ? Theme.weight-title : 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.role.locked: Path {
+                width: 12px;
+                height: 12px;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: Theme.text-faint;
+                commands: "M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z";
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    width: label.preferred-width + 20px;
+    height: 30px;
+    border-radius: 6px;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.text;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+    label := Text {
+        text: root.text;
+        color: root.active ? Theme.text : Theme.text-muted;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Denegar, heredar o permitir (permisos de un canal).
+component TriButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> enabled;
+    in property <color> tint;
+    callback clicked();
+    width: 30px;
+    height: 24px;
+    border-width: 1px;
+    border-color: root.active ? root.tint : Theme.divider;
+    background: root.active ? root.tint.with-alpha(0.25) : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: AccessibleRole.radio-button;
+    accessible-label: root.label;
+    accessible-checked: root.active;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    Path {
+        width: 12px;
+        height: 12px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.active ? root.tint : Theme.text-faint;
+        stroke-width: 2px;
+        commands: root.glyph;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PermLine inherits Rectangle {
+    in property <PermRow> perm;
+    in property <bool> tri;
+    callback changed(int);
+    height: 38px;
+    if root.perm.header: Text {
+        x: 0;
+        y: 12px;
+        height: 22px;
+        text: root.perm.name;
+        color: Theme.text-muted;
+        font-size: Theme.font-size-small;
+        font-weight: Theme.weight-bold;
+        vertical-alignment: center;
+    }
+    if !root.perm.header && !root.tri: Toggle {
+        x: 0;
+        width: parent.width - 14px;
+        opacity: root.perm.locked ? 0.55 : 1;
+        label: root.perm.name;
+        checked: root.perm.state == 1;
+        locked: root.perm.locked;
+        toggled => { root.changed(root.perm.state == 1 ? 0 : 1); }
+    }
+    if !root.perm.header && root.tri: HorizontalLayout {
+        x: 0;
+        width: parent.width - 14px;
+        opacity: root.perm.locked ? 0.55 : 1;
+        Text {
+            horizontal-stretch: 1;
+            text: root.perm.name;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                TriButton {
+                    glyph: "M5 5 L19 19 M19 5 L5 19";
+                    label: root.perm.name + ": denegar";
+                    active: root.perm.state == 2;
+                    enabled: !root.perm.locked;
+                    tint: Theme.danger;
+                    clicked => { root.changed(2); }
+                }
+                TriButton {
+                    glyph: "M16 4 L8 20";
+                    label: root.perm.name + ": heredar";
+                    active: root.perm.state == 0;
+                    enabled: !root.perm.locked;
+                    tint: Theme.text-muted;
+                    clicked => { root.changed(0); }
+                }
+                TriButton {
+                    glyph: "M4 12 L10 18 L20 6";
+                    label: root.perm.name + ": permitir";
+                    active: root.perm.state == 1;
+                    enabled: !root.perm.locked;
+                    tint: Theme.voice;
+                    clicked => { root.changed(1); }
+                }
+            }
+        }
+    }
+}
+
+export component RolesEditor inherits Rectangle {
+    property <float> appear: 0;
+    property <bool> has-role: RolesOps.selected != "" && !RolesOps.picking;
+    background: Theme.scrim;
+    opacity: root.appear;
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        keys.focus();
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                RolesOps.action("close", "");
+                return accept;
+            }
+            return reject;
+        }
+
+        TouchArea {
+            clicked => { RolesOps.action("close", ""); }
+        }
+
+        Rectangle {
+            width: min(820px, parent.width - 48px);
+            height: min(620px, parent.height - 48px);
+            border-radius: 12px;
+            background: Theme.surface-3;
+            border-width: 1px;
+            border-color: Theme.divider;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: Theme.shadow.with-alpha(0.7);
+            drop-shadow-offset-y: 6px;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: RolesOps.title;
+
+            TouchArea { }
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    height: 28px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: RolesOps.title;
+                        color: Theme.text;
+                        font-size: Theme.font-size-title * 1.15;
+                        font-weight: Theme.weight-bold;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        width: 28px;
+                        border-radius: 14px;
+                        background: x-touch.has-hover ? Theme.hover : transparent;
+                        accessible-role: button;
+                        accessible-label: "Cerrar";
+                        accessible-action-default => { RolesOps.action("close", ""); }
+                        Text {
+                            text: "×";
+                            color: Theme.text-muted;
+                            font-size: 20px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        x-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { RolesOps.action("close", ""); }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: 16px;
+
+                    // Roles, del más alto al más bajo.
+                    VerticalLayout {
+                        width: 220px;
+                        spacing: 8px;
+                        if RolesOps.picking: Text {
+                            text: "Elige un rol";
+                            color: Theme.text-muted;
+                            font-size: Theme.font-size-small;
+                            font-weight: Theme.weight-bold;
+                        }
+                        ListView {
+                            vertical-stretch: 1;
+                            for role in RolesOps.roles: RoleItem {
+                                role: role;
+                                selected: !RolesOps.picking && role.id == RolesOps.selected;
+                                clicked => { RolesOps.action("select", role.id); }
+                            }
+                        }
+                        if RolesOps.can-create: AccentButton {
+                            opacity: self.enabled ? 1 : 0.5;
+                            enabled: !RolesOps.busy;
+                            text: RolesOps.picking ? "Cancelar" : RolesOps.channel ? "Añadir rol" : "Crear rol";
+                            clicked => { RolesOps.action(RolesOps.channel ? "pick" : "create", ""); }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 1px;
+                        background: Theme.divider;
+                    }
+
+                    // El rol elegido.
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 10px;
+                        if !root.has-role: Text {
+                            vertical-stretch: 1;
+                            text: RolesOps.picking ? "Elige a la izquierda el rol que quieres ajustar en este canal." : "Elige un rol para verlo.";
+                            color: Theme.text-faint;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        if root.has-role: HorizontalLayout {
+                            height: 30px;
+                            spacing: 4px;
+                            if !RolesOps.channel && !RolesOps.everyone: Tab {
+                                text: "Aspecto";
+                                active: RolesOps.tab == 0;
+                                clicked => { RolesOps.tab = 0; }
+                            }
+                            if !RolesOps.channel && !RolesOps.everyone: Tab {
+                                text: "Permisos";
+                                active: RolesOps.tab == 1;
+                                clicked => { RolesOps.tab = 1; }
+                            }
+                            if RolesOps.channel || RolesOps.everyone: Text {
+                                text: RolesOps.name;
+                                color: Theme.text;
+                                font-weight: Theme.weight-title;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                            }
+                            if RolesOps.can-up: GhostButton {
+                                y: 3px;
+                                text: "Subir";
+                                clicked => { RolesOps.action("up", ""); }
+                            }
+                            if RolesOps.can-down: GhostButton {
+                                y: 3px;
+                                text: "Bajar";
+                                clicked => { RolesOps.action("down", ""); }
+                            }
+                            if RolesOps.can-delete: GhostButton {
+                                y: 3px;
+                                text: RolesOps.channel ? "Quitar del canal" : "Borrar rol";
+                                text-color: Theme.danger;
+                                clicked => { RolesOps.confirm-delete = true; }
+                            }
+                        }
+                        if root.has-role && RolesOps.note != "": Text {
+                            text: RolesOps.note;
+                            color: Theme.text-faint;
+                            font-size: Theme.font-size-small;
+                            wrap: word-wrap;
+                        }
+                        if root.has-role && RolesOps.tab == 0: VerticalLayout {
+                            vertical-stretch: 1;
+                            alignment: start;
+                            spacing: 14px;
+                            if !RolesOps.locked: Field {
+                                label: "Nombre del rol";
+                                text <=> RolesOps.name;
+                                edited => { RolesOps.action("edited", ""); }
+                            }
+                            if RolesOps.locked: Text {
+                                text: RolesOps.name;
+                                color: Theme.text;
+                                font-weight: Theme.weight-title;
+                                overflow: elide;
+                            }
+                            if !RolesOps.locked: ColorPicker {
+                                label: "Color";
+                                value <=> RolesOps.color;
+                                to-color(h) => { return RolesOps.to-color(h); }
+                                normalize(h) => { return RolesOps.normalize(h); }
+                                edited(h) => { RolesOps.action("edited", ""); }
+                            }
+                            Toggle {
+                                label: "Mostrar a sus miembros separados del resto";
+                                checked: RolesOps.hoist;
+                                locked: RolesOps.locked;
+                                toggled => {
+                                    RolesOps.hoist = !RolesOps.hoist;
+                                    RolesOps.action("edited", "");
+                                }
+                            }
+                            Toggle {
+                                label: "Permitir que cualquiera mencione este rol";
+                                checked: RolesOps.mentionable;
+                                locked: RolesOps.locked;
+                                toggled => {
+                                    RolesOps.mentionable = !RolesOps.mentionable;
+                                    RolesOps.action("edited", "");
+                                }
+                            }
+                        }
+                        if root.has-role && RolesOps.tab == 1: ListView {
+                            vertical-stretch: 1;
+                            for perm in RolesOps.perms: PermLine {
+                                perm: perm;
+                                tri: RolesOps.channel;
+                                changed(state) => { RolesOps.action("perm", perm.bit + ":" + state); }
+                            }
+                        }
+                    }
+                }
+
+                if RolesOps.error != "": Text {
+                    text: RolesOps.error;
+                    color: Theme.danger;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                }
+
+                if RolesOps.confirm-delete: HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: RolesOps.channel ? "¿Quitar los permisos de «" + RolesOps.name + "» en este canal?" : "¿Borrar el rol «" + RolesOps.name + "»? Quien lo tenga lo perderá.";
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    GhostButton {
+                        y: (parent.height - self.height) / 2;
+                        text: "Cancelar";
+                        clicked => { RolesOps.confirm-delete = false; }
+                    }
+                    DangerButton {
+                        width: 140px;
+                        text: RolesOps.busy ? "Un momento…" : RolesOps.channel ? "Quitar" : "Borrar";
+                        enabled: !RolesOps.busy;
+                        clicked => { RolesOps.action("delete", ""); }
+                    }
+                }
+                if RolesOps.dirty && !RolesOps.confirm-delete: HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: "Tienes cambios sin guardar.";
+                        color: Theme.warning;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    GhostButton {
+                        y: (parent.height - self.height) / 2;
+                        text: "Descartar";
+                        clicked => { RolesOps.action("discard", ""); }
+                    }
+                    AccentButton {
+                        min-width: 148px;
+                        opacity: self.enabled ? 1 : 0.5;
+                        enabled: !RolesOps.busy;
+                        text: RolesOps.busy ? "Guardando…" : "Guardar cambios";
+                        clicked => { RolesOps.action("save", ""); }
+                    }
+                }
+            }
+        }
+    }
+}

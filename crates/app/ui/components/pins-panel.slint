@@ -1,0 +1,148 @@
+import { Theme } from "../theme.slint";
+import { GhostButton } from "common.slint";
+
+// Un mensaje fijado: `id` del mensaje, autor, fecha ya escrita y texto en
+// una línea (recortado por Rust).
+export struct PinItem {
+    id: string,
+    author: string,
+    time: string,
+    text: string,
+}
+
+component PinRow inherits Rectangle {
+    in property <PinItem> item;
+    callback clicked();
+
+    height: col.preferred-height + 16px;
+    border-radius: 6px;
+    background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.item.author + ", " + root.item.time + ": " + root.item.text;
+    accessible-action-default => { root.clicked(); }
+
+    col := VerticalLayout {
+        x: 10px;
+        y: 8px;
+        width: parent.width - 20px;
+        spacing: 2px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.item.author;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+                overflow: elide;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.item.time;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            text: root.item.text;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Mensajes fijados del canal abierto, bajo la chincheta de la cabecera.
+// Entra con un fundido corto (0 ms con reduce-motion). Rust suelta la
+// lista al cerrarlo.
+export component PinsPanel inherits Rectangle {
+    in property <[PinItem]> pins;
+    in property <bool> loading;
+    in property <string> error-text;
+    callback jump(string);
+    callback closed();
+
+    property <float> appear: 0;
+    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        self.appear = 1;
+        focus.focus();
+    }
+
+    width: 360px;
+    border-radius: 8px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.divider;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-offset-y: 4px;
+    opacity: root.appear;
+    clip: true;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Mensajes fijados";
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.closed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    TouchArea { }
+
+    VerticalLayout {
+        Rectangle {
+            height: 44px;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 8px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.pins.length > 0 ? "Mensajes fijados (" + root.pins.length + ")" : "Mensajes fijados";
+                    color: Theme.text;
+                    font-weight: Theme.weight-title;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    GhostButton {
+                        text: "Cerrar";
+                        clicked => { root.closed(); }
+                    }
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.divider;
+            }
+        }
+        if root.loading || root.error-text != "" || root.pins.length == 0: Text {
+            height: 80px;
+            text: root.loading ? "Cargando…" : root.error-text != "" ? root.error-text : "Este canal no tiene mensajes fijados.";
+            color: root.error-text != "" && !root.loading ? Theme.danger : Theme.text-faint;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        if !root.loading && root.pins.length > 0: Flickable {
+            vertical-stretch: 1;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                alignment: start;
+                for pin in root.pins: PinRow {
+                    item: pin;
+                    clicked => { root.jump(pin.id); }
+                }
+            }
+        }
+    }
+}

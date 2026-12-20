@@ -1,0 +1,270 @@
+import { Theme } from "../theme.slint";
+
+// Contador rojo de menciones.
+export component Badge inherits Rectangle {
+    in property <int> count;
+    width: max(16px, label.preferred-width + 10px);
+    height: 16px;
+    border-radius: 8px;
+    background: Theme.danger-fill;
+    // Entra con un fundido corto al aparecer (0 ms con reduce-motion).
+    opacity: 0;
+    init => { self.opacity = 1; }
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    label := Text {
+        text: root.count > 99 ? "99+" : "\{root.count}";
+        color: Theme.on-accent;
+        font-size: 11px;
+        font-weight: Theme.weight-bold;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Altavoz de canal de voz, dibujado con un trazo (sin imágenes).
+export component SpeakerIcon inherits Path {
+    in property <color> tint;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: root.tint;
+    commands: "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.47 4.47 0 0 0 2.5-4z";
+}
+
+// Imagen que aparece con un fundido de Theme.normal (160 ms; 0 ms con
+// reduce-motion) cuando llega. Solo anima al cambiar de vacía a cargada,
+// nunca en reposo. Recorta las esquinas a `radius`.
+export component FadeImage inherits Rectangle {
+    in property <image> source;
+    in property <length> radius: 4px;
+    out property <bool> ready: root.source.width > 0;
+
+    border-radius: root.radius;
+    clip: true;
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.source;
+        image-fit: cover;
+        opacity: root.ready ? 1 : 0;
+        animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+}
+
+// Avatar redondo: iniciales (o silueta) mientras la imagen carga; luego la
+// imagen entra con un fundido y las iniciales se apagan a la vez.
+export component Avatar inherits Rectangle {
+    in property <image> source;
+    in property <string> initials;
+    in property <length> size: 40px;
+
+    property <bool> ready: root.source.width > 0;
+
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: Theme.surface-3;
+    clip: true;
+
+    if root.initials != "": Text {
+        text: root.initials;
+        color: Theme.text;
+        font-size: root.size * 0.36;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        opacity: root.ready ? 0 : 1;
+        animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+    if root.initials == "": Path {
+        width: root.size * 0.6;
+        height: root.size * 0.6;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: Theme.text-muted;
+        commands: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z";
+    }
+    FadeImage {
+        width: root.size;
+        height: root.size;
+        radius: root.size / 2;
+        source: root.source;
+    }
+}
+
+// Botón con el acento del tema.
+export component AccentButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    min-height: 36px;
+    min-width: 96px;
+    border-radius: 6px;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.text;
+    background: !root.enabled ? Theme.surface-3 : touch.pressed ? Theme.accent-fill-pressed : touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    Text {
+        text: root.text;
+        color: Theme.on-accent;
+        font-size: Theme.font-size;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    // Enter o Espacio con el foco puesto activan el botón.
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            focus.focus();
+            root.clicked();
+        }
+    }
+}
+
+// Botón de texto pequeño (acciones sobre un mensaje, cerrar una barra).
+export component GhostButton inherits Rectangle {
+    in property <string> text;
+    in property <color> text-color: Theme.text-muted;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    height: 24px;
+    width: label.preferred-width + 12px;
+    border-radius: 4px;
+    // Anillo visible cuando el foco llega con el teclado.
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    background: touch.pressed ? Theme.surface-3-hover : touch.has-hover || focus.has-focus ? Theme.selected : transparent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    label := Text {
+        text: root.text;
+        color: touch.has-hover ? Theme.text : root.text-color;
+        font-size: Theme.font-size-small;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Trazos de los iconos de voz (viewbox 24×24).
+export global Glyphs {
+    out property <string> mic: "M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z";
+    out property <string> headphones: "M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h3v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h3a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z";
+    out property <string> hang-up: "M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08A.96.96 0 0 1 0 12.38c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.3 11.3 0 0 0-2.67-1.85 1 1 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z";
+    out property <string> phone: "M6.62 10.79a15.1 15.1 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z";
+    out property <string> shield: "M12 2 4 5v6c0 5.05 3.41 9.76 8 11 4.59-1.24 8-5.95 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.8-4.8 1.4 1.4-6.2 6.2z";
+    // Barra diagonal de «desactivado» sobre el micro o los cascos.
+    out property <string> slash: "M4 4 L20 20";
+    // Cámara de vídeo y pantalla (Go Live).
+    out property <string> camera: "M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z";
+    out property <string> screen: "M20 4H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6v2H8v2h8v-2h-2v-2h6a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 12H4V6h16v10z";
+    // Hilo: bocadillo con dos líneas de texto (trazo, sin relleno).
+    out property <string> thread: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M8 9h8 M8 12h5";
+    // «+» de adjuntar archivos.
+    out property <string> plus: "M12 6v12 M6 12h12";
+    // Cara sonriente del botón de emojis (trazo).
+    out property <string> smile: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8 M9 9.5v1 M15 9.5v1";
+}
+
+// Botón de icono (voz, llamada). `active`: estado encendido visible (micro
+// silenciado, cascos apagados) en rojo y con la barra cruzada.
+export component IconButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> slashed: root.active;
+    in property <color> tint: Theme.text-muted;
+    in property <color> active-tint: Theme.danger;
+    in property <brush> fill: transparent;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    background: touch.pressed ? Theme.selected : touch.has-hover || focus.has-focus ? Theme.hover : root.fill;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    property <color> ink: root.active ? root.active-tint : touch.has-hover ? Theme.text : root.tint;
+
+    Path {
+        width: 20px;
+        height: 20px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: root.ink;
+        commands: root.glyph;
+        animate fill { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+    if root.slashed: Path {
+        width: 20px;
+        height: 20px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.ink;
+        stroke-width: 2px;
+        commands: Glyphs.slash;
+    }
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

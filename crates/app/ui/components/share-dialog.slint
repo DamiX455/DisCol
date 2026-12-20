@@ -1,0 +1,808 @@
+import { Theme } from "../theme.slint";
+import { AccentButton, GhostButton, IconButton, Glyphs } from "common.slint";
+
+// «Compartir pantalla»: una ventana o una pantalla, elegida en tarjetas con
+// su imagen; la resolución (720p, 1080p, 2K) y, en 1080p y 2K, los fps; y el
+// audio de lo que se comparte. El mismo diálogo cambia una emisión en marcha
+// sin cortarla. Las imágenes de las ventanas las dibuja Windows encima de
+// cada hueco (video_quality::previews): aquí solo se dice dónde están.
+
+// Una ventana o una pantalla de la lista.
+export struct ShareCard {
+    title: string,
+    // Programa de la ventana; en una pantalla, su tamaño.
+    detail: string,
+    icon: image,
+    has-icon: bool,
+    // Foto de la pantalla (las ventanas no llevan).
+    picture: image,
+}
+
+export global ShareOps {
+    in property <[ShareCard]> screens;
+    in property <[ShareCard]> windows;
+    // 0: ventanas · 1: pantallas.
+    in-out property <int> tab;
+    // Hay una emisión en marcha y se está cambiando.
+    in property <bool> changing;
+    // Audio de lo compartido: encendido, volumen (0–200 %) y qué se oirá.
+    in property <bool> audio;
+    in property <int> volume: 100;
+    in property <string> audio-note;
+
+    // La franja de «estás compartiendo».
+    in property <bool> live;
+    in property <string> live-title;
+    in property <string> live-quality;
+    in property <image> live-icon;
+    in property <bool> live-has-icon;
+    // Vista previa de lo que ven los demás: abierta o plegada, y la foto de
+    // la pantalla (una ventana la dibuja Windows encima del hueco).
+    in-out property <bool> self-view: true;
+    in property <image> live-picture;
+    in property <bool> live-window;
+    out property <length> bar-height: self.self-view ? 216px : 36px;
+    // Hueco de la vista previa, y si se puede ver ahora.
+    callback self-view-closed();
+    callback place-self(length, length, length, length, bool);
+
+    callback set-tab(int);
+    callback set-audio(bool, int);
+    // Al soltar el volumen: se guarda.
+    callback audio-done();
+    callback change();
+    callback stop();
+    // Rejilla de miniaturas: x, y, ancho y alto de un hueco, salto a la
+    // derecha y hacia abajo, y la parte de la lista a la vista.
+    callback place(length, length, length, length, length, length, length, length);
+
+    out property <string> speaker: "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.47 4.47 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z";
+    out property <string> window-glyph: "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 5v9h16V9H4z";
+}
+
+// Un botón de una fila de opciones unidas: pestañas, resolución y fps.
+component Segment inherits Rectangle {
+    in property <string> text;
+    in property <string> label: root.text;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    // Pide una suscripción que la cuenta no tiene.
+    in property <bool> nitro;
+    callback clicked();
+
+    height: 30px;
+    width: content.preferred-width;
+    border-radius: 7px;
+    background: root.selected ? Theme.accent-fill : touch.has-hover && root.enabled ? Theme.hover : transparent;
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: root.selected ? Theme.on-accent : Theme.accent;
+    opacity: root.enabled ? 1 : 0.4;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.label + (root.nitro ? ", requiere Nitro" : "");
+    accessible-checked: root.selected;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    content := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 6px;
+        Text {
+            text: root.text;
+            color: root.selected ? Theme.on-accent : touch.has-hover && root.enabled ? Theme.text : Theme.text-muted;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+        }
+        if root.nitro: Text {
+            text: "Nitro";
+            color: root.selected ? Theme.on-accent : Theme.accent;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// El fondo común de una fila de `Segment`.
+component Segments inherits Rectangle {
+    height: 36px;
+    width: row.preferred-width;
+    border-radius: 9px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.divider;
+    row := HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        @children
+    }
+}
+
+component Switch inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled();
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    background: root.checked ? Theme.accent-fill : Theme.surface-3-hover;
+    border-width: 1px;
+    border-color: focus.has-focus ? Theme.text : root.checked ? transparent : Theme.text-faint;
+    animate background { duration: Theme.fast; }
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.toggled(); }
+    Rectangle {
+        x: root.checked ? 19px : 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.on-accent;
+        animate x { duration: Theme.fast; }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.toggled();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+// Volumen 0–200 %: arrastrar, rueda o flechas, de 5 en 5.
+component Level inherits Rectangle {
+    in property <int> value;
+    in property <bool> enabled: true;
+    callback moved(int);
+    callback released();
+
+    property <float> part: clamp(root.value / 200, 0, 1);
+    function put(v: float) {
+        root.moved(clamp(Math.round(v / 5) * 5, 0, 200));
+    }
+
+    min-width: 60px;
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: slider;
+    accessible-label: "Volumen de lo que compartes";
+    accessible-value: root.value;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 200;
+    accessible-value-step: 5;
+    accessible-action-increment => { if root.enabled { root.put(root.value + 5); root.released(); } }
+    accessible-action-decrement => { if root.enabled { root.put(root.value - 5); root.released(); } }
+
+    Rectangle {
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.surface-3-hover;
+        Rectangle {
+            x: 0;
+            width: parent.width * root.part;
+            border-radius: 2px;
+            background: Theme.accent;
+        }
+    }
+    // La marca del 100 %.
+    Rectangle {
+        width: 2px;
+        height: 8px;
+        background: Theme.text-faint;
+    }
+    Rectangle {
+        x: (root.width - self.width) * root.part;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: Theme.on-accent;
+        border-width: focus.has-focus ? 3px : 0px;
+        border-color: Theme.accent;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.RightArrow || event.text == Key.LeftArrow {
+                root.put(root.value + (event.text == Key.RightArrow ? 5 : -5));
+                root.released();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        function follow() {
+            root.put((self.mouse-x - 7px) / (root.width - 14px) * 200);
+        }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { self.follow(); }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { root.released(); }
+        }
+        moved => { if self.pressed { self.follow(); } }
+        scroll-event(e) => {
+            root.put(root.value + (e.delta-y > 0 ? 5 : -5));
+            root.released();
+            accept
+        }
+    }
+}
+
+component VolumeSlider inherits HorizontalLayout {
+    spacing: 8px;
+    Level {
+        horizontal-stretch: 1;
+        value: ShareOps.volume;
+        enabled: ShareOps.audio;
+        moved(v) => { ShareOps.set-audio(ShareOps.audio, v); }
+        released => { ShareOps.audio-done(); }
+    }
+    Text {
+        width: 42px;
+        text: ShareOps.volume + " %";
+        color: ShareOps.audio ? Theme.text-muted : Theme.text-faint;
+        font-size: Theme.font-size-small;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+// Tarjeta de una fuente: imagen 16:9 y, debajo, icono, título y programa.
+component SourceCard inherits Rectangle {
+    in property <ShareCard> card;
+    in property <bool> screen;
+    in property <bool> selected;
+    in property <length> picture-height;
+    callback clicked();
+    callback accepted();
+
+    border-radius: 10px;
+    background: root.selected ? Theme.accent.with-alpha(0.14) : touch.has-hover ? Theme.surface-3-hover : Theme.card;
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? Theme.accent : Theme.divider;
+    animate background, border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.card.title + ", " + root.card.detail;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    Rectangle {
+        x: 6px;
+        y: 6px;
+        width: parent.width - 12px;
+        height: root.picture-height;
+        border-radius: 6px;
+        background: Theme.bg;
+        clip: true;
+        // Si Windows no da imagen, queda el dibujo del hueco.
+        Path {
+            width: 26px;
+            height: 26px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: Theme.surface-3-hover;
+            commands: root.screen ? Glyphs.screen : ShareOps.window-glyph;
+        }
+        if root.screen: Image {
+            width: 100%;
+            height: 100%;
+            source: root.card.picture;
+            image-fit: contain;
+        }
+    }
+    HorizontalLayout {
+        y: root.picture-height + 6px;
+        height: parent.height - self.y;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            width: 20px;
+            if root.card.has-icon: Image {
+                width: 20px;
+                height: 20px;
+                source: root.card.icon;
+            }
+            if !root.card.has-icon: Path {
+                width: 18px;
+                height: 18px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: Theme.text-muted;
+                commands: root.screen ? Glyphs.screen : ShareOps.window-glyph;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.card.title;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+            Text {
+                text: root.card.detail;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        double-clicked => { root.accepted(); }
+    }
+}
+
+// Nombre de cada fila de opciones.
+component Heading inherits Text {
+    color: Theme.text-muted;
+    font-size: Theme.font-size-small;
+    font-weight: Theme.weight-title;
+    vertical-alignment: center;
+}
+
+export component ShareDialog inherits Rectangle {
+    // Índice de lo elegido: primero las pantallas (`screens` líneas), luego
+    // las ventanas.
+    in property <int> source;
+    in property <int> screens;
+    // 0: 720p · 1: 1080p · 2: 2K (1440p).
+    in property <int> quality;
+    // 0: 60 fps · 1: 90 · 2: 120 (solo 1080p y 2K).
+    in property <int> fps;
+    // La resolución más alta que Discord anuncia para la cuenta.
+    in property <int> max-quality;
+    // Aviso del límite de Discord para lo elegido; vacío si cabe.
+    in property <string> notice;
+    callback pick(int);
+    callback pick-fps(int);
+    callback pick-source(int);
+    callback confirm();
+    callback closed();
+
+    property <float> appear: 0;
+    property <bool> on-screens: ShareOps.tab == 1;
+    property <int> count: root.on-screens ? ShareOps.screens.length : ShareOps.windows.length;
+    // Índice global de la primera tarjeta de la pestaña.
+    property <int> first: root.on-screens ? 0 : root.screens;
+    property <bool> ready: root.source >= 0;
+
+    function step(by: int) {
+        if root.count > 0 {
+            root.pick-source(root.first + clamp(root.source - root.first + by, 0, root.count - 1));
+            list.reveal();
+        }
+    }
+
+    background: Theme.scrim;
+    opacity: root.appear;
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        keys.focus();
+    }
+
+    TouchArea {
+        clicked => { root.closed(); }
+        scroll-event(e) => { accept }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.closed();
+                return accept;
+            }
+            if event.text == Key.Return {
+                if root.ready { root.confirm(); }
+                return accept;
+            }
+            if event.text == Key.RightArrow { root.step(1); return accept; }
+            if event.text == Key.LeftArrow { root.step(-1); return accept; }
+            if event.text == Key.DownArrow { root.step(3); return accept; }
+            if event.text == Key.UpArrow { root.step(-3); return accept; }
+            return reject;
+        }
+
+        panel := Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(780px, parent.width - 32px);
+            height: min(640px, parent.height - 32px);
+            border-radius: 14px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.divider;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: Theme.shadow.with-alpha(0.7);
+            drop-shadow-offset-y: 6px;
+            accessible-role: groupbox;
+            accessible-label: ShareOps.changing ? "Cambiar lo que compartes" : "Compartir pantalla";
+            clip: true;
+
+            TouchArea { scroll-event(e) => { accept } }
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: ShareOps.changing ? "Cambiar lo que compartes" : "Compartir pantalla";
+                        color: Theme.text;
+                        font-size: Theme.font-size-title;
+                        font-weight: Theme.weight-title;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Segments {
+                        Segment {
+                            text: "Ventanas";
+                            selected: !root.on-screens;
+                            clicked => { ShareOps.set-tab(0); list.reveal(); }
+                        }
+                        Segment {
+                            text: "Pantallas";
+                            selected: root.on-screens;
+                            clicked => { ShareOps.set-tab(1); list.reveal(); }
+                        }
+                    }
+                }
+
+                list := Rectangle {
+                    vertical-stretch: 1;
+                    min-height: 80px;
+                    clip: true;
+                    property <length> gap: 12px;
+                    property <length> card-width: (self.width - 2 * self.gap - 8px) / 3;
+                    property <length> picture: (self.card-width - 12px) * 9 / 16;
+                    property <length> card-height: self.picture + 12px + 2 * Theme.font-size-small + 18px;
+                    property <length> step-y: self.card-height + self.gap;
+                    public function reveal() {
+                        // La tarjeta elegida, a la vista.
+                        area.content-y = -clamp(
+                            floor(max(0, root.source - root.first) / 3) * self.step-y - (self.height - self.card-height) / 2,
+                            0px, max(0px, area.content-height - self.height));
+                    }
+
+                    area := Flickable {
+                        content-height: max(self.height, ceil(root.count / 3) * list.step-y - list.gap);
+                        interactive: false;
+                        for card[i] in root.on-screens ? ShareOps.screens : ShareOps.windows: SourceCard {
+                            x: mod(i, 3) * (list.card-width + list.gap);
+                            y: floor(i / 3) * list.step-y;
+                            width: list.card-width;
+                            height: list.card-height;
+                            picture-height: list.picture;
+                            card: card;
+                            screen: root.on-screens;
+                            selected: root.source == root.first + i;
+                            clicked => { root.pick-source(root.first + i); }
+                            accepted => { root.confirm(); }
+                        }
+                    }
+                    // Barra de desplazamiento fina, solo si no cabe todo.
+                    if area.content-height > list.height: Rectangle {
+                        x: parent.width - 4px;
+                        width: 4px;
+                        border-radius: 2px;
+                        y: -area.content-y / area.content-height * parent.height;
+                        height: max(24px, parent.height * (parent.height / area.content-height));
+                        background: Theme.scroll-thumb;
+                    }
+                    if root.count == 0: Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: root.on-screens ? "No se encontró ninguna pantalla." : "No hay ventanas abiertas para compartir. Si la tuya está minimizada, restáurala y vuelve a abrir esto.";
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    // Sigue a la lista (desplazamiento, tamaño de la ventana,
+                    // pestaña); Rust no hace nada si no cambió.
+                    Timer {
+                        property <bool> shown: false;
+                        interval: 33ms;
+                        running: true;
+                        triggered => {
+                            if !self.shown {
+                                self.shown = true;
+                                list.reveal();
+                            }
+                            ShareOps.place(
+                                area.absolute-position.x + 6px,
+                                area.absolute-position.y + area.content-y + 6px,
+                                list.card-width - 12px, list.picture,
+                                list.card-width + list.gap, list.step-y,
+                                list.absolute-position.y, list.absolute-position.y + list.height);
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: Theme.divider;
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    Heading { text: "Calidad"; }
+                    Segments {
+                        Segment {
+                            text: "720p";
+                            selected: root.quality == 0;
+                            clicked => { root.pick(0); }
+                        }
+                        Segment {
+                            text: "1080p";
+                            selected: root.quality == 1;
+                            nitro: root.max-quality < 1;
+                            clicked => { root.pick(1); }
+                        }
+                        Segment {
+                            text: "2K";
+                            label: "2K, 1440p";
+                            selected: root.quality == 2;
+                            nitro: root.max-quality < 2;
+                            clicked => { root.pick(2); }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Heading { text: "fps"; }
+                    Segments {
+                        Segment {
+                            text: "60";
+                            label: "60 fotogramas por segundo";
+                            selected: root.quality == 0 || root.fps == 0;
+                            clicked => { root.pick-fps(0); }
+                        }
+                        Segment {
+                            text: "90";
+                            label: "90 fotogramas por segundo";
+                            selected: root.quality > 0 && root.fps == 1;
+                            enabled: root.quality > 0;
+                            clicked => { root.pick-fps(1); }
+                        }
+                        Segment {
+                            text: "120";
+                            label: "120 fotogramas por segundo";
+                            selected: root.quality > 0 && root.fps == 2;
+                            enabled: root.quality > 0;
+                            clicked => { root.pick-fps(2); }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Switch {
+                            label: "Compartir también el audio";
+                            checked: ShareOps.audio;
+                            toggled => {
+                                ShareOps.set-audio(!ShareOps.audio, ShareOps.volume);
+                                ShareOps.audio-done();
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: "Compartir también el audio";
+                            color: Theme.text;
+                            font-weight: Theme.weight-title;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: ShareOps.audio ? ShareOps.audio-note : "Sin audio: no se captura ningún sonido.";
+                            color: Theme.text-faint;
+                            font-size: Theme.font-size-small;
+                            wrap: word-wrap;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        width: 190px;
+                        VolumeSlider { height: 28px; }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.notice;
+                        color: Theme.warning;
+                        font-size: Theme.font-size-small;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        GhostButton {
+                            text: "Cancelar";
+                            clicked => { root.closed(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        AccentButton {
+                            text: ShareOps.changing ? "Cambiar" : "Compartir";
+                            enabled: root.ready;
+                            clicked => { root.confirm(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Franja de arriba mientras se comparte: la señal de que los demás ven algo
+// nuestro (Windows ya no pinta su borde), con el audio y los controles.
+export component ShareBar inherits Rectangle {
+    // Un diálogo o un menú tapa la ventana.
+    in property <bool> covered;
+    height: ShareOps.bar-height;
+    clip: true;
+    background: Theme.surface;
+    Rectangle { background: Theme.danger.with-alpha(0.16); }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.danger.with-alpha(0.5);
+    }
+    accessible-role: groupbox;
+    accessible-label: "Estás compartiendo " + ShareOps.live-title;
+
+    if ShareOps.self-view: view := Rectangle {
+        y: 36px;
+        width: 300px;
+        height: 170px;
+        border-radius: 8px;
+        background: Theme.bg;
+        Text {
+            text: root.covered ? "" : "Aquí ves lo que compartes";
+            color: Theme.text-faint;
+            font-size: Theme.font-size-small;
+        }
+        if !ShareOps.live-window: Image {
+            width: parent.width;
+            height: parent.height;
+            source: ShareOps.live-picture;
+            image-fit: contain;
+            accessible-role: image;
+            accessible-label: "Vista previa de lo que compartes";
+        }
+        Timer {
+            interval: 200ms;
+            running: true;
+            triggered => {
+                ShareOps.place-self(view.absolute-position.x, view.absolute-position.y, view.width, view.height, !root.covered);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        y: 0;
+        height: 36px;
+        padding-left: 14px;
+        padding-right: 8px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: Theme.danger;
+            }
+        }
+        Text {
+            text: "Compartiendo";
+            color: Theme.danger;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+        }
+        if ShareOps.live-has-icon: VerticalLayout {
+            alignment: center;
+            Image {
+                width: 18px;
+                height: 18px;
+                source: ShareOps.live-icon;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 60px;
+            text: ShareOps.live-title;
+            color: Theme.text;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Text {
+            text: ShareOps.live-quality;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                width: 28px;
+                height: 28px;
+                glyph: ShareOps.speaker;
+                label: ShareOps.audio ? "Quitar el audio de lo que compartes" : "Compartir también el audio";
+                active: !ShareOps.audio;
+                clicked => {
+                    ShareOps.set-audio(!ShareOps.audio, ShareOps.volume);
+                    ShareOps.audio-done();
+                }
+            }
+        }
+        VolumeSlider { width: 150px; }
+        VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: ShareOps.self-view ? "Ocultar vista" : "Ver";
+                text-color: Theme.text;
+                clicked => {
+                    ShareOps.self-view = !ShareOps.self-view;
+                    if !ShareOps.self-view { ShareOps.self-view-closed(); }
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Cambiar";
+                text-color: Theme.text;
+                clicked => { ShareOps.change(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Parar";
+                text-color: Theme.danger;
+                clicked => { ShareOps.stop(); }
+            }
+        }
+    }
+}

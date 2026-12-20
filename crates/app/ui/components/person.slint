@@ -1,0 +1,103 @@
+// Datos de la ficha abierta. Aparte de la vista para que los mensajes, las
+// listas y la llamada puedan abrirla sin depender de ella.
+
+import { SpanItem } from "../types.slint";
+
+export struct PersonBadge {
+    name: string,
+    image: image,
+}
+
+export struct PersonRole {
+    name: string,
+    has-color: bool,
+    color: color,
+}
+
+// `url` vacío: ese servicio no tiene página pública.
+export struct PersonLink {
+    service: string,
+    name: string,
+    url: string,
+    verified: bool,
+}
+
+// Servidor o amigo en común.
+export struct PersonRow {
+    id: string,
+    name: string,
+    detail: string,
+    initials: string,
+    image: image,
+}
+
+// Un renglón de la biografía.
+export struct PersonLine {
+    spans: [SpanItem],
+}
+
+export global Person {
+    in-out property <bool> open;
+    // Perfil completo, en el centro.
+    in-out property <bool> full;
+    // Junto a qué se abre, en la ventana; `left`: sobre el panel propio.
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <bool> left;
+
+    in-out property <string> id;
+    in-out property <string> name;
+    // Estilo del nombre (0, ninguno).
+    in-out property <int> name-style;
+    in-out property <string> username;
+    in-out property <string> pronouns;
+    in-out property <string> initials;
+    // "" si no se sabe: sin punto de estado.
+    in-out property <string> status;
+    in-out property <string> custom;
+    in-out property <bool> me;
+    in-out property <bool> bot;
+    in-out property <image> avatar;
+    in-out property <image> decoration;
+    in-out property <image> banner;
+    in-out property <bool> has-accent;
+    in-out property <color> accent;
+    in-out property <bool> themed;
+    in-out property <color> primary;
+    in-out property <color> secondary;
+    in-out property <[PersonLine]> bio;
+    in-out property <[PersonBadge]> badges;
+    in-out property <string> badge-names;
+    in-out property <[PersonRole]> roles;
+    in-out property <string> since;
+    in-out property <string> server;
+    in-out property <string> joined;
+    in-out property <[PersonLink]> connections;
+    in-out property <[PersonRow]> guilds;
+    in-out property <[PersonRow]> friends;
+    in-out property <string> friends-text;
+    // «2 servidores y 5 amigos en común».
+    in-out property <string> common;
+    in-out property <bool> loading;
+    // Por qué no hay perfil.
+    in-out property <string> notice;
+    // Modo streamer: ni nota ni cuentas conectadas.
+    in-out property <bool> private;
+    in-out property <string> note;
+    in-out property <bool> note-ready;
+    in-out property <string> draft;
+    in-out property <bool> can-call;
+
+    // ("user", id) o ("message", id del mensaje), y el punto de la ventana.
+    callback show(string, string, length, length);
+    callback close();
+    callback retry();
+    // Se abrió el perfil completo: faltan las imágenes de sus listas.
+    callback expanded();
+    callback message();
+    callback call();
+    callback save-note();
+    callback link(string);
+    callback server-clicked(string);
+    callback edit();
+}

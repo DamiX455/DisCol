@@ -1,0 +1,470 @@
+// Moderar a alguien desde su menú (mensajes, lista de miembros y llamada):
+// roles, aislar, expulsar y banear, con sus diálogos de confirmación.
+// Solo vista: `ui/moderation.rs` decide qué se ofrece según los permisos y
+// la jerarquía, y atiende `action`. Los diálogos existen solo abiertos.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AccentButton, GhostButton } from "common.slint";
+import { Field, DangerButton } from "add-server-dialog.slint";
+import { SocialRows } from "social.slint";
+import { NameArt } from "name-style.slint";
+
+// Un rol en la lista de roles de un miembro.
+export struct MemberRoleRow {
+    id: string,
+    name: string,
+    color: color,
+    has-color: bool,
+    given: bool,
+    // Por encima del nuestro, de un bot o @everyone.
+    locked: bool,
+}
+
+export global ModOps {
+    // La persona del menú abierto.
+    in-out property <string> name;
+    // Filas del menú: 0 no se ofrece, 1 a la espera o sin jerarquía, 2 sí.
+    in-out property <int> row-roles;
+    in-out property <int> row-timeout;
+    in-out property <int> row-kick;
+    in-out property <int> row-ban;
+    in-out property <bool> timed-out;
+    out property <bool> any: root.row-roles + root.row-timeout + root.row-kick + root.row-ban > 0;
+    // Menú propio de la lista de miembros, en la ventana.
+    in-out property <bool> menu-open;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in-out property <string> menu-id;
+    // Diálogo: 0 cerrado · 1 expulsar · 2 banear · 3 aislar · 4 roles ·
+    // 5 hecho (texto en `detail`).
+    in-out property <int> page;
+    in-out property <string> guild;
+    in-out property <string> detail;
+    in-out property <bool> busy;
+    in-out property <string> error;
+    in-out property <string> reason;
+    // Duración del aislamiento o mensajes que se borran al banear.
+    in-out property <[string]> choices;
+    in-out property <int> choice;
+    in-out property <[MemberRoleRow]> roles;
+    // Abre el menú de alguien: ("message" | "member" | "voice", id del
+    // mensaje o de la persona, nombre). Rust rellena las filas.
+    callback load(string, string, string);
+    // ("roles" | "timeout" | "kick" | "ban": abre el diálogo) ("confirm" |
+    // "close" | "menu-closed", "") ("role", id).
+    callback action(string, string);
+}
+
+component ModRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> danger;
+    callback clicked();
+    height: 30px;
+    border-radius: 4px;
+    background: !root.enabled || !touch.has-hover ? transparent : root.danger ? Theme.danger-fill : Theme.accent-fill;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.text;
+        color: !root.enabled ? Theme.text-faint : touch.has-hover ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
+        opacity: root.enabled ? 1 : 0.6;
+        font-size: Theme.font-size-small;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Filas de moderación para poner dentro de cualquier menú de una persona
+// (tras `ModOps.load`). Sin permisos no ocupa nada. El alto no cambia al
+// llegar los datos: las filas que esperan salen apagadas.
+export component ModerationRows inherits VerticalLayout {
+    callback done();
+    spacing: 1px;
+    if ModOps.any: Rectangle {
+        height: 9px;
+        Rectangle { height: 1px; background: Theme.divider; }
+    }
+    if ModOps.row-roles > 0: ModRow {
+        text: "Roles de " + ModOps.name;
+        enabled: ModOps.row-roles == 2;
+        clicked => { root.done(); ModOps.action("roles", ""); }
+    }
+    if ModOps.row-timeout > 0: ModRow {
+        text: (ModOps.timed-out ? "Quitar aislamiento a " : "Aislar a ") + ModOps.name;
+        enabled: ModOps.row-timeout == 2;
+        danger: !ModOps.timed-out;
+        clicked => { root.done(); ModOps.action("timeout", ""); }
+    }
+    if ModOps.row-kick > 0: ModRow {
+        text: "Expulsar a " + ModOps.name;
+        enabled: ModOps.row-kick == 2;
+        danger: true;
+        clicked => { root.done(); ModOps.action("kick", ""); }
+    }
+    if ModOps.row-ban > 0: ModRow {
+        text: "Banear a " + ModOps.name;
+        enabled: ModOps.row-ban == 2;
+        danger: true;
+        clicked => { root.done(); ModOps.action("ban", ""); }
+    }
+}
+
+// Menú de una persona de la lista de miembros, sobre toda la ventana (un
+// clic fuera o Esc lo cierran).
+export component UserMenu inherits Rectangle {
+    callback closed();
+    function close() {
+        ModOps.menu-open = false;
+        root.closed();
+    }
+    TouchArea {
+        clicked => { root.close(); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                root.close();
+            }
+        }
+    }
+    clip := TextInput {
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        read-only: true;
+    }
+    focus := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Rectangle {
+        x: max(4px, min(ModOps.menu-x, root.width - self.width - 8px));
+        y: max(4px, min(ModOps.menu-y, root.height - self.height - 8px));
+        width: 220px;
+        height: items.preferred-height;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.divider;
+        background: Theme.surface-3;
+        accessible-role: AccessibleRole.list;
+        accessible-label: "Opciones de " + ModOps.name;
+        TouchArea { }
+        items := VerticalLayout {
+            padding: 4px;
+            spacing: 1px;
+            Text {
+                height: 24px;
+                text: "  " + ModOps.name;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-title;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            ModRow {
+                text: "Copiar ID de usuario";
+                clicked => {
+                    clip.text = ModOps.menu-id;
+                    clip.select-all();
+                    clip.copy();
+                    root.close();
+                }
+            }
+            ModRow {
+                text: "Estilo del nombre";
+                clicked => {
+                    NameArt.open-name = ModOps.name;
+                    NameArt.open-id = ModOps.menu-id;
+                    root.close();
+                }
+            }
+            SocialRows {
+                done => { root.close(); }
+            }
+            ModerationRows {
+                done => { root.close(); }
+            }
+        }
+    }
+}
+
+// Opción de una cuadrícula (duraciones, mensajes que se borran).
+component ChoiceChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+    border-radius: 6px;
+    border-width: root.selected || focus.has-focus ? 2px : 1px;
+    border-color: root.selected || focus.has-focus ? Theme.accent : Theme.divider;
+    background: root.selected ? Theme.accent.with-alpha(0.16) : touch.has-hover ? Theme.hover : Theme.card;
+    accessible-role: AccessibleRole.radio-button;
+    accessible-label: root.text;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        text: root.text;
+        color: root.selected ? Theme.text : Theme.text-muted;
+        font-size: Theme.font-size-small;
+        font-weight: root.selected ? Theme.weight-title : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component RoleCheck inherits Rectangle {
+    in property <MemberRoleRow> role;
+    in property <bool> enabled;
+    callback clicked();
+    property <bool> can: root.enabled && !root.role.locked;
+    height: 34px;
+    border-radius: 6px;
+    background: root.can && touch.has-hover ? Theme.hover : transparent;
+    accessible-role: checkbox;
+    accessible-label: root.role.name;
+    accessible-checked: root.role.given;
+    accessible-enabled: root.can;
+    accessible-action-default => { if root.can { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 10px;
+        opacity: root.role.locked ? 0.5 : 1;
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 4px;
+            border-width: root.role.given ? 0px : 1px;
+            border-color: Theme.text-faint;
+            background: root.role.given ? Theme.accent-fill : transparent;
+            if root.role.given: Path {
+                width: 12px;
+                height: 12px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: Theme.on-accent;
+                stroke-width: 2px;
+                commands: "M4 12 L10 18 L20 6";
+            }
+        }
+        Rectangle {
+            width: 12px;
+            height: 12px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 6px;
+            background: root.role.has-color ? root.role.color : Theme.text-faint;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.role.name;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.can;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Confirmaciones de moderación y roles de un miembro. Esc o un clic fuera
+// cierran (salvo mientras Discord responde).
+export component ModerationDialog inherits Rectangle {
+    property <int> page: ModOps.page;
+    property <float> appear: 0;
+    property <int> cols: root.page == 2 ? 2 : 3;
+
+    background: Theme.scrim;
+    opacity: root.appear;
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        keys.focus();
+    }
+    changed page => { keys.focus(); }
+
+    function close() {
+        if !ModOps.busy {
+            ModOps.action("close", "");
+        }
+    }
+    function submit() {
+        if ModOps.busy {
+            return;
+        }
+        if root.page >= 4 {
+            root.close();
+        } else {
+            ModOps.action("confirm", "");
+        }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.close();
+                return accept;
+            }
+            // Sin Intro para expulsar o banear: hay que pulsar el botón.
+            if event.text == Key.Return && root.page >= 3 {
+                root.submit();
+                return accept;
+            }
+            return reject;
+        }
+
+        TouchArea {
+            clicked => { root.close(); }
+        }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: max(24px, (parent.height - self.height) / 2 - 24px);
+            width: min(440px, parent.width - 48px);
+            height: layout.preferred-height;
+            border-radius: 12px;
+            background: Theme.surface-3;
+            border-width: 1px;
+            border-color: Theme.divider;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: Theme.shadow.with-alpha(0.7);
+            drop-shadow-offset-y: 6px;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: title.text;
+
+            TouchArea { }
+
+            layout := VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+                title := Text {
+                    text: root.page == 1 ? "Expulsar a «" + ModOps.name + "»"
+                        : root.page == 2 ? "Banear a «" + ModOps.name + "»"
+                        : root.page == 3 ? "Aislar a «" + ModOps.name + "»"
+                        : root.page == 4 ? "Roles de «" + ModOps.name + "»"
+                        : "Hecho";
+                    color: Theme.text;
+                    font-size: Theme.font-size-title * 1.15;
+                    font-weight: Theme.weight-bold;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.page == 1 ? "¿Expulsar a " + ModOps.name + " de «" + ModOps.guild + "»? Podrá volver si alguien le invita."
+                        : root.page == 2 ? "¿Banear a " + ModOps.name + " de «" + ModOps.guild + "»? No podrá volver a entrar hasta que se le quite el baneo."
+                        : root.page == 3 ? "En «" + ModOps.guild + "» no podrá escribir, reaccionar ni hablar por voz durante este tiempo."
+                        : root.page == 4 ? "En «" + ModOps.guild + "». Cada cambio se guarda al momento."
+                        : ModOps.detail;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+
+                if root.page == 2 || root.page == 3: VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: root.page == 2 ? "Borrar sus mensajes recientes" : "Duración";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        font-weight: Theme.weight-bold;
+                    }
+                    grid := Rectangle {
+                        property <length> cell: (self.width - (root.cols - 1) * 8px) / root.cols;
+                        height: ceil(ModOps.choices.length / root.cols) * 42px - 8px;
+                        for text[i] in ModOps.choices: ChoiceChip {
+                            x: mod(i, root.cols) * (grid.cell + 8px);
+                            y: floor(i / root.cols) * 42px;
+                            width: grid.cell;
+                            height: 34px;
+                            text: text;
+                            selected: ModOps.choice == i;
+                            clicked => { ModOps.choice = i; }
+                        }
+                    }
+                }
+
+                if root.page >= 1 && root.page <= 3: Field {
+                    label: "Motivo (opcional)";
+                    placeholder: "Se guarda en el registro de auditoría";
+                    text <=> ModOps.reason;
+                }
+
+                if root.page == 4: ListView {
+                    height: min(340px, max(34px, ModOps.roles.length * 34px));
+                    for role in ModOps.roles: RoleCheck {
+                        role: role;
+                        enabled: !ModOps.busy;
+                        clicked => { ModOps.action("role", role.id); }
+                    }
+                }
+
+                if ModOps.error != "": Rectangle {
+                    height: err.preferred-height + 16px;
+                    border-radius: 8px;
+                    background: Theme.danger.with-alpha(0.12);
+                    err := Text {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        text: ModOps.error;
+                        color: Theme.danger;
+                        font-size: Theme.font-size-small;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        accessible-role: AccessibleRole.text;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    if root.page < 4: GhostButton {
+                        y: (parent.height - self.height) / 2;
+                        text: "Cancelar";
+                        clicked => { root.close(); }
+                    }
+                    if root.page < 4: DangerButton {
+                        width: 140px;
+                        text: ModOps.busy ? "Un momento…" : root.page == 1 ? "Expulsar" : root.page == 2 ? "Banear" : "Aislar";
+                        enabled: !ModOps.busy;
+                        clicked => { root.submit(); }
+                    }
+                    if root.page >= 4: AccentButton {
+                        text: "Listo";
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,505 @@
+// Amigos y grupos de MD: filas para los menús y diálogos. Solo vista:
+// `ui/social.rs` rellena `SocialOps` y atiende `action`. Los diálogos
+// existen solo abiertos y al cerrarlos se suelta todo.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AccentButton, GhostButton, Avatar } from "common.slint";
+import { Field, DangerButton } from "add-server-dialog.slint";
+
+// Una persona que se puede elegir (crear grupo, añadir) o del grupo.
+export struct PickPerson {
+    id: string,
+    name: string,
+    detail: string,
+    avatar: image,
+    initials: string,
+    picked: bool,
+    // Dueño del grupo.
+    owner: bool,
+}
+
+export global SocialOps {
+    // Diálogo: 0 cerrado · 1 eliminar amigo · 2 bloquear · 3 apodo ·
+    // 4 crear grupo · 5 añadir personas · 6 editar grupo · 7 personas del
+    // grupo · 8 salir · 9 transferir · 10 quitar del grupo · 11 captcha.
+    in-out property <int> page;
+    in-out property <bool> busy;
+    in-out property <string> error;
+    // Persona o grupo del diálogo.
+    in-out property <string> name;
+    in-out property <string> group;
+    // Lo que se escribe: apodo, nombre del grupo.
+    in-out property <string> text;
+    in-out property <string> query;
+    in-out property <[PickPerson]> people;
+    in-out property <int> picked;
+    // Cuántas personas caben todavía.
+    in-out property <int> room;
+    in-out property <bool> silent;
+    in-out property <image> icon;
+    in-out property <string> initials;
+    in-out property <string> status;
+    // Somos los dueños del grupo abierto.
+    in-out property <bool> owner;
+    // Menú del clic derecho de un MD: 0 nada, 1 grupo, 2 MD de una persona.
+    in-out property <int> menu-kind;
+    // Menú de una persona: -1 no se ofrece, 0 sin relación, 1 amigo,
+    // 2 bloqueado, 3 solicitud suya, 4 solicitud nuestra.
+    in-out property <int> user-relation: -1;
+    // ("close" | "confirm" | "browser" | "pick-icon" | "remove-icon" |
+    // "search", "") ("toggle" | "transfer" | "kick", id) ("user", qué).
+    callback action(string, string);
+}
+
+component Row inherits Rectangle {
+    in property <string> text;
+    in property <bool> danger;
+    callback clicked();
+    height: 30px;
+    border-radius: 4px;
+    background: !touch.has-hover ? transparent : root.danger ? Theme.danger-fill : Theme.accent-fill;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.text;
+        color: touch.has-hover ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
+        font-size: Theme.font-size-small;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Filas de amistad para el menú de cualquier persona. Nada si no se sabe
+// quién es o somos nosotros.
+export component SocialRows inherits VerticalLayout {
+    callback done();
+    spacing: 1px;
+    function act(what: string) {
+        root.done();
+        SocialOps.action("user", what);
+    }
+    if SocialOps.user-relation >= 0: Rectangle {
+        height: 9px;
+        Rectangle { height: 1px; background: Theme.divider; }
+    }
+    if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: Row {
+        text: "Enviar mensaje";
+        clicked => { root.act("message"); }
+    }
+    if SocialOps.user-relation == 0: Row {
+        text: "Añadir amigo";
+        clicked => { root.act("ask"); }
+    }
+    if SocialOps.user-relation == 3: Row {
+        text: "Aceptar solicitud de amistad";
+        clicked => { root.act("accept"); }
+    }
+    if SocialOps.user-relation == 3 || SocialOps.user-relation == 4: Row {
+        text: SocialOps.user-relation == 3 ? "Rechazar solicitud" : "Cancelar solicitud";
+        clicked => { root.act("remove"); }
+    }
+    if SocialOps.user-relation == 1: Row {
+        text: "Cambiar apodo de amigo";
+        clicked => { root.act("nick"); }
+    }
+    if SocialOps.user-relation == 1: Row {
+        text: "Eliminar amigo";
+        danger: true;
+        clicked => { root.act("ask-remove"); }
+    }
+    if SocialOps.user-relation == 2: Row {
+        text: "Desbloquear";
+        clicked => { root.act("remove"); }
+    }
+    if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: Row {
+        text: "Bloquear";
+        danger: true;
+        clicked => { root.act("ask-block"); }
+    }
+}
+
+// Casilla con su etiqueta.
+export component Check inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback clicked();
+    height: 26px;
+    width: 18px + 8px + label.preferred-width;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 0;
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        border-width: root.checked ? 0px : 1px;
+        border-color: focus.has-focus ? Theme.accent : Theme.text-faint;
+        background: root.checked ? Theme.accent-fill : transparent;
+        if root.checked: Path {
+            width: 12px;
+            height: 12px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: Theme.on-accent;
+            stroke-width: 2px;
+            commands: "M4 12 L10 18 L20 6";
+        }
+    }
+    label := Text {
+        x: 26px;
+        text: root.text;
+        color: touch.has-hover || focus.has-focus ? Theme.text : Theme.text-muted;
+        font-size: Theme.font-size-small;
+        vertical-alignment: center;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PersonPick inherits Rectangle {
+    in property <PickPerson> person;
+    // Elegir (crear, añadir) o gestionar (personas del grupo).
+    in property <bool> manage;
+    property <bool> full: !root.manage && !root.person.picked && SocialOps.room <= 0;
+
+    height: 44px;
+    border-radius: 6px;
+    background: !root.manage && !root.full && touch.has-hover ? Theme.hover : transparent;
+    accessible-role: checkbox;
+    accessible-label: root.person.name;
+    accessible-checked: root.person.picked;
+    accessible-action-default => { if !root.manage && !root.full { SocialOps.action("toggle", root.person.id); } }
+
+    touch := TouchArea {
+        enabled: !root.manage && !root.full && !SocialOps.busy;
+        mouse-cursor: self.enabled ? pointer : default;
+        clicked => { SocialOps.action("toggle", root.person.id); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 10px;
+        opacity: root.full ? 0.5 : 1;
+        VerticalLayout {
+            alignment: center;
+            Avatar {
+                size: 30px;
+                source: root.person.avatar;
+                initials: root.person.initials;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.person.name;
+                color: Theme.text;
+                overflow: elide;
+            }
+            if root.person.detail != "": Text {
+                text: root.person.detail;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+        }
+        if !root.manage: Rectangle {
+            width: 20px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 4px;
+            border-width: root.person.picked ? 0px : 1px;
+            border-color: Theme.text-faint;
+            background: root.person.picked ? Theme.accent-fill : transparent;
+            if root.person.picked: Path {
+                width: 12px;
+                height: 12px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: Theme.on-accent;
+                stroke-width: 2px;
+                commands: "M4 12 L10 18 L20 6";
+            }
+        }
+        if root.manage && root.person.owner: Text {
+            text: "Dueño";
+            color: Theme.warning;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+        }
+        if root.manage && SocialOps.owner && !root.person.owner: GhostButton {
+            y: (parent.height - self.height) / 2;
+            text: "Hacer dueño";
+            clicked => { SocialOps.action("transfer", root.person.id); }
+        }
+        if root.manage && SocialOps.owner && !root.person.owner: GhostButton {
+            y: (parent.height - self.height) / 2;
+            text: "Quitar";
+            text-color: Theme.danger;
+            clicked => { SocialOps.action("kick", root.person.id); }
+        }
+    }
+}
+
+// Diálogos sobre toda la ventana. Esc, la «×» o un clic fuera los cierran
+// (salvo mientras Discord responde).
+export component SocialDialog inherits Rectangle {
+    property <int> page: SocialOps.page;
+    property <float> appear: 0;
+    property <bool> list: root.page == 4 || root.page == 5 || root.page == 7;
+    property <bool> danger: root.page == 1 || root.page == 2 || (root.page >= 8 && root.page <= 10);
+    property <bool> ready: !SocialOps.busy && ((root.page != 4 && root.page != 5) || SocialOps.picked > 0);
+
+    background: Theme.scrim;
+    opacity: root.appear;
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        keys.focus();
+    }
+    changed page => { keys.focus(); }
+
+    function close() {
+        if !SocialOps.busy {
+            SocialOps.action("close", "");
+        }
+    }
+    function submit() {
+        if root.ready {
+            SocialOps.action("confirm", "");
+        }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+
+        TouchArea { clicked => { root.close(); } }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: max(16px, (parent.height - self.height) / 2 - 24px);
+            width: min(440px, parent.width - 48px);
+            height: min(layout.preferred-height, parent.height - 32px);
+            border-radius: 12px;
+            background: Theme.surface-3;
+            border-width: 1px;
+            border-color: Theme.divider;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: Theme.shadow.with-alpha(0.7);
+            drop-shadow-offset-y: 6px;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: title.text;
+
+            TouchArea { }
+
+            layout := VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    title := Text {
+                        horizontal-stretch: 1;
+                        text: root.page == 1 ? "Eliminar a " + SocialOps.name
+                            : root.page == 2 ? "Bloquear a " + SocialOps.name
+                            : root.page == 3 ? "Apodo de " + SocialOps.name
+                            : root.page == 4 ? "Crear grupo"
+                            : root.page == 5 ? "Añadir a «" + SocialOps.group + "»"
+                            : root.page == 6 ? "Editar grupo"
+                            : root.page == 7 ? "Personas de «" + SocialOps.group + "»"
+                            : root.page == 8 ? "Salir de «" + SocialOps.group + "»"
+                            : root.page == 9 ? "Transferir el grupo"
+                            : root.page == 10 ? "Quitar a " + SocialOps.name
+                            : "Discord pide un captcha";
+                        color: Theme.text;
+                        font-size: Theme.font-size-title * 1.15;
+                        font-weight: Theme.weight-bold;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: x-touch.has-hover ? Theme.hover : transparent;
+                        accessible-role: button;
+                        accessible-label: "Cerrar";
+                        accessible-action-default => { root.close(); }
+                        Text {
+                            text: "×";
+                            color: Theme.text-muted;
+                            font-size: 20px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        x-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.close(); }
+                        }
+                    }
+                }
+
+                if root.danger || root.page == 11: Text {
+                    text: root.page == 1 ? "Dejaréis de ser amigos. No se le avisa, y la conversación se conserva."
+                        : root.page == 2 ? "No podrá escribirte ni llamarte, dejaréis de ser amigos y sus mensajes quedarán ocultos en los servidores que compartáis."
+                        : root.page == 8 ? (SocialOps.owner ? "El grupo es tuyo: al salir, Discord pasa la propiedad a otra persona. No podrás volver si no te añaden." : "No podrás volver a entrar si no te añaden otra vez.")
+                        : root.page == 9 ? SocialOps.name + " será la única persona que pueda quitar a gente y transferir «" + SocialOps.group + "». Solo esa persona podrá devolvértelo."
+                        : root.page == 10 ? "Dejará de ver «" + SocialOps.group + "» hasta que alguien le vuelva a añadir."
+                        : "DisCol no resuelve captchas. Abre Discord en el navegador, hazlo allí y el cambio aparecerá aquí solo.";
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+                if root.page == 8: Check {
+                    text: "Salir sin avisar al grupo";
+                    checked: SocialOps.silent;
+                    clicked => { SocialOps.silent = !SocialOps.silent; }
+                }
+
+                if root.page == 6: HorizontalLayout {
+                    spacing: 14px;
+                    Avatar {
+                        size: 64px;
+                        source: SocialOps.icon;
+                        initials: SocialOps.initials;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            GhostButton {
+                                text: "Elegir icono";
+                                text-color: Theme.accent;
+                                clicked => { SocialOps.action("pick-icon", ""); }
+                            }
+                            if SocialOps.icon.width > 0: GhostButton {
+                                text: "Quitar icono";
+                                clicked => { SocialOps.action("remove-icon", ""); }
+                            }
+                        }
+                        if SocialOps.status != "": Text {
+                            text: SocialOps.status;
+                            color: Theme.text-faint;
+                            font-size: Theme.font-size-small;
+                        }
+                    }
+                }
+
+                if root.page == 3 || root.page == 4 || root.page == 6: Field {
+                    label: root.page == 3 ? "APODO" : "NOMBRE DEL GRUPO";
+                    placeholder: root.page == 3 ? SocialOps.name : "Opcional: los nombres de quienes están";
+                    text <=> SocialOps.text;
+                    accepted => { root.submit(); }
+                    init => { if root.page != 4 { self.focus-it(); } }
+                }
+                if root.page == 3: Text {
+                    text: "Solo lo ves tú. Vacío, vuelve a su nombre.";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                }
+
+                if root.page == 4 || root.page == 5: Field {
+                    label: "BUSCA ENTRE TUS AMIGOS";
+                    placeholder: "Nombre";
+                    text <=> SocialOps.query;
+                    edited => { SocialOps.action("search", ""); }
+                    init => { self.focus-it(); }
+                }
+                if root.list: ListView {
+                    vertical-stretch: 1;
+                    min-height: 88px;
+                    preferred-height: 264px;
+                    for p in SocialOps.people: PersonPick {
+                        person: p;
+                        manage: root.page == 7;
+                    }
+                }
+                if root.list: Text {
+                    text: root.page == 7 ? (SocialOps.owner ? "Solo tú puedes quitar personas o transferir el grupo." : "Solo su dueño puede quitar personas.")
+                        : SocialOps.people.length == 0 ? (SocialOps.query != "" ? "Ningún amigo coincide." : "No queda ningún amigo por añadir.")
+                        : SocialOps.room <= 0 ? "El grupo está completo: 10 personas como máximo."
+                        : SocialOps.picked > 0 ? SocialOps.picked + (SocialOps.picked == 1 ? " elegida" : " elegidas") + " · caben " + SocialOps.room + " más"
+                        : "Caben " + SocialOps.room + " personas.";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                }
+
+                if SocialOps.error != "": Text {
+                    text: SocialOps.error;
+                    color: Theme.danger;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle { horizontal-stretch: 1; }
+                    if root.page != 7: GhostButton {
+                        y: (parent.height - self.height) / 2;
+                        text: "Cancelar";
+                        clicked => { root.close(); }
+                    }
+                    if root.page == 7: AccentButton {
+                        text: "Listo";
+                        clicked => { root.close(); }
+                    }
+                    if root.danger: DangerButton {
+                        min-width: 130px;
+                        text: SocialOps.busy ? "Un momento…"
+                            : root.page == 1 ? "Eliminar amigo"
+                            : root.page == 2 ? "Bloquear"
+                            : root.page == 8 ? "Salir del grupo"
+                            : root.page == 9 ? "Transferir"
+                            : "Quitar";
+                        enabled: !SocialOps.busy;
+                        clicked => { root.submit(); }
+                    }
+                    if root.page == 11: AccentButton {
+                        min-width: 180px;
+                        text: "Abrir en el navegador";
+                        clicked => { SocialOps.action("browser", ""); }
+                    }
+                    if !root.danger && root.page != 7 && root.page != 11: AccentButton {
+                        min-width: 120px;
+                        text: SocialOps.busy ? "Un momento…"
+                            : root.page == 4 ? "Crear grupo"
+                            : root.page == 5 ? "Añadir"
+                            : "Guardar";
+                        enabled: root.ready;
+                        clicked => { root.submit(); }
+                    }
+                }
+            }
+        }
+    }
+}

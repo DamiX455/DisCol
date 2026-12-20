@@ -1,0 +1,1100 @@
+import { ScrollView, ComboBox, TextEdit, ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ProfileView } from "../types.slint";
+import { Action, Toggle, Field, Hint, Heading, Card } from "settings-controls.slint";
+import { ProfileCard } from "profile-editor.slint";
+
+// Fila de baneos, invitaciones o reglas de AutoMod.
+export struct AdminRow {
+    id: string,
+    title: string,
+    detail: string,
+    extra: string,
+    on: bool,
+}
+// Entrada del registro de auditoría. `details`: una línea por cambio.
+export struct AuditRow {
+    id: string,
+    who: string,
+    what: string,
+    time: string,
+    reason: string,
+    details: string,
+    open: bool,
+}
+// Rol o canal que se puede marcar como exento.
+export struct PickRow {
+    id: string,
+    name: string,
+    on: bool,
+}
+
+// Ajustes de un servidor y perfil propio en él. Rust
+// (`ui/guild_settings.rs`) rellena solo la página abierta y la vacía al
+// cambiar o cerrar; nada de esto existe con la ventana cerrada.
+// page: 0 cerrado · 1 ajustes del servidor · 2 mi perfil en el servidor.
+// section: 0 resumen · 1 moderación · 2 AutoMod · 3 registro de
+// auditoría · 4 invitaciones · 5 baneos.
+export global GuildAdmin {
+    in-out property <int> page;
+    in-out property <int> section;
+    in-out property <string> server;
+    // Qué ofrece el menú del clic derecho.
+    in-out property <bool> menu-settings;
+    in-out property <bool> menu-profile;
+    // Secciones permitidas.
+    in-out property <bool> can-manage;
+    in-out property <bool> can-audit;
+    in-out property <bool> can-ban;
+    // Leyendo la página, guardando, error y aviso.
+    in-out property <bool> loading;
+    in-out property <bool> busy;
+    in-out property <string> error;
+    in-out property <string> status;
+    in-out property <bool> dirty;
+
+    // Resumen (icono e iniciales también en el perfil).
+    in-out property <string> name;
+    in-out property <image> icon;
+    in-out property <bool> has-icon;
+    in-out property <string> initials;
+    in-out property <[string]> channels;
+    in-out property <int> system-channel;
+    in-out property <bool> say-joins;
+    in-out property <bool> say-boosts;
+    in-out property <bool> say-tips;
+    in-out property <[string]> voice-channels;
+    in-out property <int> afk-channel;
+    in-out property <[string]> afk-times;
+    in-out property <int> afk-time;
+    // Moderación.
+    in-out property <[string]> verification-levels;
+    in-out property <int> verification;
+    in-out property <[string]> filters;
+    in-out property <int> filter;
+    in-out property <[string]> notification-levels;
+    in-out property <int> notifications;
+    in-out property <bool> community;
+
+    // Listas con páginas de 50.
+    in-out property <[AdminRow]> rows;
+    in-out property <string> page-label;
+    in-out property <bool> has-prev;
+    in-out property <bool> has-next;
+
+    // AutoMod: tipos que aún se pueden crear y la regla abierta.
+    in-out property <[string]> new-kinds;
+    in-out property <bool> editing;
+    in-out property <bool> rule-new;
+    in-out property <string> rule-kind;
+    in-out property <string> rule-name;
+    in-out property <bool> rule-enabled;
+    in-out property <bool> has-words;
+    in-out property <bool> has-allow;
+    in-out property <bool> has-presets;
+    in-out property <bool> has-mentions;
+    in-out property <bool> has-timeout;
+    in-out property <bool> has-message;
+    in-out property <string> words;
+    in-out property <string> regex;
+    in-out property <string> allow;
+    in-out property <bool> preset-1;
+    in-out property <bool> preset-2;
+    in-out property <bool> preset-3;
+    in-out property <string> mentions;
+    in-out property <bool> raid;
+    in-out property <bool> block;
+    in-out property <string> block-message;
+    in-out property <int> alert;
+    in-out property <[string]> alert-channels;
+    in-out property <[string]> timeouts;
+    in-out property <int> timeout;
+    in-out property <[PickRow]> exempt-roles;
+    in-out property <[PickRow]> exempt-channels;
+
+    // Registro de auditoría.
+    in-out property <[AuditRow]> audit;
+    in-out property <[string]> audit-actions;
+    in-out property <int> audit-action;
+    in-out property <string> audit-user;
+
+    // Confirmación sobre el panel ("" = ninguna).
+    in-out property <string> confirm-title;
+    in-out property <string> confirm-text;
+    in-out property <string> confirm-button;
+
+    // Mi perfil en el servidor.
+    in-out property <ProfileView> profile;
+    in-out property <string> global-name;
+    in-out property <bool> can-nick;
+    in-out property <bool> nitro;
+    in-out property <string> nick;
+    in-out property <string> pronouns;
+    in-out property <string> bio;
+    in-out property <image> avatar;
+    in-out property <image> banner;
+    in-out property <bool> own-avatar;
+    in-out property <bool> own-banner;
+
+    callback action(string, string);
+    public function edited() {
+        self.dirty = true;
+        self.error = "";
+        self.status = "";
+    }
+}
+
+// Etiqueta pequeña sobre un control.
+// `Action` que no se estira con el espacio libre de su fila.
+component Btn inherits Action {
+    horizontal-stretch: 0;
+}
+
+component Label inherits Text {
+    color: Theme.text-muted;
+    font-size: Theme.font-size-small;
+    font-weight: Theme.weight-title;
+}
+
+component Separator inherits Rectangle {
+    height: 1px;
+    background: Theme.divider;
+}
+
+// Contador «12/32» que se pone rojo al pasarse.
+component Counter inherits Text {
+    in property <string> value;
+    in property <int> max;
+    text: root.value.character-count + "/" + root.max;
+    color: root.value.character-count > root.max ? Theme.danger : Theme.text-faint;
+    font-size: Theme.font-size-small;
+    horizontal-alignment: right;
+}
+
+component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <int> index;
+    height: 34px;
+    border-radius: 6px;
+    background: GuildAdmin.section == root.index ? Theme.selected : hit.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checked: GuildAdmin.section == root.index;
+    accessible-action-default => { GuildAdmin.action("section", root.index); }
+    Text {
+        x: 10px;
+        width: parent.width - 18px;
+        vertical-alignment: center;
+        color: GuildAdmin.section == root.index || hit.has-hover ? Theme.text : Theme.text-muted;
+        text: root.text;
+        overflow: elide;
+    }
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { GuildAdmin.action("section", root.index); }
+    }
+}
+
+component Empty inherits Text {
+    color: Theme.text-faint;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    wrap: word-wrap;
+}
+
+// Página: contenido con desplazamiento.
+component Page inherits ScrollView {
+    horizontal-scrollbar-policy: always-off;
+    content-width: self.visible-width;
+    VerticalLayout {
+        alignment: start;
+        spacing: 14px;
+        padding-right: 14px;
+        padding-bottom: 20px;
+        @children
+    }
+}
+
+component OverviewPage inherits Page {
+    Card {
+        HorizontalLayout {
+            spacing: 18px;
+            VerticalLayout {
+                alignment: start;
+                spacing: 8px;
+                Rectangle {
+                    width: 88px;
+                    height: 88px;
+                    border-radius: 44px;
+                    background: Theme.surface-3;
+                    clip: true;
+                    if !GuildAdmin.has-icon: Text {
+                        text: GuildAdmin.initials;
+                        color: Theme.text;
+                        font-size: 26px;
+                        font-weight: Theme.weight-title;
+                    }
+                    if GuildAdmin.has-icon: Image {
+                        width: 88px;
+                        height: 88px;
+                        source: GuildAdmin.icon;
+                        image-fit: cover;
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                spacing: 8px;
+                Label { text: "NOMBRE DEL SERVIDOR"; }
+                Field {
+                    hint: "Nombre del servidor";
+                    value <=> GuildAdmin.name;
+                    edited => { GuildAdmin.edited(); }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Btn { label: "Cambiar icono"; clicked => { GuildAdmin.action("pick-icon", ""); } }
+                    if GuildAdmin.has-icon: Btn {
+                        label: "Quitar icono";
+                        clicked => { GuildAdmin.action("remove-icon", ""); }
+                    }
+                }
+            }
+        }
+    }
+    Card {
+        Heading { text: "Mensajes del sistema"; }
+        Hint { text: "Canal en el que Discord anuncia a los que entran y los boosts."; }
+        ComboBox {
+            model: GuildAdmin.channels;
+            current-index <=> GuildAdmin.system-channel;
+            accessible-label: "Canal de mensajes del sistema";
+            selected => { GuildAdmin.edited(); }
+        }
+        Toggle {
+            label: "Anunciar cuando alguien se une";
+            checked: GuildAdmin.say-joins;
+            locked: GuildAdmin.system-channel == 0;
+            toggled => { GuildAdmin.say-joins = !GuildAdmin.say-joins; GuildAdmin.edited(); }
+        }
+        Toggle {
+            label: "Anunciar los boosts";
+            checked: GuildAdmin.say-boosts;
+            locked: GuildAdmin.system-channel == 0;
+            toggled => { GuildAdmin.say-boosts = !GuildAdmin.say-boosts; GuildAdmin.edited(); }
+        }
+        Toggle {
+            label: "Consejos para configurar el servidor";
+            checked: GuildAdmin.say-tips;
+            locked: GuildAdmin.system-channel == 0;
+            toggled => { GuildAdmin.say-tips = !GuildAdmin.say-tips; GuildAdmin.edited(); }
+        }
+    }
+    Card {
+        Heading { text: "Canal de inactivos"; }
+        Hint { text: "Mueve aquí a quien lleve un rato sin hablar en una llamada."; }
+        ComboBox {
+            model: GuildAdmin.voice-channels;
+            current-index <=> GuildAdmin.afk-channel;
+            accessible-label: "Canal de inactivos";
+            selected => { GuildAdmin.edited(); }
+        }
+        if GuildAdmin.afk-channel != 0: Label { text: "TIEMPO DE ESPERA"; }
+        if GuildAdmin.afk-channel != 0: ComboBox {
+            model: GuildAdmin.afk-times;
+            current-index <=> GuildAdmin.afk-time;
+            accessible-label: "Tiempo de espera";
+            selected => { GuildAdmin.edited(); }
+        }
+    }
+}
+
+component ModerationPage inherits Page {
+    if GuildAdmin.community: Card {
+        Hint { text: "Es un servidor de la comunidad: Discord exige al menos la verificación baja y analizar a todos los miembros."; }
+    }
+    Card {
+        Heading { text: "Nivel de verificación"; }
+        Hint { text: "Lo que se le pide a alguien sin roles antes de poder escribir."; }
+        ComboBox {
+            model: GuildAdmin.verification-levels;
+            current-index <=> GuildAdmin.verification;
+            accessible-label: "Nivel de verificación";
+            selected => { GuildAdmin.edited(); }
+        }
+    }
+    Card {
+        Heading { text: "Filtro de contenido explícito"; }
+        Hint { text: "Discord analiza las imágenes enviadas y borra las explícitas en los canales sin restricción de edad."; }
+        ComboBox {
+            model: GuildAdmin.filters;
+            current-index <=> GuildAdmin.filter;
+            accessible-label: "Filtro de contenido explícito";
+            selected => { GuildAdmin.edited(); }
+        }
+    }
+    Card {
+        Heading { text: "Notificaciones por defecto"; }
+        Hint { text: "Para quien no haya cambiado las suyas en este servidor."; }
+        ComboBox {
+            model: GuildAdmin.notification-levels;
+            current-index <=> GuildAdmin.notifications;
+            accessible-label: "Notificaciones por defecto";
+            selected => { GuildAdmin.edited(); }
+        }
+    }
+}
+
+// Fila con título, detalle y una acción a la derecha.
+component RowView inherits Rectangle {
+    in property <AdminRow> entry;
+    in property <string> button;
+    in property <bool> danger: true;
+    callback clicked();
+    height: 58px;
+    Rectangle {
+        y: 2px;
+        height: 54px;
+        border-radius: 8px;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.divider;
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 10px;
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 3px;
+                Text {
+                    text: root.entry.title;
+                    color: Theme.text;
+                    font-weight: Theme.weight-title;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.entry.detail;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    overflow: elide;
+                }
+            }
+            if root.entry.extra != "": Text {
+                text: root.entry.extra;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                alignment: center;
+                Btn {
+                    label: root.button;
+                    danger: root.danger;
+                    clicked => { root.clicked(); }
+                }
+            }
+        }
+    }
+}
+
+component Pager inherits HorizontalLayout {
+    spacing: 8px;
+    height: 34px;
+    Text {
+        horizontal-stretch: 1;
+        text: GuildAdmin.page-label;
+        color: Theme.text-muted;
+        font-size: Theme.font-size-small;
+        vertical-alignment: center;
+    }
+    if GuildAdmin.has-prev: Btn { label: "Anterior"; clicked => { GuildAdmin.action("prev", ""); } }
+    if GuildAdmin.has-next: Btn { label: "Siguiente"; clicked => { GuildAdmin.action("next", ""); } }
+}
+
+// Lista de baneos o de invitaciones.
+component ListPage inherits VerticalLayout {
+    in property <string> hint;
+    in property <string> empty;
+    in property <string> button;
+    in property <string> what;
+    in property <bool> paged;
+    spacing: 10px;
+    Hint { text: root.hint; }
+    if GuildAdmin.rows.length == 0 && !GuildAdmin.loading: Empty {
+        vertical-stretch: 1;
+        text: GuildAdmin.error != "" ? "" : root.empty;
+    }
+    if GuildAdmin.rows.length > 0: ListView {
+        vertical-stretch: 1;
+        for row in GuildAdmin.rows: RowView {
+            width: parent.visible-width - 14px;
+            entry: row;
+            button: root.button;
+            clicked => { GuildAdmin.action(root.what, row.id); }
+        }
+    }
+    if root.paged && (GuildAdmin.has-prev || GuildAdmin.has-next): Pager { }
+}
+
+component RulesPage inherits VerticalLayout {
+    spacing: 10px;
+    Hint { text: "AutoMod revisa los mensajes antes de que se publiquen. Las reglas las aplica Discord, también con DisCol cerrado."; }
+    if GuildAdmin.new-kinds.length > 0: HorizontalLayout {
+        spacing: 8px;
+        kind := ComboBox {
+            horizontal-stretch: 1;
+            model: GuildAdmin.new-kinds;
+            accessible-label: "Tipo de la regla nueva";
+        }
+        Btn {
+            width: 120px;
+            label: "Crear regla";
+            primary: true;
+            clicked => { GuildAdmin.action("new-rule", kind.current-index); }
+        }
+    }
+    if GuildAdmin.rows.length == 0 && !GuildAdmin.loading: Empty {
+        vertical-stretch: 1;
+        text: GuildAdmin.error != "" ? "" : "Este servidor aún no tiene reglas.";
+    }
+    if GuildAdmin.rows.length > 0: ListView {
+        vertical-stretch: 1;
+        for row in GuildAdmin.rows: Rectangle {
+            width: parent.visible-width - 14px;
+            height: 62px;
+            Rectangle {
+                y: 2px;
+                height: 58px;
+                border-radius: 8px;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.divider;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 10px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 3px;
+                        Text {
+                            text: row.title;
+                            color: row.on ? Theme.text : Theme.text-muted;
+                            font-weight: Theme.weight-title;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: row.detail;
+                            color: Theme.text-muted;
+                            font-size: Theme.font-size-small;
+                            overflow: elide;
+                        }
+                    }
+                    Text {
+                        text: row.on ? "Activada" : "Desactivada";
+                        color: row.on ? Theme.voice : Theme.text-faint;
+                        font-size: Theme.font-size-small;
+                        vertical-alignment: center;
+                    }
+                    Toggle {
+                        y: 10px;
+                        width: 40px;
+                        checked: row.on;
+                        toggled => { GuildAdmin.action("toggle-rule", row.id); }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Btn { label: "Editar"; clicked => { GuildAdmin.action("edit-rule", row.id); } }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Btn { label: "Borrar"; danger: true; clicked => { GuildAdmin.action("delete-rule", row.id); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Cuadro de varias líneas (una palabra o expresión por línea).
+component Lines inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in-out property <string> text;
+    spacing: 6px;
+    Label { text: root.label; }
+    TextEdit {
+        height: 92px;
+        text <=> root.text;
+        wrap: word-wrap;
+        accessible-label: root.label;
+        edited => { GuildAdmin.edited(); }
+    }
+    Hint { text: root.hint; }
+}
+
+// Marcas de roles o canales exentos.
+component Picks inherits VerticalLayout {
+    in property <string> label;
+    in property <string> what;
+    in property <[PickRow]> rows;
+    spacing: 4px;
+    Label { text: root.label; }
+    if root.rows.length == 0: Hint { text: "No hay ninguno."; }
+    if root.rows.length > 0: Rectangle {
+        height: min(160px, root.rows.length * 34px + 12px);
+        border-radius: 7px;
+        border-width: 1px;
+        border-color: Theme.divider;
+        background: Theme.bg;
+        clip: true;
+        ListView {
+            x: 10px;
+            y: 6px;
+            width: parent.width - 14px;
+            height: parent.height - 12px;
+            for row in root.rows: Toggle {
+                width: parent.visible-width - 14px;
+                height: 34px;
+                label: row.name;
+                checked: row.on;
+                toggled => { GuildAdmin.action(root.what, row.id); }
+            }
+        }
+    }
+}
+
+component RuleEditor inherits Page {
+    Card {
+        Label { text: "NOMBRE DE LA REGLA"; }
+        Field {
+            hint: "Nombre de la regla";
+            value <=> GuildAdmin.rule-name;
+            edited => { GuildAdmin.edited(); }
+        }
+        Toggle {
+            label: "Regla activada";
+            checked: GuildAdmin.rule-enabled;
+            toggled => { GuildAdmin.rule-enabled = !GuildAdmin.rule-enabled; GuildAdmin.edited(); }
+        }
+    }
+    if GuildAdmin.has-words || GuildAdmin.has-allow || GuildAdmin.has-presets || GuildAdmin.has-mentions: Card {
+        Heading { text: "Qué busca"; }
+        if GuildAdmin.has-presets: VerticalLayout {
+            Toggle {
+                label: "Groserías y palabrotas";
+                checked: GuildAdmin.preset-1;
+                toggled => { GuildAdmin.preset-1 = !GuildAdmin.preset-1; GuildAdmin.edited(); }
+            }
+            Toggle {
+                label: "Contenido sexual";
+                checked: GuildAdmin.preset-2;
+                toggled => { GuildAdmin.preset-2 = !GuildAdmin.preset-2; GuildAdmin.edited(); }
+            }
+            Toggle {
+                label: "Insultos y ofensas";
+                checked: GuildAdmin.preset-3;
+                toggled => { GuildAdmin.preset-3 = !GuildAdmin.preset-3; GuildAdmin.edited(); }
+            }
+        }
+        if GuildAdmin.has-mentions: VerticalLayout {
+            spacing: 6px;
+            Label { text: "MENCIONES DISTINTAS POR MENSAJE (DE 1 A 50)"; }
+            Field {
+                width: 120px;
+                hint: "20";
+                value <=> GuildAdmin.mentions;
+                edited => { GuildAdmin.edited(); }
+            }
+            Toggle {
+                label: "Detectar incursiones de menciones";
+                checked: GuildAdmin.raid;
+                toggled => { GuildAdmin.raid = !GuildAdmin.raid; GuildAdmin.edited(); }
+            }
+        }
+        if GuildAdmin.has-words: Lines {
+            label: "PALABRAS BLOQUEADAS";
+            hint: "Una por línea o separadas por comas. Con * al principio o al final también coincide dentro de otra palabra: gato*";
+            text <=> GuildAdmin.words;
+        }
+        if GuildAdmin.has-words: Lines {
+            label: "EXPRESIONES REGULARES";
+            hint: "Una por línea, con la sintaxis de Rust; hasta 10 de 260 caracteres.";
+            text <=> GuildAdmin.regex;
+        }
+        if GuildAdmin.has-allow: Lines {
+            label: "PALABRAS PERMITIDAS";
+            hint: "Nunca se bloquean, aunque coincidan con lo anterior.";
+            text <=> GuildAdmin.allow;
+        }
+    }
+    Card {
+        Heading { text: "Qué hace"; }
+        Toggle {
+            label: GuildAdmin.has-message ? "Bloquear el mensaje" : "Impedir que participe hasta que cambie el perfil";
+            checked: GuildAdmin.block;
+            toggled => { GuildAdmin.block = !GuildAdmin.block; GuildAdmin.edited(); }
+        }
+        if GuildAdmin.block && GuildAdmin.has-message: Field {
+            hint: "Mensaje para quien lo escribió (opcional)";
+            value <=> GuildAdmin.block-message;
+            edited => { GuildAdmin.edited(); }
+        }
+        Separator { }
+        Label { text: "AVISAR EN UN CANAL"; }
+        ComboBox {
+            model: GuildAdmin.alert-channels;
+            current-index <=> GuildAdmin.alert;
+            accessible-label: "Avisar en un canal";
+            selected => { GuildAdmin.edited(); }
+        }
+        if GuildAdmin.has-timeout: Label { text: "AISLAR AL MIEMBRO"; }
+        if GuildAdmin.has-timeout: ComboBox {
+            model: GuildAdmin.timeouts;
+            current-index <=> GuildAdmin.timeout;
+            accessible-label: "Aislar al miembro";
+            selected => { GuildAdmin.edited(); }
+        }
+    }
+    Card {
+        Heading { text: "Exentos"; }
+        Hint { text: "Quien tenga permiso de gestionar el servidor nunca pasa por AutoMod."; }
+        Picks { label: "ROLES"; what: "exempt-role"; rows: GuildAdmin.exempt-roles; }
+        Picks { label: "CANALES"; what: "exempt-channel"; rows: GuildAdmin.exempt-channels; }
+    }
+}
+
+component AuditPage inherits VerticalLayout {
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 8px;
+        user := Field {
+            horizontal-stretch: 1;
+            hint: "Filtrar por usuario: nombre o ID";
+            value <=> GuildAdmin.audit-user;
+            accepted => { GuildAdmin.action("audit-user", user.value); }
+        }
+        Btn { width: 74px; label: "Filtrar"; clicked => { GuildAdmin.action("audit-user", user.value); } }
+        ComboBox {
+            width: 230px;
+            model: GuildAdmin.audit-actions;
+            current-index <=> GuildAdmin.audit-action;
+            accessible-label: "Filtrar por acción";
+            selected => { GuildAdmin.action("audit-action", self.current-index); }
+        }
+    }
+    if GuildAdmin.audit.length == 0 && !GuildAdmin.loading: Empty {
+        vertical-stretch: 1;
+        text: GuildAdmin.error != "" ? "" : "No hay nada con ese filtro en los últimos 45 días.";
+    }
+    if GuildAdmin.audit.length > 0: ListView {
+        vertical-stretch: 1;
+        for row in GuildAdmin.audit: Rectangle {
+            width: parent.visible-width - 14px;
+            height: box.preferred-height + 4px;
+            accessible-role: button;
+            accessible-label: row.who + " " + row.what + ", " + row.time;
+            accessible-action-default => { GuildAdmin.action("audit-open", row.id); }
+            Rectangle {
+                y: 2px;
+                height: parent.height - 4px;
+                border-radius: 8px;
+                background: hit.has-hover && (row.details != "" || row.reason != "") ? Theme.hover : Theme.card;
+                border-width: 1px;
+                border-color: Theme.divider;
+            }
+            hit := TouchArea {
+                mouse-cursor: row.details != "" || row.reason != "" ? pointer : default;
+                clicked => { GuildAdmin.action("audit-open", row.id); }
+            }
+            box := VerticalLayout {
+                padding: 10px;
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 5px;
+                    Rectangle {
+                        width: min(who.preferred-width, 190px);
+                        // Un clic en el nombre filtra por esa persona.
+                        who := Text {
+                            width: parent.width;
+                            text: row.who;
+                            color: name-hit.has-hover ? Theme.accent : Theme.text;
+                            font-weight: Theme.weight-title;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                        name-hit := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { GuildAdmin.action("audit-by", row.id); }
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: row.what;
+                        color: Theme.text;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: row.time;
+                        color: Theme.text-faint;
+                        font-size: Theme.font-size-small;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        width: 12px;
+                        text: row.details == "" && row.reason == "" ? "" : row.open ? "▾" : "▸";
+                        color: Theme.text-muted;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                }
+                if row.open && row.reason != "": Text {
+                    text: "Motivo: " + row.reason;
+                    color: Theme.text;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                }
+                if row.open && row.details != "": Text {
+                    text: row.details;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+    if GuildAdmin.has-prev || GuildAdmin.has-next: Pager { }
+}
+
+// Aviso, error y guardado.
+component SaveBar inherits Rectangle {
+    in property <bool> blocked;
+    height: bar.preferred-height;
+    border-radius: 8px;
+    background: Theme.bg;
+    border-width: 1px;
+    border-color: GuildAdmin.error != "" ? Theme.danger : Theme.divider;
+    bar := HorizontalLayout {
+        padding: 10px;
+        padding-left: 14px;
+        spacing: 10px;
+        Text {
+            horizontal-stretch: 1;
+            text: GuildAdmin.error != "" ? GuildAdmin.error : GuildAdmin.busy ? "Guardando…" : GuildAdmin.status != "" ? GuildAdmin.status : "Tienes cambios sin guardar.";
+            color: GuildAdmin.error != "" ? Theme.danger : Theme.text;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+        if GuildAdmin.dirty && !GuildAdmin.busy: VerticalLayout {
+            alignment: center;
+            Btn { label: "Descartar"; clicked => { GuildAdmin.action("discard", ""); } }
+        }
+        if GuildAdmin.dirty: VerticalLayout {
+            alignment: center;
+            opacity: GuildAdmin.busy || root.blocked ? 0.5 : 1;
+            Btn {
+                label: "Guardar cambios";
+                primary: true;
+                clicked => {
+                    if !GuildAdmin.busy && !root.blocked {
+                        GuildAdmin.action("save", "");
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Pregunta antes de algo que no se puede deshacer.
+component ConfirmBox inherits Rectangle {
+    background: Theme.scrim;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: GuildAdmin.confirm-title;
+    TouchArea { }
+    Rectangle {
+        width: min(400px, parent.width - 48px);
+        height: ask.preferred-height;
+        border-radius: 12px;
+        background: Theme.surface-3;
+        border-width: 1px;
+        border-color: Theme.divider;
+        ask := VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            Heading { text: GuildAdmin.confirm-title; }
+            Hint { text: GuildAdmin.confirm-text; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Btn { label: "Cancelar"; clicked => { GuildAdmin.action("confirm-no", ""); } }
+                Rectangle {
+                    width: yes.preferred-width + 28px;
+                    height: 34px;
+                    border-radius: 7px;
+                    background: yes-hit.has-hover ? Theme.danger-fill.darker(0.1) : Theme.danger-fill;
+                    accessible-role: button;
+                    accessible-label: GuildAdmin.confirm-button;
+                    accessible-action-default => { GuildAdmin.action("confirm-yes", ""); }
+                    yes := Text {
+                        text: GuildAdmin.confirm-button;
+                        color: Theme.on-accent;
+                        font-size: 13px;
+                        font-weight: Theme.weight-title;
+                    }
+                    yes-hit := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { GuildAdmin.action("confirm-yes", ""); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Apodo, avatar y demás solo para este servidor, con la vista previa.
+component MemberProfilePage inherits HorizontalLayout {
+    in property <string> status;
+    spacing: 20px;
+    Page {
+        horizontal-stretch: 1;
+        Card {
+            HorizontalLayout {
+                Label { horizontal-stretch: 1; text: "APODO"; }
+                Counter { value: GuildAdmin.nick; max: 32; }
+            }
+            if GuildAdmin.can-nick: Field {
+                hint: GuildAdmin.global-name;
+                value <=> GuildAdmin.nick;
+                edited => { GuildAdmin.edited(); }
+            }
+            Hint {
+                text: GuildAdmin.can-nick ? "Vacío: se ve tu nombre de siempre." : "Este servidor no te deja cambiar tu apodo.";
+            }
+            HorizontalLayout {
+                Label { horizontal-stretch: 1; text: "PRONOMBRES"; }
+                Counter { value: GuildAdmin.pronouns; max: 40; }
+            }
+            Field {
+                hint: "Los de tu perfil";
+                value <=> GuildAdmin.pronouns;
+                edited => { GuildAdmin.edited(); }
+            }
+        }
+        if !GuildAdmin.nitro && !GuildAdmin.loading: Card {
+            Heading { text: "Avatar, banner y biografía por servidor"; }
+            Hint { text: "Discord solo los permite con Nitro y tu cuenta no lo tiene (Nitro Basic no los incluye). En este servidor se ven los de tu perfil."; }
+        }
+        if GuildAdmin.nitro: Card {
+            Label { text: "AVATAR EN ESTE SERVIDOR"; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Btn { label: "Cambiar avatar"; clicked => { GuildAdmin.action("pick-avatar", ""); } }
+                if GuildAdmin.own-avatar: Btn { label: "Usar el de mi perfil"; clicked => { GuildAdmin.action("remove-avatar", ""); } }
+            }
+            Label { text: "BANNER EN ESTE SERVIDOR"; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Btn { label: "Cambiar banner"; clicked => { GuildAdmin.action("pick-banner", ""); } }
+                if GuildAdmin.own-banner: Btn { label: "Usar el de mi perfil"; clicked => { GuildAdmin.action("remove-banner", ""); } }
+            }
+            HorizontalLayout {
+                Label { horizontal-stretch: 1; text: "SOBRE MÍ EN ESTE SERVIDOR"; }
+                Counter { value: GuildAdmin.bio; max: 190; }
+            }
+            TextEdit {
+                height: 84px;
+                text <=> GuildAdmin.bio;
+                wrap: word-wrap;
+                accessible-label: "Sobre mí en este servidor";
+                edited => { GuildAdmin.edited(); }
+            }
+            Hint { text: "Vacío: se ve la biografía de tu perfil."; }
+        }
+    }
+    VerticalLayout {
+        alignment: start;
+        spacing: 8px;
+        Label { text: "VISTA PREVIA"; }
+        ProfileCard {
+            view: {
+                name: GuildAdmin.nick != "" ? GuildAdmin.nick : GuildAdmin.global-name,
+                username: GuildAdmin.profile.username,
+                bio: GuildAdmin.bio != "" ? GuildAdmin.bio : GuildAdmin.profile.bio,
+                pronouns: GuildAdmin.pronouns != "" ? GuildAdmin.pronouns : GuildAdmin.profile.pronouns,
+            };
+            avatar: GuildAdmin.avatar;
+            banner: GuildAdmin.banner;
+            initials: GuildAdmin.initials;
+            status: root.status;
+            to-color(h) => { return Theme.surface-3; }
+        }
+    }
+}
+
+export component GuildSettings inherits Rectangle {
+    // Nuestro estado, para la vista previa del perfil.
+    in property <string> status;
+    property <float> appear: 0;
+    animate appear { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    property <bool> settings: GuildAdmin.page == 1;
+    property <bool> too-long: !root.settings && (GuildAdmin.nick.character-count > 32 || GuildAdmin.pronouns.character-count > 40 || GuildAdmin.bio.character-count > 190);
+
+    background: Theme.scrim;
+    opacity: root.appear;
+    init => {
+        root.appear = 1;
+        keys.focus();
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                GuildAdmin.action(GuildAdmin.confirm-title != "" ? "confirm-no" : "close", "");
+                return accept;
+            }
+            return reject;
+        }
+        TouchArea { clicked => { GuildAdmin.action("close", ""); } }
+
+        panel := Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: max(16px, (parent.height - self.height) / 2);
+            width: min(root.settings ? 900px : 820px, parent.width - 32px);
+            height: min(660px, parent.height - 32px);
+            border-radius: 12px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.divider;
+            drop-shadow-blur: 28px;
+            drop-shadow-color: Theme.shadow;
+            drop-shadow-offset-y: 8px;
+            clip: true;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: title.text;
+
+            TouchArea { }
+
+            HorizontalLayout {
+                if root.settings: Rectangle {
+                    width: 196px;
+                    background: Theme.surface-2;
+                    VerticalLayout {
+                        padding: 12px;
+                        padding-top: 20px;
+                        alignment: start;
+                        spacing: 2px;
+                        Text {
+                            height: 30px;
+                            text: GuildAdmin.server;
+                            color: Theme.text-muted;
+                            font-size: Theme.font-size-small;
+                            font-weight: Theme.weight-bold;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if GuildAdmin.can-manage: NavItem { text: "Resumen"; index: 0; }
+                        if GuildAdmin.can-manage: NavItem { text: "Moderación"; index: 1; }
+                        if GuildAdmin.can-manage: NavItem { text: "AutoMod"; index: 2; }
+                        if GuildAdmin.can-audit: NavItem { text: "Registro de auditoría"; index: 3; }
+                        if GuildAdmin.can-manage: NavItem { text: "Invitaciones"; index: 4; }
+                        if GuildAdmin.can-ban: NavItem { text: "Baneos"; index: 5; }
+                    }
+                }
+                if root.settings: Rectangle { width: 1px; background: Theme.divider; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    padding: 20px;
+                    spacing: 14px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        title := Text {
+                            horizontal-stretch: 1;
+                            text: !root.settings ? "Mi perfil en «" + GuildAdmin.server + "»"
+                                : GuildAdmin.editing ? GuildAdmin.rule-kind
+                                : GuildAdmin.section == 0 ? "Resumen"
+                                : GuildAdmin.section == 1 ? "Moderación"
+                                : GuildAdmin.section == 2 ? "AutoMod"
+                                : GuildAdmin.section == 3 ? "Registro de auditoría"
+                                : GuildAdmin.section == 4 ? "Invitaciones activas"
+                                : "Baneos";
+                            color: Theme.text;
+                            font-size: 20px;
+                            font-weight: Theme.weight-bold;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if GuildAdmin.loading: Text {
+                            text: "Leyendo…";
+                            color: Theme.text-faint;
+                            font-size: Theme.font-size-small;
+                            vertical-alignment: center;
+                        }
+                        if GuildAdmin.editing: Btn { label: "‹  Volver a las reglas"; clicked => { GuildAdmin.action("rule-back", ""); } }
+                        Btn { width: 78px; label: "×   Esc"; clicked => { GuildAdmin.action("close", ""); } }
+                    }
+                    content := Rectangle {
+                        vertical-stretch: 1;
+                        if root.settings && GuildAdmin.section == 0 && !GuildAdmin.loading && GuildAdmin.channels.length > 0: OverviewPage {
+                            width: content.width;
+                            height: content.height;
+                        }
+                        if root.settings && GuildAdmin.section == 1 && !GuildAdmin.loading && GuildAdmin.filters.length > 0: ModerationPage {
+                            width: content.width;
+                            height: content.height;
+                        }
+                        if root.settings && GuildAdmin.section == 2 && !GuildAdmin.editing: RulesPage {
+                            width: content.width;
+                            height: content.height;
+                        }
+                        if root.settings && GuildAdmin.section == 2 && GuildAdmin.editing: RuleEditor {
+                            width: content.width;
+                            height: content.height;
+                        }
+                        if root.settings && GuildAdmin.section == 3: AuditPage {
+                            width: content.width;
+                            height: content.height;
+                        }
+                        if root.settings && GuildAdmin.section == 4: ListPage {
+                            width: content.width;
+                            height: content.height;
+                            hint: "Revocar una invitación la deja inservible para siempre; quien ya entró se queda.";
+                            empty: "No hay invitaciones activas.";
+                            button: "Revocar";
+                            what: "revoke";
+                        }
+                        if root.settings && GuildAdmin.section == 5: ListPage {
+                            width: content.width;
+                            height: content.height;
+                            hint: "Desbanear a alguien le deja volver con una invitación.";
+                            empty: "No hay nadie baneado.";
+                            button: "Desbanear";
+                            what: "unban";
+                            paged: true;
+                        }
+                        if GuildAdmin.page == 2 && !GuildAdmin.loading: MemberProfilePage {
+                            width: content.width;
+                            height: content.height;
+                            status: root.status;
+                        }
+                    }
+                    if GuildAdmin.dirty || GuildAdmin.busy || GuildAdmin.error != "" || GuildAdmin.status != "": SaveBar {
+                        blocked: root.too-long;
+                    }
+                }
+            }
+            if GuildAdmin.confirm-title != "": ConfirmBox {
+                width: panel.width;
+                height: panel.height;
+                border-radius: 12px;
+            }
+        }
+    }
+}

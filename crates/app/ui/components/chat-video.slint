@@ -1,0 +1,157 @@
+import { Theme } from "../theme.slint";
+import { AttachmentItem } from "../types.slint";
+
+export global ChatVideo {
+    in-out property <string> message;
+    in-out property <int> index;
+    in-out property <image> frame;
+    in-out property <string> name;
+    in-out property <string> notice;
+    in-out property <string> time;
+    in-out property <int> position;
+    in-out property <int> length;
+    in-out property <int> volume: 80;
+    in-out property <bool> paused;
+    in-out property <bool> full;
+    in-out property <bool> silent;
+    in-out property <bool> failed;
+    callback start(string, int);
+    callback seen();
+    callback control(string, float);
+}
+
+component Tool inherits Rectangle {
+    in property <string> icon;
+    in property <string> outline;
+    in property <string> label;
+    callback clicked();
+    width: 30px;
+    height: 28px;
+    border-radius: 5px;
+    background: touch.has-hover ? Theme.selected : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+    Text { text: root.icon; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; font-size: 15px; }
+    if root.outline != "": Path {
+        width: 14px; height: 14px;
+        viewbox-width: 14; viewbox-height: 14;
+        stroke: Theme.text; stroke-width: 2px;
+        commands: root.outline;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+component Track inherits Rectangle {
+    in property <float> value;
+    callback jump(float);
+    height: 16px;
+    Rectangle {
+        y: 6px; height: 4px;
+        background: Theme.scroll-thumb;
+        border-radius: 2px;
+        Rectangle { x: 0px; width: parent.width * root.value; background: Theme.accent; border-radius: 2px; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.jump(clamp(self.mouse-x / max(1px,self.width),0,1)); }
+        moved => { if self.pressed { root.jump(clamp(self.mouse-x / max(1px,self.width),0,1)); } }
+    }
+}
+export component ClipControls inherits Rectangle {
+    height: 52px;
+    background: Theme.surface-3;
+    property <int> saved-volume: 80;
+    VerticalLayout {
+        padding-left: 6px; padding-right: 6px; padding-bottom: 4px;
+        Track {
+            value: clamp(ChatVideo.position / max(1,ChatVideo.length),0,1);
+            jump(v) => { if ChatVideo.length > 0 { ChatVideo.control("seek", v); } }
+        }
+        HorizontalLayout {
+            spacing: 2px;
+            if !ChatVideo.failed: Tool {
+                icon: ChatVideo.paused ? "▶" : "Ⅱ";
+                label: ChatVideo.paused ? "Reproducir" : "Pausar";
+                clicked => { ChatVideo.control("pause",0); }
+            }
+            if ChatVideo.failed: Tool { icon: "↗"; label: "Abrir en el navegador"; clicked => { ChatVideo.control("open",0); } }
+            Text {
+                text: ChatVideo.failed ? "Abrir o descargar" : ChatVideo.time;
+                color: Theme.text; font-size: 12px; vertical-alignment: center;
+                horizontal-stretch: 1; overflow: elide;
+            }
+            if !ChatVideo.silent && !ChatVideo.failed: Tool {
+                icon: ChatVideo.volume > 0 ? "♪" : "×";
+                label: ChatVideo.volume > 0 ? "Silenciar" : "Activar sonido";
+                clicked => {
+                    if ChatVideo.volume > 0 {
+                        root.saved-volume = ChatVideo.volume;
+                        ChatVideo.control("volume",0);
+                    } else { ChatVideo.control("volume",root.saved-volume); }
+                }
+            }
+            if !ChatVideo.silent && !ChatVideo.failed: VerticalLayout {
+                alignment: center;
+                Track { width: 52px; value: ChatVideo.volume / 100; jump(v) => { ChatVideo.control("volume",v*100); } }
+            }
+            Tool { icon: "↓"; label: "Descargar"; clicked => { ChatVideo.control("download",0); } }
+            Tool { outline: "M1 5V1H5M9 1H13V5M13 9V13H9M5 13H1V9"; label: "Pantalla completa"; clicked => { ChatVideo.control("full",0); } }
+            Tool { icon: "×"; label: "Cerrar vídeo"; clicked => { ChatVideo.control("stop",0); } }
+        }
+    }
+}
+
+export component ClipCard inherits Rectangle {
+    in property <AttachmentItem> item;
+    in property <string> message;
+    in property <int> index;
+    in property <length> top-edge;
+    in property <length> bottom-edge;
+    property <bool> active: ChatVideo.message != "" && ChatVideo.message == message && ChatVideo.index == index;
+    property <bool> hidden: item.spoiler && !active;
+    width: max(300px, item.w * 1px);
+    height: max(168px, item.h > 0 ? item.h * 1px : 225px);
+    background: Theme.card;
+    border-radius: 8px;
+    clip: true;
+    Timer {
+        interval: 200ms;
+        running: root.active;
+        triggered => {
+            if root.absolute-position.y < root.bottom-edge && root.absolute-position.y + root.height > root.top-edge {
+                ChatVideo.seen();
+            }
+        }
+    }
+    if !root.hidden: Image {
+        source: root.active && ChatVideo.frame.width > 0 && !ChatVideo.full ? ChatVideo.frame : root.item.image;
+        image-fit: contain;
+    }
+    if !root.active: Rectangle {
+        background: tap.has-hover ? Theme.hover : transparent;
+        accessible-role: button;
+        accessible-label: root.item.clip == 3 ? "Abrir vídeo en el navegador" : "Reproducir " + root.item.name;
+        accessible-action-default => { ChatVideo.start(root.message,root.index); }
+        Rectangle {
+            width: 52px; height: 52px; border-radius: 26px;
+            x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+            background: tap.has-hover ? Theme.accent-fill : Theme.scrim;
+            Text { text: root.item.clip == 3 ? "↗" : "▶"; color: Theme.on-accent; font-size: 22px; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        Rectangle {
+            x: 8px; y: parent.height - 32px; height: 24px;
+            width: min(parent.width - 16px,caption.preferred-width + 16px);
+            border-radius: 4px; background: Theme.scrim;
+            caption := Text {
+                text: root.hidden ? "Spoiler" : root.item.clip == 3 ? "Abrir en el navegador" : root.item.clip == 2 ? "GIF" : root.item.duration != "" ? root.item.duration : root.item.name;
+                color: Theme.text; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+            }
+        }
+        tap := TouchArea { mouse-cursor: pointer; clicked => { ChatVideo.start(root.message,root.index); } }
+    }
+    if root.active && ChatVideo.notice != "": Rectangle {
+        background: Theme.scrim;
+        Text { text: ChatVideo.notice; color: Theme.text; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    if root.active && !ChatVideo.full: ClipControls { y: parent.height - self.height; }
+}

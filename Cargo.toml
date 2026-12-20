@@ -1,0 +1,52 @@
+[workspace]
+# crates/voice builds libopus from source: CMake must be on PATH for
+# `cargo test --workspace` (e.g. PATH="/c/Program Files/CMake/bin:$PATH").
+# crates/video-helper stays a separate workspace.
+members = ["crates/core", "crates/app", "crates/pixels", "crates/names", "crates/voice"]
+exclude = ["spikes", "vendor"]
+resolver = "3"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+# Unwind, so a panic inside an image decoder is caught (images.rs) and
+# becomes a failed load instead of closing the app.
+panic = "unwind"
+strip = true
+
+# Mostly generated interface code: 2 MB less. What it does per pixel lives in
+# dl-pixels, and the rest of the work in other crates.
+[profile.release.package.app]
+opt-level = "z"
+
+# Hot paths stay at full speed: the C codecs, the software renderer and the
+# loops over every pixel.
+[profile.release.package.dl-pixels]
+opt-level = 3
+[profile.release.package.dl-names]
+opt-level = 3
+[profile.release.package.openh264-sys2]
+opt-level = 3
+[profile.release.package.opusic-sys]
+opt-level = 3
+[profile.release.package.i-slint-renderer-software]
+opt-level = 3
+
+# tls_codec 0.4.2 (quic_vec) runs debug_assert! before returning Err for
+# invalid or truncated lengths. Keep the MLS error path in dev builds too.
+[profile.dev.package.tls_codec]
+debug-assertions = false
+
+# Slint's winit backend with one change: no permanent frame buffer on
+# Windows (3 MB at 1100x700, 8 MB at 1920x1080). See its DISCOL.md.
+[patch.crates-io]
+i-slint-backend-winit = { path = "vendor/i-slint-backend-winit" }
+# Paths when drawing line by line. See its DISCOL.md.
+i-slint-renderer-software = { path = "vendor/i-slint-renderer-software" }
+# The cache of shaped texts can be trimmed, and holds fewer. See its DISCOL.md.
+i-slint-core = { path = "vendor/i-slint-core" }
+# Noise suppression FFT without rustfft (about 1 MB less). See its DISCOL.md.
+easyfft = { path = "vendor/easyfft" }
+# Keyboard tables at their size (about 250 KB less). See its DISCOL.md.
+winit = { path = "vendor/winit" }

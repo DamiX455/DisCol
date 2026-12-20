@@ -1,0 +1,15 @@
+[package]
+name = "firmar"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+description = "Firma las versiones de DisCol (ver src/main.rs)"
+
+[dependencies]
+base64 = "0.22"
+keyring = { version = "3", features = ["windows-native"] }
+ring = "0.17.14"
+serde_json = "1"
+
+[workspace]

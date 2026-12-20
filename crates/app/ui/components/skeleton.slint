@@ -1,0 +1,43 @@
+import { Theme } from "../theme.slint";
+
+component Bar inherits Rectangle {
+    height: 10px;
+    border-radius: 5px;
+    background: Theme.surface-3;
+}
+
+// Siluetas de mensajes mientras llega el canal: quietas, sin brillo.
+export component Skeleton inherits Rectangle {
+    property <[float]> name-widths: [0.12, 0.18, 0.10, 0.15];
+    property <[float]> text-widths: [0.55, 0.34, 0.68, 0.44, 0.27];
+    property <length> step: Theme.compact ? 34px : 66px;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: "Cargando mensajes…";
+    clip: true;
+
+    for i in min(16, ceil(root.height / root.step)): Rectangle {
+        x: 16px;
+        y: root.height - (i + 1) * root.step;
+        width: root.width - 64px;
+        height: root.step;
+        if !Theme.compact: Rectangle {
+            x: 0px;
+            y: 12px;
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            background: Theme.surface-3;
+        }
+        if !Theme.compact: Bar {
+            x: 56px;
+            y: 16px;
+            width: parent.width * root.name-widths[mod(i, 4)];
+        }
+        Bar {
+            x: Theme.compact ? 52px : 56px;
+            y: Theme.compact ? 12px : 36px;
+            width: (parent.width - 56px) * root.text-widths[mod(i, 5)];
+        }
+    }
+}

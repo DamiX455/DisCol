@@ -1,0 +1,38 @@
+// Duración, ping y pérdida de la llamada en curso. Rust los refresca cada
+// segundo solo mientras hay llamada (`ui/call_view.rs`).
+
+import { Theme } from "../theme.slint";
+
+export global CallStats {
+    // «12:34»; vacío sin llamada.
+    in-out property <string> duration;
+    in-out property <string> ping;
+    in-out property <string> loss;
+    // 0 sin datos, 1 buena, 2 regular, 3 mala.
+    in-out property <int> ping-level;
+    in-out property <int> loss-level;
+    public pure function ink(level: int) -> color {
+        return level == 1 ? Theme.voice : level == 2 ? Theme.warning : level == 3 ? Theme.danger : Theme.text-faint;
+    }
+}
+
+component Figure inherits Text {
+    in property <int> level;
+    color: CallStats.ink(root.level);
+    font-size: Theme.font-size-small;
+    vertical-alignment: center;
+}
+
+// «12:34 · 38 ms · 0 %», con cada cifra en su color.
+export component CallMeter inherits HorizontalLayout {
+    in property <bool> show-duration: true;
+    // Con sitio: «0 % pérdida».
+    in property <bool> wide;
+    spacing: 6px;
+    alignment: start;
+    accessible-role: text;
+    accessible-label: (root.show-duration ? "Duración " + CallStats.duration + ". " : "") + "Ping " + CallStats.ping + ". Paquetes perdidos al recibir: " + CallStats.loss;
+    if root.show-duration: Figure { text: CallStats.duration; color: Theme.text-muted; }
+    Figure { text: CallStats.ping; level: CallStats.ping-level; }
+    Figure { text: CallStats.loss + (root.wide ? " pérdida" : ""); level: CallStats.loss-level; }
+}

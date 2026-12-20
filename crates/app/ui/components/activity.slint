@@ -1,0 +1,382 @@
+// Actividad como en Discord: nuestra tira sobre el panel de usuario, las
+// tarjetas de la ficha y «Activos ahora» (en la página de amigos). Rust
+// (`ui/rich.rs`) rellena el global y mueve el reloj, que solo corre con el
+// foco puesto y algo con tiempo a la vista.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Avatar, Glyphs } from "common.slint";
+import { StatusAvatar } from "user-panel.slint";
+import { SecretCover } from "extras.slint";
+
+// kind: 0 juego, 1 directo, 2 música, 3 vídeo, 5 competición, 9 nuestra
+// pantalla. Los tiempos van en segundos de `Activity.now`.
+export struct RichItem {
+    kind: int,
+    head: string,
+    title: string,
+    sub: string,
+    note: string,
+    timed: bool,
+    start: int,
+    // Con final conocido hay barra de progreso.
+    ends: bool,
+    end: int,
+    image: image,
+}
+
+// Un amigo que hace algo ahora mismo.
+export struct FriendItem {
+    id: string,
+    name: string,
+    status: string,
+    platform: int,
+    avatar: image,
+    initials: string,
+    rich: RichItem,
+}
+
+export global Activity {
+    in-out property <int> now;
+    in-out property <[RichItem]> mine;
+    // La ficha abierta.
+    in-out property <[RichItem]> card;
+    in-out property <int> card-platform;
+    in-out property <[FriendItem]> friends;
+    // MD en el que alguien escribe ("" si ninguno).
+    in-out property <string> typing-dm;
+    callback open-me();
+    callback open-card(string);
+    // Parte a la vista de «Activos ahora», en px: (desde, alto).
+    callback view(float, float);
+
+    public pure function clock(s: int) -> string {
+        let t = max(0, s);
+        let h = floor(t / 3600);
+        let m = floor(mod(t, 3600) / 60);
+        let r = mod(t, 60);
+        return (h > 0 ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (r < 10 ? "0" : "") + r;
+    }
+    public pure function on(platform: int, bit: int) -> bool {
+        return mod(floor(platform / bit), 2) == 1;
+    }
+    public pure function glyph(kind: int) -> string {
+        return kind == 2 ? "M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"
+            : kind == 1 || kind == 9 ? Glyphs.screen
+            : kind == 3 ? "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm6 4v6l5-3-5-3z"
+            : "M16.53 5H7.47a4 4 0 0 0-3.96 3.43l-1.09 7.66A2.55 2.55 0 0 0 4.94 19c.68 0 1.32-.27 1.8-.75L9 16h6l2.25 2.25c.48.48 1.13.75 1.8.75a2.55 2.55 0 0 0 2.53-2.91l-1.09-7.66A4 4 0 0 0 16.53 5zM11 11H9v2H8v-2H6v-1h2V8h1v2h2v1zm4-1a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm2 3a1 1 0 1 1 0-2 1 1 0 0 1 0 2z";
+    }
+    public pure function headline(r: RichItem) -> string {
+        return r.kind == 0 || r.kind == 5 ? r.head + " " + r.title : r.title;
+    }
+}
+
+component Glyph inherits Path {
+    viewbox-width: 24;
+    viewbox-height: 24;
+}
+
+component Device inherits Rectangle {
+    in property <string> glyph;
+    in property <color> tint;
+    in property <bool> outline;
+    width: 12px;
+    Glyph {
+        width: 12px;
+        height: 12px;
+        fill: root.outline ? transparent : root.tint;
+        stroke: root.outline ? root.tint : transparent;
+        stroke-width: root.outline ? 1px : 0px;
+        commands: root.glyph;
+    }
+}
+
+// PC, móvil y web, en pequeño.
+export component PlatformIcons inherits HorizontalLayout {
+    in property <int> platform;
+    in property <color> tint: Theme.text-faint;
+    property <bool> pc: Activity.on(root.platform, 1);
+    property <bool> phone: Activity.on(root.platform, 2);
+    property <bool> web: Activity.on(root.platform, 4);
+    spacing: 3px;
+    // Justo lo que ocupan: el sitio que sobra es para el texto de al lado.
+    width: ((root.pc ? 1 : 0) + (root.phone ? 1 : 0) + (root.web ? 1 : 0)) * 15px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: (root.pc ? "PC " : "") + (root.phone ? "móvil " : "") + (root.web ? "web" : "");
+    if root.pc: Device { tint: root.tint; glyph: Glyphs.screen; }
+    if root.phone: Device {
+        tint: root.tint;
+        glyph: "M16 2H8a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm0 16H8V5h8v13z";
+    }
+    if root.web: Device {
+        tint: root.tint;
+        outline: true;
+        glyph: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c2.5 2.5 3.5 5.7 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.7-3.5-9s1-6.5 3.5-9z";
+    }
+}
+
+export component KindIcon inherits Glyph {
+    in property <int> kind;
+    width: 13px;
+    height: 13px;
+    fill: Theme.voice;
+    commands: Activity.glyph(root.kind);
+}
+
+// Carátula, o el dibujo del tipo de actividad.
+component Cover inherits Rectangle {
+    in property <RichItem> item;
+    in property <length> side;
+    width: root.side;
+    height: root.side;
+    border-radius: 6px;
+    background: Theme.surface-3;
+    clip: true;
+    if root.item.image.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: root.item.image;
+        image-fit: cover;
+    }
+    if root.item.image.width == 0: Glyph {
+        width: parent.width * 0.55;
+        height: self.width;
+        fill: root.item.kind == 9 ? Theme.danger : Theme.voice;
+        commands: Activity.glyph(root.item.kind);
+    }
+}
+
+component Progress inherits Rectangle {
+    in property <RichItem> item;
+    height: 3px;
+    border-radius: 1.5px;
+    background: Theme.surface-3;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp((Activity.now - root.item.start) / max(1, root.item.end - root.item.start), 0, 1);
+        border-radius: 1.5px;
+        background: Theme.text;
+    }
+}
+
+component Line inherits Text {
+    color: Theme.text-muted;
+    font-size: Theme.font-size-small;
+    overflow: elide;
+    SecretCover { text: root.text; }
+}
+
+// Tarjeta de una actividad: qué, detalles, estado y tiempo.
+export component RichCard inherits Rectangle {
+    in property <RichItem> item;
+    border-radius: 8px;
+    background: Theme.surface-2;
+    height: column.preferred-height;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: root.item.head + " " + root.item.title;
+    column := VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        Text {
+            text: root.item.head;
+            color: Theme.text-muted;
+            font-size: 11px;
+            font-weight: Theme.weight-bold;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                alignment: start;
+                Cover { item: root.item; side: 56px; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 1px;
+                Line { text: root.item.title; color: Theme.text; font-weight: Theme.weight-title; }
+                if root.item.sub != "": Line { text: root.item.sub; }
+                if root.item.note != "": Line { text: root.item.note; }
+                if root.item.timed && !root.item.ends: Text {
+                    text: Activity.clock(Activity.now - root.item.start) + " transcurrido";
+                    color: Theme.voice;
+                    font-size: Theme.font-size-small;
+                }
+            }
+        }
+        if root.item.ends: HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: Activity.clock(min(Activity.now, root.item.end) - root.item.start);
+                color: Theme.text-muted;
+                font-size: 11px;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Progress { item: root.item; }
+            }
+            Text {
+                text: Activity.clock(root.item.end - root.item.start);
+                color: Theme.text-muted;
+                font-size: 11px;
+            }
+        }
+    }
+}
+
+// Lo que estamos haciendo, sobre el panel de usuario. Un clic abre nuestra
+// ficha.
+export component MyActivity inherits Rectangle {
+    background: Theme.bg;
+    height: list.preferred-height;
+    list := VerticalLayout {
+        for r in Activity.mine: Rectangle {
+            height: 46px;
+            background: touch.has-hover ? Theme.hover : transparent;
+            animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            accessible-role: button;
+            accessible-label: "Tu actividad: " + Activity.headline(r);
+            accessible-action-default => { Activity.open-me(); }
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.divider;
+            }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Cover { item: r; side: 30px; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 1px;
+                    Line { text: Activity.headline(r); color: Theme.text; }
+                    if !r.ends: Line {
+                        text: (r.timed ? Activity.clock(Activity.now - r.start) : "") + (r.timed && r.sub != "" ? " · " : "") + r.sub;
+                    }
+                    if r.ends: Line { text: r.sub; }
+                    if r.ends: VerticalLayout {
+                        padding-top: 3px;
+                        Progress { item: r; }
+                    }
+                }
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { Activity.open-me(); }
+            }
+        }
+    }
+}
+
+component ActiveRow inherits Rectangle {
+    in property <FriendItem> item;
+    property <RichItem> rich: root.item.rich;
+    accessible-role: button;
+    accessible-label: root.item.name + ", " + Activity.headline(root.rich);
+    accessible-action-default => { Activity.open-card(root.item.id); }
+    Rectangle {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 6px;
+        border-radius: 8px;
+        background: touch.has-hover ? Theme.hover : Theme.surface;
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                StatusAvatar {
+                    size: 32px;
+                    source: root.item.avatar;
+                    initials: root.item.initials;
+                    status: root.item.status;
+                    ring: Theme.surface;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 1px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.item.name;
+                        color: Theme.text;
+                        font-weight: Theme.weight-title;
+                        overflow: elide;
+                    }
+                    PlatformIcons { platform: root.item.platform; }
+                }
+                Line { text: root.rich.head + (root.rich.kind == 0 || root.rich.kind == 5 ? " " : ": ") + root.rich.title; color: Theme.text; }
+                Line {
+                    text: (root.rich.timed && !root.rich.ends ? Activity.clock(Activity.now - root.rich.start) + (root.rich.sub != "" ? " · " : "") : "") + root.rich.sub;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Cover { item: root.rich; side: 48px; }
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Activity.open-card(root.item.id); }
+    }
+}
+
+// «Activos ahora»: columna derecha de la página de amigos.
+export component ActiveNow inherits Rectangle {
+    accessible-role: AccessibleRole.list;
+    accessible-label: "Activos ahora";
+    Rectangle {
+        x: 0;
+        width: 1px;
+        background: Theme.divider;
+    }
+    VerticalLayout {
+        padding-top: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            padding-left: 16px;
+            Text {
+                text: "Activos ahora";
+                color: Theme.text;
+                font-size: Theme.font-size-title;
+                font-weight: Theme.weight-title;
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if Activity.friends.length == 0: Text {
+                x: 16px;
+                y: 0;
+                width: parent.width - 32px;
+                text: "Ahora mismo nadie juega ni escucha nada.";
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                wrap: word-wrap;
+            }
+            ListView {
+                width: parent.width;
+                height: parent.height;
+                init => { Activity.view(0, self.visible-height / 1px); }
+                changed content-y => { Activity.view(-self.content-y / 1px, self.visible-height / 1px); }
+                changed visible-height => { Activity.view(-self.content-y / 1px, self.visible-height / 1px); }
+                // Alto: el mismo que `ui/rich.rs` usa para saber qué se ve.
+                for row in Activity.friends: ActiveRow {
+                    height: 76px;
+                    item: row;
+                }
+            }
+        }
+    }
+}

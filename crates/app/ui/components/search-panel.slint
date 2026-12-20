@@ -1,0 +1,333 @@
+// Búsqueda con filtros (Ctrl+Mayús+F), a la derecha de los mensajes. Solo
+// vista: `ui/search.rs` sugiere, busca y pagina. Existe solo abierta.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { GhostButton } from "common.slint";
+import { Chip, Pager, ListNote } from "threads.slint";
+
+export struct SearchHint {
+    title: string,
+    detail: string,
+}
+
+export struct SearchHit {
+    // «#general» cuando cambia respecto al anterior.
+    place: string,
+    author: string,
+    time: string,
+    text: string,
+    // «foto.png · sticker».
+    marks: string,
+    // Mensajes de alrededor («Ana: hola»), si se pidieron.
+    around: [string],
+    waiting: bool,
+}
+
+export global SearchUi {
+    in-out property <bool> open;
+    in-out property <string> place;
+    in-out property <string> text;
+    in-out property <int> focus-tick;
+    in-out property <[string]> chips;
+    in-out property <[SearchHint]> hints;
+    in-out property <int> hint-index: -1;
+    in-out property <[SearchHit]> hits;
+    in-out property <bool> loading;
+    in-out property <bool> failed;
+    in-out property <string> note;
+    in-out property <string> total;
+    in-out property <bool> oldest;
+    in-out property <int> page: 1;
+    in-out property <int> pages: 1;
+    callback edited(string);
+    callback action(string, int);
+}
+
+component HintRow inherits Rectangle {
+    in property <SearchHint> hint;
+    in property <bool> current;
+    callback clicked();
+    height: 30px;
+    border-radius: 4px;
+    background: root.current ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.hint.title + " " + root.hint.detail;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        Text {
+            text: root.hint.title;
+            color: Theme.text;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.hint.detail;
+            color: Theme.text-faint;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Hit inherits Rectangle {
+    in property <SearchHit> hit;
+    in property <int> index;
+    height: body.preferred-height + 8px;
+    accessible-role: button;
+    accessible-label: root.hit.author + ", " + root.hit.time + ": " + root.hit.text;
+    accessible-action-default => { SearchUi.action("open", root.index); }
+    body := VerticalLayout {
+        y: 0px;
+        spacing: 4px;
+        if root.hit.place != "": Text {
+            height: 24px;
+            text: root.hit.place;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            vertical-alignment: bottom;
+            overflow: elide;
+        }
+        Rectangle {
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: touch.has-hover ? Theme.accent.with-alpha(0.5) : Theme.divider;
+            background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+            animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { SearchUi.action("open", root.index); }
+            }
+            VerticalLayout {
+                padding: 10px;
+                padding-right: 8px;
+                spacing: 3px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: root.hit.author;
+                        max-width: 160px;
+                        color: Theme.text;
+                        font-weight: Theme.weight-title;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.hit.time;
+                        color: Theme.text-faint;
+                        font-size: Theme.font-size-small;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    GhostButton {
+                        text: root.hit.waiting ? "Cargando…" : root.hit.around.length > 0 ? "Ocultar" : "Contexto";
+                        clicked => { SearchUi.action("context", root.index); }
+                    }
+                }
+                if root.hit.text != "": Text {
+                    text: root.hit.text;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                if root.hit.marks != "": Text {
+                    text: root.hit.marks;
+                    color: Theme.accent-hover;
+                    font-size: Theme.font-size-small;
+                    overflow: elide;
+                }
+                if root.hit.around.length > 0: Rectangle {
+                    height: 9px;
+                    Rectangle { height: 1px; background: Theme.divider; }
+                }
+                for line in root.hit.around: Text {
+                    text: line;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+export component SearchPanel inherits Rectangle {
+    callback closed();
+    background: Theme.surface;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Buscar en " + SearchUi.place;
+    property <int> tick: SearchUi.focus-tick;
+    changed tick => { input.focus(); }
+    property <float> appear: 0;
+    opacity: root.appear;
+    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        input.focus();
+    }
+    function move(d: int) {
+        let n = SearchUi.hints.length;
+        if n > 0 {
+            SearchUi.hint-index = max(-1, min(n - 1, SearchUi.hint-index + d));
+        }
+    }
+    TouchArea { }
+    Rectangle {
+        x: 0px;
+        width: 1px;
+        background: Theme.divider;
+    }
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 26px;
+            Text {
+                horizontal-stretch: 1;
+                text: "Buscar en " + SearchUi.place;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            GhostButton {
+                text: "Cerrar";
+                clicked => { root.closed(); }
+            }
+        }
+        Rectangle {
+            height: 38px;
+            border-radius: 6px;
+            background: Theme.bg;
+            border-width: 1px;
+            border-color: input.has-focus ? Theme.accent : Theme.divider;
+            if input.text == "" && input.preedit-text == "": Text {
+                x: 10px;
+                width: parent.width - 20px;
+                text: SearchUi.chips.length > 0 ? "Intro para buscar" : "Texto o filtros, como «de: ana»";
+                color: Theme.text-faint;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                x: 10px;
+                width: parent.width - 20px;
+                text <=> SearchUi.text;
+                single-line: true;
+                color: Theme.text;
+                vertical-alignment: center;
+                selection-background-color: Theme.accent.with-alpha(0.4);
+                accessible-role: AccessibleRole.text-input;
+                accessible-label: "Qué buscar";
+                edited => { SearchUi.edited(self.text); }
+                key-pressed(event) => {
+                    if event.text == Key.Escape {
+                        root.closed();
+                        return accept;
+                    }
+                    if event.text == Key.Return {
+                        SearchUi.action("submit", 0);
+                        return accept;
+                    }
+                    if event.text == Key.Tab && SearchUi.hints.length > 0 {
+                        SearchUi.action("hint", max(0, SearchUi.hint-index));
+                        return accept;
+                    }
+                    if event.text == Key.DownArrow {
+                        root.move(1);
+                        return accept;
+                    }
+                    if event.text == Key.UpArrow {
+                        root.move(-1);
+                        return accept;
+                    }
+                    if event.text == Key.Backspace && self.text == "" {
+                        SearchUi.action("pop", 0);
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+        }
+        if SearchUi.chips.length > 0: FlexboxLayout {
+            flex-direction: row;
+            flex-wrap: wrap;
+            spacing: 6px;
+            for chip[i] in SearchUi.chips: Chip {
+                text: chip + "  ×";
+                selected: true;
+                clicked => { SearchUi.action("chip", i); }
+            }
+        }
+        if SearchUi.hints.length > 0: Rectangle {
+            height: list.preferred-height;
+            border-radius: 6px;
+            background: Theme.surface-3;
+            list := VerticalLayout {
+                padding: 4px;
+                for hint[i] in SearchUi.hints: HintRow {
+                    hint: hint;
+                    current: SearchUi.hint-index == i;
+                    clicked => { SearchUi.action("hint", i); }
+                }
+            }
+        }
+        if SearchUi.hits.length > 0 || SearchUi.total != "": HorizontalLayout {
+            height: 26px;
+            spacing: 6px;
+            Text {
+                horizontal-stretch: 1;
+                text: SearchUi.total;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Chip {
+                text: "Recientes";
+                selected: !SearchUi.oldest;
+                clicked => { SearchUi.action("sort", 0); }
+            }
+            Chip {
+                text: "Antiguos";
+                selected: SearchUi.oldest;
+                clicked => { SearchUi.action("sort", 1); }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if SearchUi.hits.length == 0 && (SearchUi.loading || SearchUi.note != ""): ListNote {
+                width: 100%;
+                height: min(parent.height, 160px);
+                y: 0px;
+                loading: SearchUi.loading;
+                failed: SearchUi.failed;
+                note: SearchUi.note != "" ? SearchUi.note : "Buscando…";
+                retry => { SearchUi.action("retry", 0); }
+            }
+            if SearchUi.hits.length > 0: ListView {
+                for hit[i] in SearchUi.hits: Hit {
+                    hit: hit;
+                    index: i;
+                }
+            }
+        }
+        if SearchUi.hits.length > 0 && SearchUi.pages > 1: Pager {
+            page: SearchUi.page;
+            pages: SearchUi.pages;
+            more: SearchUi.page < SearchUi.pages;
+            step(d) => { SearchUi.action("page", d); }
+        }
+    }
+}

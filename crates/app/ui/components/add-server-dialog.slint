@@ -1,0 +1,804 @@
+import { Theme } from "../theme.slint";
+import { AccentButton, GhostButton, Glyphs } from "common.slint";
+
+// Estado de los diálogos de servidores. Rust (`ui/servers.rs`) lo rellena
+// y atiende `action`; todo se vacía al cerrar (las imágenes se sueltan).
+// page: 0 cerrado · 1 «Añade un servidor» · 2 crear servidor · 3 unirse ·
+// 4 crear canal o categoría · 5 editar servidor · 6 invitación · 7 salir.
+export global ServerOps {
+    in-out property <int> page;
+    in-out property <bool> busy;
+    in-out property <string> error;
+    // Servidor o categoría de destino (títulos y confirmaciones).
+    in-out property <string> target;
+    // Nombre del servidor o del canal que se escribe.
+    in-out property <string> name;
+    // Icono elegido o actual (crear / editar) e iniciales mientras no hay.
+    in-out property <image> icon;
+    in-out property <bool> has-icon;
+    in-out property <string> initials;
+    in-out property <string> status;
+    // Unirse: lo pegado, la vista previa y el aviso de captcha.
+    in-out property <string> invite-input;
+    in-out property <bool> preview-ready;
+    in-out property <string> preview-name;
+    in-out property <string> preview-counts;
+    in-out property <image> preview-icon;
+    in-out property <string> preview-initials;
+    in-out property <bool> captcha;
+    // Crear canal: 0 texto · 2 voz · 4 categoría.
+    in-out property <int> channel-kind;
+    // Invitación creada (se copia sola al llegar).
+    in-out property <string> link;
+    // Qué ofrece el menú del clic derecho para el destino abierto.
+    in-out property <bool> menu-create;
+    in-out property <bool> menu-edit;
+    in-out property <bool> menu-invite;
+    in-out property <bool> menu-leave;
+    // ("add" | "back" | "page", n) ("create" | "pick-icon" | "remove-icon"
+    // | "preview" | "join" | "browser" | "channel" | "save" | "leave" |
+    // "close", "").
+    callback action(string, string);
+}
+
+// Botón grande de la primera página.
+component OptionCard inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <string> glyph;
+    callback clicked();
+
+    height: 64px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.accent : Theme.divider;
+    background: touch.pressed ? Theme.surface-3-hover : touch.has-hover ? Theme.hover : Theme.card;
+    animate background, border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.title + ", " + root.detail;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 18px;
+                background: Theme.accent.with-alpha(0.16);
+                Path {
+                    width: 20px;
+                    height: 20px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: Theme.accent;
+                    stroke-width: 2px;
+                    commands: root.glyph;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+            }
+            Text {
+                text: root.detail;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+        }
+        Text {
+            text: "›";
+            color: Theme.text-muted;
+            font-size: 20px;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Campo de una línea con su etiqueta encima.
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <string> prefix;
+    in-out property <string> text;
+    callback accepted();
+    callback edited();
+    public function focus-it() {
+        input.focus();
+    }
+
+    spacing: 6px;
+    Text {
+        text: root.label;
+        color: Theme.text-muted;
+        font-size: Theme.font-size-small;
+        font-weight: Theme.weight-bold;
+    }
+    Rectangle {
+        height: 38px;
+        border-radius: 6px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.accent : Theme.divider;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 6px;
+            if root.prefix != "": Text {
+                text: root.prefix;
+                color: Theme.text-faint;
+                vertical-alignment: center;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                if input.text == "": Text {
+                    width: 100%;
+                    text: root.placeholder;
+                    color: Theme.text-faint;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                input := TextInput {
+                    text <=> root.text;
+                    single-line: true;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    accessible-label: root.label;
+                    accepted => { root.accepted(); }
+                    edited => { root.edited(); }
+                }
+            }
+        }
+    }
+}
+
+// Icono redondo (o iniciales) del servidor.
+component GuildBadge inherits Rectangle {
+    in property <image> source;
+    in property <bool> has-image;
+    in property <string> initials;
+    in property <length> size: 64px;
+
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: Theme.surface-3;
+    clip: true;
+    if !root.has-image: Text {
+        text: root.initials;
+        color: Theme.text;
+        font-size: root.size * 0.3;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.has-image: Image {
+        width: root.size;
+        height: root.size;
+        source: root.source;
+        image-fit: cover;
+    }
+}
+
+// Opción Texto / Voz al crear un canal.
+component KindOption inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> selected;
+    callback clicked();
+
+    height: 48px;
+    border-radius: 8px;
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? Theme.accent : Theme.divider;
+    background: touch.has-hover ? Theme.hover : Theme.card;
+    animate background, border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.title;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                border-width: 2px;
+                border-color: root.selected ? Theme.accent : Theme.text-faint;
+                Rectangle {
+                    width: root.selected ? 8px : 0px;
+                    height: self.width;
+                    border-radius: 4px;
+                    background: Theme.accent;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+            }
+            Text {
+                text: root.detail;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Botón rojo (salir del servidor).
+export component DangerButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    min-height: 36px;
+    min-width: 96px;
+    border-radius: 6px;
+    background: !root.enabled ? Theme.surface-3 : touch.pressed ? Theme.danger-fill.darker(0.2) : touch.has-hover ? Theme.danger-fill.darker(0.1) : Theme.danger-fill;
+    Text {
+        x: 14px;
+        width: parent.width - 28px;
+        text: root.text;
+        color: Theme.on-accent;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Diálogos de servidores sobre toda la ventana: fondo oscurecido y un
+// panel centrado que entra con un fundido (0 ms con reduce-motion). Esc,
+// la «×» o un clic fuera lo cierran (salvo mientras Discord responde).
+export component ServerDialog inherits Rectangle {
+    property <float> appear: 0;
+    property <int> page: ServerOps.page;
+    property <string> link: ServerOps.link;
+    property <bool> copied;
+    // `true` con algo que enviar en la página actual.
+    property <bool> ready: !ServerOps.busy && (
+        page == 2 ? ServerOps.name != "" :
+        page == 3 ? ServerOps.invite-input != "" :
+        page == 4 || page == 5 ? ServerOps.name != "" : true);
+
+    background: Theme.scrim;
+    opacity: root.appear;
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        keys.focus();
+    }
+
+    function close() {
+        if !ServerOps.busy {
+            ServerOps.action("close", "");
+        }
+    }
+    function submit() {
+        if !root.ready {
+            return;
+        }
+        if root.page == 2 {
+            ServerOps.action("create", "");
+        } else if root.page == 3 {
+            ServerOps.action(ServerOps.preview-ready ? "join" : "preview", "");
+        } else if root.page == 4 {
+            ServerOps.action("channel", "");
+        } else if root.page == 5 {
+            ServerOps.action("save", "");
+        } else if root.page == 6 {
+            root.copy();
+        } else if root.page == 7 {
+            ServerOps.action("leave", "");
+        }
+    }
+    function copy() {
+        if ServerOps.link == "" {
+            return;
+        }
+        clip.text = ServerOps.link;
+        clip.select-all();
+        clip.copy();
+        clip.text = "";
+        root.copied = true;
+    }
+    // La invitación se copia sola en cuanto llega.
+    changed link => {
+        root.copy();
+    }
+    changed page => {
+        root.copied = false;
+        // Las páginas con campo le dan el foco al suyo.
+        if root.page == 1 || root.page == 6 || root.page == 7 {
+            keys.focus();
+        }
+    }
+
+    clip := TextInput {
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        read-only: true;
+    }
+
+    // Las teclas de los campos suben hasta aquí (Esc cierra, Intro envía).
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.close();
+                return accept;
+            }
+            if event.text == Key.Return {
+                root.submit();
+                return accept;
+            }
+            return reject;
+        }
+
+
+        TouchArea {
+            clicked => { root.close(); }
+        }
+
+        panel := Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: max(24px, (parent.height - self.height) / 2 - 24px);
+            width: min(440px, parent.width - 48px);
+            height: layout.preferred-height;
+            border-radius: 12px;
+            background: Theme.surface-3;
+            border-width: 1px;
+            border-color: Theme.divider;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: Theme.shadow.with-alpha(0.7);
+            drop-shadow-offset-y: 6px;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: title.text;
+
+            TouchArea { }
+
+            layout := VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    title := Text {
+                        horizontal-stretch: 1;
+                        text: root.page == 1 ? "Añade un servidor"
+                            : root.page == 2 ? "Personaliza tu servidor"
+                            : root.page == 3 ? "Unirse a un servidor"
+                            : root.page == 4 ? (ServerOps.channel-kind == 4 ? "Crear categoría" : "Crear canal")
+                            : root.page == 5 ? "Editar servidor"
+                            : root.page == 6 ? "Invitar a «" + ServerOps.target + "»"
+                            : "Salir de «" + ServerOps.target + "»";
+                        color: Theme.text;
+                        font-size: Theme.font-size-title * 1.15;
+                        font-weight: Theme.weight-bold;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    close-x := Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: x-touch.has-hover ? Theme.hover : transparent;
+                        accessible-role: button;
+                        accessible-label: "Cerrar";
+                        accessible-action-default => { root.close(); }
+                        Text {
+                            text: "×";
+                            color: Theme.text-muted;
+                            font-size: 20px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        x-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.close(); }
+                        }
+                    }
+                }
+
+                // 1 · Elegir: crear o unirse.
+                if root.page == 1: VerticalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: "Tu servidor es donde te reúnes con tus amigos. Crea uno o únete con una invitación.";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        wrap: word-wrap;
+                    }
+                    OptionCard {
+                        title: "Crear mi servidor";
+                        detail: "Para ti y tus amigos, con canales por defecto";
+                        glyph: Glyphs.plus;
+                        clicked => { ServerOps.action("page", "2"); }
+                    }
+                    OptionCard {
+                        title: "Unirse a un servidor";
+                        detail: "Con un enlace discord.gg o el código de invitación";
+                        glyph: "M10 14 L21 3 M15 3h6v6 M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5";
+                        clicked => { ServerOps.action("page", "3"); }
+                    }
+                }
+
+                // 2 · Crear servidor; 5 · editar servidor (icono y nombre).
+                if root.page == 2 || root.page == 5: VerticalLayout {
+                    spacing: 12px;
+                    if root.page == 2: Text {
+                        text: "Ponle nombre e icono. Podrás cambiarlos cuando quieras.";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 14px;
+                        pick := Rectangle {
+                            width: 80px;
+                            height: 80px;
+                            border-radius: 40px;
+                            border-width: ServerOps.has-icon ? 0px : 2px;
+                            border-color: pick-touch.has-hover ? Theme.accent : Theme.text-faint;
+                            accessible-role: button;
+                            accessible-label: ServerOps.has-icon ? "Cambiar icono" : "Subir icono";
+                            accessible-action-default => { ServerOps.action("pick-icon", ""); }
+                            if ServerOps.has-icon: GuildBadge {
+                                size: 80px;
+                                source: ServerOps.icon;
+                                has-image: true;
+                            }
+                            if !ServerOps.has-icon: VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                Text {
+                                    text: "+";
+                                    color: pick-touch.has-hover ? Theme.accent : Theme.text-muted;
+                                    font-size: 22px;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: "SUBIR";
+                                    color: pick-touch.has-hover ? Theme.accent : Theme.text-muted;
+                                    font-size: Theme.font-size-small;
+                                    font-weight: Theme.weight-bold;
+                                    horizontal-alignment: center;
+                                }
+                            }
+                            pick-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                enabled: !ServerOps.busy;
+                                clicked => { ServerOps.action("pick-icon", ""); }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            GhostButton {
+                                text: ServerOps.has-icon ? "Cambiar icono" : "Elegir icono…";
+                                clicked => { ServerOps.action("pick-icon", ""); }
+                            }
+                            if ServerOps.has-icon: GhostButton {
+                                text: "Quitar icono";
+                                clicked => { ServerOps.action("remove-icon", ""); }
+                            }
+                            Text {
+                                text: ServerOps.status != "" ? ServerOps.status : "PNG, JPG o WEBP · se recorta a 128 px";
+                                color: Theme.text-faint;
+                                font-size: Theme.font-size-small;
+                            }
+                        }
+                    }
+                    name-field := Field {
+                        label: "NOMBRE DEL SERVIDOR";
+                        placeholder: "Mi servidor";
+                        text <=> ServerOps.name;
+                        accepted => { root.submit(); }
+                        init => { self.focus-it(); }
+                    }
+                    if root.page == 2: Text {
+                        text: "Al crear un servidor aceptas las Normas de la comunidad de Discord.";
+                        color: Theme.text-faint;
+                        font-size: Theme.font-size-small;
+                        wrap: word-wrap;
+                    }
+                }
+
+                // 3 · Unirse con una invitación.
+                if root.page == 3: VerticalLayout {
+                    spacing: 12px;
+                    Field {
+                        label: "ENLACE DE INVITACIÓN";
+                        placeholder: "https://discord.gg/hTKzmak";
+                        text <=> ServerOps.invite-input;
+                        accepted => { root.submit(); }
+                        edited => { ServerOps.action("edited", ""); }
+                        init => { self.focus-it(); }
+                    }
+                    if !ServerOps.preview-ready && !ServerOps.captcha: VerticalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: "LAS INVITACIONES SE PARECEN A";
+                            color: Theme.text-muted;
+                            font-size: Theme.font-size-small;
+                            font-weight: Theme.weight-bold;
+                        }
+                        Text {
+                            text: "hTKzmak · https://discord.gg/hTKzmak · https://discord.gg/gente-genial";
+                            color: Theme.text-faint;
+                            font-size: Theme.font-size-small;
+                            wrap: word-wrap;
+                        }
+                    }
+                    if ServerOps.preview-ready: Rectangle {
+                        height: 84px;
+                        border-radius: 8px;
+                        background: Theme.card;
+                        border-width: 1px;
+                        border-color: Theme.divider;
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: "Invitación a " + ServerOps.preview-name + ". " + ServerOps.preview-counts;
+                        HorizontalLayout {
+                            padding: 12px;
+                            spacing: 12px;
+                            GuildBadge {
+                                size: 48px;
+                                source: ServerOps.preview-icon;
+                                has-image: ServerOps.preview-icon.width > 0;
+                                initials: ServerOps.preview-initials;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 3px;
+                                Text {
+                                    text: "TE HAN INVITADO A";
+                                    color: Theme.text-faint;
+                                    font-size: Theme.font-size-small;
+                                    font-weight: Theme.weight-bold;
+                                }
+                                Text {
+                                    text: ServerOps.preview-name;
+                                    color: Theme.text;
+                                    font-weight: Theme.weight-title;
+                                    overflow: elide;
+                                }
+                                if ServerOps.preview-counts != "": HorizontalLayout {
+                                    spacing: 6px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 8px;
+                                            height: 8px;
+                                            border-radius: 4px;
+                                            background: Theme.voice;
+                                        }
+                                    }
+                                    Text {
+                                        text: ServerOps.preview-counts;
+                                        color: Theme.text-muted;
+                                        font-size: Theme.font-size-small;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if ServerOps.captcha: Rectangle {
+                        height: captcha-layout.preferred-height;
+                        border-radius: 8px;
+                        background: Theme.warning.with-alpha(0.12);
+                        captcha-layout := VerticalLayout {
+                            padding: 10px;
+                            spacing: 8px;
+                            Text {
+                                text: "Discord pide captcha: únete desde el navegador. DisCol no resuelve captchas.";
+                                color: Theme.warning;
+                                font-size: Theme.font-size-small;
+                                wrap: word-wrap;
+                                accessible-role: AccessibleRole.text;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                AccentButton {
+                                    min-width: 180px;
+                                    text: "Abrir en el navegador";
+                                    clicked => { ServerOps.action("browser", ""); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 4 · Crear canal o categoría.
+                if root.page == 4: VerticalLayout {
+                    spacing: 10px;
+                    if ServerOps.target != "": Text {
+                        text: (ServerOps.channel-kind == 4 ? "En el servidor «" : "En «") + ServerOps.target + "»";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        overflow: elide;
+                    }
+                    if ServerOps.channel-kind != 4: Text {
+                        text: "TIPO DE CANAL";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        font-weight: Theme.weight-bold;
+                    }
+                    if ServerOps.channel-kind != 4: KindOption {
+                        title: "# Texto";
+                        detail: "Mensajes, imágenes, GIF, emojis y opiniones";
+                        selected: ServerOps.channel-kind == 0;
+                        clicked => { ServerOps.channel-kind = 0; }
+                    }
+                    if ServerOps.channel-kind != 4: KindOption {
+                        title: "🔊 Voz";
+                        detail: "Pasar el rato juntos con voz, vídeo y pantalla";
+                        selected: ServerOps.channel-kind == 2;
+                        clicked => { ServerOps.channel-kind = 2; }
+                    }
+                    Field {
+                        label: ServerOps.channel-kind == 4 ? "NOMBRE DE LA CATEGORÍA" : "NOMBRE DEL CANAL";
+                        placeholder: ServerOps.channel-kind == 0 ? "nuevo-canal" : ServerOps.channel-kind == 2 ? "Sala de voz" : "Nueva categoría";
+                        prefix: ServerOps.channel-kind == 0 ? "#" : "";
+                        text <=> ServerOps.name;
+                        accepted => { root.submit(); }
+                        init => { self.focus-it(); }
+                    }
+                }
+
+                // 6 · Invitación creada.
+                if root.page == 6: VerticalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: "Comparte este enlace para que otros entren. Caduca en 7 días.";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        wrap: word-wrap;
+                    }
+                    Rectangle {
+                        height: 42px;
+                        border-radius: 6px;
+                        background: Theme.bg;
+                        border-width: 1px;
+                        border-color: root.copied ? Theme.voice : Theme.divider;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 4px;
+                            spacing: 8px;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: ServerOps.link != "" ? ServerOps.link : ServerOps.busy ? "Creando la invitación…" : "";
+                                color: ServerOps.link != "" ? Theme.text : Theme.text-faint;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                accessible-role: AccessibleRole.text;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                if root.copied: Rectangle {
+                                    width: 96px;
+                                    height: 34px;
+                                    border-radius: 6px;
+                                    background: Theme.voice-fill;
+                                    Text {
+                                        text: "¡Copiado!";
+                                        color: Theme.on-accent;
+                                        font-weight: Theme.weight-title;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                if !root.copied: AccentButton {
+                                    height: 34px;
+                                    text: "Copiar";
+                                    enabled: ServerOps.link != "";
+                                    clicked => { root.copy(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 7 · Confirmar la salida.
+                if root.page == 7: Text {
+                    text: "¿Seguro que quieres salir de «" + ServerOps.target + "»? No podrás volver a entrar a menos que te vuelvan a invitar.";
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+
+                if ServerOps.error != "": Rectangle {
+                    height: err.preferred-height + 16px;
+                    border-radius: 8px;
+                    background: Theme.danger.with-alpha(0.12);
+                    err := Text {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        text: ServerOps.error;
+                        color: Theme.danger;
+                        font-size: Theme.font-size-small;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        accessible-role: AccessibleRole.text;
+                    }
+                }
+
+                if root.page != 1: HorizontalLayout {
+                    spacing: 8px;
+                    if root.page == 2 || root.page == 3: GhostButton {
+                        y: (parent.height - self.height) / 2;
+                        text: "Atrás";
+                        clicked => { ServerOps.action("page", "1"); }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    if root.page == 4 || root.page == 5 || root.page == 7: GhostButton {
+                        y: (parent.height - self.height) / 2;
+                        text: "Cancelar";
+                        clicked => { root.close(); }
+                    }
+                    if root.page == 7: DangerButton {
+                        text: ServerOps.busy ? "Saliendo…" : "Salir del servidor";
+                        enabled: !ServerOps.busy;
+                        clicked => { root.submit(); }
+                    }
+                    if root.page == 6: AccentButton {
+                        text: "Listo";
+                        clicked => { root.close(); }
+                    }
+                    if root.page != 6 && root.page != 7: AccentButton {
+                        min-width: 148px;
+                        opacity: self.enabled ? 1 : 0.5;
+                        text: ServerOps.busy ? "Un momento…"
+                            : root.page == 2 ? "Crear"
+                            : root.page == 3 ? (ServerOps.preview-ready ? "Unirse" : "Buscar invitación")
+                            : root.page == 4 ? (ServerOps.channel-kind == 4 ? "Crear categoría" : "Crear canal")
+                            : "Guardar cambios";
+                        enabled: root.ready && !(root.page == 3 && ServerOps.captcha);
+                        clicked => { root.submit(); }
+                    }
+                }
+            }
+        }
+    }
+}

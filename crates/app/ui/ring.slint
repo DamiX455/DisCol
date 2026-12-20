@@ -1,0 +1,147 @@
+// Ventana de timbre de una llamada privada entrante: quién llama, Aceptar y
+// Rechazar. Rust la crea al sonar y la destruye al parar (30 s como mucho).
+// Sin animaciones en bucle: solo el fundido de los botones al pasar el ratón.
+
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Avatar, Glyphs } from "components/common.slint";
+
+component RoundButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <color> tone;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    width: 112px;
+    height: 36px;
+    border-radius: 18px;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.text;
+    background: touch.pressed ? root.tone.darker(0.25) : touch.has-hover ? root.tone.darker(0.12) : root.tone;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 18px;
+                height: 18px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: Theme.on-accent;
+                commands: root.glyph;
+            }
+        }
+        Text {
+            text: root.label;
+            color: Theme.on-accent;
+            font-size: Theme.font-size;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+        }
+    }
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component RingWindow inherits Window {
+    title: "Llamada entrante";
+    width: 320px;
+    height: 148px;
+    always-on-top: true;
+    background: Theme.surface;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.font-size;
+
+    in property <string> caller;
+    in property <image> avatar;
+    in property <string> initials;
+    // Segunda línea: «te está llamando…» o, en un grupo, quién llama.
+    in property <string> subtitle: "te está llamando…";
+    in property <bool> reduce-motion;
+    callback accept();
+    callback decline();
+
+    init => {
+        Palette.color-scheme = ColorScheme.dark;
+        Theme.reduce-motion = root.reduce-motion;
+    }
+    // Rust lo fija después de `new()` (cuando `init` ya corrió): cada
+    // ventana tiene su propio Theme.
+    changed reduce-motion => {
+        Theme.reduce-motion = root.reduce-motion;
+    }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 12px;
+            // Anillo verde fijo alrededor del avatar (sin bucles).
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                border-radius: 28px;
+                border-width: 2px;
+                border-color: Theme.voice;
+                Avatar {
+                    size: 48px;
+                    source: root.avatar;
+                    initials: root.initials;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Text {
+                    text: root.caller;
+                    color: Theme.text;
+                    font-size: Theme.font-size-title;
+                    font-weight: Theme.weight-title;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.subtitle;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: space-between;
+            RoundButton {
+                glyph: Glyphs.hang-up;
+                label: "Rechazar";
+                tone: Theme.danger-fill;
+                clicked => { root.decline(); }
+            }
+            RoundButton {
+                glyph: Glyphs.phone;
+                label: "Aceptar";
+                tone: Theme.voice-fill;
+                clicked => { root.accept(); }
+            }
+        }
+    }
+}

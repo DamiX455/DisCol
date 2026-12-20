@@ -1,0 +1,303 @@
+import { Theme } from "../theme.slint";
+import { ServerItem, MiniServer } from "../types.slint";
+import { FadeImage } from "common.slint";
+import { ServerOps } from "add-server-dialog.slint";
+
+// «+» al final del carril: abre «Añade un servidor», como en Discord. Verde
+// al pasar el ratón; el círculo se redondea a 16 px como los servidores.
+component AddServerButton inherits Rectangle {
+    width: 72px;
+    height: 56px;
+    accessible-role: button;
+    accessible-label: "Añadir un servidor";
+    accessible-action-default => { ServerOps.action("add", ""); }
+
+    property <length> press-inset: touch.pressed ? 2px : 0px;
+    animate press-inset { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    Rectangle {
+        x: 12px + root.press-inset;
+        y: 4px + root.press-inset;
+        width: 48px - 2 * root.press-inset;
+        height: 48px - 2 * root.press-inset;
+        border-radius: touch.has-hover ? 16px : 24px;
+        background: touch.has-hover ? Theme.voice-fill : Theme.surface-3;
+        animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        Path {
+            width: 20px;
+            height: 20px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: touch.has-hover ? Theme.on-accent : Theme.voice;
+            stroke-width: 2.5px;
+            commands: "M12 5v14 M5 12h14";
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { ServerOps.action("add", ""); }
+    }
+}
+
+// Menciones sin leer, en la esquina del icono.
+component MentionBadge inherits Rectangle {
+    in property <int> count;
+    x: 44px;
+    y: 36px;
+    width: max(18px, badge-text.preferred-width + 10px);
+    height: 18px;
+    border-radius: 9px;
+    background: Theme.danger-fill;
+    border-width: 3px;
+    border-color: Theme.bg;
+    opacity: 0;
+    init => { self.opacity = 1; }
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    badge-text := Text {
+        text: root.count > 99 ? "99+" : "\{root.count}";
+        color: Theme.on-accent;
+        font-size: 11px;
+        font-weight: Theme.weight-bold;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Un servidor del carril: círculo de 48 px que se redondea a 16 px al pasar
+// el ratón o al seleccionarlo, y barra de estado a la izquierda.
+component ServerIcon inherits Rectangle {
+    in property <ServerItem> item;
+    // Servidor silenciado: icono apagado.
+    in property <bool> muted;
+    callback clicked();
+    // Clic derecho: posición en la ventana.
+    callback context(length, length);
+
+    accessible-role: button;
+    accessible-label: root.item.name + (root.muted ? ", silenciado" : "");
+    accessible-action-default => { root.clicked(); }
+
+    width: 72px;
+    height: 56px;
+
+    pill := Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: 4px;
+        height: root.item.selected ? 40px : touch.has-hover ? 20px : root.item.unread ? 8px : 0px;
+        border-top-right-radius: 4px;
+        border-bottom-right-radius: 4px;
+        background: Theme.text;
+        animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+
+    // Al pulsar se hunde 2 px por lado (respuesta táctil sin escalar
+    // imágenes; 0 ms con reduce-motion).
+    property <length> press-inset: touch.pressed ? 2px : 0px;
+    animate press-inset { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    circle := Rectangle {
+        x: 12px + root.press-inset;
+        y: 4px + root.press-inset;
+        width: 48px - 2 * root.press-inset;
+        height: 48px - 2 * root.press-inset;
+        border-radius: root.item.selected || touch.has-hover ? 16px : 24px;
+        background: root.item.selected ? Theme.accent-fill : touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+        animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+        // Iniciales mientras el icono carga (o si no tiene); luego el icono
+        // entra con un fundido y sigue la forma del círculo.
+        Text {
+            text: root.item.initials;
+            opacity: icon.ready ? 0 : 1;
+            animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+            color: root.item.selected ? Theme.on-accent : root.muted ? Theme.text-faint : Theme.text;
+            font-size: 15px;
+            font-weight: Theme.weight-title;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        icon := FadeImage {
+            width: parent.width;
+            height: parent.height;
+            radius: parent.border-radius;
+            source: root.item.icon;
+        }
+
+        // Silenciado: velo negro sobre el icono (sin capas de opacidad).
+        if root.muted && !root.item.selected && !touch.has-hover: Rectangle {
+            border-radius: parent.border-radius;
+            background: Theme.bg.with-alpha(0.55);
+        }
+    }
+
+    if root.item.mentions > 0: MentionBadge { count: root.item.mentions; }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                root.context(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+}
+
+// Un servidor pequeño del mosaico.
+component MiniIcon inherits Rectangle {
+    in property <MiniServer> item;
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    visible: root.item.initials != "";
+    background: icon.ready ? transparent : Theme.surface-3-hover;
+    if !icon.ready: Text {
+        text: root.item.initials;
+        color: Theme.text;
+        font-size: 8px;
+        font-weight: Theme.weight-title;
+    }
+    icon := FadeImage {
+        width: parent.width;
+        height: parent.height;
+        radius: 9px;
+        source: root.item.icon;
+    }
+}
+
+// Cabecera de una carpeta: cerrada, un mosaico con cuatro servidores y lo
+// que tengan sin leer; abierta, el icono de carpeta y la banda de su color
+// que sigue por detrás de los servidores de dentro.
+component FolderIcon inherits Rectangle {
+    in property <ServerItem> item;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: "Carpeta " + root.item.name + (root.item.open ? ", abierta" : ", cerrada") + (root.item.mentions > 0 ? ", " + root.item.mentions + " menciones" : root.item.unread ? ", sin leer" : "");
+    accessible-expandable: true;
+    accessible-expanded: root.item.open;
+    accessible-action-default => { root.clicked(); }
+
+    width: 72px;
+    height: 56px;
+
+    property <color> tint: root.item.has-tint ? root.item.tint : Theme.accent;
+
+    Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: 4px;
+        height: root.item.selected ? 40px : touch.has-hover ? 20px : root.item.unread ? 8px : 0px;
+        border-top-right-radius: 4px;
+        border-bottom-right-radius: 4px;
+        background: Theme.text;
+        animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+
+    Rectangle {
+        x: 12px;
+        y: 4px;
+        width: 48px;
+        height: root.item.open ? 52px : 48px;
+        border-top-left-radius: 16px;
+        border-top-right-radius: 16px;
+        border-bottom-left-radius: root.item.open ? 0px : 16px;
+        border-bottom-right-radius: root.item.open ? 0px : 16px;
+        background: root.tint.with-alpha(touch.has-hover ? 0.36 : 0.22);
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+    if root.item.open: Path {
+        x: 24px;
+        y: 16px;
+        width: 24px;
+        height: 24px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: root.tint;
+        commands: "M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z";
+    }
+    if !root.item.open: Rectangle {
+        x: 12px;
+        y: 4px;
+        width: 48px;
+        height: 48px;
+        MiniIcon { x: 5px; y: 5px; item: root.item.mini-a; }
+        MiniIcon { x: 25px; y: 5px; item: root.item.mini-b; }
+        MiniIcon { x: 5px; y: 25px; item: root.item.mini-c; }
+        MiniIcon { x: 25px; y: 25px; item: root.item.mini-d; }
+    }
+
+    if root.item.mentions > 0: MentionBadge { count: root.item.mentions; }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Carril izquierdo (72 px). Si el primer elemento tiene id "@me" es el botón
+// de mensajes directos y se dibuja un separador debajo. Un clic en una
+// carpeta también llega por `select-server`.
+export component ServerRail inherits Rectangle {
+    in property <[ServerItem]> servers;
+    callback select-server(string);
+    // Clic derecho en un servidor: (id, x, y en la ventana).
+    callback context-menu(string, length, length);
+    // Ids de servidores silenciados (";a;b;").
+    in property <string> muted-ids: ";";
+
+    width: 72px;
+    background: Theme.bg;
+
+    Flickable {
+        content-height: column.preferred-height;
+        column := VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            alignment: start;
+            for server[i] in root.servers: VerticalLayout {
+                row := Rectangle {
+                    width: 72px;
+                    // Los de una carpeta cerrada no ocupan ni se crean.
+                    height: server.hidden ? 0px : 56px;
+                    animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+                    clip: server.inside;
+                    if server.inside && row.height > 0px: Rectangle {
+                        x: 12px;
+                        y: 0;
+                        width: 48px;
+                        height: parent.height - (server.last ? 4px : 0px);
+                        border-bottom-left-radius: server.last ? 16px : 0px;
+                        border-bottom-right-radius: server.last ? 16px : 0px;
+                        background: (server.has-tint ? server.tint : Theme.accent).with-alpha(0.22);
+                    }
+                    if server.folder: FolderIcon {
+                        y: 0;
+                        item: server;
+                        clicked => { root.select-server(server.id); }
+                    }
+                    if !server.folder && row.height > 0px: ServerIcon {
+                        y: 0;
+                        item: server;
+                        muted: root.muted-ids != ";" && root.muted-ids.replace-all(";" + server.id + ";", ";") != root.muted-ids;
+                        clicked => { root.select-server(server.id); }
+                        context(x, y) => { root.context-menu(server.id, x, y); }
+                    }
+                }
+                if i == 0 && server.id == "@me": Rectangle {
+                    height: 10px;
+                    Rectangle {
+                        width: 32px;
+                        height: 2px;
+                        border-radius: 1px;
+                        background: Theme.surface-3;
+                    }
+                }
+            }
+            AddServerButton { }
+        }
+    }
+}

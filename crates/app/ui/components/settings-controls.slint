@@ -1,0 +1,221 @@
+import { Theme } from "../theme.slint";
+
+export struct PluginRow {
+    name: string,
+    description: string,
+    enabled: bool,
+    external: bool,
+}
+export struct PluginOption {
+    key: string,
+    label: string,
+    kind: string,
+    value: string,
+    choices: [string],
+    index: int,
+}
+
+export global Settings {
+    in-out property <bool> shown;
+    in-out property <int> page;
+    in-out property <string> status;
+    in-out property <bool> error;
+    in-out property <string> email;
+    in-out property <string> username;
+    in-out property <string> version;
+    in-out property <bool> no-trim;
+    in-out property <bool> no-min;
+    in-out property <bool> frameless;
+    in-out property <[PluginRow]> plugins;
+    in-out property <[PluginOption]> options;
+    in-out property <string> details;
+    in-out property <string> css;
+    in-out property <[string]> links;
+    in-out property <bool> loading;
+    callback action(string, string, string);
+    pure callback accent-hex(color) -> string;
+    pure callback normalize-color(string) -> string;
+    pure callback swatch(string) -> color;
+    pure callback palette(int) -> string;
+    pure callback sample(int) -> color;
+    pure callback matches(string,string) -> bool;
+    public function go(index: int) {
+        self.status = "";
+        self.details = "";
+        self.page = index;
+        self.action("page", "", "");
+    }
+}
+
+// Preferencias de la app (`prefs.rs` y `notify.rs` son el único origen;
+// Rust las copia aquí al arrancar y tras cada cambio). Las páginas de la
+// app en Ajustes las muestran y piden los cambios por `toggle`/`zoom-step`.
+export global AppPrefs {
+    in-out property <bool> autostart;
+    in-out property <bool> start-in-tray;
+    in-out property <int> zoom: 100;
+    in-out property <bool> compact;
+    in-out property <bool> reduce-motion;
+    // Mensajes en burbujas; las filas del chat lo leen de aquí.
+    in-out property <bool> bubbles;
+    // Windows ya pide reducir el movimiento: el interruptor no lo quita.
+    in-out property <bool> system-reduce-motion;
+    in-out property <bool> notify-desktop;
+    in-out property <bool> notify-sound;
+    // Error al guardar (inicio con Windows).
+    in-out property <string> notice;
+    // "autostart" | "tray" | "compact" | "bubbles" | "motion" | "desktop" | "sound"
+    callback toggle(string);
+    // -1, +1 o 0 (100 %); también Ctrl −, Ctrl + y Ctrl 0.
+    callback zoom-step(int);
+}
+
+export component Action inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> active;
+    in property <bool> danger;
+    callback clicked();
+    height: 34px;
+    min-width: 34px;
+    preferred-width: caption.preferred-width + 24px;
+    border-radius: 7px;
+    background: root.primary ? (area.has-hover ? Theme.accent-fill-hover : Theme.accent-fill)
+        : root.active || area.pressed ? Theme.selected : area.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    animate background { duration: Theme.fast; }
+    caption := Text {
+        x: 6px;
+        width: parent.width - 12px;
+        text: root.label;
+        color: root.primary ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-size: 13px;
+        font-weight: Theme.weight-title;
+        overflow: elide;
+    }
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> locked;
+    in property <bool> prominent;
+    callback toggled();
+    height: 38px;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    accessible-action-default => { if !root.locked { root.toggled(); } }
+    Text {
+        x: 0px;
+        width: parent.width - 52px;
+        font-weight: root.prominent ? Theme.weight-title : 400;
+        font-size: root.prominent ? 15px : Theme.font-size;
+        vertical-alignment: center;
+        color: Theme.text;
+        text: root.label;
+        overflow: elide;
+    }
+    Rectangle {
+        x: parent.width - self.width;
+        width: 38px;
+        height: 22px;
+        border-radius: 11px;
+        background: root.checked ? Theme.accent-fill : Theme.text-faint;
+        opacity: root.locked ? 0.7 : 1;
+        animate background { duration: Theme.fast; }
+        Rectangle {
+            x: root.checked ? 19px : 3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: Theme.on-accent;
+            animate x { duration: Theme.fast; }
+        }
+    }
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    border-radius: 5px;
+    focus := FocusScope {
+        enabled: !root.locked;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.toggled();
+                return accept;
+            }
+            return reject;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { if !root.locked { root.toggled(); } }
+        }
+    }
+}
+
+export component Field inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> value <=> input.text;
+    callback accepted();
+    // Lo cambió quien escribe (no el código).
+    callback edited();
+    height: 36px;
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.divider;
+    background: Theme.bg;
+    clip: true;
+    if input.text == "": Text {
+        x: 10px;
+        width: parent.width - 16px;
+        text: root.hint;
+        vertical-alignment: center;
+        color: Theme.text-faint;
+        overflow: elide;
+        font-size: 13px;
+    }
+    input := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        color: Theme.text;
+        single-line: true;
+        vertical-alignment: center;
+        accessible-label: root.hint;
+        accepted => { root.accepted(); }
+        edited => { root.edited(); }
+    }
+}
+
+export component Hint inherits Text {
+    color: Theme.text-muted;
+    font-size: 13px;
+    wrap: word-wrap;
+}
+export component Heading inherits Text {
+    color: Theme.text;
+    font-size: 16px;
+    font-weight: Theme.weight-title;
+    wrap: word-wrap;
+}
+export component Card inherits Rectangle {
+    border-radius: 10px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.divider;
+    VerticalLayout { padding: 16px; spacing: 8px; @children }
+}

@@ -1,0 +1,12 @@
+- Fondos vivos: seis incluidos que se mueven despacio y se paran solos. También puedes poner los tuyos.
+- Ocho estilos animados para tu nombre y el de tus amigos. Solo se ven en DisCol.
+- Siete letras para toda la app, en Ajustes > Apariencia.
+- Las respuestas muestran a quién contestan y qué decía; al pulsarlas, van al original.
+- Menciones arregladas: grupos, roles, @everyone y búsqueda por nombre de usuario.
+- GIF favoritos y todos los stickers en una sola lista. Los GIF se mueven solos.
+- Las cámaras se abren solas en la llamada. Vista previa de lo que compartes.
+- Burbujas, galería de imágenes, carpetas y banner de servidores, lista plegable.
+- Temas oscuros y color de acento libre.
+- Ventana de llamada nueva, con interruptor en Ajustes.
+- La memoria ya no crece con las horas de uso.
+- Avisos de versiones nuevas.

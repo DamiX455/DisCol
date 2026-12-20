@@ -1,0 +1,7 @@
+{
+  "name": "Saludo",
+  "version": "1.0",
+  "author": "DisCol",
+  "permissions": ["command"],
+  "hooks": [{"kind": "command", "command": "/buenas", "response": "¡Buenas! ¿Cómo van?"}]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "MarcarRust",
+  "version": "1.0",
+  "author": "DisCol",
+  "permissions": ["row"],
+  "hooks": [{"kind": "row", "contains": "Rust", "label": "Rust"}]
+}

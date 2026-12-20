@@ -1,0 +1,252 @@
+// Lista de miembros (panel derecho plegable, como Discord). Solo vista: Rust
+// rellena las filas.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { MemberRow } from "../types.slint";
+import { Avatar } from "common.slint";
+import { StatusAvatar, StatusColors } from "user-panel.slint";
+import { SecretCover } from "extras.slint";
+import { ModOps } from "moderation.slint";
+import { PlatformIcons, KindIcon } from "activity.slint";
+import { StyledName } from "name-style.slint";
+
+// Alto de las filas: la lista calcula con ellas qué filas se ven.
+export global MemberMetrics {
+    out property <length> member-height: 44px;
+    out property <length> group-height: 36px;
+}
+
+component GroupHeader inherits Rectangle {
+    in property <string> text;
+    height: MemberMetrics.group-height;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    Text {
+        x: 16px;
+        y: parent.height - self.height - 6px;
+        width: parent.width - 24px;
+        text: root.text;
+        color: Theme.text-muted;
+        font-size: 11px;
+        font-weight: Theme.weight-bold;
+        overflow: elide;
+    }
+}
+
+component MemberRowView inherits Rectangle {
+    in property <MemberRow> item;
+    callback clicked(length);
+
+    property <bool> offline: root.item.status == "offline";
+
+    height: MemberMetrics.member-height;
+    accessible-role: button;
+    accessible-label: root.item.name + (root.item.status != "" ? ", " + StatusColors.label(root.item.status) : "") + (root.item.detail != "" ? ", " + root.item.detail : "");
+    accessible-action-default => { root.clicked(root.absolute-position.y); }
+
+    Rectangle {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 2px;
+        y: 1px;
+        border-radius: 6px;
+        background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 10px;
+            opacity: root.offline && !touch.has-hover ? 0.45 : 1;
+            animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+            VerticalLayout {
+                alignment: center;
+                if root.item.status != "": StatusAvatar {
+                    size: 32px;
+                    source: root.item.avatar;
+                    initials: root.item.initials;
+                    status: root.item.status == "offline" ? "invisible" : root.item.status;
+                    ring: Theme.surface;
+                }
+                if root.item.status == "": Avatar {
+                    size: 32px;
+                    source: root.item.avatar;
+                    initials: root.item.initials;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 0px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    if root.item.name-style != 0: StyledName {
+                        horizontal-stretch: 1;
+                        name: root.item.name;
+                        look: root.item.name-style;
+                        limit: root.item.bot || root.item.platform != 0 ? 116px : 156px;
+                        tint: root.item.has-color ? root.item.color : Theme.text;
+                        weight: 500;
+                        hot: touch.has-hover;
+                    }
+                    if root.item.name-style == 0: Text {
+                        horizontal-stretch: 1;
+                        text: root.item.name;
+                        color: root.item.has-color ? root.item.color : Theme.text;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+                    if root.item.platform != 0 && !root.offline: PlatformIcons { platform: root.item.platform; }
+                    if root.item.bot: Rectangle {
+                        width: bot.preferred-width + 8px;
+                        height: 16px;
+                        y: 2px;
+                        border-radius: 4px;
+                        background: Theme.accent;
+                        bot := Text {
+                            text: "BOT";
+                            color: Theme.bg;
+                            font-size: 10px;
+                            font-weight: Theme.weight-bold;
+                        }
+                    }
+                }
+                if root.item.detail != "": HorizontalLayout {
+                    spacing: 4px;
+                    if root.item.playing != 0: VerticalLayout {
+                        alignment: center;
+                        KindIcon { kind: root.item.playing - 1; }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.item.detail;
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        overflow: elide;
+                        SecretCover { text: root.item.detail; }
+                    }
+                }
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(root.absolute-position.y); }
+        // Clic derecho: menú de la persona (copiar su ID y moderarla).
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                ModOps.load("member", root.item.id, root.item.name);
+                ModOps.menu-id = root.item.id;
+                ModOps.menu-x = self.absolute-position.x + self.mouse-x;
+                ModOps.menu-y = self.absolute-position.y + self.mouse-y;
+                ModOps.menu-open = true;
+            }
+        }
+    }
+}
+
+// Fila que Discord aún no mandó: un hueco tenue, sin animación.
+component LoadingRow inherits Rectangle {
+    height: MemberMetrics.member-height;
+    Rectangle {
+        x: 16px;
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: Theme.surface-2;
+    }
+    Rectangle {
+        x: 58px;
+        width: min(120px, parent.width - 74px);
+        height: 10px;
+        border-radius: 5px;
+        background: Theme.surface-2;
+    }
+}
+
+// Panel derecho. `open` lo despliega (ancho animado; 0 ms con
+// reduce-motion). `scrolled(primera, última)` avisa de las filas que se
+// ven, para pedir más tramos y solo los avatares a la vista.
+export component MemberList inherits Rectangle {
+    in property <[MemberRow]> rows;
+    in property <string> title;
+    in property <bool> open;
+    in property <length> panel-width: 240px;
+    callback scrolled(int, int);
+    // (índice, y absoluta de la fila)
+    callback clicked(int, length);
+
+    width: root.open ? root.panel-width : 0px;
+    animate width { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    background: Theme.surface;
+    clip: true;
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.title;
+
+    // Filas a la vista, aproximadas con el alto de fila de miembro.
+    property <length> scroll-y;
+    property <length> view-height;
+    function report() {
+        let first = max(0, floor(-root.scroll-y / MemberMetrics.member-height));
+        let last = first + ceil(root.view-height / MemberMetrics.member-height) + 1;
+        root.scrolled(first, min(last, root.rows.length - 1));
+    }
+
+    Rectangle {
+        x: 0;
+        width: 1px;
+        background: Theme.divider;
+    }
+
+    if root.open: VerticalLayout {
+        x: 1px;
+        width: root.panel-width - 1px;
+        Rectangle {
+            height: 40px;
+            Text {
+                x: 16px;
+                width: parent.width - 24px;
+                text: root.title;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-bold;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        list := ListView {
+            vertical-stretch: 1;
+            changed content-y => {
+                root.scroll-y = self.content-y;
+                root.report();
+            }
+            changed visible-height => {
+                root.view-height = self.visible-height;
+                root.report();
+            }
+            for row[i] in root.rows: Rectangle {
+                height: row.kind == "group" ? MemberMetrics.group-height : MemberMetrics.member-height;
+                if row.kind == "group": GroupHeader {
+                    width: parent.width;
+                    text: row.name;
+                }
+                if row.kind == "member": MemberRowView {
+                    width: parent.width;
+                    item: row;
+                    clicked(y) => { root.clicked(i, y); }
+                }
+                if row.kind == "loading": LoadingRow {
+                    width: parent.width;
+                }
+            }
+        }
+    }
+
+    changed rows => {
+        if root.open {
+            root.report();
+        }
+    }
+}

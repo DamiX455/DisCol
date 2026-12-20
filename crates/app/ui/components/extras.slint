@@ -1,0 +1,229 @@
+// Traductor, actividad propia, monitor de recursos y modo streamer: lo que
+// se ve de ellos. Rust (`ui/extras.rs`) rellena el global y atiende los
+// callbacks; `extras.rs` guarda las preferencias.
+
+import { ScrollView, ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Action, Field, Toggle, Hint, Heading, Card } from "settings-controls.slint";
+
+export global Extras {
+    in-out property <bool> streamer;
+    in-out property <bool> streamer-auto;
+    // Vale ahora: el interruptor, o el automático mientras se comparte.
+    in-out property <bool> streamer-on;
+    in-out property <bool> monitor;
+    in-out property <string> monitor-text;
+    in-out property <bool> game;
+    in-out property <bool> spotify;
+    in-out property <string> activity-text;
+    in-out property <string> activity-note;
+    in-out property <[string]> games;
+    in-out property <string> game-error;
+    in-out property <[string]> langs;
+    in-out property <int> lang-index;
+    in-out property <bool> consent;
+    in-out property <bool> consent-open;
+    in-out property <string> service;
+    // "streamer" | "streamer-auto" | "monitor" | "game" | "spotify" | "consent"
+    callback toggle(string);
+    callback set-lang(int);
+    // «juego.exe = Nombre»; `true` si entró en la lista.
+    callback add-game(string) -> bool;
+    callback remove-game(int);
+    // Traduce el mensaje u oculta su traducción.
+    callback translate(string);
+    callback answer(bool);
+    pure callback translated(string) -> bool;
+    pure callback secret(string) -> bool;
+}
+
+// Tapa de un texto con datos privados en modo streamer: se quita al pulsar
+// y vuelve si el texto cambia (o no, con `sticky`: un campo que se edita).
+export component SecretCover inherits Rectangle {
+    in property <string> text;
+    in property <bool> sticky;
+    // Tapar aunque no se reconozca (un correo ya recortado).
+    in property <bool> always;
+    property <string> opened;
+    property <bool> lifted: root.sticky ? root.opened != "" : root.opened == root.text;
+    if Extras.streamer-on && !root.lifted && root.text != "" && (root.always || Extras.secret(root.text)): Rectangle {
+        border-radius: 4px;
+        background: touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+        accessible-role: button;
+        accessible-label: "Oculto por el modo streamer: mostrar";
+        accessible-action-default => { root.opened = root.text; }
+        Text {
+            x: 8px;
+            width: parent.width - 16px;
+            height: parent.height;
+            text: "Oculto · pulsa para ver";
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.opened = root.text; }
+        }
+    }
+}
+
+// Barra de estado: memoria y CPU de DisCol.
+export component StatusBar inherits Rectangle {
+    out property <length> bar-height: 22px;
+    height: root.bar-height;
+    background: Theme.surface;
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Theme.divider;
+    }
+    Text {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        text: Extras.monitor-text;
+        color: Theme.text-muted;
+        font-size: 11px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: AccessibleRole.text;
+        accessible-label: "Uso de DisCol: " + self.text;
+    }
+}
+
+component Line inherits Rectangle {
+    height: 1px;
+    background: Theme.divider;
+}
+
+export component StreamerCard inherits Card {
+    Toggle {
+        label: "Modo streamer";
+        checked: Extras.streamer;
+        toggled => { Extras.toggle("streamer"); }
+    }
+    Hint { text: "Tapa correos, teléfonos, tokens y enlaces de invitación en mensajes, perfiles y ajustes. Se ven al pulsarlos. Las notificaciones no dicen quién escribe ni qué."; }
+    Line { }
+    Toggle {
+        label: "Activarlo solo al compartir pantalla";
+        checked: Extras.streamer-auto;
+        toggled => { Extras.toggle("streamer-auto"); }
+    }
+    if Extras.streamer-on: Hint { text: "Activo ahora."; color: Theme.text; }
+}
+
+export component TranslatorCard inherits Card {
+    Heading { text: "Traductor"; }
+    Hint { text: "«Traducir» en el menú de un mensaje (clic derecho) pone la traducción debajo. Idioma de destino:"; }
+    ComboBox {
+        model: Extras.langs;
+        current-index: Extras.lang-index;
+        selected => { Extras.set-lang(self.current-index); }
+    }
+    Line { }
+    Toggle {
+        label: "Permitir enviar el texto al traductor";
+        checked: Extras.consent;
+        toggled => { Extras.toggle("consent"); }
+    }
+    Hint { text: "Solo al pulsar «Traducir», el texto del mensaje va a " + Extras.service + ", sin tu cuenta, nombres, enlaces ni identificadores. Es gratuito: 5000 caracteres al día."; }
+}
+
+export component ActivityCard inherits Card {
+    property <string> entry <=> field.value;
+    function add() {
+        if Extras.add-game(root.entry) {
+            root.entry = "";
+        }
+    }
+    Heading { text: "Actividad en tu perfil"; }
+    Toggle {
+        label: "Mostrar el juego en marcha";
+        checked: Extras.game;
+        toggled => { Extras.toggle("game"); }
+    }
+    Toggle {
+        label: "Mostrar lo que suena en Spotify";
+        checked: Extras.spotify;
+        toggled => { Extras.toggle("spotify"); }
+    }
+    Hint { text: "Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. Spotify usa la cuenta vinculada en Discord. En «Invisible» no se publica nada."; }
+    if Extras.activity-text != "": Hint { text: "Ahora: " + Extras.activity-text; color: Theme.text; }
+    if Extras.activity-note != "": Hint { text: Extras.activity-note; color: Theme.warning; }
+    Line { }
+    Heading { text: "Juegos que se reconocen"; }
+    HorizontalLayout {
+        spacing: 8px;
+        field := Field {
+            horizontal-stretch: 1;
+            hint: "juego.exe = Nombre";
+            accepted => { root.add(); }
+        }
+        Action { width: 90px; label: "Añadir"; clicked => { root.add(); } }
+    }
+    if Extras.game-error != "": Hint { text: Extras.game-error; color: Theme.danger; }
+    for name[i] in Extras.games: HorizontalLayout {
+        spacing: 8px;
+        Text {
+            horizontal-stretch: 1;
+            text: name;
+            color: Theme.text;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Action { width: 72px; height: 28px; label: "Quitar"; clicked => { Extras.remove-game(i); } }
+    }
+}
+
+export component MonitorCard inherits Card {
+    Toggle {
+        label: "Mostrar RAM y CPU de DisCol";
+        checked: Extras.monitor;
+        toggled => { Extras.toggle("monitor"); }
+    }
+    Hint { text: "Una barra abajo con la memoria privada y el procesador de DisCol, y del auxiliar de vídeo si está en marcha. Se mide cada 2 segundos y se para sin foco o en la bandeja."; }
+}
+
+// La primera traducción: qué servicio recibe el texto.
+export component TranslateConsent inherits Rectangle {
+    callback done(bool);
+    background: Theme.scrim;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Traducir con un servicio externo";
+    TouchArea { }
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.done(false);
+            }
+            return accept;
+        }
+    }
+    Rectangle {
+        width: min(440px, parent.width - 32px);
+        height: body.preferred-height;
+        border-radius: 10px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.divider;
+        body := VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            Heading { text: "Traducir con un servicio externo"; }
+            Hint { text: "El texto de este mensaje se enviará a " + Extras.service + ", un servicio ajeno a Discord y a DisCol."; color: Theme.text; }
+            Hint { text: "Solo va el texto: sin tu cuenta, tu token, identificadores, nombres mencionados ni enlaces. Como en cualquier conexión, el servicio ve tu dirección IP. Es gratuito, con un límite de 5000 caracteres al día."; }
+            Hint { text: "Nada se traduce solo: únicamente cuando pulses «Traducir». Puedes retirar el permiso en Ajustes › Privacidad."; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Action { width: 110px; label: "Cancelar"; clicked => { root.done(false); } }
+                Action { width: 160px; label: "Aceptar y traducir"; primary: true; clicked => { root.done(true); } }
+            }
+        }
+    }
+}

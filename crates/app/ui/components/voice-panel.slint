@@ -1,0 +1,515 @@
+import { ComboBox, ScrollView, Slider, Switch } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { IconButton, Glyphs } from "common.slint";
+import { CallStats, CallMeter } from "call-stats.slint";
+import { Soundboard } from "soundboard.slint";
+
+// Volumen de una persona de la llamada, de 0 a 200 %.
+export struct UserVolume {
+    id: string,
+    name: string,
+    percent: int,
+    // Silenciada solo para nosotros.
+    muted: bool,
+}
+
+// Ajustes de audio (función 17): Rust rellena las listas al abrirlos y
+// atiende las elecciones. El índice 0 es «Predeterminado» (el de Windows).
+export global AudioSettings {
+    in-out property <[string]> inputs: ["Predeterminado"];
+    in-out property <int> input-index;
+    in-out property <[string]> outputs: ["Predeterminado"];
+    in-out property <int> output-index;
+    in-out property <[UserVolume]> volumes;
+    // Con una llamada en curso, el cambio de dispositivo espera a la próxima.
+    in-out property <bool> in-call;
+    // La ventana flotante de la llamada está activada.
+    in property <bool> overlay-on;
+    callback toggle-overlay();
+    callback opened();
+    callback pick-input(int);
+    callback pick-output(int);
+    callback set-volume(string, int);
+    callback set-muted(string, bool);
+    // Supresión de ruido (RNNoise) en cuatro niveles (índice de
+    // `noise-levels`) y umbral de voz en dBFS: por debajo no se transmite.
+    // Se aplican también a una llamada en curso.
+    out property <[string]> noise-levels: ["Desactivada", "Baja", "Media", "Alta"];
+    in-out property <int> noise-level: 2;
+    in-out property <int> voice-threshold: -34;
+    callback noise-changed(int, int);
+    // Volumen general de lo que oímos en la llamada (0–200 %).
+    in-out property <int> output-volume: 100;
+    callback set-output-volume(int);
+    // Sonidos al silenciar, ensordecer, entrar y salir (volumen 0–100 %).
+    in-out property <bool> cues-on: true;
+    in-out property <int> cue-volume: 60;
+    callback cues-changed(bool, int);
+}
+
+// Botón ancho de la fila de compartir: icono y texto. Encendido, en verde
+// (cámara) o rojo (pantalla, para pararla).
+component ShareButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> text;
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    in property <color> active-color: Theme.voice;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checked: root.active;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    height: 26px;
+    border-radius: 6px;
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    background: root.active ? root.active-color.with-alpha(0.22) : touch.pressed ? Theme.selected : touch.has-hover || focus.has-focus ? Theme.hover : Theme.surface-2;
+    opacity: root.enabled ? 1 : 0.5;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    property <color> ink: root.active ? root.active-color : touch.has-hover ? Theme.text : Theme.text-muted;
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        Path {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: root.ink;
+            commands: root.glyph;
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+        }
+    }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Panel de voz al pie de la columna de canales: estado, canal actual y los
+// botones de silenciar, ensordecer y colgar; encima, la fila de compartir
+// (cámara y pantalla); el estado dice «Compartiendo» mientras se emite. El escudo muestra el código de
+// privacidad DAVE en un tooltip (solo en pantalla) al pasar el ratón o con
+// el foco de teclado (Tab; Intro o Espacio lo fija). Solo anima el color
+// del estado al conectarse.
+export component VoicePanel inherits Rectangle {
+    in property <string> title;
+    in property <string> status;
+    in property <bool> connected;
+    in property <bool> muted;
+    in property <bool> deafened;
+    // Código de privacidad (seis grupos de cinco cifras, en dos líneas).
+    in property <string> privacy;
+    // Lo que emitimos ahora mismo.
+    in property <bool> sharing-screen;
+    in property <bool> sharing-camera;
+    // Ratón sobre el estado o foco en el escudo: el tooltip lo dibuja ChannelList.
+    property <bool> pinned;
+    out property <bool> show-privacy: root.privacy != "" && (shield-touch.has-hover || shield-focus.has-focus || root.pinned);
+    callback toggle-mute();
+    callback toggle-deaf();
+    callback hang-up();
+    callback toggle-screen();
+    callback toggle-camera();
+
+    height: Theme.voice-panel-height;
+    background: Theme.bg;
+
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Theme.divider;
+    }
+
+    VerticalLayout {
+    HorizontalLayout {
+        height: 34px;
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 8px;
+        spacing: 6px;
+        ShareButton {
+            horizontal-stretch: 1;
+            glyph: Glyphs.camera;
+            text: root.sharing-camera ? "Apagar" : "Cámara";
+            label: root.sharing-camera ? "Apagar la cámara" : "Encender la cámara";
+            active: root.sharing-camera;
+            // Apagar siempre se puede, también mientras se reconecta.
+            enabled: root.connected || root.sharing-camera;
+            clicked => { root.toggle-camera(); }
+        }
+        ShareButton {
+            horizontal-stretch: 1;
+            glyph: Glyphs.screen;
+            text: root.sharing-screen ? "Parar" : "Pantalla";
+            label: root.sharing-screen ? "Dejar de compartir la pantalla" : "Compartir pantalla";
+            active: root.sharing-screen;
+            active-color: Theme.danger;
+            enabled: root.connected || root.sharing-screen;
+            clicked => { root.toggle-screen(); }
+        }
+        ShareButton {
+            width: 32px;
+            glyph: Soundboard.glyph;
+            label: "Soundboard";
+            active: Soundboard.shown;
+            active-color: Theme.accent;
+            enabled: root.connected || Soundboard.shown;
+            clicked => { Soundboard.toggle(); }
+        }
+        ShareButton {
+            width: 32px;
+            glyph: "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z";
+            label: "Micrófono, altavoces y volumen de cada persona";
+            clicked => {
+                AudioSettings.opened();
+                audio-popup.show();
+            }
+        }
+    }
+    HorizontalLayout {
+        height: 56px;
+        padding-left: 10px;
+        padding-right: 6px;
+        spacing: 2px;
+        alignment: stretch;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 1px;
+
+            HorizontalLayout {
+                spacing: 4px;
+                // Mientras emitimos, el estado dice «Compartiendo» en rojo
+                // (conectados ya lo estamos: sin llamada no se comparte).
+                Text {
+                    text: root.sharing-screen || root.sharing-camera ? "Compartiendo" : root.connected ? "Conectado" : root.status;
+                    color: root.sharing-screen || root.sharing-camera ? Theme.danger : !root.connected ? Theme.text-muted : Theme.voice;
+                    font-size: Theme.font-size-small;
+                    font-weight: Theme.weight-title;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    animate color { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+                }
+                // Siempre presente (oculto sin código) para poder enfocarlo.
+                Rectangle {
+                    width: root.privacy != "" ? 16px : 0px;
+                    visible: root.privacy != "";
+                    border-radius: 3px;
+                    border-width: shield-focus.has-focus ? 1px : 0px;
+                    border-color: Theme.accent;
+                    accessible-role: button;
+                    accessible-label: "Cifrado de extremo a extremo. Código de privacidad: " + root.privacy;
+                    accessible-action-default => { root.pinned = !root.pinned; }
+                    Path {
+                        width: 14px;
+                        height: 14px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        fill: shield-touch.has-hover || shield-focus.has-focus ? Theme.text : Theme.voice;
+                        commands: Glyphs.shield;
+                    }
+                    shield-focus := FocusScope {
+                        enabled: root.privacy != "";
+                        focus-changed-event => {
+                            if !self.has-focus {
+                                root.pinned = false;
+                            }
+                        }
+                        key-pressed(event) => {
+                            if event.text == Key.Return || event.text == " " {
+                                root.pinned = !root.pinned;
+                                return accept;
+                            }
+                            if event.text == Key.Escape {
+                                root.pinned = false;
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+                }
+            }
+            Text {
+                text: root.title;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            // El ping va aquí, con su color, en vez de junto a «Conectado».
+            if CallStats.duration != "": CallMeter { }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                glyph: Glyphs.mic;
+                label: root.muted ? "Activar micrófono (Ctrl+Mayús+M)" : "Silenciar (Ctrl+Mayús+M)";
+                active: root.muted;
+                clicked => { root.toggle-mute(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                glyph: Glyphs.headphones;
+                label: root.deafened ? "Dejar de ensordecer (Ctrl+Mayús+D)" : "Ensordecer (Ctrl+Mayús+D)";
+                active: root.deafened;
+                clicked => { root.toggle-deaf(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                glyph: Glyphs.hang-up;
+                label: "Colgar";
+                slashed: false;
+                tint: Theme.danger;
+                clicked => { root.hang-up(); }
+            }
+        }
+    }
+    }
+
+    // Ajustes de audio, encima del panel.
+    audio-popup := PopupWindow {
+        x: 4px;
+        y: -self.height - 4px;
+        width: root.width - 8px;
+        height: audio-box.preferred-height;
+        close-policy: close-on-click-outside;
+        audio-box := Rectangle {
+            background: Theme.surface-3;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.divider;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                Text {
+                    text: "Micrófono";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    font-weight: Theme.weight-title;
+                }
+                ComboBox {
+                    model: AudioSettings.inputs;
+                    current-index: AudioSettings.input-index;
+                    selected => {
+                        AudioSettings.input-index = self.current-index;
+                        AudioSettings.pick-input(self.current-index);
+                    }
+                }
+                Text {
+                    text: "Altavoces";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    font-weight: Theme.weight-title;
+                }
+                ComboBox {
+                    model: AudioSettings.outputs;
+                    current-index: AudioSettings.output-index;
+                    selected => {
+                        AudioSettings.output-index = self.current-index;
+                        AudioSettings.pick-output(self.current-index);
+                    }
+                }
+                if AudioSettings.in-call: Text {
+                    text: "Se aplicará en la próxima llamada.";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: "Supresión de ruido";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    font-weight: Theme.weight-title;
+                }
+                ComboBox {
+                    model: AudioSettings.noise-levels;
+                    current-index: AudioSettings.noise-level;
+                    accessible-label: "Supresión de ruido";
+                    selected => {
+                        AudioSettings.noise-level = self.current-index;
+                        AudioSettings.noise-changed(self.current-index, AudioSettings.voice-threshold);
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: "Umbral de voz";
+                        width: 80px;
+                        color: Theme.text;
+                        font-size: Theme.font-size-small;
+                        vertical-alignment: center;
+                    }
+                    threshold := Slider {
+                        horizontal-stretch: 1;
+                        minimum: -70;
+                        maximum: -10;
+                        step: 1;
+                        value: AudioSettings.voice-threshold;
+                        accessible-label: "Umbral de voz: por debajo no se transmite";
+                        released(value) => {
+                            AudioSettings.voice-threshold = Math.round(value);
+                            AudioSettings.noise-changed(AudioSettings.noise-level, AudioSettings.voice-threshold);
+                        }
+                    }
+                    Text {
+                        text: Math.round(threshold.value) + " dB";
+                        width: 40px;
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: "Volumen de la llamada";
+                        width: 80px;
+                        color: Theme.text;
+                        font-size: Theme.font-size-small;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    master := Slider {
+                        horizontal-stretch: 1;
+                        minimum: 0;
+                        maximum: 200;
+                        step: 5;
+                        value: AudioSettings.output-volume;
+                        accessible-label: "Volumen de la llamada";
+                        changed(value) => {
+                            AudioSettings.output-volume = Math.round(value);
+                            AudioSettings.set-output-volume(Math.round(value));
+                        }
+                    }
+                    Text {
+                        text: Math.round(master.value) + " %";
+                        width: 40px;
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: "Sonidos de la llamada";
+                        horizontal-stretch: 1;
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        font-weight: Theme.weight-title;
+                        vertical-alignment: center;
+                    }
+                    Switch {
+                        checked: AudioSettings.cues-on;
+                        accessible-label: "Sonidos al silenciar, ensordecer, entrar y salir";
+                        toggled => {
+                            AudioSettings.cues-on = self.checked;
+                            AudioSettings.cues-changed(self.checked, AudioSettings.cue-volume);
+                        }
+                    }
+                }
+                Text {
+                    text: "Volumen de cada persona";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    font-weight: Theme.weight-title;
+                }
+                if AudioSettings.volumes.length == 0: Text {
+                    text: "Nadie más en la llamada.";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                }
+                // Con mucha gente se desplaza: el panel no se sale de la ventana.
+                if AudioSettings.volumes.length > 0: ScrollView {
+                    height: min(AudioSettings.volumes.length, 4) * 32px;
+                    content-width: self.visible-width;
+                    content-height: AudioSettings.volumes.length * 32px;
+                    for v[i] in AudioSettings.volumes: HorizontalLayout {
+                        y: i * 32px;
+                        width: parent.visible-width;
+                        height: 32px;
+                        spacing: 4px;
+                        Text {
+                            text: v.name;
+                            width: 56px;
+                            color: Theme.text;
+                            font-size: Theme.font-size-small;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        level := Slider {
+                            horizontal-stretch: 1;
+                            min-width: 40px;
+                            minimum: 0;
+                            maximum: 200;
+                            step: 5;
+                            value: v.percent;
+                            accessible-label: "Volumen de " + v.name;
+                            changed(value) => { AudioSettings.set-volume(v.id, Math.round(value)); }
+                        }
+                        Text {
+                            text: Math.round(level.value) + " %";
+                            width: 38px;
+                            color: Theme.text-muted;
+                            font-size: Theme.font-size-small;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+                        // Silenciar solo para nosotros.
+                        IconButton {
+                            width: 26px;
+                            glyph: Glyphs.headphones;
+                            label: v.muted ? "Dejar de silenciar a " + v.name : "Silenciar a " + v.name + " para ti";
+                            active: v.muted;
+                            clicked => { AudioSettings.set-muted(v.id, !v.muted); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Zona del estado y del escudo (sin los botones), para el tooltip.
+    shield-touch := TouchArea {
+        x: 0;
+        y: 34px;
+        width: root.width - 112px;
+        height: 28px;
+    }
+}

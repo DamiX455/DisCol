@@ -1,0 +1,657 @@
+// Hilos: lista del canal, barra del hilo abierto y diálogo de crear un hilo
+// o una publicación. Solo vista: `ui/threads.rs` decide qué se ofrece según
+// los permisos y atiende `action`. Lista y diálogo existen solo abiertos.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AccentButton, GhostButton } from "common.slint";
+import { Field } from "add-server-dialog.slint";
+import { Toggle } from "settings-controls.slint";
+
+export struct ThreadRow {
+    id: string,
+    name: string,
+    // «Ana · 12 mensajes · ayer 21:05».
+    detail: string,
+    locked: bool,
+    private: bool,
+    joined: bool,
+    // Acciones que se ofrecen.
+    join: bool,
+    leave: bool,
+    archive: bool,
+    reopen: bool,
+}
+
+// Una etiqueta de un foro.
+export struct TagRow {
+    id: string,
+    label: string,
+    on: bool,
+}
+
+export global ThreadOps {
+    // Lista del canal.
+    in-out property <bool> open;
+    in-out property <string> channel;
+    in-out property <int> tab;
+    in-out property <[ThreadRow]> rows;
+    in-out property <bool> loading;
+    in-out property <bool> failed;
+    // Vacía, esperando al índice o el error.
+    in-out property <string> note;
+    in-out property <int> page: 1;
+    in-out property <bool> more;
+    in-out property <bool> can-create;
+    // Barra del hilo abierto. `bar-lock`: 0 no se ofrece, 1 bloquear, 2
+    // desbloquear (igual en el menú).
+    in-out property <bool> bar;
+    in-out property <string> bar-text;
+    in-out property <string> bar-mark;
+    in-out property <bool> bar-join;
+    in-out property <bool> bar-leave;
+    in-out property <bool> bar-archive;
+    in-out property <bool> bar-reopen;
+    in-out property <int> bar-lock;
+    // Diálogo: 0 cerrado · 1 en el canal · 2 desde un mensaje · 3
+    // publicación de un foro.
+    in-out property <int> create;
+    in-out property <string> create-name;
+    in-out property <string> create-text;
+    in-out property <string> create-quote;
+    in-out property <string> create-error;
+    in-out property <bool> create-private;
+    in-out property <bool> can-private;
+    in-out property <int> create-after: 2;
+    in-out property <[TagRow]> create-tags;
+    in-out property <bool> busy;
+    // Filas del menú de un servidor, canal o hilo.
+    in-out property <bool> menu-list;
+    in-out property <bool> menu-create;
+    in-out property <bool> menu-post;
+    in-out property <bool> menu-join;
+    in-out property <bool> menu-leave;
+    in-out property <bool> menu-archive;
+    in-out property <bool> menu-reopen;
+    in-out property <int> menu-lock;
+    in-out property <bool> menu-find;
+    out property <bool> menu-any: root.menu-list || root.menu-create || root.menu-post || root.menu-join
+        || root.menu-leave || root.menu-archive || root.menu-reopen || root.menu-lock > 0 || root.menu-find;
+    // Filas del menú de un mensaje.
+    in-out property <bool> message-create;
+    in-out property <bool> message-view;
+    callback load-message(string);
+    callback action(string, string);
+}
+
+// Ficha que se puede marcar (etiquetas, opciones cortas).
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: label.preferred-width + 20px;
+    height: 26px;
+    border-radius: 13px;
+    border-width: 1px;
+    border-color: root.selected || focus.has-focus ? Theme.accent : Theme.divider;
+    background: root.selected ? Theme.accent.with-alpha(0.18) : touch.has-hover ? Theme.hover : Theme.card;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checked: root.selected;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    label := Text {
+        text: root.text;
+        color: root.selected ? Theme.text : Theme.text-muted;
+        font-size: Theme.font-size-small;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Fichas en varias líneas.
+export component ChipFlow inherits FlexboxLayout {
+    in property <[TagRow]> tags;
+    in property <bool> enabled: true;
+    callback toggled(string);
+    flex-direction: row;
+    flex-wrap: wrap;
+    spacing: 6px;
+    for t in root.tags: Chip {
+        text: t.label;
+        selected: t.on;
+        enabled: root.enabled;
+        clicked => { root.toggled(t.id); }
+    }
+}
+
+// «‹ Página 2 ›» de las listas.
+export component Pager inherits HorizontalLayout {
+    in property <int> page: 1;
+    // 0: no se sabe cuántas hay.
+    in property <int> pages;
+    in property <bool> more;
+    callback step(int);
+    height: 32px;
+    alignment: center;
+    spacing: 8px;
+    VerticalLayout {
+        alignment: center;
+        opacity: root.page > 1 ? 1 : 0.4;
+        GhostButton {
+            text: "Anterior";
+            clicked => { if root.page > 1 { root.step(-1); } }
+        }
+    }
+    Text {
+        text: root.pages > 0 ? "Página " + root.page + " de " + root.pages : "Página " + root.page;
+        color: Theme.text-muted;
+        font-size: Theme.font-size-small;
+        vertical-alignment: center;
+    }
+    VerticalLayout {
+        alignment: center;
+        opacity: root.more ? 1 : 0.4;
+        GhostButton {
+            text: "Siguiente";
+            clicked => { if root.more { root.step(1); } }
+        }
+    }
+}
+
+// Lista vacía, cargando o con error.
+export component ListNote inherits VerticalLayout {
+    in property <bool> loading;
+    in property <bool> failed;
+    in property <string> note;
+    callback retry();
+    alignment: center;
+    spacing: 8px;
+    padding: 20px;
+    Text {
+        text: root.note != "" ? root.note : root.loading ? "Cargando…" : "";
+        color: root.failed ? Theme.danger : Theme.text-muted;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if root.failed: HorizontalLayout {
+        alignment: center;
+        GhostButton {
+            text: "Reintentar";
+            text-color: Theme.accent-hover;
+            clicked => { root.retry(); }
+        }
+    }
+}
+
+component Row inherits Rectangle {
+    in property <ThreadRow> item;
+    height: 54px;
+    border-radius: 6px;
+    background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.item.name + ", " + root.item.detail;
+    accessible-action-default => { ThreadOps.action("open", root.item.id); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { ThreadOps.action("open", root.item.id); }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 6px;
+        spacing: 4px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.item.name;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+                overflow: elide;
+            }
+            Text {
+                text: (root.item.private ? "privado · " : "") + (root.item.locked ? "bloqueado · " : "") + root.item.detail;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+        }
+        if root.item.join: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Unirse";
+                text-color: Theme.accent-hover;
+                clicked => { ThreadOps.action("join", root.item.id); }
+            }
+        }
+        if root.item.leave: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Salir";
+                clicked => { ThreadOps.action("leave", root.item.id); }
+            }
+        }
+        if root.item.archive: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Archivar";
+                clicked => { ThreadOps.action("archive", root.item.id); }
+            }
+        }
+        if root.item.reopen: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Reabrir";
+                clicked => { ThreadOps.action("reopen", root.item.id); }
+            }
+        }
+    }
+}
+
+component TabButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+    width: label.preferred-width + 24px;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.text;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    label := Text {
+        text: root.text;
+        color: root.selected ? Theme.text : touch.has-hover ? Theme.text : Theme.text-muted;
+        font-weight: root.selected ? Theme.weight-title : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        y: parent.height - 2px;
+        height: 2px;
+        background: root.selected ? Theme.accent : transparent;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Lista de hilos bajo su botón de la cabecera.
+export component ThreadsPanel inherits Rectangle {
+    callback closed();
+    width: 460px;
+    border-radius: 8px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.divider;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-offset-y: 4px;
+    clip: true;
+    property <float> appear: 0;
+    opacity: root.appear;
+    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        self.appear = 1;
+        keys.focus();
+    }
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Hilos de #" + ThreadOps.channel;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.closed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    TouchArea { }
+
+    VerticalLayout {
+        HorizontalLayout {
+            height: 46px;
+            padding-left: 14px;
+            padding-right: 8px;
+            spacing: 4px;
+            Text {
+                horizontal-stretch: 1;
+                text: "Hilos de #" + ThreadOps.channel;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if ThreadOps.can-create: VerticalLayout {
+                alignment: center;
+                GhostButton {
+                    text: "Crear hilo";
+                    text-color: Theme.accent-hover;
+                    clicked => { ThreadOps.action("new", ""); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                GhostButton {
+                    text: "Cerrar";
+                    clicked => { root.closed(); }
+                }
+            }
+        }
+        HorizontalLayout {
+            height: 34px;
+            padding-left: 6px;
+            alignment: start;
+            TabButton {
+                text: "Activos";
+                selected: ThreadOps.tab == 0;
+                clicked => { ThreadOps.action("tab", "0"); }
+            }
+            TabButton {
+                text: "Archivados";
+                selected: ThreadOps.tab == 1;
+                clicked => { ThreadOps.action("tab", "1"); }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.divider; }
+        Rectangle {
+            vertical-stretch: 1;
+            if ThreadOps.rows.length == 0: ListNote {
+                width: 100%;
+                height: 100%;
+                loading: ThreadOps.loading;
+                failed: ThreadOps.failed;
+                note: ThreadOps.note;
+                retry => { ThreadOps.action("retry", ""); }
+            }
+            if ThreadOps.rows.length > 0: ListView {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                for row in ThreadOps.rows: Row { item: row; }
+            }
+        }
+        if ThreadOps.more || ThreadOps.page > 1: Pager {
+            page: ThreadOps.page;
+            more: ThreadOps.more;
+            step(d) => { ThreadOps.action("page", d > 0 ? "+" : "-"); }
+        }
+    }
+}
+
+// Bajo la cabecera de un hilo: de dónde es, su estado y qué se puede hacer.
+export component ThreadBar inherits Rectangle {
+    height: 34px;
+    background: Theme.surface;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: ThreadOps.bar-text;
+                text-color: Theme.accent-hover;
+                clicked => { ThreadOps.action("parent", ""); }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: ThreadOps.bar-mark;
+            color: Theme.text-faint;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if ThreadOps.bar-join: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Unirse";
+                text-color: Theme.accent-hover;
+                clicked => { ThreadOps.action("join", ""); }
+            }
+        }
+        if ThreadOps.bar-leave: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Salir del hilo";
+                clicked => { ThreadOps.action("leave", ""); }
+            }
+        }
+        if ThreadOps.bar-lock > 0: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: ThreadOps.bar-lock == 2 ? "Desbloquear" : "Bloquear";
+                clicked => { ThreadOps.action("lock", ""); }
+            }
+        }
+        if ThreadOps.bar-archive: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Archivar";
+                clicked => { ThreadOps.action("archive", ""); }
+            }
+        }
+        if ThreadOps.bar-reopen: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Reabrir";
+                text-color: Theme.accent-hover;
+                clicked => { ThreadOps.action("reopen", ""); }
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.divider;
+    }
+}
+
+// Texto de varias líneas que se desplaza con el cursor.
+component TextBox inherits Rectangle {
+    in property <string> placeholder;
+    in property <string> label;
+    in-out property <string> text;
+    height: 110px;
+    border-radius: 6px;
+    background: Theme.bg;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.divider;
+    clip: true;
+    view := Flickable {
+        x: 10px;
+        y: 8px;
+        width: parent.width - 20px;
+        height: parent.height - 16px;
+        content-width: self.width;
+        content-height: max(self.height, input.preferred-height);
+        input := TextInput {
+            width: view.width;
+            height: max(view.height, self.preferred-height);
+            text <=> root.text;
+            single-line: false;
+            wrap: word-wrap;
+            color: Theme.text;
+            font-size: Theme.font-size;
+            selection-background-color: Theme.accent.with-alpha(0.4);
+            accessible-role: AccessibleRole.text-input;
+            accessible-label: root.label;
+            cursor-position-changed(pos) => {
+                if pos.y + view.content-y < 0 {
+                    view.content-y = -pos.y;
+                } else if pos.y + view.content-y > view.height - 20px {
+                    view.content-y = view.height - 20px - pos.y;
+                }
+            }
+        }
+    }
+    if input.text == "": Text {
+        x: 10px;
+        y: 8px;
+        width: parent.width - 20px;
+        text: root.placeholder;
+        color: Theme.text-faint;
+    }
+}
+
+// Crear un hilo o una publicación, sobre toda la ventana.
+export component CreateThreadDialog inherits Rectangle {
+    property <bool> post: ThreadOps.create == 3;
+    property <[string]> durations: ["1 hora", "1 día", "3 días", "7 días"];
+    background: Theme.scrim;
+    property <float> appear: 0;
+    opacity: root.appear;
+    animate appear { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        name.focus-it();
+    }
+    function close() {
+        if !ThreadOps.busy {
+            ThreadOps.action("create-close", "");
+        }
+    }
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+        TouchArea {
+            clicked => { root.close(); }
+        }
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: max(16px, (parent.height - self.height) / 2 - 16px);
+            width: min(500px, parent.width - 48px);
+            height: layout.preferred-height;
+            border-radius: 12px;
+            background: Theme.surface-3;
+            border-width: 1px;
+            border-color: Theme.divider;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: Theme.shadow.with-alpha(0.7);
+            drop-shadow-offset-y: 6px;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: title.text;
+            TouchArea { }
+            layout := VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+                title := Text {
+                    text: root.post ? "Nueva publicación" : "Crear hilo";
+                    color: Theme.text;
+                    font-size: Theme.font-size-title * 1.15;
+                    font-weight: Theme.weight-bold;
+                }
+                if ThreadOps.create-quote != "": Text {
+                    text: ThreadOps.create-quote;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                }
+                name := Field {
+                    label: root.post ? "Título" : "Nombre del hilo";
+                    placeholder: root.post ? "Resume de qué va" : "Nuevo hilo";
+                    text <=> ThreadOps.create-name;
+                    accepted => { if !root.post { ThreadOps.action("confirm", ""); } }
+                }
+                if ThreadOps.create != 2: VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: root.post ? "Mensaje" : "Primer mensaje (opcional)";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        font-weight: Theme.weight-bold;
+                    }
+                    TextBox {
+                        label: "Mensaje";
+                        placeholder: root.post ? "Cuenta los detalles" : "Escribe el primer mensaje";
+                        text <=> ThreadOps.create-text;
+                    }
+                }
+                if ThreadOps.create-tags.length > 0: VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: "Etiquetas (hasta 5)";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        font-weight: Theme.weight-bold;
+                    }
+                    ChipFlow {
+                        tags: ThreadOps.create-tags;
+                        enabled: !ThreadOps.busy;
+                        toggled(id) => { ThreadOps.action("tag", id); }
+                    }
+                }
+                if ThreadOps.can-private: Toggle {
+                    label: "Privado: solo entra quien esté invitado";
+                    checked: ThreadOps.create-private;
+                    toggled => { ThreadOps.create-private = !ThreadOps.create-private; }
+                }
+                VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: "Archivar tras este tiempo sin actividad";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        font-weight: Theme.weight-bold;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 6px;
+                        for d[i] in root.durations: Chip {
+                            text: d;
+                            selected: ThreadOps.create-after == i;
+                            clicked => { ThreadOps.create-after = i; }
+                        }
+                    }
+                }
+                if ThreadOps.create-error != "": Text {
+                    text: ThreadOps.create-error;
+                    color: Theme.danger;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        GhostButton {
+                            text: "Cancelar";
+                            clicked => { root.close(); }
+                        }
+                    }
+                    AccentButton {
+                        text: ThreadOps.busy ? "Creando…" : root.post ? "Publicar" : "Crear hilo";
+                        min-width: 120px;
+                        enabled: !ThreadOps.busy && ThreadOps.create-name != "";
+                        clicked => { ThreadOps.action("confirm", ""); }
+                    }
+                }
+            }
+        }
+    }
+}

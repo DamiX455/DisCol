@@ -1,0 +1,175 @@
+// Ventana flotante de la llamada: siempre encima, sin bordes, arrastrable.
+// Sale cuando estamos en una llamada y DisCol está minimizado, en la bandeja
+// o sin foco. Rust la crea al mostrarla y la destruye al ocultarla, así que
+// solo ocupa memoria mientras se ve. Windows redondea las esquinas y pinta
+// el borde (verde cuando alguien habla): aquí no hay transparencias ni
+// animaciones que repinten sin motivo. La lista de personas es la misma de
+// la pantalla de llamada, sin copia.
+
+import { Theme } from "theme.slint";
+import { Avatar, Glyphs } from "components/common.slint";
+import { CallTile } from "components/call-screen.slint";
+
+component MiniButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> slashed;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    property <color> base: root.active ? Theme.danger-fill : Theme.surface-3;
+    background: touch.pressed ? root.base.darker(0.25) : touch.has-hover ? (root.active ? root.base.darker(0.12) : Theme.surface-3-hover) : root.base;
+
+    Path {
+        width: 16px;
+        height: 16px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: root.active ? Theme.on-accent : Theme.text;
+        commands: root.glyph;
+    }
+    if root.slashed: Path {
+        width: 16px;
+        height: 16px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.on-accent;
+        stroke-width: 2.4px;
+        commands: Glyphs.slash;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component CallOverlay inherits Window {
+    title: "DisCol · llamada";
+    width: 272px;
+    height: 56px;
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.surface;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.font-size;
+
+    // Quién habla (o el nombre de la llamada si nadie) y, debajo, la
+    // duración o el estado.
+    in property <string> line;
+    in property <string> detail;
+    in property <[CallTile]> people;
+    in property <bool> speaking;
+    in property <bool> muted;
+    callback toggle-mute();
+    callback hang-up();
+    callback back();
+    // Botón pulsado sobre el fondo: Rust arrastra la ventana.
+    callback drag();
+
+    // Caben tres caras; con más, dos y «+N».
+    property <int> faces: root.people.length > 3 ? 2 : root.people.length;
+    property <bool> near: area.has-hover || mute.hovered || leave.hovered || open.hovered;
+
+    // Arrastre: debajo de todo, los botones lo tapan.
+    area := TouchArea {
+        mouse-cursor: move;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                root.drag();
+            }
+        }
+        double-clicked => { root.back(); }
+    }
+
+    for person[i] in root.people: Rectangle {
+        visible: i < root.faces;
+        x: 10px + i * 26px;
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        background: person.speaking ? Theme.voice : Theme.surface;
+        opacity: person.pending ? 0.45 : 1;
+        Avatar {
+            size: 31px;
+            source: person.avatar;
+            initials: person.initials;
+        }
+    }
+    if root.people.length > root.faces: Rectangle {
+        x: 10px + root.faces * 26px;
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        background: Theme.surface;
+        Rectangle {
+            width: 31px;
+            height: 31px;
+            border-radius: 15.5px;
+            background: Theme.surface-3;
+            Text {
+                text: "+" + (root.people.length - root.faces);
+                color: Theme.text;
+                font-size: 12px;
+                font-weight: Theme.weight-title;
+            }
+        }
+    }
+
+    VerticalLayout {
+        x: 18px + (root.people.length > 3 ? 88px : max(1, root.faces) * 26px + 10px);
+        width: root.width - self.x - (root.near ? 122px : 12px);
+        alignment: center;
+        spacing: 1px;
+        Text {
+            text: root.line;
+            color: Theme.text;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            overflow: elide;
+        }
+        Text {
+            text: (root.muted ? "Silenciado · " : "") + root.detail;
+            color: root.muted ? Theme.danger : root.speaking ? Theme.voice : Theme.text-muted;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+
+    // Los botones, solo con el ratón encima.
+    HorizontalLayout {
+        visible: root.near;
+        x: root.width - self.width - 10px;
+        y: 12px;
+        width: 108px;
+        height: 32px;
+        spacing: 6px;
+        mute := MiniButton {
+            glyph: Glyphs.mic;
+            label: root.muted ? "Activar micrófono" : "Silenciar";
+            active: root.muted;
+            slashed: root.muted;
+            clicked => { root.toggle-mute(); }
+        }
+        leave := MiniButton {
+            glyph: Glyphs.hang-up;
+            label: "Colgar";
+            active: true;
+            clicked => { root.hang-up(); }
+        }
+        open := MiniButton {
+            glyph: "M5 5h6v2H8.4l5.3 5.3-1.4 1.4L7 8.4V11H5z M13 5h6v14H5v-6h2v4h10V7h-4z";
+            label: "Volver a DisCol";
+            clicked => { root.back(); }
+        }
+    }
+}

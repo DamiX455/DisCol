@@ -1,0 +1,277 @@
+import { Theme } from "../theme.slint";
+import { ServerOps } from "add-server-dialog.slint";
+import { RolesOps } from "roles-editor.slint";
+import { GuildAdmin } from "guild-settings.slint";
+import { SocialOps } from "social.slint";
+import { ThreadOps } from "threads.slint";
+
+// Una opción del menú.
+component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> indent;
+    // Acción destructiva (salir del servidor): en rojo.
+    in property <bool> danger;
+    callback clicked();
+
+    height: 30px;
+    border-radius: 4px;
+    background: !root.enabled ? transparent : root.danger && touch.has-hover ? Theme.danger-fill : touch.pressed ? Theme.accent-fill-pressed : touch.has-hover ? Theme.accent-fill : transparent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    Text {
+        x: root.indent ? 20px : 8px;
+        width: parent.width - self.x - 8px;
+        text: root.text;
+        color: !root.enabled ? Theme.text-faint : touch.has-hover ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
+        font-size: Theme.font-size;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component MenuSeparator inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        y: 4px;
+        height: 1px;
+        background: Theme.divider;
+    }
+}
+
+// Menú del clic derecho sobre un servidor, una categoría, un canal o los
+// MD. Entra con un fundido corto (0 ms con reduce-motion); sin bucles.
+// action: 10 = marcar como leído; 0–4 = silenciar 15 min, 1 h, 8 h, 24 h o
+// hasta reactivarlo; 5 = dejar de silenciar. Servidores (según permisos,
+// en `ServerOps.menu-*`): 20 crear canal, 22 crear categoría, 23 editar
+// servidor, 24 invitar, 25 salir del servidor. 30 roles del servidor y 31
+// permisos del canal o categoría (en `RolesOps.menu-*`). 40 ajustes del
+// servidor y 41 mi perfil en él (`GuildAdmin.menu-*`). 50–59 hilos, foros y
+// búsqueda (`ThreadOps.menu-*`). Grupos de MD
+// (`SocialOps.menu-kind`): 60 editar, 61 añadir personas, 62 ver personas,
+// 63 salir y, en un MD, 64 crear un grupo con esa persona.
+export component ContextMenu inherits Rectangle {
+    // "server" | "category" | "channel" | "dms"
+    in property <string> kind;
+    in property <string> name;
+    in property <bool> unread;
+    in property <bool> muted;
+    // «Silenciado hasta las 21:30» o "" (sin silencio, o para siempre).
+    in property <string> muted-until;
+    callback action(int);
+    callback closed();
+
+    property <bool> can-mute: root.kind != "dms";
+    property <string> what: root.kind == "server" ? "servidor" : root.kind == "category" ? "categoría" : "canal";
+    property <float> appear: 0;
+    animate appear { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        self.appear = 1;
+        focus.focus();
+    }
+
+    width: 220px;
+    height: column.preferred-height;
+    border-radius: 8px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.divider;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-offset-y: 4px;
+    opacity: root.appear;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Opciones de " + root.name;
+
+    // Esc cierra el menú.
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.closed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // Absorbe los clics sobre el propio menú (el velo de detrás lo cierra).
+    TouchArea { }
+
+    column := VerticalLayout {
+        padding: 6px;
+        spacing: 0px;
+        Text {
+            height: 24px;
+            text: root.name;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        MenuRow {
+            text: root.kind == "server" || root.kind == "dms" || root.kind == "category" ? "Marcar todo como leído" : "Marcar como leído";
+            enabled: root.unread;
+            clicked => { root.action(10); }
+        }
+        if root.can-mute: MenuSeparator { }
+        if root.can-mute && root.muted && root.muted-until != "": HorizontalLayout {
+            padding-left: 8px;
+            Text {
+                height: 22px;
+                text: root.muted-until;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                vertical-alignment: center;
+            }
+        }
+        if root.can-mute && root.muted: MenuRow {
+            text: "Dejar de silenciar " + root.what;
+            clicked => { root.action(5); }
+        }
+        if root.can-mute && !root.muted: HorizontalLayout {
+            padding-left: 8px;
+            Text {
+                height: 24px;
+                text: "Silenciar " + root.what;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                vertical-alignment: center;
+            }
+        }
+        if root.can-mute && !root.muted: MenuRow {
+            text: "Durante 15 minutos";
+            indent: true;
+            clicked => { root.action(0); }
+        }
+        if root.can-mute && !root.muted: MenuRow {
+            text: "Durante 1 hora";
+            indent: true;
+            clicked => { root.action(1); }
+        }
+        if root.can-mute && !root.muted: MenuRow {
+            text: "Durante 8 horas";
+            indent: true;
+            clicked => { root.action(2); }
+        }
+        if root.can-mute && !root.muted: MenuRow {
+            text: "Durante 24 horas";
+            indent: true;
+            clicked => { root.action(3); }
+        }
+        if root.can-mute && !root.muted: MenuRow {
+            text: "Hasta que lo vuelva a activar";
+            indent: true;
+            clicked => { root.action(4); }
+        }
+        // Hilos, publicaciones y búsqueda.
+        if ThreadOps.menu-any: MenuSeparator { }
+        if ThreadOps.menu-find: MenuRow {
+            text: root.kind == "server" ? "Buscar en el servidor" : "Buscar mensajes aquí";
+            clicked => { root.action(root.kind == "server" ? 59 : 58); }
+        }
+        if ThreadOps.menu-list: MenuRow {
+            text: "Ver hilos";
+            clicked => { root.action(50); }
+        }
+        if ThreadOps.menu-create: MenuRow {
+            text: "Crear hilo";
+            clicked => { root.action(51); }
+        }
+        if ThreadOps.menu-post: MenuRow {
+            text: "Nueva publicación";
+            clicked => { root.action(57); }
+        }
+        if ThreadOps.menu-join: MenuRow {
+            text: "Unirse al hilo";
+            clicked => { root.action(52); }
+        }
+        if ThreadOps.menu-leave: MenuRow {
+            text: "Salir del hilo";
+            clicked => { root.action(53); }
+        }
+        if ThreadOps.menu-archive: MenuRow {
+            text: "Archivar hilo";
+            clicked => { root.action(54); }
+        }
+        if ThreadOps.menu-reopen: MenuRow {
+            text: "Reabrir hilo";
+            clicked => { root.action(55); }
+        }
+        if ThreadOps.menu-lock > 0: MenuRow {
+            text: ThreadOps.menu-lock == 2 ? "Desbloquear hilo" : "Bloquear hilo";
+            clicked => { root.action(56); }
+        }
+        // Gestión del servidor (o crear canal en la categoría).
+        if ServerOps.menu-invite || ServerOps.menu-create || ServerOps.menu-edit || ServerOps.menu-leave || GuildAdmin.menu-profile: MenuSeparator { }
+        if ServerOps.menu-invite: MenuRow {
+            text: "Invitar gente";
+            clicked => { root.action(24); }
+        }
+        if ServerOps.menu-create: MenuRow {
+            text: "Crear canal";
+            clicked => { root.action(20); }
+        }
+        if ServerOps.menu-create && root.kind == "server": MenuRow {
+            text: "Crear categoría";
+            clicked => { root.action(22); }
+        }
+        if ServerOps.menu-edit && !GuildAdmin.menu-settings: MenuRow {
+            text: "Editar servidor";
+            clicked => { root.action(23); }
+        }
+        if RolesOps.menu-rules && !ServerOps.menu-create: MenuSeparator { }
+        if RolesOps.menu-roles: MenuRow {
+            text: "Roles y permisos";
+            clicked => { root.action(30); }
+        }
+        if RolesOps.menu-rules: MenuRow {
+            text: root.kind == "category" ? "Permisos de la categoría" : "Permisos del canal";
+            clicked => { root.action(31); }
+        }
+        if GuildAdmin.menu-settings: MenuRow {
+            text: "Ajustes del servidor";
+            clicked => { root.action(40); }
+        }
+        if GuildAdmin.menu-profile: MenuRow {
+            text: "Mi perfil en este servidor";
+            clicked => { root.action(41); }
+        }
+        if SocialOps.menu-kind > 0: MenuSeparator { }
+        if SocialOps.menu-kind == 1: MenuRow {
+            text: "Editar grupo";
+            clicked => { root.action(60); }
+        }
+        if SocialOps.menu-kind == 1: MenuRow {
+            text: "Añadir personas";
+            clicked => { root.action(61); }
+        }
+        if SocialOps.menu-kind == 1: MenuRow {
+            text: "Ver personas del grupo";
+            clicked => { root.action(62); }
+        }
+        if SocialOps.menu-kind == 1: MenuRow {
+            text: "Salir del grupo";
+            danger: true;
+            clicked => { root.action(63); }
+        }
+        if SocialOps.menu-kind == 2: MenuRow {
+            text: "Crear grupo con esta persona";
+            clicked => { root.action(64); }
+        }
+        if ServerOps.menu-leave: MenuRow {
+            text: "Salir del servidor";
+            danger: true;
+            clicked => { root.action(25); }
+        }
+    }
+}

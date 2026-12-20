@@ -1,0 +1,258 @@
+// Mensajes de voz: la barra de grabación que tapa el editor y la nota
+// dentro de un mensaje. Rust (`ui/media.rs`) rellena el global y atiende los
+// callbacks; la onda llega hecha como un solo trazo de barras.
+
+import { Theme } from "../theme.slint";
+import { IconButton, Glyphs } from "common.slint";
+
+export global VoiceNotes {
+    // 0 nada, 1 grabando, 2 lista para oír y enviar, 3 enviando.
+    in-out property <int> phase;
+    in-out property <string> clock;
+    in-out property <string> wave;
+    // Lo que suena: "" nada, "nota" la grabada aquí, o el id del adjunto.
+    in-out property <string> playing;
+    in-out property <bool> loading;
+    in-out property <bool> paused;
+    in-out property <float> progress;
+    in-out property <string> position;
+    in-out property <string> speed: "1×";
+    callback start();
+    callback stop();
+    callback discard();
+    // Con el mensaje al que responde ("" ninguno); `true` si salió.
+    callback send(string) -> bool;
+    // Id del adjunto y su dirección; otra vez lo mismo pausa o sigue.
+    callback play(string, string);
+    callback seek(float);
+    callback next-speed();
+    out property <string> play-glyph: "M8 5v14l11-7z";
+    out property <string> pause-glyph: "M7 5h3.5v14H7z M13.5 5H17v14h-3.5z";
+    out property <string> trash-glyph: "M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z";
+}
+
+// Onda: barras tenues y, encima, la parte oída en acento. Un clic salta ahí.
+component Wave inherits Rectangle {
+    in property <string> path;
+    in property <int> bars: 40;
+    in property <float> progress;
+    in property <bool> seekable;
+    callback seek(float);
+    width: root.bars * 4px;
+    height: 24px;
+    Path {
+        x: 0;
+        width: root.width;
+        height: root.height;
+        viewbox-width: root.bars * 4;
+        viewbox-height: 24;
+        stroke: Theme.text-faint;
+        stroke-width: 2px;
+        commands: root.path;
+    }
+    if root.progress > 0: Rectangle {
+        x: 0;
+        width: root.width * min(1, root.progress);
+        clip: true;
+        Path {
+            x: 0;
+            width: root.width;
+            height: root.height;
+            viewbox-width: root.bars * 4;
+            viewbox-height: 24;
+            stroke: Theme.accent;
+            stroke-width: 2px;
+            commands: root.path;
+        }
+    }
+    TouchArea {
+        enabled: root.seekable;
+        mouse-cursor: root.seekable ? pointer : default;
+        clicked => { root.seek(self.mouse-x / self.width); }
+    }
+}
+
+component PlayButton inherits Rectangle {
+    in property <bool> running;
+    callback clicked();
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.text;
+    background: touch.pressed ? Theme.accent-fill-pressed : touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
+    accessible-role: button;
+    accessible-label: root.running ? "Pausar" : "Reproducir";
+    accessible-action-default => { root.clicked(); }
+    Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: Theme.on-accent;
+        commands: root.running ? VoiceNotes.pause-glyph : VoiceNotes.play-glyph;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Mensaje de voz dentro de un mensaje.
+export component VoiceNote inherits Rectangle {
+    in property <string> note-id;
+    in property <string> url;
+    in property <string> path;
+    in property <string> length;
+    property <bool> mine: VoiceNotes.playing == root.note-id;
+
+    width: 300px;
+    height: 48px;
+    border-radius: 24px;
+    border-width: 1px;
+    border-color: Theme.divider;
+    background: Theme.card;
+    accessible-role: groupbox;
+    accessible-label: "Mensaje de voz, " + root.length;
+
+    PlayButton {
+        x: 8px;
+        running: root.mine && !VoiceNotes.paused;
+        clicked => { VoiceNotes.play(root.note-id, root.url); }
+    }
+    Wave {
+        x: 50px;
+        path: root.path;
+        progress: root.mine ? VoiceNotes.progress : 0;
+        seekable: root.mine && !VoiceNotes.loading;
+        seek(p) => { VoiceNotes.seek(p); }
+    }
+    Text {
+        x: 216px;
+        width: 38px;
+        text: root.mine && VoiceNotes.loading ? "…" : root.mine ? VoiceNotes.position : root.length;
+        color: Theme.text-muted;
+        font-size: Theme.font-size-small;
+        horizontal-alignment: right;
+    }
+    Rectangle {
+        x: 260px;
+        width: 34px;
+        height: 22px;
+        border-radius: 11px;
+        background: speed-touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+        accessible-role: button;
+        accessible-label: "Velocidad " + VoiceNotes.speed;
+        accessible-action-default => { VoiceNotes.next-speed(); }
+        Text {
+            text: VoiceNotes.speed;
+            color: Theme.text-muted;
+            font-size: 11px;
+            font-weight: Theme.weight-title;
+        }
+        speed-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { VoiceNotes.next-speed(); }
+        }
+    }
+}
+
+// Barra sobre el editor mientras se graba, se repasa o se envía.
+export component RecorderBar inherits Rectangle {
+    callback send();
+    property <bool> recording: VoiceNotes.phase == 1;
+    property <bool> ready: VoiceNotes.phase == 2;
+    property <bool> mine: VoiceNotes.playing == "nota";
+
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: root.recording ? Theme.danger.with-alpha(0.6) : Theme.divider;
+    background: Theme.surface-3;
+    accessible-role: groupbox;
+    accessible-label: root.recording ? "Grabando un mensaje de voz" : "Mensaje de voz";
+    clip: true;
+
+    // Que los clics no lleguen al editor de debajo.
+    TouchArea { }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                glyph: VoiceNotes.trash-glyph;
+                label: root.recording ? "Cancelar la grabación" : "Descartar";
+                clicked => { VoiceNotes.discard(); }
+            }
+        }
+        if root.recording: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: Theme.danger;
+            }
+        }
+        if !root.recording: VerticalLayout {
+            alignment: center;
+            PlayButton {
+                running: root.mine && !VoiceNotes.paused;
+                clicked => { VoiceNotes.play("nota", ""); }
+            }
+        }
+        Text {
+            width: 42px;
+            text: root.mine ? VoiceNotes.position : VoiceNotes.clock;
+            color: Theme.text;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 40px;
+            clip: true;
+            Wave {
+                x: 0;
+                bars: 60;
+                path: VoiceNotes.wave;
+                progress: root.mine ? VoiceNotes.progress : 0;
+                seekable: root.mine;
+                seek(p) => { VoiceNotes.seek(p); }
+            }
+        }
+        if root.recording: VerticalLayout {
+            alignment: center;
+            IconButton {
+                glyph: "M6 6h12v12H6z";
+                label: "Terminar y escuchar";
+                tint: Theme.danger;
+                clicked => { VoiceNotes.stop(); }
+            }
+        }
+        if !root.recording: VerticalLayout {
+            alignment: center;
+            IconButton {
+                glyph: "M2 21l21-9L2 3v7l15 2-15 2z";
+                label: root.ready ? "Enviar el mensaje de voz" : "Enviando…";
+                tint: root.ready ? Theme.accent : Theme.text-faint;
+                clicked => {
+                    if root.ready {
+                        root.send();
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "easyfft"
+version = "0.4.2"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "The part of the easyfft API that nnnoiseless uses, without rustfft (see DISCOL.md)"
+
+[dependencies]
+num-complex = { version = "0.4", default-features = false, features = ["std"] }
+
+[workspace]

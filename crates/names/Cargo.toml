@@ -1,0 +1,8 @@
+[package]
+name = "dl-names"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Contornos de las fuentes; es la misma versión que ya usa el renderizador.
+skrifa = "0.44"

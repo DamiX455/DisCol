@@ -1,0 +1,244 @@
+// Contrato de datos entre Rust y la interfaz. Los ids son u64 en decimal.
+
+// Un servidor en el mosaico de su carpeta cerrada.
+export struct MiniServer {
+    icon: image,
+    initials: string,
+}
+
+// Un servidor del carril o la cabecera de una carpeta (`folder`).
+export struct ServerItem {
+    id: string,
+    initials: string,
+    name: string,
+    unread: bool,
+    mentions: int,
+    selected: bool,
+    // Icono de 48 px; vacío mientras carga o si no tiene.
+    icon: image,
+    // Cabecera de carpeta: abierta o no y, cerrada, sus cuatro primeros.
+    folder: bool,
+    open: bool,
+    mini-a: MiniServer,
+    mini-b: MiniServer,
+    mini-c: MiniServer,
+    mini-d: MiniServer,
+    // Servidor dentro de una carpeta: `hidden` si está cerrada; `last`, el
+    // último (la banda de color acaba en él).
+    inside: bool,
+    hidden: bool,
+    last: bool,
+    // Color de la carpeta; sin él, el acento del tema.
+    has-tint: bool,
+    tint: color,
+}
+
+// Miembro de un canal de voz: avatar de 20 px (iniciales mientras carga) y
+// un anillo verde mientras habla.
+export struct VoiceMember {
+    id: string,
+    name: string,
+    avatar: image,
+    initials: string,
+    speaking: bool,
+    mute: bool,
+    deaf: bool,
+    // Emite con Go Live: insignia «EN DIRECTO» y clic para verlo.
+    stream: bool,
+    camera: bool,
+}
+
+// Participante de la llamada en la rejilla de vídeo: avatar de 40 px, si
+// tiene la cámara o un Go Live encendidos y si es el flujo que se ve grande.
+export struct VideoTile {
+    id: string,
+    name: string,
+    avatar: image,
+    initials: string,
+    speaking: bool,
+    // Volumen de quien habla (0–4) y color de su avatar para el fondo.
+    level: int,
+    tinted: bool,
+    tint: color,
+    camera: bool,
+    stream: bool,
+    focused: bool,
+    me: bool,
+}
+
+// kind: "text" | "voice" | "category" | "dm" | "announcement" | "thread" | "forum"
+// parent: id de la categoría que contiene el canal ("" si no tiene); sirve para plegar.
+export struct ChannelItem {
+    id: string,
+    name: string,
+    kind: string,
+    unread: bool,
+    mentions: int,
+    selected: bool,
+    depth: int,
+    parent: string,
+    // Solo MD: avatar del otro usuario (vacío mientras carga) e iniciales.
+    avatar: image,
+    initials: string,
+    // Solo voz: quién está dentro, y si es la llamada en la que estamos.
+    members: [VoiceMember],
+    in-call: bool,
+    // Solo MD: estado del otro, sus aparatos y qué hace.
+    status: string,
+    platform: int,
+    detail: string,
+}
+
+// Archivo elegido para enviar, encima del editor: nombre y tamaño legible.
+export struct FileChip {
+    name: string,
+    size: string,
+    // Miniatura de una imagen (64 px como mucho); vacía si no lo es.
+    thumb: image,
+}
+
+// kind: "text" | "bold" | "italic" | "strike" | "code" | "codeblock" | "spoiler" | "mention" | "link" | "emoji" | "emoji-img"
+// "emoji-img": emoji personalizado de 22 px; `text` es su nombre (:nombre:).
+export struct SpanItem {
+    kind: string,
+    text: string,
+    image: image,
+    // `button-link`: la URL que abre el botón. `mention`: id de la persona.
+    url: string,
+}
+
+// Adjunto. Imagen (`is-image`): caja de `w`×`h` px reservada antes de cargar.
+// Si no, tarjeta con nombre, tamaño y enlace. `url` abre el original.
+export struct AttachmentItem {
+    clip: int,
+    duration: string,
+    name: string,
+    size: string,
+    url: string,
+    is-image: bool,
+    w: int,
+    h: int,
+    image: image,
+    // Imagen spoiler: tapada hasta hacer clic.
+    spoiler: bool,
+    // Mensaje de voz: el trazo de su onda (vacío si no lo es), su id y cuánto
+    // dura.
+    voice: string,
+    voice-id: string,
+    voice-len: string,
+    // GIF que se mueve solo: su clave para `ChatGif` (vacía si no lo es).
+    gif: string,
+    // Solo en el mosaico (`gallery`): su sitio y cuántas no se ven.
+    x: int,
+    y: int,
+    more: int,
+}
+
+// Embed o vista previa de enlace. `url` vacío: el título no es enlace.
+// Miniatura (thumb, máx. 80×80) o imagen grande (máx. 400×300); tamaño 0 = sin ella.
+export struct EmbedItem {
+    has-color: bool,
+    color: color,
+    provider: string,
+    title: string,
+    url: string,
+    spans: [SpanItem],
+    thumb: image,
+    thumb-w: int,
+    thumb-h: int,
+    big: image,
+    big-w: int,
+    big-h: int,
+}
+
+// `key`: clave completa de Discord (unicode o `nombre:id`); dos emojis
+// personalizados con el mismo nombre no se confunden (M3).
+export struct ReactionItem {
+    key: string,
+    emoji: string,
+    count: int,
+    me: bool,
+    // Emoji personalizado: imagen de 16 px (vacía mientras carga).
+    image: image,
+}
+
+// Sugerencia del autocompletado (@usuario, #canal, @rol) o del selector de
+// emojis. `insert`: texto que entra en el editor.
+export struct SuggestItem {
+    kind: string,
+    label: string,
+    detail: string,
+    insert: string,
+    image: image,
+}
+
+export struct MessageItem {
+    // IrcColors: transparente indica que se conserva el color habitual.
+    plugin-author-color: color,
+    // Estilo del nombre (0, ninguno); ver name-style.slint.
+    name-style: int,
+    id: string,
+    author: string,
+    time: string,
+    spans: [SpanItem],
+    edited: bool,
+    reply-to: string,
+    reactions: [ReactionItem],
+    group-start: bool,
+    mentions-me: bool,
+    pending: bool,
+    // No se pudo enviar: se ofrece Reintentar, Editar y Descartar.
+    failed: bool,
+    // El mensaje es mío: solo entonces se ofrecen Editar y Borrar.
+    mine: bool,
+    // Avatar de 40 px (vacío mientras carga) y sus iniciales de respaldo.
+    avatar: image,
+    initials: string,
+    attachments: [AttachmentItem],
+    // Como mucho 2; `more-embeds` cuenta los que no se muestran.
+    embeds: [EmbedItem],
+    more-embeds: int,
+    // Fecha y hora completas, al pasar el ratón por la hora.
+    time-full: string,
+    // Primer mensaje sin leer al abrir el canal: separador «Nuevos».
+    new-marker: bool,
+    // Botones y menús de un bot, debajo de adjuntos y embeds.
+    controls: [SpanItem],
+    // Dos imágenes o más: en mosaico, aparte de `attachments`.
+    gallery: [AttachmentItem],
+    gallery-h: int,
+}
+
+// Perfil propio en el editor y su tarjeta. Los colores van como texto
+// «#rrggbb» ("" = sin color); Rust los convierte (callback hex-color).
+export struct ProfileView {
+    name: string,
+    username: string,
+    bio: string,
+    pronouns: string,
+    accent: string,
+    theme-primary: string,
+    theme-accent: string,
+    nitro: bool,
+}
+
+// Fila de la lista de miembros. kind: "group" | "member" | "loading".
+// status: "online" | "idle" | "dnd" | "offline" | "" (desconocido: sin
+// punto). `detail`: estado personalizado o actividad en una línea.
+export struct MemberRow {
+    kind: string,
+    id: string,
+    name: string,
+    // Estilo del nombre (0, ninguno).
+    name-style: int,
+    detail: string,
+    status: string,
+    has-color: bool,
+    color: color,
+    avatar: image,
+    initials: string,
+    bot: bool,
+    // Aparatos (1 PC, 2 móvil, 4 web) y qué hace (0 nada, 1 + tipo).
+    platform: int,
+    playing: int,
+}

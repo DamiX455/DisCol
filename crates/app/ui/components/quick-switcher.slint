@@ -1,0 +1,263 @@
+import { Theme } from "../theme.slint";
+import { SuggestItem } from "../types.slint";
+import { Avatar, Glyphs, SpeakerIcon } from "common.slint";
+
+// Alto de cada fila y separación: el desplazamiento con ↑/↓ los usa.
+global SwitcherMetrics {
+    out property <length> row: 40px;
+    out property <length> gap: 2px;
+}
+
+// Un resultado: icono según el tipo, nombre y, a la derecha, el servidor
+// (o «Mensaje directo»).
+component ResultRow inherits Rectangle {
+    in property <SuggestItem> item;
+    in property <bool> active;
+    callback clicked();
+    callback hovered();
+
+    property <bool> round: root.item.kind == "dm" || root.item.kind == "group" || root.item.kind == "user" || root.item.kind == "server";
+
+    height: SwitcherMetrics.row;
+    border-radius: 6px;
+    background: root.active ? Theme.selected : transparent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: list-item;
+    accessible-label: root.item.label + (root.item.detail != "" ? ", " + root.item.detail : "");
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 10px;
+
+        Rectangle {
+            width: 26px;
+            if root.round: VerticalLayout {
+                alignment: center;
+                Avatar {
+                    size: 24px;
+                    source: root.item.image;
+                    initials: root.item.insert;
+                    border-radius: root.item.kind == "server" ? 7px : 12px;
+                }
+            }
+            if root.item.kind == "voice": SpeakerIcon {
+                tint: Theme.text-muted;
+            }
+            if root.item.kind == "thread": Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: Theme.text-faint;
+                stroke-width: 1.6px;
+                commands: Glyphs.thread;
+            }
+            if root.item.kind == "text": Text {
+                text: "#";
+                color: Theme.text-faint;
+                font-size: 18px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.item.label;
+            color: root.active ? Theme.text : Theme.text-muted;
+            font-weight: root.active ? Theme.weight-title : 400;
+            vertical-alignment: center;
+            overflow: elide;
+            animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+        if root.item.detail != "": Text {
+            max-width: 180px;
+            text: root.item.detail;
+            color: Theme.text-faint;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if self.has-hover {
+                root.hovered();
+            }
+        }
+    }
+}
+
+// Buscador rápido (Ctrl+K), como el de Discord: fondo oscurecido, campo de
+// búsqueda y hasta 50 resultados. Entra con un fundido y un desplazamiento
+// corto (0 ms con reduce-motion). ↑/↓ eligen (la lista sigue a la fila
+// marcada), Intro abre, Esc o un clic fuera cierran.
+export component QuickSwitcher inherits Rectangle {
+    in property <[SuggestItem]> items;
+    // Texto inicial (solo la app falsa lo usa).
+    in property <string> preset;
+    callback search(string);
+    callback chosen(int);
+    callback closed();
+
+    property <int> index: 0;
+    property <float> appear: 0;
+
+    // Desplaza la lista lo justo para que la fila marcada se vea entera.
+    function reveal() {
+        let top = root.index * (SwitcherMetrics.row + SwitcherMetrics.gap);
+        let bottom = top + SwitcherMetrics.row;
+        if top < -list.content-y {
+            list.content-y = -top;
+        } else if bottom > -list.content-y + list.height {
+            list.content-y = -(bottom - list.height);
+        }
+    }
+
+    background: Theme.bg.with-alpha(0.72);
+    opacity: root.appear;
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        query.focus();
+    }
+    changed items => {
+        root.index = 0;
+        list.content-y = 0;
+    }
+
+    TouchArea {
+        clicked => { root.closed(); }
+    }
+
+    panel := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: max(24px, (parent.height - self.height) / 2 - 60px) + (1 - root.appear) * Theme.enter-offset * 2;
+        width: min(560px, parent.width - 48px);
+        height: min(480px, parent.height - 48px);
+        border-radius: 12px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.divider;
+        drop-shadow-blur: 28px;
+        drop-shadow-color: Theme.bg.with-alpha(0.6);
+        drop-shadow-offset-y: 8px;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Buscador rápido";
+
+        // Los clics dentro no cierran.
+        TouchArea { }
+
+        VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+
+            Text {
+                text: "Buscar o empezar una conversación";
+                color: Theme.text;
+                font-size: Theme.font-size-title;
+                font-weight: Theme.weight-title;
+            }
+
+            Rectangle {
+                height: 44px;
+                border-radius: 8px;
+                background: Theme.bg;
+                border-width: 1px;
+                border-color: query.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
+                animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                if query.text == "": Text {
+                    x: 14px;
+                    height: parent.height;
+                    text: "¿Adónde quieres ir?";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-title;
+                    vertical-alignment: center;
+                }
+                query := TextInput {
+                    text: root.preset;
+                    x: 14px;
+                    width: parent.width - 28px;
+                    height: parent.height;
+                    single-line: true;
+                    color: Theme.text;
+                    font-size: Theme.font-size-title;
+                    vertical-alignment: center;
+                    accessible-label: "Buscar canales, servidores y personas";
+                    edited => { root.search(self.text); }
+                    key-pressed(event) => {
+                        // Esc o de nuevo Ctrl+K cierran.
+                        if event.text == Key.Escape || (event.modifiers.control && (event.text == "k" || event.text == "K")) {
+                            root.closed();
+                            return accept;
+                        }
+                        if event.text == Key.DownArrow {
+                            if root.items.length > 0 {
+                                root.index = Math.mod(root.index + 1, root.items.length);
+                                root.reveal();
+                            }
+                            return accept;
+                        }
+                        if event.text == Key.UpArrow {
+                            if root.items.length > 0 {
+                                root.index = Math.mod(root.index - 1 + root.items.length, root.items.length);
+                                root.reveal();
+                            }
+                            return accept;
+                        }
+                        if event.text == Key.Return {
+                            if root.items.length > 0 {
+                                root.chosen(root.index);
+                            }
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+            }
+
+            Text {
+                text: query.text == "" ? "CONVERSACIONES RECIENTES" : "RESULTADOS";
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-title;
+            }
+
+            list := Flickable {
+                vertical-stretch: 1;
+                content-height: rows.preferred-height;
+                rows := VerticalLayout {
+                    alignment: start;
+                    spacing: SwitcherMetrics.gap;
+                    for it[i] in root.items: ResultRow {
+                        item: it;
+                        active: i == root.index;
+                        clicked => { root.chosen(i); }
+                        hovered => { root.index = i; }
+                    }
+                }
+                if root.items.length == 0: Text {
+                    width: parent.width;
+                    y: 12px;
+                    text: query.text == "" ? "Aún no hay conversaciones." : "Nada coincide. Prueba con otro nombre.";
+                    color: Theme.text-faint;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+
+            Text {
+                text: "Consejo: empieza con # para canales, @ para personas o * para servidores. ↑↓ para elegir, Intro para abrir, Esc para cerrar.";
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

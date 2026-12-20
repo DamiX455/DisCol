@@ -1,0 +1,149 @@
+import { Theme } from "../theme.slint";
+
+// Una muestra de color redonda; marcada con un anillo del texto.
+component Swatch inherits Rectangle {
+    in property <color> fill;
+    in property <bool> chosen;
+    in property <string> label;
+    callback clicked();
+
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.fill;
+    border-width: root.chosen ? 2px : touch.has-hover ? 1px : 0px;
+    border-color: Theme.text;
+    animate border-width { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Selector de color ligero: muestras fijas (los colores que se suelen
+// usar en un perfil, son datos del usuario y no del tema) y un campo
+// hexadecimal. `value`: «#rrggbb» o "" (sin color). Rust valida el texto
+// (`normalize`) y lo pinta (`to-color`).
+export component ColorPicker inherits VerticalLayout {
+    in property <string> label;
+    in-out property <string> value;
+    in property <bool> allow-none: true;
+    pure callback to-color(string) -> color;
+    pure callback normalize(string) -> string;
+    callback edited(string);
+
+    property <[string]> swatches: [
+        "#5865f2", "#3ba55d", "#faa81a", "#ed4245", "#eb459e", "#9b59b6",
+        "#1abc9c", "#f47b67", "#ffffff", "#99aab5", "#2c2f33", "#000000",
+    ];
+
+    spacing: 6px;
+    // El campo sigue al valor salvo mientras se escribe en él.
+    changed value => {
+        if !hex.has-focus {
+            hex.text = root.value;
+        }
+    }
+
+    Text {
+        text: root.label;
+        color: Theme.text-muted;
+        font-size: Theme.font-size-small;
+        font-weight: Theme.weight-title;
+    }
+
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        if root.allow-none: Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            border-width: root.value == "" ? 2px : 1px;
+            border-color: root.value == "" ? Theme.text : Theme.divider;
+            accessible-role: button;
+            accessible-label: "Sin color";
+            accessible-checked: root.value == "";
+            accessible-action-default => { root.value = ""; root.edited(""); }
+            Path {
+                width: 14px;
+                height: 14px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: Theme.text-faint;
+                stroke-width: 2px;
+                commands: "M4 4 L20 20";
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.value = "";
+                    hex.text = "";
+                    root.edited("");
+                }
+            }
+        }
+        for c in root.swatches: Swatch {
+            fill: root.to-color(c);
+            chosen: root.value == c;
+            label: c;
+            clicked => {
+                root.value = c;
+                hex.text = c;
+                root.edited(c);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: root.value == "" ? transparent : root.to-color(root.value);
+            border-width: 1px;
+            border-color: Theme.divider;
+            animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+        Rectangle {
+            width: 110px;
+            height: 28px;
+            border-radius: 6px;
+            background: Theme.bg;
+            border-width: 1px;
+            border-color: hex.has-focus ? Theme.accent : Theme.divider;
+            animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            if hex.text == "": Text {
+                x: 8px;
+                height: parent.height;
+                text: "#rrggbb";
+                color: Theme.text-faint;
+                vertical-alignment: center;
+            }
+            hex := TextInput {
+                x: 8px;
+                width: parent.width - 16px;
+                height: parent.height;
+                text: root.value;
+                single-line: true;
+                color: Theme.text;
+                vertical-alignment: center;
+                accessible-label: root.label + ", código hexadecimal";
+                edited => {
+                    let n = root.normalize(self.text);
+                    if n != "" {
+                        root.value = n;
+                        root.edited(n);
+                    }
+                }
+            }
+        }
+    }
+}

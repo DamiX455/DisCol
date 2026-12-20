@@ -1,0 +1,551 @@
+import { SecretCover } from "extras.slint";
+import { Theme } from "../theme.slint";
+import { ProfileView } from "../types.slint";
+import { AccentButton, GhostButton, Avatar } from "common.slint";
+import { ColorPicker } from "color-picker.slint";
+import { StatusDot } from "user-panel.slint";
+
+// Campo de texto con etiqueta, marcador y contador opcional.
+component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <int> max-chars: 0;
+    in property <bool> multi-line;
+    in-out property <string> text <=> input.text;
+
+    spacing: 6px;
+
+    HorizontalLayout {
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+        }
+        if root.max-chars > 0: Text {
+            text: input.text.character-count + "/" + root.max-chars;
+            color: input.text.character-count > root.max-chars ? Theme.danger : Theme.text-faint;
+            font-size: Theme.font-size-small;
+        }
+    }
+    Rectangle {
+        height: root.multi-line ? 88px : 36px;
+        border-radius: 6px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.accent : Theme.divider;
+        animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        clip: true;
+        if input.text == "": Text {
+            x: 10px;
+            y: root.multi-line ? 8px : 0px;
+            height: root.multi-line ? self.preferred-height : parent.height;
+            text: root.placeholder;
+            color: Theme.text-faint;
+            vertical-alignment: center;
+        }
+        input := TextInput {
+            x: 10px;
+            y: root.multi-line ? 8px : 0px;
+            width: parent.width - 20px;
+            height: root.multi-line ? parent.height - 16px : parent.height;
+            single-line: !root.multi-line;
+            wrap: root.multi-line ? word-wrap : no-wrap;
+            vertical-alignment: root.multi-line ? top : center;
+            color: Theme.text;
+            accessible-label: root.label;
+        }
+    }
+}
+
+// Título de sección del formulario.
+component Section inherits Text {
+    color: Theme.text;
+    font-weight: Theme.weight-title;
+}
+
+// Tarjeta de perfil como la ve otra persona: banner (imagen o color),
+// avatar redondo con su estado, nombre, pronombres, estado personalizado
+// y «Sobre mí». Con tema del perfil, el fondo es su degradado.
+export component ProfileCard inherits Rectangle {
+    in property <ProfileView> view;
+    in property <image> avatar;
+    in property <image> banner;
+    in property <string> initials;
+    in property <string> status;
+    in property <string> custom;
+    pure callback to-color(string) -> color;
+
+    property <bool> themed: root.view.theme-primary != "" && root.view.theme-accent != "";
+    property <color> card-top: root.themed ? root.to-color(root.view.theme-primary) : Theme.surface-2;
+    property <color> card-bottom: root.themed ? root.to-color(root.view.theme-accent) : Theme.surface-2;
+    property <color> banner-fill: root.view.accent != "" ? root.to-color(root.view.accent) : root.themed ? root.card-top : Theme.surface-3;
+    property <bool> has-banner: root.banner.width > 0;
+
+    width: 300px;
+    height: body.preferred-height + 120px + 48px;
+    border-radius: 10px;
+    background: @linear-gradient(180deg, root.card-top 0%, root.card-bottom 100%);
+    border-width: 1px;
+    border-color: Theme.divider;
+    clip: true;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Vista previa del perfil";
+
+    // Banner
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 120px;
+        background: root.banner-fill;
+        animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        if root.has-banner: Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.banner;
+            image-fit: cover;
+        }
+    }
+
+    // Avatar que monta sobre el banner, con aro del color de la tarjeta.
+    Rectangle {
+        x: 14px;
+        y: 120px - 44px;
+        width: 88px;
+        height: 88px;
+        border-radius: 44px;
+        background: root.card-top;
+        Avatar {
+            size: 80px;
+            source: root.avatar;
+            initials: root.initials;
+        }
+        StatusDot {
+            x: 88px - self.width - 2px;
+            y: 88px - self.height - 2px;
+            size: 26px;
+            status: root.status;
+            ring: root.card-top;
+        }
+    }
+
+    body := VerticalLayout {
+        y: 120px + 48px;
+        height: self.preferred-height;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-bottom: 14px;
+        spacing: 6px;
+
+        Rectangle {
+            border-radius: 8px;
+            background: Theme.bg.with-alpha(0.72);
+            VerticalLayout {
+                padding: 12px;
+                spacing: 4px;
+                Text {
+                    text: root.view.name != "" ? root.view.name : root.view.username;
+                    color: Theme.text;
+                    font-size: 20px;
+                    font-weight: Theme.weight-bold;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.view.username + (root.view.pronouns != "" ? " · " + root.view.pronouns : "");
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    overflow: elide;
+                }
+                if root.custom != "": Text {
+                    text: root.custom;
+                    color: Theme.text;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    height: 9px;
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.divider;
+                    }
+                }
+                Text {
+                    text: "SOBRE MÍ";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    font-weight: Theme.weight-bold;
+                }
+                Text {
+                    text: root.view.bio != "" ? root.view.bio : "Todavía no has escrito nada.";
+                    color: root.view.bio != "" ? Theme.text : Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                    SecretCover { text: root.view.bio; }
+                }
+            }
+        }
+    }
+}
+
+// Editor «Mi perfil» sobre toda la ventana. Los campos se copian de
+// `profile` al abrir (y otra vez cuando llega el perfil de Discord, si
+// aún no se ha tocado nada). Guardar envía los valores; Rust contesta con
+// `busy`, `status-text` y `error-text`. Entra con un fundido y un
+// desplazamiento corto; Esc o la «×» cierran (descartando).
+export component ProfileEditor inherits Rectangle {
+    in property <ProfileView> profile;
+    // Sube cada vez que Rust carga un perfil nuevo.
+    in property <int> epoch;
+    in property <image> avatar;
+    in property <image> banner;
+    in property <string> initials;
+    in property <string> status;
+    in property <string> custom;
+    // Rust ya tiene un avatar o banner nuevo (o quitado) sin guardar.
+    in property <bool> images-changed;
+    in property <bool> busy;
+    in property <bool> loading;
+    in property <string> status-text;
+    in property <string> error-text;
+    pure callback to-color(string) -> color;
+    pure callback normalize(string) -> string;
+    callback pick-avatar();
+    callback remove-avatar();
+    callback pick-banner();
+    callback remove-banner();
+    callback save(ProfileView);
+    callback discard();
+    callback closed();
+
+    // Lo que se edita.
+    property <string> name;
+    property <string> pronouns;
+    property <string> bio;
+    property <string> accent;
+    property <string> theme-primary;
+    property <string> theme-accent;
+    property <ProfileView> draft: {
+        name: root.name,
+        username: root.profile.username,
+        bio: root.bio,
+        pronouns: root.pronouns,
+        accent: root.accent,
+        theme-primary: root.theme-primary,
+        theme-accent: root.theme-accent,
+        nitro: root.profile.nitro,
+    };
+    // Lo que se cargó por última vez en los campos.
+    property <ProfileView> base;
+    property <bool> dirty: root.images-changed || !root.same(root.base);
+    property <bool> too-long: root.name.character-count > 32 || root.pronouns.character-count > 40 || root.bio.character-count > 190;
+    property <float> appear: 0;
+    animate appear { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    // Los campos editados coinciden con `v`.
+    pure function same(v: ProfileView) -> bool {
+        return root.name == v.name && root.pronouns == v.pronouns && root.bio == v.bio && root.accent == v.accent && root.theme-primary == v.theme-primary && root.theme-accent == v.theme-accent;
+    }
+
+    function reload() {
+        root.base = root.profile;
+        root.name = root.profile.name;
+        root.pronouns = root.profile.pronouns;
+        root.bio = root.profile.bio;
+        root.accent = root.profile.accent;
+        root.theme-primary = root.profile.theme-primary;
+        root.theme-accent = root.profile.theme-accent;
+    }
+
+    init => {
+        root.reload();
+        root.appear = 1;
+        scope.focus();
+    }
+    // Llega el perfil de Discord (o el guardado): se carga si no se ha
+    // tocado nada, o si ya es exactamente lo que hay en los campos.
+    changed epoch => {
+        if root.same(root.base) || root.same(root.profile) {
+            root.reload();
+        }
+    }
+
+    background: Theme.scrim;
+    opacity: root.appear;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.closed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    TouchArea {
+        clicked => { root.closed(); }
+    }
+
+    panel := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: max(16px, (parent.height - self.height) / 2) + (1 - root.appear) * Theme.enter-offset * 3;
+        width: min(820px, parent.width - 32px);
+        height: min(620px, parent.height - 32px);
+        border-radius: 12px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.divider;
+        drop-shadow-blur: 28px;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-offset-y: 8px;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Mi perfil";
+
+        // Los clics dentro no cierran.
+        TouchArea { }
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: "Mi perfil";
+                    color: Theme.text;
+                    font-size: 20px;
+                    font-weight: Theme.weight-bold;
+                    vertical-alignment: center;
+                }
+                if root.loading: Text {
+                    text: "Leyendo tu perfil…";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 6px;
+                    background: close.has-hover ? Theme.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: "Cerrar";
+                    accessible-action-default => { root.closed(); }
+                    Text {
+                        text: "×";
+                        color: close.has-hover ? Theme.text : Theme.text-muted;
+                        font-size: 20px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    close := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.closed(); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 20px;
+
+                Flickable {
+                    horizontal-stretch: 1;
+                    content-height: form.preferred-height;
+                    form := VerticalLayout {
+                        width: parent.width - 12px;
+                        alignment: start;
+                        spacing: 16px;
+
+                        Field {
+                            label: "NOMBRE VISIBLE";
+                            placeholder: root.profile.username;
+                            max-chars: 32;
+                            text <=> root.name;
+                        }
+                        Field {
+                            label: "PRONOMBRES";
+                            placeholder: "Añade tus pronombres";
+                            max-chars: 40;
+                            text <=> root.pronouns;
+                        }
+
+                        VerticalLayout {
+                            spacing: 8px;
+                            Section { text: "Avatar"; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                AccentButton {
+                                    width: 150px;
+                                    text: "Cambiar avatar";
+                                    enabled: !root.busy;
+                                    clicked => { root.pick-avatar(); }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    GhostButton {
+                                        text: "Quitar avatar";
+                                        clicked => { root.remove-avatar(); }
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Section { text: "Banner del perfil"; }
+                                if !root.profile.nitro: Text {
+                                    text: "Requiere Nitro";
+                                    color: Theme.accent;
+                                    font-size: Theme.font-size-small;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                AccentButton {
+                                    width: 150px;
+                                    text: "Cambiar banner";
+                                    enabled: !root.busy;
+                                    clicked => { root.pick-banner(); }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    GhostButton {
+                                        text: "Quitar banner";
+                                        clicked => { root.remove-banner(); }
+                                    }
+                                }
+                            }
+                        }
+
+                        ColorPicker {
+                            label: "COLOR DEL BANNER (sin imagen)";
+                            value <=> root.accent;
+                            to-color(h) => { return root.to-color(h); }
+                            normalize(h) => { return root.normalize(h); }
+                        }
+
+                        VerticalLayout {
+                            spacing: 10px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Section { text: "Tema del perfil"; }
+                                if !root.profile.nitro: Text {
+                                    text: "Requiere Nitro";
+                                    color: Theme.accent;
+                                    font-size: Theme.font-size-small;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            ColorPicker {
+                                label: "PRINCIPAL";
+                                value <=> root.theme-primary;
+                                to-color(h) => { return root.to-color(h); }
+                                normalize(h) => { return root.normalize(h); }
+                                edited(v) => {
+                                    if v != "" && root.theme-accent == "" {
+                                        root.theme-accent = v;
+                                    }
+                                    if v == "" {
+                                        root.theme-accent = "";
+                                    }
+                                }
+                            }
+                            ColorPicker {
+                                label: "ACENTO";
+                                value <=> root.theme-accent;
+                                to-color(h) => { return root.to-color(h); }
+                                normalize(h) => { return root.normalize(h); }
+                                edited(v) => {
+                                    if v != "" && root.theme-primary == "" {
+                                        root.theme-primary = v;
+                                    }
+                                    if v == "" {
+                                        root.theme-primary = "";
+                                    }
+                                }
+                            }
+                        }
+
+                        Field {
+                            label: "SOBRE MÍ";
+                            placeholder: "Cuéntale algo a la gente sobre ti";
+                            max-chars: 190;
+                            multi-line: true;
+                            text <=> root.bio;
+                            SecretCover { text: root.bio; sticky: true; }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    Text {
+                        text: "VISTA PREVIA";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-size-small;
+                        font-weight: Theme.weight-title;
+                    }
+                    ProfileCard {
+                        view: root.draft;
+                        avatar: root.avatar;
+                        banner: root.banner;
+                        initials: root.initials;
+                        status: root.status;
+                        custom: root.custom;
+                        to-color(h) => { return root.to-color(h); }
+                    }
+                }
+            }
+
+            // Barra de guardado: aparece con cambios, al guardar o con un
+            // error.
+            if root.dirty || root.busy || root.error-text != "" || root.status-text != "": Rectangle {
+                height: bar.preferred-height;
+                border-radius: 8px;
+                background: Theme.bg;
+                border-width: 1px;
+                border-color: root.error-text != "" ? Theme.danger : Theme.divider;
+                bar := HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    spacing: 10px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.error-text != "" ? root.error-text : root.busy ? root.status-text : root.too-long ? "Algún campo supera el máximo de caracteres." : root.dirty ? "Tienes cambios sin guardar." : root.status-text;
+                        color: root.error-text != "" || root.too-long ? Theme.danger : Theme.text;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+                    if root.dirty: VerticalLayout {
+                        alignment: center;
+                        GhostButton {
+                            text: "Descartar";
+                            clicked => {
+                                root.reload();
+                                root.discard();
+                            }
+                        }
+                    }
+                    if root.dirty: AccentButton {
+                        width: 160px;
+                        text: root.busy ? "Guardando…" : "Guardar cambios";
+                        enabled: !root.busy && !root.too-long;
+                        clicked => { root.save(root.draft); }
+                    }
+                }
+            }
+        }
+    }
+}

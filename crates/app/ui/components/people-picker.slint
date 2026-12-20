@@ -1,0 +1,217 @@
+import { Theme } from "../theme.slint";
+import { SuggestItem } from "../types.slint";
+import { Avatar } from "common.slint";
+
+// Una persona en la lista: avatar (iniciales mientras carga), nombre y de
+// dónde sale («Mensaje directo», nombre del servidor).
+component PersonRow inherits Rectangle {
+    in property <SuggestItem> item;
+    in property <bool> active;
+    callback clicked();
+    callback hovered();
+
+    height: 44px;
+    border-radius: 6px;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.item.label;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Avatar {
+                size: 32px;
+                source: root.item.image;
+                initials: root.item.insert;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            Text {
+                text: root.item.label;
+                color: Theme.text;
+                font-weight: root.active ? Theme.weight-title : 400;
+                overflow: elide;
+            }
+            if root.item.detail != "": Text {
+                text: root.item.detail;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if self.has-hover {
+                root.hovered();
+            }
+        }
+    }
+}
+
+// Diálogo «Nuevo mensaje directo»: fondo oscurecido, búsqueda y lista de
+// personas (conocidas al instante, de los servidores cuando responde
+// Discord). Entra con un fundido (0 ms con reduce-motion). Esc, la «×» o un
+// clic fuera lo cierran; Enter abre la persona marcada.
+export component PeoplePicker inherits Rectangle {
+    in property <[SuggestItem]> people;
+    in property <bool> searching;
+    // Texto inicial de la búsqueda (vacío al abrir con «+»).
+    in property <string> preset;
+    callback search(string);
+    callback chosen(int);
+    callback closed();
+
+    property <int> index: 0;
+    property <float> appear: 0;
+
+    background: Theme.scrim;
+    opacity: root.appear;
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        query.focus();
+    }
+
+    TouchArea {
+        clicked => { root.closed(); }
+    }
+
+    panel := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: max(24px, (parent.height - self.height) / 2 - 40px);
+        width: min(440px, parent.width - 48px);
+        height: min(460px, parent.height - 48px);
+        border-radius: 12px;
+        background: Theme.surface-3;
+        border-width: 1px;
+        border-color: Theme.divider;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: Theme.shadow.with-alpha(0.7);
+        drop-shadow-offset-y: 6px;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Nuevo mensaje directo";
+
+        // Los clics dentro no cierran.
+        TouchArea { }
+
+        VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                Text {
+                    horizontal-stretch: 1;
+                    text: "Nuevo mensaje directo";
+                    color: Theme.text;
+                    font-size: Theme.font-size-title;
+                    font-weight: Theme.weight-title;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 6px;
+                    background: close.has-hover ? Theme.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: "Cerrar";
+                    accessible-action-default => { root.closed(); }
+                    Text {
+                        text: "×";
+                        color: close.has-hover ? Theme.text : Theme.text-muted;
+                        font-size: 18px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    close := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.closed(); }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 38px;
+                border-radius: 8px;
+                background: Theme.bg;
+                border-width: 1px;
+                border-color: query.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
+                animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                if query.text == "": Text {
+                    x: 12px;
+                    height: parent.height;
+                    text: "Busca a alguien por su nombre";
+                    color: Theme.text-faint;
+                    vertical-alignment: center;
+                }
+                query := TextInput {
+                    text: root.preset;
+                    x: 12px;
+                    width: parent.width - 24px;
+                    height: parent.height;
+                    single-line: true;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    accessible-label: "Buscar persona";
+                    edited => {
+                        root.index = 0;
+                        root.search(self.text);
+                    }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape {
+                            root.closed();
+                            return accept;
+                        }
+                        if event.text == Key.DownArrow {
+                            root.index = min(root.people.length - 1, root.index + 1);
+                            return accept;
+                        }
+                        if event.text == Key.UpArrow {
+                            root.index = max(0, root.index - 1);
+                            return accept;
+                        }
+                        if event.text == Key.Return && root.people.length > 0 {
+                            root.chosen(root.index);
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+            }
+
+            Flickable {
+                vertical-stretch: 1;
+                content-height: list.preferred-height;
+                list := VerticalLayout {
+                    alignment: start;
+                    spacing: 2px;
+                    for p[i] in root.people: PersonRow {
+                        item: p;
+                        active: i == root.index;
+                        clicked => { root.chosen(i); }
+                        hovered => { root.index = i; }
+                    }
+                }
+            }
+
+            Text {
+                text: root.searching ? "Buscando en tus servidores…"
+                    : root.people.length == 0 && query.text != "" ? "Nadie coincide. Prueba con otro nombre."
+                    : "Busca entre tus mensajes directos y en tus servidores.";
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

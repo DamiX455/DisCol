@@ -1,0 +1,16 @@
+// Barra lateral: la lista de canales plegada a iconos y el banner del
+// servidor. Rust guarda el estado y pone la imagen.
+export global Sidebar {
+    in property <bool> folded;
+    callback fold(bool);
+    out property <length> width: root.folded ? 64px : 240px;
+
+    // El servidor elegido tiene banner: su sitio se reserva antes de que la
+    // imagen llegue, para que la lista no salte dos veces.
+    in property <bool> has-banner;
+    in property <image> banner;
+
+    // Nombre del canal bajo el ratón, con la lista plegada.
+    in-out property <string> tip;
+    in-out property <length> tip-y;
+}

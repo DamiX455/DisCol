@@ -1,0 +1,946 @@
+import { ClipCard } from "chat-video.slint";
+import { Theme } from "../theme.slint";
+import { MessageItem, SpanItem, ReactionItem, AttachmentItem, EmbedItem } from "../types.slint";
+import { Avatar, FadeImage, GhostButton } from "common.slint";
+import { Person } from "person.slint";
+import { VoiceNote } from "media.slint";
+import { AppPrefs } from "settings-controls.slint";
+import { GifLayer } from "gif.slint";
+import { QuickBar } from "quick-bar.slint";
+import { StyledName } from "name-style.slint";
+
+// Clic en la línea de una respuesta: el id del mensaje que responde.
+export global Replies {
+    callback open(string);
+}
+
+// Un trozo de markdown ya separado por Rust.
+component Span inherits Rectangle {
+    in property <SpanItem> span;
+    // Clic en un enlace: Rust lo valida (solo http/https) y abre el navegador.
+    callback open-url(string);
+
+    property <bool> is-code: root.span.kind == "code";
+    property <bool> is-block: root.span.kind == "codeblock";
+    property <bool> is-mention: root.span.kind == "mention";
+    property <bool> is-spoiler: root.span.kind == "spoiler" || root.is-secret;
+    // Dato privado en modo streamer: ni su longitud se ve hasta pulsarlo.
+    property <bool> is-secret: root.span.kind == "secret";
+    property <bool> is-emoji-img: root.span.kind == "emoji-img";
+    // Botón de enlace de un bot: abre su URL.
+    property <bool> is-button-link: root.span.kind == "button-link";
+    property <bool> is-link: root.span.kind == "link" || root.is-button-link;
+    // Botón o menú de un bot: etiqueta en un recuadro (no se puede pulsar
+    // salvo los de enlace).
+    property <bool> is-button: root.span.kind == "button" || root.is-button-link;
+    // Salto de línea o separador de un mensaje con componentes.
+    property <bool> is-break: root.span.kind == "break" || root.span.kind == "rule";
+    property <string> target: root.is-button-link ? root.span.url : root.span.text;
+    property <bool> link-hover: false;
+    // Lo revelado es este texto: una fila reciclada no enseña otro.
+    property <string> opened;
+    property <bool> revealed: root.opened != "" && root.opened == root.span.text;
+
+    // Un bloque de código o un salto piden una línea entera; la fila lo
+    // encoge a su ancho.
+    preferred-width: root.is-block || root.is-break ? 4000px : lay.preferred-width;
+
+    border-radius: root.is-block ? 6px : root.is-button ? 4px : 3px;
+    border-width: root.is-button ? 1px : 0px;
+    border-color: root.is-button-link && root.link-hover ? Theme.accent : Theme.divider;
+    background: root.is-block || root.is-code ? Theme.code-bg
+        : root.is-mention ? Theme.mention-bg
+        : root.is-button ? Theme.surface-3
+        : root.is-spoiler && !root.revealed ? Theme.surface-3
+        : root.is-spoiler ? Theme.selected : transparent;
+    animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    lay := HorizontalLayout {
+        padding-left: root.is-block ? 10px : root.is-button ? 8px : root.is-code || root.is-mention || root.is-spoiler ? 3px : 0px;
+        padding-right: self.padding-left;
+        padding-top: root.is-block ? 8px : root.is-button ? 2px : root.span.kind == "rule" ? 6px : 0px;
+        padding-bottom: self.padding-top;
+
+        // Salto de línea (alto 0) o separador (raya fina) a lo ancho. Sin
+        // este hijo el trozo no podría pedir la línea entera.
+        if root.is-break: Rectangle {
+            height: root.span.kind == "rule" ? 1px : 0px;
+            background: Theme.divider;
+        }
+
+        // Emoji personalizado: hueco fijo de 22 px, así la línea no salta.
+        if root.is-emoji-img: FadeImage {
+            width: 22px;
+            height: 22px;
+            radius: 2px;
+            source: root.span.image;
+            accessible-role: image;
+            accessible-label: root.span.text;
+        }
+
+        if !root.is-emoji-img && !root.is-break: Text {
+            text: root.is-secret && !root.revealed ? "••••••••" : root.span.text;
+            wrap: word-wrap;
+            font-family: root.is-code || root.is-block ? "Consolas" : Theme.font-family;
+            font-size: root.is-code || root.is-block ? 13px : Theme.font-size;
+            font-weight: root.span.kind == "bold" ? Theme.weight-bold : root.is-mention ? Theme.weight-title : 400;
+            font-italic: root.span.kind == "italic" || root.span.kind == "system";
+            color: root.is-secret && !root.revealed ? Theme.text-faint
+                : root.is-spoiler && !root.revealed ? transparent
+                : root.span.kind == "system" ? Theme.text-muted
+                : root.is-mention ? Theme.accent-hover
+                : root.is-link && root.link-hover ? Theme.accent-hover
+                : root.is-link ? Theme.accent
+                : root.span.kind == "emoji" ? Theme.text-muted
+                : Theme.text;
+            animate color { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+    }
+
+    // Tachado: una raya a media altura (Text no tiene tachado propio).
+    if root.span.kind == "strike": Rectangle {
+        y: parent.height / 2;
+        height: 1px;
+        background: Theme.text-muted;
+    }
+
+    // Mención de alguien: su ficha.
+    if root.is-mention && root.span.url != "": TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Person.show("user", root.span.url, self.absolute-position.x, self.absolute-position.y + root.height + 4px); }
+    }
+
+    if root.is-spoiler: TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.opened = root.revealed ? "" : root.span.text; }
+    }
+
+    // Enlace: cursor de mano, subrayado al pasar el ratón y clic.
+    if root.is-link && !root.is-button && root.link-hover: Rectangle {
+        y: parent.height - 2px;
+        height: 1px;
+        background: Theme.accent-hover;
+    }
+    if root.is-link: Rectangle {
+        accessible-role: button;
+        accessible-label: "Abrir enlace " + root.span.text;
+        accessible-action-default => { root.open-url(root.target); }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.open-url(root.target); }
+            changed has-hover => { root.link-hover = self.has-hover; }
+        }
+    }
+}
+
+component ReactionChip inherits Rectangle {
+    in property <ReactionItem> reaction;
+    callback clicked();
+
+    height: 24px;
+    width: label.preferred-width;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: root.reaction.me ? Theme.accent : touch.has-hover ? Theme.surface-3 : transparent;
+    background: root.reaction.me ? Theme.mention-bg : touch.has-hover ? Theme.surface-3 : Theme.card;
+    animate background, border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    property <bool> has-image: root.reaction.key != root.reaction.emoji;
+    accessible-role: button;
+    accessible-checked: root.reaction.me;
+    accessible-label: root.reaction.emoji + ", " + root.reaction.count;
+    accessible-action-default => { root.clicked(); }
+
+    label := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 4px;
+        alignment: center;
+        // Emoji personalizado: su imagen (el nombre mientras carga).
+        if root.has-image: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                if root.reaction.image.width == 0: Text {
+                    text: root.reaction.emoji;
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    width: 16px;
+                }
+                FadeImage {
+                    width: 16px;
+                    height: 16px;
+                    radius: 2px;
+                    source: root.reaction.image;
+                }
+            }
+        }
+        if !root.has-image: Text {
+            text: root.reaction.emoji;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.reaction.count;
+            color: root.reaction.me ? Theme.accent-hover : Theme.text-muted;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Texto con markdown ya separado en trozos (mensaje o descripción de embed).
+export component SpanFlow inherits FlexboxLayout {
+    in property <[SpanItem]> spans;
+    callback open-url(string);
+    flex-direction: row;
+    flex-wrap: wrap;
+    spacing-horizontal: 0px;
+    spacing-vertical: 2px;
+    cross-axis-alignment: center;
+    for span in root.spans: Span {
+        span: span;
+        open-url(url) => { root.open-url(url); }
+    }
+}
+
+// Caja de imagen de tamaño fijo (reservado antes de cargar): fondo apagado,
+// la imagen entra con un fundido y un clic abre el original.
+component ImageBox inherits Rectangle {
+    in property <image> source;
+    in property <string> label;
+    // Sin URL no es un botón: ni cursor de enlace ni acción.
+    in property <bool> link: true;
+    // Spoiler: tapada hasta el primer clic.
+    in property <bool> spoiler: false;
+    // GIF: se mueve solo mientras está entre estos bordes de la ventana.
+    in property <string> gif;
+    in property <length> top-edge;
+    in property <length> bottom-edge;
+    // Imágenes del mensaje que no caben en el mosaico.
+    in property <int> more;
+    property <bool> hovered: false;
+    property <bool> revealed: false;
+    property <bool> covered: root.spoiler && !root.revealed;
+    callback clicked();
+
+    function press() {
+        if root.covered {
+            root.revealed = true;
+        } else if root.link {
+            root.clicked();
+        }
+    }
+
+    accessible-role: button;
+    accessible-enabled: root.link || root.covered;
+    accessible-label: root.covered ? "Spoiler: mostrar imagen" : root.more > 0 ? root.label + ", y \{root.more} más" : root.label;
+    accessible-action-default => { root.press(); }
+
+    border-radius: 4px;
+    clip: root.spoiler;
+    background: Theme.surface-3;
+    FadeImage {
+        width: parent.width;
+        height: parent.height;
+        source: root.source;
+    }
+    if root.gif != "" && !root.covered: GifLayer {
+        border-radius: 4px;
+        key: root.gif;
+        hovered: root.hovered;
+        top-edge: root.top-edge;
+        bottom-edge: root.bottom-edge;
+    }
+    if root.more > 0: Rectangle {
+        border-radius: 4px;
+        background: Theme.scrim;
+        Text {
+            text: "+\{root.more}";
+            color: Theme.text;
+            font-size: 24px;
+            font-weight: Theme.weight-bold;
+        }
+    }
+    // Tapa opaca (el renderer por software no desenfoca): se va con un fundido.
+    if root.spoiler: Rectangle {
+        background: Theme.surface-3;
+        opacity: root.covered ? 1 : 0;
+        animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        Rectangle {
+            width: spoiler-text.preferred-width + 20px;
+            height: 26px;
+            border-radius: 13px;
+            background: Theme.scrim;
+            spoiler-text := Text {
+                text: "SPOILER";
+                color: Theme.text;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-bold;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if root.link || root.covered: TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.press(); }
+        changed has-hover => { root.hovered = self.has-hover; }
+    }
+}
+
+// Varias imágenes de un mensaje, en el mosaico que da Rust (`ui/gallery.rs`).
+component Mosaic inherits Rectangle {
+    in property <[AttachmentItem]> tiles;
+    in property <length> top-edge;
+    in property <length> bottom-edge;
+    callback open(string);
+    width: 400px;
+    for tile in root.tiles: ImageBox {
+        x: tile.x * 1px;
+        y: tile.y * 1px;
+        width: tile.w * 1px;
+        height: tile.h * 1px;
+        source: tile.image;
+        label: tile.name;
+        link: tile.url != "";
+        spoiler: tile.spoiler;
+        gif: tile.gif;
+        more: tile.more;
+        top-edge: root.top-edge;
+        bottom-edge: root.bottom-edge;
+        clicked => { root.open(tile.url); }
+    }
+}
+
+// Adjunto que no es imagen: nombre, tamaño y enlace.
+component FileCard inherits Rectangle {
+    in property <AttachmentItem> item;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.item.name;
+    accessible-enabled: root.item.url != "";
+    accessible-action-default => { if root.item.url != "" { root.clicked(); } }
+
+    width: 360px;
+    height: 56px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.divider;
+    background: touch.has-hover ? Theme.surface-3 : Theme.card;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+        // Hoja con la esquina doblada.
+        Path {
+            width: 24px;
+            height: 30px;
+            viewbox-width: 24;
+            viewbox-height: 30;
+            stroke: Theme.text-muted;
+            stroke-width: 1.5px;
+            commands: "M 2 1 L 15 1 L 22 8 L 22 29 L 2 29 Z M 15 1 L 15 8 L 22 8";
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.item.name;
+                color: touch.has-hover ? Theme.accent-hover : Theme.accent;
+                font-weight: Theme.weight-title;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.size;
+                color: Theme.text-faint;
+                font-size: Theme.font-size-small;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.item.url != "";
+        mouse-cursor: root.item.url != "" ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Embed: barra de color, proveedor, título (enlace), descripción con
+// markdown y miniatura (máx. 80×80) o imagen grande (máx. 400×300).
+component EmbedCard inherits Rectangle {
+    in property <EmbedItem> embed;
+    callback open-url(string);
+
+    max-width: 432px;
+    border-radius: 4px;
+    background: Theme.card;
+    clip: true;
+
+    HorizontalLayout {
+        Rectangle {
+            width: 4px;
+            background: root.embed.has-color ? root.embed.color : Theme.surface-3;
+        }
+        HorizontalLayout {
+            padding: 12px;
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                alignment: start;
+                if root.embed.provider != "": Text {
+                    text: root.embed.provider;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    overflow: elide;
+                }
+                if root.embed.title != "": Text {
+                    text: root.embed.title;
+                    wrap: word-wrap;
+                    font-weight: Theme.weight-title;
+                    color: root.embed.url == "" ? Theme.text : title-touch.has-hover ? Theme.accent-hover : Theme.accent;
+                    accessible-role: button;
+                    accessible-enabled: root.embed.url != "";
+                    accessible-action-default => { root.open-url(root.embed.url); }
+                    title-touch := TouchArea {
+                        enabled: root.embed.url != "";
+                        mouse-cursor: root.embed.url == "" ? default : pointer;
+                        clicked => { root.open-url(root.embed.url); }
+                    }
+                }
+                if root.embed.spans.length > 0: SpanFlow {
+                    spans: root.embed.spans;
+                    open-url(url) => { root.open-url(url); }
+                }
+                if root.embed.big-w > 0: HorizontalLayout {
+                    alignment: start;
+                    padding-top: 4px;
+                    ImageBox {
+                        width: root.embed.big-w * 1px;
+                        height: root.embed.big-h * 1px;
+                        source: root.embed.big;
+                        label: root.embed.title;
+                        link: root.embed.url != "";
+                        clicked => { root.open-url(root.embed.url); }
+                    }
+                }
+            }
+            if root.embed.thumb-w > 0: VerticalLayout {
+                alignment: start;
+                ImageBox {
+                    width: root.embed.thumb-w * 1px;
+                    height: root.embed.thumb-h * 1px;
+                    source: root.embed.thumb;
+                    label: root.embed.title;
+                    link: root.embed.url != "";
+                    clicked => { root.open-url(root.embed.url); }
+                }
+            }
+        }
+    }
+}
+
+// Avatar o nombre del autor: un clic abre su ficha; el derecho, el menú del
+// mensaje.
+component AuthorTouch inherits TouchArea {
+    in property <string> message;
+    callback context-menu(length, length);
+    mouse-cursor: pointer;
+    clicked => { Person.show("message", root.message, root.absolute-position.x + root.width + 12px, root.absolute-position.y); }
+    pointer-event(event) => {
+        if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+            root.context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
+    }
+}
+
+// Un mensaje de la lista. Si es `fresh` al crearse, entra con opacidad 0→1 y
+// 6 px→0; el resto aparece sin animar. La decisión se toma una sola vez en
+// `init`: `appear` no depende de `fresh`, así que una fila viva (reciclada por
+// el ListView, o tras borrar o sustituir mensajes) nunca vuelve a ocultarse.
+export component MessageRow inherits Rectangle {
+    in property <MessageItem> msg;
+    in property <length> clip-top;
+    in property <length> clip-bottom;
+    in property <bool> fresh;
+    // Coincidencia actual de Ctrl+F o fijado recién saltado: fondo de mención.
+    in property <bool> highlight;
+    callback entered();
+    callback reply(string, string);
+    callback react(string, string);
+    // Mensaje que no se pudo enviar: reenviarlo, volver a editarlo o quitarlo.
+    callback retry(string);
+    callback recover(string);
+    callback discard(string);
+    // URL de un adjunto o embed; Rust la valida antes de abrir el navegador.
+    callback open-url(string);
+    // La fila existe en pantalla: Rust pide sus imágenes (solo las visibles).
+    callback shown(string);
+    // Clic en una imagen: verla ampliada (id del mensaje, URL del adjunto).
+    callback open-image(string, string);
+    // Clic derecho: la lista abre el menú del mensaje en esa posición
+    // (coordenadas de la ventana).
+    callback context-menu(length, length);
+
+    property <float> appear: 1;
+    property <bool> entering: false;
+    // Sin animar hasta que empieza la entrada: así el salto a 0 es instantáneo.
+    animate appear { duration: root.entering ? Theme.slow : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    // Un mensaje que abre bloque o responde a otro lleva cabecera propia.
+    property <bool> header: root.msg.group-start || root.msg.reply-to != "";
+    // «Mensajes compactos» (como Discord): hora a la izquierda, nombre en la
+    // misma línea que el texto, sin avatar y menos aire entre mensajes.
+    property <bool> compact: Theme.compact;
+    // «Burbujas de mensaje»: los mensajes seguidos de una persona comparten
+    // una; el primero redondea arriba y el último (`last`) abajo. La línea
+    // de respuesta y el separador «Nuevos» quedan por encima.
+    in property <bool> last;
+    property <bool> bubbles: AppPrefs.bubbles;
+    property <bool> opens: root.header || root.msg.new-marker;
+    property <length> bubble-pad: root.compact ? 4px : 8px;
+    property <length> bubble-top: root.opens ? (root.compact ? 10px : 14px) : 0px;
+    property <length> bubble-bottom: root.last ? (root.compact ? 10px : 14px) : 0px;
+    property <color> tint: root.msg.mentions-me || root.highlight ? Theme.mention-bg : touch.has-hover ? Theme.hover : transparent;
+    // IrcColors: color del autor si el plugin lo da (alfa distinto de 0).
+    property <color> author-color: root.msg.plugin-author-color != transparent ? root.msg.plugin-author-color : Theme.text;
+    property <float> pending-factor: root.msg.pending ? 0.6 : root.msg.failed ? 0.85 : 1;
+    animate pending-factor { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    changed msg => { root.shown(root.msg.id); }
+
+    init => {
+        root.shown(root.msg.id);
+        if root.fresh {
+            root.appear = 0;
+            root.entering = true;
+            root.appear = 1;
+            root.entered();
+        }
+    }
+
+    height: content.preferred-height;
+
+    touch := TouchArea {
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up
+                && !root.msg.pending && !root.msg.failed {
+                root.context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        hover-bg := Rectangle {
+            background: root.bubbles ? transparent : root.tint;
+            animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+        if root.msg.mentions-me || root.highlight: Rectangle {
+            x: 0px;
+            width: 2px;
+            background: root.highlight ? Theme.warning : Theme.accent;
+        }
+
+        body := Rectangle {
+            y: (1 - root.appear) * Theme.enter-offset;
+            height: parent.height;
+            opacity: root.appear * root.pending-factor;
+
+            // Un px más abajo si sigue otro mensaje: sin junta entre filas.
+            if root.bubbles: Rectangle {
+                x: root.compact ? 72px : 62px;
+                y: columns.y;
+                width: parent.width - self.x - 38px;
+                height: parent.height - self.y + (root.last ? 0px : 1px);
+                border-top-left-radius: root.bubble-top;
+                border-top-right-radius: root.bubble-top;
+                border-bottom-left-radius: root.bubble-bottom;
+                border-bottom-right-radius: root.bubble-bottom;
+                background: Theme.card;
+                Rectangle {
+                    y: 0px;
+                    height: parent.height - (root.last ? 0px : 1px);
+                    border-top-left-radius: root.bubble-top;
+                    border-top-right-radius: root.bubble-top;
+                    border-bottom-left-radius: root.bubble-bottom;
+                    border-bottom-right-radius: root.bubble-bottom;
+                    background: root.tint;
+                    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                }
+            }
+
+            content := VerticalLayout {
+                padding-left: 16px;
+                padding-right: 48px;
+                padding-top: root.msg.new-marker ? 4px : root.header ? (root.compact ? 4px : 12px) : (root.compact || root.bubbles ? 0px : 1px);
+                padding-bottom: root.bubbles ? 0px : root.compact ? 1px : 2px;
+                spacing: 2px;
+
+                // Primer mensaje sin leer al abrir el canal.
+                if root.msg.new-marker: HorizontalLayout {
+                    spacing: 6px;
+                    padding-bottom: root.header ? 6px : 2px;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: "Mensajes nuevos desde aquí";
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.danger;
+                        }
+                    }
+                    Rectangle {
+                        width: new-label.preferred-width + 10px;
+                        height: 16px;
+                        border-radius: 4px;
+                        background: Theme.danger-fill;
+                        new-label := Text {
+                            text: "NUEVOS";
+                            color: Theme.on-accent;
+                            font-size: 10px;
+                            font-weight: Theme.weight-bold;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                if root.msg.reply-to != "": HorizontalLayout {
+                    padding-left: 34px;
+                    spacing: 4px;
+                    // Trazo que une la respuesta con el mensaje original.
+                    Path {
+                        width: 18px;
+                        height: 14px;
+                        viewbox-width: 18;
+                        viewbox-height: 14;
+                        stroke: Theme.text-faint;
+                        stroke-width: 1.5px;
+                        commands: "M 1 14 L 1 8 Q 1 4 5 4 L 18 4";
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 18px;
+                        accessible-role: button;
+                        accessible-label: "Respuesta a " + root.msg.reply-to;
+                        accessible-action-default => { Replies.open(root.msg.id); }
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: root.msg.reply-to;
+                            color: reply-touch.has-hover ? Theme.text : Theme.text-muted;
+                            font-size: Theme.font-size-small;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            animate color { duration: Theme.fast; }
+                        }
+                        // Lleva al mensaje original.
+                        reply-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { Replies.open(root.msg.id); }
+                        }
+                    }
+                }
+
+                columns := HorizontalLayout {
+                    padding-top: !root.bubbles ? 0px : root.opens ? root.bubble-pad : 1px;
+                    padding-bottom: !root.bubbles ? 0px : root.last ? root.bubble-pad : 2px;
+                    spacing: root.compact ? 8px : 16px;
+                    // Compacto: la hora siempre en la primera línea del bloque
+                    // y, en las demás, al pasar el ratón.
+                    if root.compact: Rectangle {
+                        width: 58px;
+                        if root.header || touch.has-hover: Text {
+                            y: 2px;
+                            width: parent.width;
+                            text: root.msg.time;
+                            color: Theme.text-faint;
+                            font-size: 11px;
+                            horizontal-alignment: right;
+                            accessible-role: AccessibleRole.text;
+                            accessible-label: root.msg.time-full;
+                        }
+                    }
+                    if !root.compact: Rectangle {
+                        width: 40px;
+                        if root.header: Avatar {
+                            y: 2px;
+                            source: root.msg.avatar;
+                            initials: root.msg.initials;
+                            AuthorTouch {
+                                enabled: !root.msg.pending && !root.msg.failed;
+                                message: root.msg.id;
+                                context-menu(x, y) => { root.context-menu(x, y); }
+                            }
+                        }
+                        if !root.header && touch.has-hover: Rectangle {
+                            y: 3px;
+                            height: 14px;
+                            Text {
+                                text: root.msg.time;
+                                color: Theme.text-faint;
+                                font-size: 10px;
+                                horizontal-alignment: right;
+                                width: parent.width;
+                            }
+                            gutter-time := TouchArea { }
+                            // Fecha completa en una burbuja encima.
+                            if gutter-time.has-hover: Rectangle {
+                                x: 0px;
+                                y: -26px;
+                                width: bubble.preferred-width + 16px;
+                                height: 22px;
+                                border-radius: 6px;
+                                background: Theme.surface-3;
+                                border-width: 1px;
+                                border-color: Theme.divider;
+                                bubble := Text {
+                                    text: root.msg.time-full;
+                                    color: Theme.text;
+                                    font-size: Theme.font-size-small;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 2px;
+                        if root.header && !root.compact: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            if root.msg.name-style != 0: StyledName {
+                                name: root.msg.author;
+                                look: root.msg.name-style;
+                                tint: root.author-color;
+                                hot: styled-touch.has-hover;
+                                styled-touch := AuthorTouch {
+                                    enabled: !root.msg.pending && !root.msg.failed;
+                                    message: root.msg.id;
+                                    context-menu(x, y) => { root.context-menu(x, y); }
+                                }
+                            }
+                            if root.msg.name-style == 0: Text {
+                                text: root.msg.author;
+                                max-width: 320px;
+                                overflow: elide;
+                                color: root.author-color;
+                                font-size: Theme.font-size;
+                                font-weight: Theme.weight-title;
+                                vertical-alignment: bottom;
+                                AuthorTouch {
+                                    enabled: !root.msg.pending && !root.msg.failed;
+                                    message: root.msg.id;
+                                    context-menu(x, y) => { root.context-menu(x, y); }
+                                }
+                            }
+                            // La hora; con el ratón encima, la fecha completa.
+                            Rectangle {
+                                width: time-text.preferred-width;
+                                time-text := Text {
+                                    text: time-touch.has-hover ? root.msg.time-full : root.msg.time;
+                                    color: time-touch.has-hover ? Theme.text-muted : Theme.text-faint;
+                                    font-size: Theme.font-size-small;
+                                    vertical-alignment: bottom;
+                                    height: parent.height;
+                                }
+                                time-touch := TouchArea { }
+                            }
+                        }
+
+                        if root.msg.spans.length > 0 || root.msg.edited || (root.compact && root.header): FlexboxLayout {
+                            flex-direction: row;
+                            flex-wrap: wrap;
+                            spacing-horizontal: 0px;
+                            spacing-vertical: 2px;
+                            cross-axis-alignment: center;
+                            // Compacto: el nombre abre la línea del mensaje.
+                            if root.compact && root.header && root.msg.name-style != 0: HorizontalLayout {
+                                padding-right: 8px;
+                                StyledName {
+                                    name: root.msg.author;
+                                    look: root.msg.name-style;
+                                    tint: root.author-color;
+                                    limit: 240px;
+                                    hot: compact-touch.has-hover;
+                                    compact-touch := AuthorTouch {
+                                        enabled: !root.msg.pending && !root.msg.failed;
+                                        message: root.msg.id;
+                                        context-menu(x, y) => { root.context-menu(x, y); }
+                                    }
+                                }
+                            }
+                            if root.compact && root.header && root.msg.name-style == 0: Text {
+                                text: root.msg.author + "  ";
+                                max-width: 240px;
+                                overflow: elide;
+                                color: root.author-color;
+                                font-weight: Theme.weight-title;
+                                AuthorTouch {
+                                    enabled: !root.msg.pending && !root.msg.failed;
+                                    message: root.msg.id;
+                                    context-menu(x, y) => { root.context-menu(x, y); }
+                                }
+                            }
+                            for span in root.msg.spans: Span {
+                                span: span;
+                                open-url(url) => { root.open-url(url); }
+                            }
+                            if root.msg.edited: Text {
+                                text: " (editado)";
+                                color: Theme.text-faint;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        if root.msg.gallery.length > 0: HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            Mosaic {
+                                height: root.msg.gallery-h * 1px;
+                                tiles: root.msg.gallery;
+                                top-edge: root.clip-top;
+                                bottom-edge: root.clip-bottom;
+                                open(url) => { root.open-image(root.msg.id, url); }
+                            }
+                        }
+
+                        for att[i] in root.msg.attachments: HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            if att.is-image: ImageBox {
+                                width: att.w * 1px;
+                                height: att.h * 1px;
+                                source: att.image;
+                                label: att.name;
+                                link: att.url != "";
+                                spoiler: att.spoiler;
+                                gif: att.gif;
+                                top-edge: root.clip-top;
+                                bottom-edge: root.clip-bottom;
+                                clicked => { root.open-image(root.msg.id, att.url); }
+                            }
+                            if att.voice != "": VoiceNote {
+                                note-id: att.voice-id;
+                                url: att.url;
+                                path: att.voice;
+                                length: att.voice-len;
+                            }
+                            if att.clip != 0: ClipCard {
+                                top-edge: root.clip-top;
+                                bottom-edge: root.clip-bottom;
+                                item: att;
+                                message: root.msg.id;
+                                index: i;
+                            }
+                            if !att.is-image && att.voice == "" && att.clip == 0: FileCard {
+                                item: att;
+                                clicked => { root.open-url(att.url); }
+                            }
+                        }
+
+                        for embed in root.msg.embeds: HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            EmbedCard {
+                                embed: embed;
+                                open-url(url) => { root.open-url(url); }
+                            }
+                        }
+                        if root.msg.more-embeds > 0: Text {
+                            text: "+\{root.msg.more-embeds} más";
+                            color: Theme.text-faint;
+                            font-size: Theme.font-size-small;
+                        }
+
+                        // Botones y menús de un bot (los de enlace abren su URL).
+                        if root.msg.controls.length > 0: FlexboxLayout {
+                            flex-direction: row;
+                            flex-wrap: wrap;
+                            spacing: 6px;
+                            padding-top: 4px;
+                            for span in root.msg.controls: Span {
+                                span: span;
+                                open-url(url) => { root.open-url(url); }
+                            }
+                        }
+
+                        // No se envió: aviso en rojo y tres acciones. Entra con un
+                        // fundido corto (0 ms con reduce-motion).
+                        if root.msg.failed: HorizontalLayout {
+                            spacing: 6px;
+                            padding-top: 2px;
+                            alignment: start;
+                            opacity: 0;
+                            init => { self.opacity = 1; }
+                            animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                            VerticalLayout {
+                                alignment: center;
+                                Path {
+                                    width: 14px;
+                                    height: 14px;
+                                    viewbox-width: 24;
+                                    viewbox-height: 24;
+                                    fill: Theme.danger;
+                                    commands: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z";
+                                }
+                            }
+                            Text {
+                                text: "No se envió.";
+                                color: Theme.danger;
+                                font-size: Theme.font-size-small;
+                                font-weight: Theme.weight-title;
+                                vertical-alignment: center;
+                            }
+                            GhostButton {
+                                text: "Reintentar";
+                                text-color: Theme.accent-hover;
+                                clicked => { root.retry(root.msg.id); }
+                            }
+                            GhostButton {
+                                text: "Editar";
+                                clicked => { root.recover(root.msg.id); }
+                            }
+                            GhostButton {
+                                text: "Descartar";
+                                clicked => { root.discard(root.msg.id); }
+                            }
+                        }
+
+                        if root.msg.reactions.length > 0: FlexboxLayout {
+                            flex-direction: row;
+                            flex-wrap: wrap;
+                            spacing: 4px;
+                            padding-top: 4px;
+                            for reaction in root.msg.reactions: ReactionChip {
+                                reaction: reaction;
+                                clicked => { root.react(root.msg.id, reaction.key); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Acciones: solo existen mientras el ratón está encima.
+        if touch.has-hover && !root.msg.pending && !root.msg.failed: QuickBar {
+            x: parent.width - self.width - 16px;
+            y: -8px;
+            message: root.msg.id;
+            reply => { root.reply(root.msg.id, root.msg.author); }
+            more(x, y) => { root.context-menu(x, y); }
+        }
+    }
+}

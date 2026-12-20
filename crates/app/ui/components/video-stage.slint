@@ -1,0 +1,320 @@
+import { Theme } from "../theme.slint";
+import { VideoTile } from "../types.slint";
+import { Avatar, GhostButton, Glyphs } from "common.slint";
+
+// Escenario de vídeo de la llamada, encima de los mensajes. Arriba, el flujo
+// enfocado (una cámara o un Go Live) en grande; debajo, la rejilla de los
+// participantes con su avatar y el indicador de cámara o de pantalla. Todas
+// las transiciones duran Theme.normal (160 ms; 0 ms con reduce-motion).
+// Rust recibe el tamaño del panel grande en píxeles lógicos y lo pasa al
+// decodificador en píxeles físicos.
+
+// Píldora roja «EN DIRECTO».
+export component LiveBadge inherits Rectangle {
+    height: 16px;
+    width: live.preferred-width + 10px;
+    border-radius: 4px;
+    background: Theme.danger-fill;
+    accessible-role: AccessibleRole.text;
+    accessible-label: "En directo";
+    live := Text {
+        text: "EN DIRECTO";
+        color: Theme.on-accent;
+        font-size: 10px;
+        font-weight: Theme.weight-bold;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Una tarjeta de la rejilla: clic en una cámara para verla en grande;
+// «Ver pantalla» para un Go Live.
+component Tile inherits Rectangle {
+    in property <VideoTile> tile;
+    callback select();
+    callback watch();
+
+    width: 132px;
+    height: 84px;
+    border-radius: 8px;
+    background: root.tile.tinted ? (touch.has-hover ? root.tile.tint.brighter(0.25) : root.tile.tint) : root.tile.focused || touch.has-hover ? Theme.surface-3 : Theme.card;
+    // El aro de quien habla engorda con su volumen.
+    border-width: root.tile.focused ? 2px : root.tile.speaking ? 2px + root.tile.level * 0.5px : 0px;
+    border-color: root.tile.focused ? Theme.accent : Theme.voice;
+    animate background, border-color { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: list-item;
+    accessible-label: root.tile.name + (root.tile.camera ? ", cámara encendida" : "") + (root.tile.stream ? ", compartiendo pantalla" : "") + (root.tile.focused ? ", en grande" : "");
+
+    touch := TouchArea {
+        enabled: root.tile.camera && !root.tile.me;
+        mouse-cursor: self.enabled ? pointer : default;
+        clicked => { root.select(); }
+    }
+
+    VerticalLayout {
+        padding: 6px;
+        spacing: 4px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Avatar {
+                size: 36px;
+                source: root.tile.avatar;
+                initials: root.tile.initials;
+            }
+        }
+        HorizontalLayout {
+            spacing: 4px;
+            alignment: center;
+            if root.tile.camera: Path {
+                width: 14px;
+                height: 14px;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: Theme.voice;
+                commands: Glyphs.camera;
+                accessible-role: image;
+                accessible-label: "Cámara";
+            }
+            if root.tile.stream: Path {
+                width: 14px;
+                height: 14px;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: Theme.danger;
+                commands: Glyphs.screen;
+                accessible-role: image;
+                accessible-label: "Pantalla";
+            }
+            Text {
+                text: root.tile.name;
+                color: root.tile.tinted ? Theme.on-accent : Theme.text;
+                font-size: Theme.font-size-small;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        if root.tile.stream && !root.tile.me && !root.tile.focused: HorizontalLayout {
+            alignment: center;
+            GhostButton {
+                height: 20px;
+                text: "Ver";
+                text-color: Theme.accent;
+                clicked => { root.watch(); }
+            }
+        }
+    }
+
+    // «EN DIRECTO» en la esquina, como en Discord.
+    if root.tile.stream: LiveBadge {
+        x: parent.width - self.width - 4px;
+        y: 4px;
+    }
+}
+
+// El vídeo enfocado sobre toda la ventana. Doble clic o Esc para salir; la
+// barra superior aparece al mover el ratón y se oculta sola.
+export component VideoFullscreen inherits Rectangle {
+    in property <image> frame;
+    in property <string> focus-name;
+    in property <bool> focus-stream;
+    in property <string> notice;
+    callback exit();
+    callback panel-resized(float, float);
+
+    property <bool> has-frame: root.frame.width > 0;
+    property <float> appear: 0;
+
+    background: Theme.bg;
+    opacity: root.appear;
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        keys.focus();
+        root.panel-resized(self.width / 1px, self.height / 1px);
+    }
+    changed width => { root.panel-resized(self.width / 1px, self.height / 1px); }
+    changed height => { root.panel-resized(self.width / 1px, self.height / 1px); }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape || event.text == "f" || event.text == "F" {
+                root.exit();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.frame;
+        image-fit: contain;
+        accessible-role: image;
+        accessible-label: "Vídeo de " + root.focus-name + " a pantalla completa";
+    }
+    if root.notice != "" || !root.has-frame: Text {
+        text: root.notice != "" ? root.notice : "Conectando con el vídeo…";
+        color: Theme.text-muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        double-clicked => { root.exit(); }
+    }
+    Rectangle {
+        y: 0;
+        height: 40px;
+        background: Theme.scrim;
+        opacity: area.has-hover && area.mouse-y < 120px ? 1 : 0;
+        animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 8px;
+            spacing: 8px;
+            if root.focus-stream: VerticalLayout {
+                alignment: center;
+                LiveBadge { }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.focus-name;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            GhostButton {
+                text: "Salir de pantalla completa (Esc)";
+                text-color: Theme.text;
+                clicked => { root.exit(); }
+            }
+        }
+    }
+}
+
+export component VideoStage inherits Rectangle {
+    in property <[VideoTile]> tiles;
+    // Fotograma del flujo enfocado (vacío mientras no llega ninguno).
+    in property <image> frame;
+    // Nombre de quien se ve en grande; vacío: no hay flujo enfocado.
+    in property <string> focus-name;
+    // El flujo enfocado es un Go Live (se deja de ver con su botón).
+    in property <bool> focus-stream;
+    // Aviso sobre el vídeo («Códec no soportado», «Conectando…»).
+    in property <string> notice;
+    callback select-camera(string);
+    callback watch(string);
+    callback stop-watching();
+    // Doble clic sobre el vídeo o el botón: vídeo a pantalla completa.
+    callback fullscreen();
+    // Tamaño del panel grande en píxeles lógicos.
+    callback panel-resized(float, float);
+
+    property <bool> focused: root.focus-name != "";
+    property <bool> has-frame: root.frame.width > 0;
+
+    background: Theme.bg;
+    clip: true;
+    // Altura según haya flujo enfocado: crece y encoge en 160 ms.
+    height: root.focused ? min(420px, max(240px, root.width * 0.45)) : 104px;
+    animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 8px;
+
+        if root.focused: big := Rectangle {
+            vertical-stretch: 1;
+            border-radius: 8px;
+            background: Theme.bg;
+            clip: true;
+            init => { root.panel-resized(self.width / 1px, self.height / 1px); }
+            changed width => { root.panel-resized(self.width / 1px, self.height / 1px); }
+            changed height => { root.panel-resized(self.width / 1px, self.height / 1px); }
+
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.frame;
+                image-fit: contain;
+                opacity: root.has-frame && root.notice == "" ? 1 : 0;
+                animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+                accessible-role: image;
+                accessible-label: "Vídeo de " + root.focus-name;
+            }
+            if root.notice != "" || !root.has-frame: Text {
+                text: root.notice != "" ? root.notice : "Conectando con el vídeo…";
+                color: Theme.text-muted;
+                font-size: Theme.font-size;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                double-clicked => { root.fullscreen(); }
+            }
+            // Cabecera sobre el vídeo: nombre, pantalla completa y «Dejar de ver».
+            Rectangle {
+                y: 0;
+                height: 32px;
+                background: Theme.scrim;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 6px;
+                    spacing: 6px;
+                    Path {
+                        width: 16px;
+                        height: 16px;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        fill: root.focus-stream ? Theme.danger : Theme.voice;
+                        commands: root.focus-stream ? Glyphs.screen : Glyphs.camera;
+                    }
+                    if root.focus-stream: VerticalLayout {
+                        alignment: center;
+                        LiveBadge { }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.focus-name;
+                        color: Theme.text;
+                        font-size: Theme.font-size-small;
+                        font-weight: Theme.weight-title;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    GhostButton {
+                        text: "Pantalla completa";
+                        text-color: Theme.text;
+                        clicked => { root.fullscreen(); }
+                    }
+                    GhostButton {
+                        text: "Dejar de ver";
+                        text-color: Theme.text;
+                        clicked => { root.stop-watching(); }
+                    }
+                }
+            }
+        }
+
+        // Miniaturas centradas; si no caben, se desplazan en horizontal.
+        strip := Flickable {
+            height: 84px;
+            content-width: max(self.width, grid.preferred-width);
+            grid := HorizontalLayout {
+                width: strip.content-width;
+                spacing: 8px;
+                alignment: center;
+                for tile in root.tiles: Tile {
+                    tile: tile;
+                    select => { root.select-camera(tile.id); }
+                    watch => { root.watch(tile.id); }
+                }
+            }
+        }
+    }
+}

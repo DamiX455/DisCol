@@ -1,0 +1,609 @@
+import { Theme } from "../theme.slint";
+import { FileChip, SuggestItem } from "../types.slint";
+import { AccentButton, GhostButton, Glyphs, Avatar, FadeImage } from "common.slint";
+import { VoiceNotes, RecorderBar } from "media.slint";
+
+// Una sugerencia del autocompletado: avatar con iniciales, «#» o el emoji,
+// nombre y detalle. La elegida lleva el fondo de selección.
+component SuggestRow inherits Rectangle {
+    in property <SuggestItem> item;
+    in property <bool> active;
+    callback clicked();
+    callback hovered();
+
+    height: 34px;
+    border-radius: 6px;
+    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: list-item;
+    accessible-label: root.item.label;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            if root.item.kind == "user": Avatar {
+                size: 24px;
+                initials: root.item.detail;
+                source: root.item.image;
+            }
+            if root.item.kind == "role": Text {
+                width: 24px;
+                text: "@";
+                color: Theme.text-faint;
+                font-size: 18px;
+                horizontal-alignment: center;
+            }
+            if root.item.kind == "channel": Text {
+                width: 24px;
+                text: "#";
+                color: Theme.text-faint;
+                font-size: 18px;
+                horizontal-alignment: center;
+            }
+            if root.item.kind == "emoji": Text {
+                width: 24px;
+                text: root.item.label;
+                font-size: 18px;
+                horizontal-alignment: center;
+            }
+            if root.item.kind == "emoji-img": FadeImage {
+                width: 24px;
+                height: 24px;
+                radius: 3px;
+                source: root.item.image;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.item.kind == "emoji" ? root.item.detail : root.item.label;
+            color: root.active ? Theme.text : Theme.text-muted;
+            font-size: Theme.font-size;
+            font-weight: root.active ? Theme.weight-title : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.item.kind == "emoji-img" || root.item.kind == "role" || root.item.insert != "": Text {
+            text: root.item.insert != "" ? root.item.insert : root.item.detail;
+            color: Theme.text-faint;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if self.has-hover {
+                root.hovered();
+            }
+        }
+    }
+}
+
+// Archivo elegido, quitable con «×»; las imágenes llevan su miniatura.
+// Entra con un fundido corto (0 ms con reduce-motion).
+component Chip inherits Rectangle {
+    in property <FileChip> file;
+    callback remove();
+
+    width: min(200px, row.preferred-width);
+    height: 32px;
+    border-radius: 6px;
+    background: Theme.surface-3;
+    opacity: 0;
+    init => { self.opacity = 1; }
+    animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: list-item;
+    accessible-label: root.file.name + ", " + root.file.size;
+
+    row := HorizontalLayout {
+        padding-left: root.file.thumb.width > 0 ? 4px : 10px;
+        padding-right: 4px;
+        spacing: 6px;
+        if root.file.thumb.width > 0: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 4px;
+                clip: true;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.file.thumb;
+                    image-fit: cover;
+                    accessible-role: AccessibleRole.image;
+                    accessible-label: "Miniatura";
+                }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.file.name;
+            color: Theme.text;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+            overflow: elide;
+            min-width: 24px;
+        }
+        Text {
+            text: root.file.size;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "×";
+                accessible-label: "Quitar " + root.file.name;
+                clicked => { root.remove(); }
+            }
+        }
+    }
+}
+
+// Archivos que pasan del límite de Discord.
+export global BigFiles {
+    // Discord no los aceptó: preguntar si van a Litterbox.
+    in-out property <bool> offer;
+    // El próximo envío va a Litterbox (lo lee y lo apaga Rust).
+    in-out property <bool> accepted;
+    in property <bool> cancellable;
+    callback cancel();
+}
+
+// Caja de escritura. Enter envía, Shift+Enter salta de línea.
+export component Composer inherits Rectangle {
+    in property <string> channel-name;
+    // Mensaje directo: «Escribe a Rocky» en vez de «Escribe en #canal».
+    in property <bool> dm;
+    in property <string> reply-author;
+    in property <bool> editing;
+    // Hilo archivado o bloqueado: el editor se cambia por este aviso.
+    in property <string> locked-text;
+    // Archivos elegidos para el próximo envío.
+    in property <[FileChip]> files;
+    // «Enviando 2 archivos (3,0 MB)…» mientras sube una tanda de esta
+    // conversación; vacío si no. El editor sigue libre para texto.
+    in property <string> upload-status;
+    // Hilo: el texto de ayuda no lleva «#».
+    in property <bool> thread;
+    in-out property <string> text <=> input.text;
+    callback submit(string);
+    callback typing();
+    callback cancel();
+    // «+»: abrir el selector de archivos. «×» de un archivo: quitarlo.
+    callback pick-files();
+    callback remove-file(int);
+    // Autocompletado: Rust calcula las sugerencias de la palabra bajo el
+    // cursor; al elegir una, Rust cambia el texto y devuelve el cursor.
+    in property <[SuggestItem]> suggestions;
+    in-out property <int> suggest-index;
+    callback query(string, int);
+    callback close-suggestions();
+    callback accept-suggestion(int, string, int) -> int;
+    // Botón de emojis del editor.
+    callback open-emoji();
+    // Enviar el mensaje de voz grabado.
+    callback send-note();
+    // Ctrl+V: `true` si Rust adjunta lo del portapapeles (imagen o archivos
+    // copiados); `false` y el editor pega el texto como siempre.
+    callback paste() -> bool;
+    // ↑ con el editor vacío: editar el último mensaje propio.
+    callback edit-last();
+    // Caracteres por mensaje: 2000, o 4000 con Nitro.
+    in property <int> max-chars: 2000;
+    // Posición del cursor (bytes), para insertar un emoji donde estaba.
+    out property <int> cursor: input.cursor-position-byte-offset;
+
+    property <int> length: input.text.character-count;
+    property <bool> too-long: root.length > root.max-chars;
+    // El contador aparece con menos de 200 caracteres libres.
+    property <bool> near-limit: root.length > root.max-chars - 200;
+    property <bool> locked: root.locked-text != "";
+
+    public function focus-input() {
+        input.focus();
+    }
+
+    // Foco al editor con el cursor al final.
+    public function focus-end() {
+        input.focus();
+        input.set-selection-offsets(2147483647, 2147483647);
+    }
+
+    // Pone el cursor en `pos` (bytes) y devuelve el foco al editor.
+    public function focus-at(pos: int) {
+        input.focus();
+        input.set-selection-offsets(pos, pos);
+    }
+
+    function take-suggestion(i: int) {
+        let pos = root.accept-suggestion(i, input.text, input.cursor-position-byte-offset);
+        input.set-selection-offsets(pos, pos);
+    }
+
+    height: column.preferred-height;
+
+    column := VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-bottom: 20px;
+
+        if root.reply-author != "" || root.editing: Rectangle {
+            height: 32px;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
+            background: Theme.card;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 6px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.editing ? "Editando mensaje (Esc para cancelar)" : "Respondiendo a " + root.reply-author;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    GhostButton {
+                        text: "×";
+                        clicked => { root.cancel(); }
+                    }
+                }
+            }
+        }
+
+        // Estado de la subida: barra fija de acento y texto. Entra con un
+        // fundido corto (0 ms con reduce-motion); nada se mueve en bucle.
+        if root.upload-status != "": Rectangle {
+            height: 26px;
+            opacity: 0;
+            init => { self.opacity = 1; }
+            animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.upload-status;
+            HorizontalLayout {
+                padding-bottom: 6px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 3px;
+                        height: 14px;
+                        border-radius: 1.5px;
+                        background: Theme.accent;
+                    }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.upload-status;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if BigFiles.cancellable: GhostButton {
+                    text: "Cancelar";
+                    clicked => { BigFiles.cancel(); }
+                }
+            }
+        }
+
+        if BigFiles.offer && root.files.length > 0 && !root.locked: Rectangle {
+            border-radius: 8px;
+            background: Theme.card;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text {
+                    text: "Pesa más de lo que Discord te deja enviar. ¿Subirlo a Litterbox y mandar el enlace?";
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: "Es un servicio ajeno a Discord: lo verá cualquiera que tenga el enlace y se borra solo a los 3 días. No subas nada privado.";
+                    color: Theme.warning;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    GhostButton {
+                        text: "No subir";
+                        clicked => { BigFiles.offer = false; }
+                    }
+                    AccentButton {
+                        text: "Subir y enviar enlace";
+                        width: 180px;
+                        enabled: !root.too-long;
+                        clicked => {
+                            BigFiles.offer = false;
+                            BigFiles.accepted = true;
+                            root.submit(root.text);
+                            BigFiles.accepted = false;
+                        }
+                    }
+                }
+            }
+        }
+        if BigFiles.offer && root.files.length > 0 && !root.locked: Rectangle { height: 8px; }
+
+        if root.files.length > 0 && !root.locked: Rectangle {
+            height: 40px;
+            Flickable {
+                content-width: chips.preferred-width;
+                chips := HorizontalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    padding-bottom: 8px;
+                    for f[i] in root.files: Chip {
+                        file: f;
+                        remove => { root.remove-file(i); }
+                    }
+                }
+            }
+        }
+
+        // Sugerencias encima del editor. Entran con un fundido corto (0 ms con
+        // reduce-motion). Flechas para elegir, Tab o Enter para aceptar.
+        if root.suggestions.length > 0 && !root.locked: Rectangle {
+            height: list.preferred-height + 12px;
+            border-radius: 8px;
+            background: Theme.surface-3;
+            border-width: 1px;
+            border-color: Theme.divider;
+            opacity: 0;
+            init => { self.opacity = 1; }
+            animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            accessible-role: AccessibleRole.list;
+            accessible-label: "Sugerencias";
+            list := VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                for s[i] in root.suggestions: SuggestRow {
+                    item: s;
+                    active: i == root.suggest-index;
+                    clicked => { root.take-suggestion(i); }
+                    hovered => { root.suggest-index = i; }
+                }
+            }
+        }
+        if root.suggestions.length > 0 && !root.locked: Rectangle { height: 6px; }
+
+        if root.locked: Rectangle {
+            height: 44px;
+            border-radius: 8px;
+            background: Theme.surface-3.with-alpha(0.5);
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.locked-text;
+            Text {
+                x: 16px;
+                width: parent.width - 32px;
+                text: root.locked-text;
+                color: Theme.text-faint;
+                font-size: Theme.font-size;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        box := Rectangle {
+            visible: !root.locked;
+            max-height: root.locked ? 0px : 100000px;
+            min-height: root.locked ? 0px : 44px;
+            preferred-height: min(200px, input.preferred-height + 24px);
+            border-radius: 8px;
+            background: Theme.surface-3;
+            border-width: 1px;
+            border-color: root.too-long ? Theme.danger : input.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
+            animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+            // «+»: adjuntar archivos.
+            attach := Rectangle {
+                x: 8px;
+                y: (parent.height - self.height) / 2;
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: attach-touch.has-hover ? Theme.hover : transparent;
+                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                accessible-role: button;
+                accessible-label: "Adjuntar archivos";
+                accessible-action-default => { root.pick-files(); }
+                Path {
+                    width: 18px;
+                    height: 18px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: attach-touch.has-hover ? Theme.text : Theme.text-muted;
+                    stroke-width: 2px;
+                    commands: Glyphs.plus;
+                }
+                attach-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.pick-files(); }
+                }
+            }
+
+            placeholder := Text {
+                x: 44px;
+                width: parent.width - 116px;
+                text: root.editing ? "Edita el mensaje" : root.files.length > 0 ? "Añade un comentario (opcional)" : root.dm ? "Escribe a " + root.channel-name : root.thread ? "Escribe en " + root.channel-name : "Escribe en #" + root.channel-name;
+                color: Theme.text-faint;
+                font-size: Theme.font-size;
+                vertical-alignment: center;
+                overflow: elide;
+                visible: input.text == "" && input.preedit-text == "";
+            }
+
+            // Más de ~9 líneas: la caja deja de crecer y el texto se desplaza
+            // dentro, siguiendo al cursor.
+            // Emojis: abre el selector.
+            emoji-btn := Rectangle {
+                x: parent.width - self.width - 8px;
+                y: (parent.height - self.height) / 2;
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: emoji-touch.has-hover ? Theme.hover : transparent;
+                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                accessible-role: button;
+                accessible-label: "GIF, stickers y emojis";
+                accessible-action-default => { root.open-emoji(); }
+                Path {
+                    width: 20px;
+                    height: 20px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: emoji-touch.has-hover ? Theme.text : Theme.text-muted;
+                    stroke-width: 1.8px;
+                    commands: Glyphs.smile;
+                }
+                emoji-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-emoji(); }
+                }
+            }
+
+            // Micrófono: grabar un mensaje de voz.
+            mic-btn := Rectangle {
+                x: parent.width - self.width - 38px;
+                y: (parent.height - self.height) / 2;
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: mic-touch.has-hover ? Theme.hover : transparent;
+                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                accessible-role: button;
+                accessible-label: "Grabar un mensaje de voz";
+                accessible-action-default => { VoiceNotes.start(); }
+                Path {
+                    width: 18px;
+                    height: 18px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    fill: mic-touch.has-hover ? Theme.text : Theme.text-muted;
+                    commands: Glyphs.mic;
+                }
+                mic-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { VoiceNotes.start(); }
+                }
+            }
+
+            scroller := Flickable {
+                x: 44px;
+                y: 12px;
+                width: parent.width - 116px - (root.near-limit ? 72px : 0px);
+                height: parent.height - 24px;
+                content-height: max(self.height, input.preferred-height);
+
+                input := TextInput {
+                    width: parent.width;
+                    height: scroller.content-height;
+                    single-line: false;
+                    wrap: word-wrap;
+                    color: Theme.text;
+                    font-size: Theme.font-size;
+                    font-family: Theme.font-family;
+                    selection-background-color: Theme.accent.with-alpha(0.4);
+                    vertical-alignment: center;
+                    edited => {
+                        root.typing();
+                        root.query(self.text, self.cursor-position-byte-offset);
+                    }
+                    cursor-position-changed(pos) => {
+                        if root.suggestions.length > 0 {
+                            root.query(self.text, self.cursor-position-byte-offset);
+                        }
+                        if pos.y + scroller.content-y < 0px {
+                            scroller.content-y = -pos.y;
+                        } else if pos.y + scroller.content-y > scroller.height - 20px {
+                            scroller.content-y = min(0px, scroller.height - pos.y - 20px);
+                        }
+                    }
+                    key-pressed(event) => {
+                        if root.suggestions.length > 0 {
+                            if event.text == Key.DownArrow {
+                                root.suggest-index = mod(root.suggest-index + 1, root.suggestions.length);
+                                return accept;
+                            }
+                            if event.text == Key.UpArrow {
+                                root.suggest-index = mod(root.suggest-index - 1 + root.suggestions.length, root.suggestions.length);
+                                return accept;
+                            }
+                            if event.text == Key.Tab || (event.text == Key.Return && !event.modifiers.shift) {
+                                root.take-suggestion(root.suggest-index);
+                                return accept;
+                            }
+                            if event.text == Key.Escape {
+                                root.close-suggestions();
+                                return accept;
+                            }
+                        }
+                        // Ctrl+V o Mayús+Insert: una imagen o archivos copiados se
+                        // adjuntan; el texto lo pega el propio editor.
+                        if (event.modifiers.control && !event.modifiers.alt && (event.text == "v" || event.text == "V"))
+                            || (event.modifiers.shift && event.text == Key.Insert) {
+                            if !root.editing && root.paste() {
+                                return accept;
+                            }
+                            return reject;
+                        }
+                        if event.text == Key.UpArrow && self.text == "" && root.files.length == 0 && !root.editing
+                            && !event.modifiers.shift && !event.modifiers.control && !event.modifiers.alt {
+                            root.edit-last();
+                            return accept;
+                        }
+                        if event.text == Key.Return && !event.modifiers.shift {
+                            if !root.too-long && (self.text != "" || root.files.length > 0) {
+                                root.submit(self.text);
+                            }
+                            return accept;
+                        }
+                        if event.text == Key.Escape {
+                            root.cancel();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+            }
+
+            // Caracteres que quedan (en negativo y en rojo si se pasa).
+            if root.near-limit: Text {
+                x: parent.width - self.width - 76px;
+                width: 64px;
+                text: root.max-chars - root.length;
+                accessible-role: AccessibleRole.text;
+                accessible-label: root.too-long ? "Sobran " + (root.length - root.max-chars) + " caracteres" : "Quedan " + (root.max-chars - root.length) + " caracteres";
+                color: root.too-long ? Theme.danger : Theme.text-muted;
+                font-size: Theme.font-size-small;
+                font-weight: root.too-long ? Theme.weight-title : 400;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+
+            if VoiceNotes.phase > 0: RecorderBar {
+                send => { root.send-note(); }
+            }
+        }
+
+        if root.too-long: Text {
+            text: "El mensaje pasa de " + root.max-chars + " caracteres: acórtalo para enviarlo.";
+            color: Theme.danger;
+            font-size: Theme.font-size-small;
+        }
+    }
+}

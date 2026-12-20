@@ -1,0 +1,223 @@
+// Soundboard de la llamada: se abre con su botón y se suelta al cerrarse.
+// Rust (`ui/soundboard.rs`) rellena el global y atiende los callbacks.
+
+import { ComboBox, Slider, Switch } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { FadeImage } from "common.slint";
+
+export struct SoundCell {
+    name: string,
+    emoji: string,
+    image: image,
+    // Por qué no se puede usar; vacío si se puede.
+    blocked: string,
+}
+
+export global Soundboard {
+    in-out property <bool> shown;
+    in-out property <[SoundCell]> cells;
+    in-out property <[string]> sources;
+    in-out property <int> source;
+    in-out property <string> status;
+    // Por qué no se puede usar aquí; vacío si se puede.
+    in-out property <string> blocked;
+    // Oír los sonidos de la llamada y a qué volumen (0–100 %).
+    in-out property <bool> audible: true;
+    in-out property <int> volume: 60;
+    callback toggle();
+    callback pick-source(int);
+    callback search(string);
+    callback play(int);
+    callback prefs-changed(bool, int);
+    out property <string> glyph: "M3 3h8v8H3z M13 3h8v8h-8z M3 13h8v8H3z M17 13v5.2a2.5 2.5 0 1 0 1.5 2.3V16H21v-3z";
+}
+
+component SoundTile inherits Rectangle {
+    in property <SoundCell> item;
+    callback clicked();
+    property <bool> usable: root.item.blocked == "" && Soundboard.blocked == "";
+    height: 40px;
+    border-radius: 8px;
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    background: !root.usable ? Theme.card : touch.pressed ? Theme.accent-fill-pressed : touch.has-hover ? Theme.surface-3-hover : Theme.card;
+    accessible-role: button;
+    accessible-label: root.item.name + (root.item.blocked != "" ? ". " + root.item.blocked : "");
+    accessible-enabled: root.usable;
+    accessible-action-default => { if root.usable { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+        opacity: root.usable ? 1 : 0.4;
+        VerticalLayout {
+            alignment: center;
+            width: 22px;
+            if root.item.emoji != "": Text {
+                text: root.item.emoji;
+                font-size: 18px;
+                horizontal-alignment: center;
+            }
+            if root.item.emoji == "" && root.item.image.width > 0: FadeImage {
+                width: 22px;
+                height: 22px;
+                source: root.item.image;
+            }
+            if root.item.emoji == "" && root.item.image.width == 0: Text {
+                text: "♪";
+                color: Theme.text-faint;
+                font-size: 18px;
+                horizontal-alignment: center;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.item.name;
+            color: Theme.text;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.usable;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.usable;
+        mouse-cursor: root.usable ? pointer : not-allowed;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SoundboardPanel inherits Rectangle {
+    width: 372px;
+    height: 400px;
+    border-radius: 10px;
+    background: Theme.surface-3;
+    border-width: 1px;
+    border-color: Theme.divider;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: Theme.shadow.with-alpha(0.6);
+    drop-shadow-offset-y: 4px;
+    accessible-role: groupbox;
+    accessible-label: "Soundboard";
+
+    init => { query.focus(); }
+
+    // Tragarse los clics para que no lleguen a la capa que cierra.
+    TouchArea { }
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 32px;
+                border-radius: 6px;
+                background: Theme.bg;
+                border-width: 1px;
+                border-color: query.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
+                if query.text == "": Text {
+                    x: 10px;
+                    text: "Buscar sonido";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                }
+                query := TextInput {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    height: parent.height;
+                    single-line: true;
+                    color: Theme.text;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                    accessible-label: "Buscar sonido";
+                    edited => { Soundboard.search(self.text); }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape {
+                            Soundboard.toggle();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+            }
+            if Soundboard.sources.length > 1: ComboBox {
+                width: 160px;
+                height: 32px;
+                model: Soundboard.sources;
+                current-index: Soundboard.source;
+                accessible-label: "Origen de los sonidos";
+                selected => { Soundboard.pick-source(self.current-index); }
+            }
+        }
+
+        if Soundboard.blocked != "": Text {
+            text: Soundboard.blocked;
+            color: Theme.warning;
+            font-size: Theme.font-size-small;
+            wrap: word-wrap;
+        }
+
+        grid := Flickable {
+            vertical-stretch: 1;
+            content-width: self.width;
+            content-height: ceil(Soundboard.cells.length / 2) * 46px;
+            for item[i] in Soundboard.cells: SoundTile {
+                x: mod(i, 2) * (grid.width + 6px) / 2;
+                y: floor(i / 2) * 46px;
+                width: (grid.width - 6px) / 2;
+                item: item;
+                clicked => { Soundboard.play(i); }
+            }
+        }
+
+        if Soundboard.status != "": Text {
+            text: Soundboard.status;
+            color: Theme.text-faint;
+            font-size: Theme.font-size-small;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        // Lo que oímos nosotros, sin tocar lo que oyen los demás.
+        HorizontalLayout {
+            spacing: 8px;
+            height: 32px;
+            Switch {
+                text: "Oír";
+                checked: Soundboard.audible;
+                accessible-label: "Oír los sonidos del soundboard";
+                toggled => { Soundboard.prefs-changed(self.checked, Soundboard.volume); }
+            }
+            level := Slider {
+                horizontal-stretch: 1;
+                enabled: Soundboard.audible;
+                minimum: 0;
+                maximum: 100;
+                step: 5;
+                value: Soundboard.volume;
+                accessible-label: "Volumen del soundboard";
+                changed(v) => { Soundboard.prefs-changed(Soundboard.audible, Math.round(v)); }
+            }
+            Text {
+                width: 42px;
+                text: Math.round(level.value) + " %";
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

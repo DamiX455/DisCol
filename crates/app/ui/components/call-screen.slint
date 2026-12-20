@@ -1,0 +1,518 @@
+// Pantalla de llamada (MD o grupo) en el área del chat, como Discord:
+// rejilla de participantes con el anillo verde de quien habla, iconos de
+// silenciado y ensordecido, quien está sonando todavía, duración y barra
+// de controles. Se pliega a una barra fina para ver el chat debajo.
+// Con cámaras o pantallas (`video-active`) se queda plegada y deja el hueco
+// al escenario de vídeo, que va justo debajo en app.slint.
+// Sin animaciones en bucle: solo el alto al plegar y los colores al pasar.
+
+import { Theme } from "../theme.slint";
+import { Avatar, Glyphs } from "common.slint";
+import { CallMeter } from "call-stats.slint";
+import { UserAudio, UserAudioPopup, OutputVolumePopup, AudioGlyphs } from "user-audio.slint";
+import { ModOps } from "moderation.slint";
+import { Person } from "person.slint";
+import { Soundboard } from "soundboard.slint";
+
+// Una persona de la llamada. `pending`: la estamos llamando y aún no entra.
+export struct CallTile {
+    id: string,
+    name: string,
+    avatar: image,
+    initials: string,
+    speaking: bool,
+    // Volumen de quien habla (0–4): el aro crece con él.
+    level: int,
+    // Color del avatar, oscurecido, para el fondo de la tarjeta.
+    tinted: bool,
+    tint: color,
+    mute: bool,
+    deaf: bool,
+    pending: bool,
+    me: bool,
+}
+
+// Botón redondo de la barra de la llamada.
+component CallButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    // Encendido en rojo (micro o auriculares apagados) o en verde (cámara).
+    in property <bool> active;
+    in property <bool> slashed;
+    in property <bool> enabled: true;
+    in property <color> active-fill: Theme.danger-fill;
+    in property <length> size: 44px;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checked: root.active;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.accent;
+    opacity: root.enabled ? 1 : 0.45;
+    property <color> base: root.active ? root.active-fill : Theme.surface-3;
+    background: touch.pressed ? root.base.darker(0.25) : touch.has-hover ? (root.active ? root.base.darker(0.12) : Theme.surface-3-hover) : root.base;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    Path {
+        width: root.size * 0.48;
+        height: root.size * 0.48;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: root.active ? Theme.on-accent : Theme.text;
+        commands: root.glyph;
+    }
+    if root.slashed: Path {
+        width: root.size * 0.48;
+        height: root.size * 0.48;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.on-accent;
+        stroke-width: 2.4px;
+        commands: Glyphs.slash;
+    }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Insignia redonda (micro o auriculares tachados) sobre un avatar.
+component StateBadge inherits Rectangle {
+    in property <string> glyph;
+    in property <length> size: 20px;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: Theme.bg;
+    Rectangle {
+        width: root.size - 4px;
+        height: root.size - 4px;
+        border-radius: self.width / 2;
+        background: Theme.danger-fill;
+        Path {
+            width: parent.width * 0.7;
+            height: parent.height * 0.7;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: Theme.on-accent;
+            commands: root.glyph;
+        }
+    }
+}
+
+// Avatar con anillo verde al hablar e insignia de silenciado/ensordecido.
+component CallAvatar inherits Rectangle {
+    in property <CallTile> tile;
+    in property <length> size: 64px;
+    width: root.size + 8px;
+    height: root.size + 8px;
+    // Anillo de «hablando»: crece hacia fuera con el volumen, a escalones y
+    // sin animar (diez cambios por segundo ya se ven seguidos).
+    property <length> grow: root.tile.level * (root.size >= 48px ? 1px : 0.5px);
+    Rectangle {
+        x: -root.grow;
+        y: -root.grow;
+        width: parent.width + 2 * root.grow;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 3px + root.grow;
+        border-color: root.tile.speaking && !root.tile.pending ? Theme.voice : transparent;
+        animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+    Avatar {
+        x: 4px;
+        y: 4px;
+        size: root.size;
+        source: root.tile.avatar;
+        initials: root.tile.initials;
+        opacity: root.tile.pending ? 0.45 : 1;
+    }
+    if root.tile.deaf || root.tile.mute: StateBadge {
+        x: parent.width - self.width;
+        y: parent.height - self.height;
+        size: root.size >= 48px ? 22px : 16px;
+        glyph: root.tile.deaf ? Glyphs.headphones : Glyphs.mic;
+    }
+}
+
+export component CallScreen inherits Rectangle {
+    in property <[CallTile]> tiles;
+    in property <string> title;
+    // «12:34» desde que entramos; vacío mientras conecta.
+    in property <string> duration;
+    in property <string> status;
+    in property <bool> connected;
+    in property <bool> muted;
+    in property <bool> deafened;
+    in property <bool> sharing-screen;
+    in property <bool> sharing-camera;
+    // Hay cámaras o pantallas: plegada, el escenario de vídeo va debajo.
+    in property <bool> video-active;
+    // Mostrar la ventana flotante al salir de DisCol.
+    in property <bool> overlay-enabled;
+    in-out property <bool> collapsed;
+    callback toggle-mute();
+    callback toggle-deaf();
+    callback toggle-camera();
+    callback toggle-screen();
+    callback hang-up();
+    callback toggle-overlay();
+
+    property <bool> compact: root.collapsed || root.video-active;
+    // Desplegada reparte el alto con el chat (entre 180 y 380 px).
+    min-height: root.compact ? 60px : 180px;
+    max-height: root.compact ? 60px : 380px;
+    vertical-stretch: root.compact ? 0 : 0.8;
+    clip: true;
+    animate min-height, max-height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    background: Theme.bg;
+
+    accessible-role: groupbox;
+    accessible-label: root.title + (root.duration != "" ? ", " + root.duration : "");
+
+    // Rejilla: columnas que caben, centrada.
+    property <length> tile-w: 132px;
+    property <length> tile-h: 116px;
+    property <int> cols: max(1, min(root.tiles.length, floor((root.width - 32px) / root.tile-w)));
+    property <int> rows: ceil(root.tiles.length / max(1, root.cols));
+    property <length> grid-top: 44px;
+    property <length> grid-h: root.height - root.grid-top - 72px;
+
+    // Desplegada: cabecera.
+    if !root.compact: HorizontalLayout {
+        y: 0;
+        height: 44px;
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 8px;
+        Path {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: root.connected ? Theme.voice : Theme.text-muted;
+            commands: Glyphs.phone;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.title;
+            color: Theme.text;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.duration != "" ? root.duration : root.status;
+            color: root.connected ? Theme.voice : Theme.text-muted;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+        }
+        if root.duration != "": CallMeter { show-duration: false; wide: true; }
+        // Volumen general de la llamada.
+        volume-button := CallButton {
+            y: (parent.height - self.height) / 2;
+            size: 28px;
+            glyph: AudioGlyphs.speaker;
+            label: "Volumen de la llamada";
+            clicked => { volume-popup.show(); }
+        }
+        CallButton {
+            y: (parent.height - self.height) / 2;
+            size: 28px;
+            glyph: "M3 5h18v11H3z M8 20h8";
+            label: root.overlay-enabled ? "Desactivar la ventana flotante" : "Activar la ventana flotante al salir de DisCol";
+            active: root.overlay-enabled;
+            active-fill: Theme.accent-fill;
+            clicked => { root.toggle-overlay(); }
+        }
+        CallButton {
+            y: (parent.height - self.height) / 2;
+            size: 28px;
+            glyph: "M7 14l5-5 5 5z";
+            label: "Plegar la llamada";
+            clicked => { root.collapsed = true; }
+        }
+    }
+
+    // Menú de la persona del clic derecho (uno para toda la rejilla).
+    property <length> menu-x;
+    property <length> menu-y;
+    tile-menu := UserAudioPopup {
+        x: min(root.menu-x, root.width - self.width - 4px);
+        y: root.menu-y;
+    }
+    volume-popup := OutputVolumePopup {
+        x: root.width - self.width - 8px;
+        y: 44px;
+    }
+
+    // Desplegada: rejilla de participantes.
+    if !root.compact: Rectangle {
+        y: root.grid-top;
+        height: root.grid-h;
+        for t[i] in root.tiles: Rectangle {
+            property <int> tcol: mod(i, root.cols);
+            property <int> trow: floor(i / root.cols);
+            // La última fila, incompleta, también va centrada.
+            property <int> in-row: min(root.cols, root.tiles.length - self.trow * root.cols);
+            x: (parent.width - self.in-row * root.tile-w) / 2 + self.tcol * root.tile-w;
+            y: max(0px, (parent.height - root.rows * root.tile-h) / 2) + self.trow * root.tile-h;
+            width: root.tile-w;
+            height: root.tile-h;
+            accessible-role: list-item;
+            accessible-label: t.name + (t.pending ? ", llamando" : t.speaking ? ", hablando" : "") + (t.deaf ? ", ensordecido" : t.mute ? ", silenciado" : "");
+            Rectangle {
+                x: 4px;
+                y: 4px;
+                width: parent.width - 8px;
+                height: parent.height - 8px;
+                border-radius: 12px;
+                background: t.tinted ? t.tint : Theme.surface-3;
+                animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+            }
+            // Clic: su ficha. Clic derecho: su volumen y silenciarla.
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { Person.show("user", t.id, self.absolute-position.x + root.tile-w, self.absolute-position.y); }
+                pointer-event(e) => {
+                    if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && !t.pending {
+                        UserAudio.load(t.id, t.name);
+                        ModOps.load("voice", t.id, t.name);
+                        root.menu-x = parent.x + self.mouse-x;
+                        root.menu-y = root.grid-top + parent.y + self.mouse-y;
+                        tile-menu.show();
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                padding-left: 10px;
+                padding-right: 10px;
+                HorizontalLayout {
+                    alignment: center;
+                    CallAvatar {
+                        tile: t;
+                        size: 64px;
+                    }
+                }
+                Text {
+                    text: t.pending ? t.name + " · llamando…" : t.name;
+                    color: t.tinted ? Theme.on-accent.with-alpha(t.pending ? 0.7 : 1) : t.pending ? Theme.text-faint : Theme.text;
+                    font-size: Theme.font-size-small;
+                    font-weight: t.speaking ? Theme.weight-title : 400;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+
+    // Plegada: avatares pequeños, título y duración a la izquierda.
+    if root.compact: HorizontalLayout {
+        x: 0;
+        width: root.width - controls.width - 16px;
+        height: 60px;
+        padding-left: 12px;
+        spacing: 2px;
+        for t in root.tiles: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            width: 40px;
+            CallAvatar {
+                tile: t;
+                size: 32px;
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Person.show("user", t.id, self.absolute-position.x, self.absolute-position.y + 48px); }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            padding-left: 8px;
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-title;
+                overflow: elide;
+            }
+            if root.duration == "": Text {
+                text: root.status;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                overflow: elide;
+            }
+            if root.duration != "": CallMeter { }
+        }
+    }
+
+    // Barra de controles: abajo y centrada desplegada, a la derecha plegada.
+    controls := HorizontalLayout {
+        width: self.preferred-width;
+        x: root.compact ? root.width - self.preferred-width - 12px : (root.width - self.preferred-width) / 2;
+        y: root.compact ? (60px - 44px) / 2 : root.height - 44px - 16px;
+        height: 44px;
+        spacing: root.compact ? 6px : 12px;
+        CallButton {
+            size: root.compact ? 36px : 44px;
+            y: (44px - self.height) / 2;
+            glyph: Glyphs.mic;
+            label: root.muted ? "Activar micrófono (Ctrl+Mayús+M)" : "Silenciar (Ctrl+Mayús+M)";
+            active: root.muted;
+            slashed: root.muted;
+            clicked => { root.toggle-mute(); }
+        }
+        CallButton {
+            size: root.compact ? 36px : 44px;
+            y: (44px - self.height) / 2;
+            glyph: Glyphs.headphones;
+            label: root.deafened ? "Dejar de ensordecer (Ctrl+Mayús+D)" : "Ensordecer (Ctrl+Mayús+D)";
+            active: root.deafened;
+            slashed: root.deafened;
+            clicked => { root.toggle-deaf(); }
+        }
+        CallButton {
+            size: root.compact ? 36px : 44px;
+            y: (44px - self.height) / 2;
+            glyph: Glyphs.camera;
+            label: root.sharing-camera ? "Apagar la cámara" : "Encender la cámara";
+            active: root.sharing-camera;
+            active-fill: Theme.voice-fill;
+            enabled: root.connected || root.sharing-camera;
+            clicked => { root.toggle-camera(); }
+        }
+        CallButton {
+            size: root.compact ? 36px : 44px;
+            y: (44px - self.height) / 2;
+            glyph: Glyphs.screen;
+            label: root.sharing-screen ? "Dejar de compartir la pantalla" : "Compartir pantalla";
+            active: root.sharing-screen;
+            active-fill: Theme.voice-fill;
+            enabled: root.connected || root.sharing-screen;
+            clicked => { root.toggle-screen(); }
+        }
+        CallButton {
+            size: root.compact ? 36px : 44px;
+            y: (44px - self.height) / 2;
+            glyph: Soundboard.glyph;
+            label: "Soundboard";
+            active: Soundboard.shown;
+            active-fill: Theme.accent-fill;
+            enabled: root.connected || Soundboard.shown;
+            clicked => { Soundboard.toggle(); }
+        }
+        CallButton {
+            size: root.compact ? 36px : 44px;
+            y: (44px - self.height) / 2;
+            glyph: Glyphs.hang-up;
+            label: "Colgar";
+            active: true;
+            clicked => { root.hang-up(); }
+        }
+        if root.compact && !root.video-active: CallButton {
+            size: 28px;
+            y: (44px - self.height) / 2;
+            glyph: "M7 10l5 5 5-5z";
+            label: "Desplegar la llamada";
+            clicked => { root.collapsed = false; }
+        }
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.divider;
+    }
+}
+
+// Aviso de llamada en curso en un MD en el que no estamos: «Unirse».
+export component CallBanner inherits Rectangle {
+    in property <string> text;
+    callback join();
+
+    height: 40px;
+    background: Theme.surface-3;
+    accessible-role: groupbox;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 8px;
+        Path {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: Theme.voice;
+            commands: Glyphs.phone;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.font-size-small;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            width: 84px;
+            height: 28px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 14px;
+            border-width: focus.has-focus ? 2px : 0px;
+            border-color: Theme.text;
+            background: touch.pressed ? Theme.voice-fill.darker(0.25) : touch.has-hover ? Theme.voice-fill.darker(0.12) : Theme.voice-fill;
+            animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            accessible-role: button;
+            accessible-label: "Unirse a la llamada";
+            accessible-action-default => { root.join(); }
+            Text {
+                text: "Unirse";
+                color: Theme.on-accent;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-title;
+            }
+            focus := FocusScope {
+                key-pressed(event) => {
+                    if event.text == Key.Return || event.text == " " {
+                        root.join();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.join(); }
+            }
+        }
+    }
+}

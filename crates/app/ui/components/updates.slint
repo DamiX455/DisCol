@@ -1,0 +1,87 @@
+import { Theme } from "../theme.slint";
+import { Action, Card, Heading, Hint, Settings, Toggle } from "settings-controls.slint";
+
+// Versiones nuevas (updater.rs).
+export global Updates {
+    // Versión disponible; vacía si no hay ninguna.
+    in-out property <string> version;
+    in-out property <string> notes;
+    // Lo que está pasando o el último error.
+    in-out property <string> status;
+    in-out property <int> percent;
+    in-out property <bool> busy;
+    // El aviso está a la vista.
+    in-out property <bool> open;
+    in-out property <bool> automatic: true;
+    callback check();
+    callback install();
+}
+
+component Progress inherits Rectangle {
+    height: 4px;
+    border-radius: 2px;
+    background: Theme.surface-3;
+    Rectangle {
+        x: 0;
+        width: parent.width * Updates.percent / 100;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+}
+
+// Aviso en la esquina: novedades, «Más tarde» y «Actualizar».
+export component UpdateNotice inherits Rectangle {
+    width: 340px;
+    height: body.preferred-height;
+    border-radius: 12px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.divider;
+    drop-shadow-blur: 0px;
+    property <float> appear: 0;
+    opacity: root.appear;
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => { root.appear = 1; }
+    accessible-role: groupbox;
+    accessible-label: "DisCol " + Updates.version + " ya está disponible";
+    TouchArea {}
+    body := VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        Heading { text: "DisCol " + Updates.version + " ya está disponible"; }
+        if Updates.notes != "": Hint {
+            text: Updates.notes;
+            max-height: 160px;
+            overflow: elide;
+        }
+        if Updates.status != "": Hint { text: Updates.status; color: Theme.text; }
+        if Updates.busy: Progress { }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            if !Updates.busy: Action { label: "Más tarde"; clicked => { Updates.open = false; } }
+            if !Updates.busy: Action { label: "Actualizar"; primary: true; clicked => { Updates.install(); } }
+        }
+    }
+}
+
+// Ajustes > Actualizador.
+export component UpdateCard inherits Card {
+    Heading { text: "DisCol " + Settings.version; }
+    if Updates.version != "": Hint { text: "Hay una versión nueva: " + Updates.version + (Updates.notes != "" ? "\n" + Updates.notes : ""); color: Theme.text; }
+    if Updates.status != "": Hint { text: Updates.status; }
+    if Updates.busy && Updates.version != "": Progress { }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        if !Updates.busy && Updates.version != "": Action { label: "Actualizar a " + Updates.version; primary: true; clicked => { Updates.install(); } }
+        if !Updates.busy: Action { label: "Buscar ahora"; clicked => { Updates.check(); } }
+    }
+    Rectangle { height: 1px; background: Theme.divider; }
+    Toggle {
+        label: "Avisarme de versiones nuevas";
+        checked: Updates.automatic;
+        toggled => { Settings.action("updates", "", ""); }
+    }
+    Hint { text: "Mira en GitHub al abrir DisCol y cada 6 horas. No envía nada de tu cuenta, y solo acepta versiones firmadas. Nunca se instala sin que pulses Actualizar."; }
+}

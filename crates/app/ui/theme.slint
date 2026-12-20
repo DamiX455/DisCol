@@ -1,0 +1,110 @@
+// Paleta, tipografía y duraciones compartidas por todas las vistas.
+// Todas las animaciones leen sus duraciones de aquí: con `reduce-motion`
+// activo pasan a 0 ms y la interfaz cambia sin transición.
+
+export global Theme {
+    in-out property <bool> reduce-motion: false;
+
+    // Colores · tema «OLED black»: fondo negro puro (los píxeles OLED se
+    // apagan) y superficies casi negras. Contrastes medidos (WCAG 2.2):
+    // text 17:1, text-muted 7,1:1 y text-faint 5,5:1 sobre surface-3;
+    // accent 6,6:1 sobre negro; texto blanco sobre los rellenos ≥4,5:1.
+    in-out property <color> bg: #000000;
+    // Carril y lista de canales: un punto por encima del negro.
+    in-out property <color> surface: #050506;
+    // Área del chat: negro puro.
+    in-out property <color> surface-2: #000000;
+    // Elementos elevados: menús, píldoras, campos, botones secundarios.
+    in-out property <color> surface-3: #121316;
+    // Al pasar el ratón sobre algo que ya está en surface-3.
+    in-out property <color> surface-3-hover: #1c1e23;
+    // Tarjetas dentro del chat (adjuntos, embeds, reacciones, barra de
+    // acciones): un punto sobre el negro para que se vea su borde.
+    in-out property <color> card: #0e0f12;
+    in-out property <color> text: #e6e8eb;
+    in-out property <color> text-muted: #9aa1ab;
+    in-out property <color> text-faint: #858c97;
+    // Acento para texto, enlaces, bordes y foco (6,6:1 sobre negro).
+    in-out property <color> accent: #5b8cff;
+    in-out property <color> accent-hover: #7aa2ff;
+    // Valores iniciales. QuickCSS calcula on-accent según el relleno.
+    // 4,6:1, 5,4:1 y 6,2:1 con blanco.
+    in-out property <color> accent-fill: #3d6fe0;
+    in-out property <color> accent-fill-hover: #3563d1;
+    in-out property <color> accent-fill-pressed: #2f5bc4;
+    in-out property <color> on-accent: #ffffff;
+    // Peligro: texto e iconos (7:1 sobre negro); el relleno lleva texto
+    // blanco (5:1).
+    in-out property <color> danger: #ff5d5d;
+    in-out property <color> danger-fill: #c93b3b;
+    // Voz: anillo de «hablando» y estado conectado; relleno de «aceptar».
+    in-out property <color> voice: #3fbf6f;
+    in-out property <color> voice-fill: #248046;
+    in-out property <color> warning: #f0b232;
+    in-out property <color> mention-bg: #5b8cff26;
+    in-out property <color> hover: #ffffff0d;
+    in-out property <color> selected: #ffffff1a;
+    in-out property <color> divider: #ffffff14;
+    // Bloques de código: un punto sobre el negro del chat para que se lean
+    // como bloque.
+    in-out property <color> code-bg: #0c0d10;
+    // Velo de los diálogos y sombras.
+    in-out property <color> scrim: #000000b3;
+    in-out property <color> shadow: #000000;
+    // Fondo del QR: blanco para que cualquier móvil lo lea.
+    in-out property <color> qr-bg: #ffffff;
+    // Pulgar de la barra de desplazamiento: 3,3:1 sobre negro (WCAG 1.4.11).
+    in-out property <color> scroll-thumb: #5a606a;
+    in-out property <color> scroll-thumb-active: #7d848f;
+
+    // Tamaño del texto (Ctrl +/−/0 y «Ajustes de la app»): 0,8–1,5. Escala
+    // las tres medidas de abajo y el texto sin tamaño propio.
+    in-out property <float> zoom: 1.0;
+    // «Mensajes compactos»: el componente de mensajes lo lee para juntar
+    // las filas (ajuste de la app; sin efecto hasta que lo use).
+    in-out property <bool> compact: false;
+
+    // Tipografía
+    // La elegida en Ajustes › Apariencia (`ui/names.rs`).
+    in-out property <string> font-family: "Segoe UI";
+    out property <length> font-size: 14px * root.zoom;
+    out property <length> font-size-small: 12px * root.zoom;
+    out property <length> font-size-title: 16px * root.zoom;
+    out property <int> weight-title: 600;
+    out property <int> weight-bold: 700;
+
+    // Movimiento: corto, ease-out, sin bucles en reposo.
+    // Curva común en todos los `animate`: cubic-bezier(0.2, 0, 0, 1)
+    // (el tipo easing no se puede exponer en un global).
+    out property <duration> fast: root.reduce-motion ? 0ms : 120ms;
+    out property <duration> normal: root.reduce-motion ? 0ms : 160ms;
+    out property <duration> slow: root.reduce-motion ? 0ms : 200ms;
+    out property <duration> toast-hold: 4s;
+    out property <duration> typing-step: 320ms;
+    out property <length> enter-offset: 6px;
+
+    // Alto del panel de voz: la fila de compartir (34 px) y la del estado
+    // (56 px). El tooltip del código se coloca encima.
+    out property <length> voice-panel-height: 90px;
+}
+
+// Enlazar la opacidad del panel a progress. Al cambiar de canal se
+// reinicia solo el fundido del contenido, sin guardar la vista anterior.
+export component FadeIn inherits Rectangle {
+    in property <string> channel;
+    out property <float> progress: 0;
+    width: 0px;
+    height: 0px;
+    private property <bool> entering;
+    animate progress { duration: root.entering ? Theme.normal : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => { root.entering = true; root.progress = 1; }
+    changed channel => {
+        root.entering = false;
+        root.progress = Theme.reduce-motion ? 1 : 0;
+    }
+    Timer {
+        interval: 1ms;
+        running: !root.entering;
+        triggered => { root.entering = true; root.progress = 1; }
+    }
+}

@@ -1,0 +1,69 @@
+[package]
+name = "dl-video-helper"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+default = ["openh264"]
+openh264 = ["dep:openh264"]
+
+[dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Memory", "Win32_Security"] }
+windows-core = "=0.62.2"
+webview2-com = "=0.39.1"
+openh264 = { version = "=0.9.10", optional = true, default-features = false, features = ["source"] }
+
+[dependencies.windows]
+version = "=0.62.2"
+features = [
+    "Foundation",
+    "Media_Core",
+    "Media_Playback",
+    "Storage_Streams",
+    "Web_Http",
+    "Web_Http_Filters",
+    "Web_Http_Headers",
+    "Graphics",
+    "Graphics_Capture",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "Security_Authorization_AppCapabilityAccess",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_MediaFoundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Ole",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics_Capture",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[dev-dependencies.windows]
+version = "=0.62.2"
+features = ["Win32_System_ProcessStatus"]
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true

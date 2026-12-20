@@ -1,0 +1,86 @@
+[package]
+name = "app"
+version = "0.3.0"
+edition = "2024"
+
+[dependencies]
+compact_str = { version = "0.10.0", features = ["serde"] }
+# WASAPI capture and playback, opened only during a call.
+cpal = "=0.17.3"
+dl-core = { path = "../core" }
+dl-names = { path = "../names" }
+dl-pixels = { path = "../pixels" }
+dl-voice = { path = "../voice" }
+futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+keyring = { version = "3", features = ["windows-native"] }
+# Compiles every `log` call out (tungstenite traces outgoing frames, IDENTIFY
+# included, at TRACE level). The app installs no logger either way.
+log = { version = "0.4", features = ["max_level_off"] }
+# RNNoise in pure Rust (no GPU): noise suppression of the microphone,
+# allocated only during a call with the option on.
+nnnoiseless = { version = "0.5.2", default-features = false }
+# Built locally for personal use. No Cisco binary or dynamic download.
+openh264 = { version = "=0.9.10", default-features = false, features = ["source"] }
+raw-window-handle = "0.6"
+# Lock-free rings between the cpal callbacks and the voice task.
+rtrb = "0.3"
+# SHA-256 of the video helper before it starts (E11); already in the tree
+# through rustls.
+ring = { version = "0.17.14", default-features = false }
+# QR sign-in (remote auth): RSA-OAEP/SHA-256 and the code image.
+rsa = "0.9"
+sha2 = "0.10"
+rand = "0.8"
+qrcodegen = "1.8"
+base64 = "0.22"
+# Cuerpo de una subida leído del disco por trozos (ya estaban, con reqwest).
+bytes = "1"
+http-body = "1"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts", "raw-window-handle-06", "unstable-winit-030", "unstable-fontique-012"] }
+tokio = { version = "1.54.2", default-features = false, features = ["rt", "net", "time", "sync", "macros"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+# Mozilla roots for every TLS connection (see tls.rs); already in the tree
+# through tokio-tungstenite.
+webpki-roots = "1"
+zeroize = { version = "1", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+# Native file picker (IFileOpenDialog). No GTK, portal or Wayland.
+rfd = { version = "0.18.0", default-features = false }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinSock", "Win32_Security", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+winresource = "0.1"
+
+[dev-dependencies]
+# Headless Slint backend with mock time: drives the message list with wheel
+# events in the UI tests (same version as slint).
+i-slint-backend-testing = { version = "=1.19.1", default-features = false }
+i-slint-core = { version = "=1.19.1", default-features = false }
+flate2 = "1.1.11"
+# Paused clock for the gateway deadline tests.
+tokio = { version = "1.54.2", default-features = false, features = ["test-util"] }
+# Server side of the DAVE MLS group for the local fake voice server.
+openmls = "=0.8.1"
+openmls_basic_credential = "=0.5.0"
+openmls_rust_crypto = "=0.5.1"
+# The local fake voice server answers IP discovery from 127.0.0.1. The
+# release variant because examples (app_mock) and `cargo test --release`
+# also build dev-dependencies. Never part of a plain `cargo build`.
+dl-voice = { path = "../voice", features = ["test-server-release"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_ProcessStatus"] }
+
+[features]
+# Lets app_mock point the real voice session at the local fake server.
+# `test-server` only acts in debug builds (dl-voice checks it).
+# Only for app_mock and the tests: the fake voice server, also in release
+# (RAM/CPU measurement, R29). No default or production feature enables it.
+mock = ["dl-voice/test-server-release"]

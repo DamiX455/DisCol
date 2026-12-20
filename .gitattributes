@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+# Notas internas: fuera del código que se reparte (git archive).
+/docs export-ignore
+/.superpowers export-ignore
+/spikes/voz export-ignore

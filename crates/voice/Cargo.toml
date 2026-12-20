@@ -1,0 +1,37 @@
+[package]
+name = "dl-voice"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "dl_voice"
+
+[features]
+# Por sí sola, solo permite el servidor falso en pruebas de integración en debug.
+test-server = []
+# Solo la feature `mock` de la app puede activar esta excepción para los ejemplos
+# de medición de RAM y CPU con servidores falsos en release. Nunca debe activarse
+# en un binario que se conecte a Discord real.
+test-server-release = ["test-server"]
+
+[dependencies]
+# aes-gcm borra la clave temporal de GHASH. El borrado de las subclaves AES
+# al soltar el cifrador se activa por separado en aes.
+aes = { version = "0.8.4", features = ["zeroize"] }
+aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "zeroize"] }
+chacha20poly1305 = { version = "=0.10.1", default-features = false }
+davey = { version = "=0.2.1", default-features = false }
+# Vorbis y MP3 de los sonidos del soundboard, en Rust puro.
+lewton = { version = "=0.10.2", default-features = false }
+nanomp3-core = { version = "=0.2.0", default-features = false }
+opus = "=0.4.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+zeroize = { version = "1", default-features = false }
+
+[dev-dependencies]
+openmls = "=0.8.1"
+openmls_basic_credential = "=0.5.0"
+openmls_rust_crypto = "=0.5.1"

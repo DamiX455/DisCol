@@ -1,0 +1,13 @@
+[package]
+name = "dl-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde_json = { version = "1", features = ["raw_value"] }
+base64 = "0.22"
+flate2 = "1.1.11"
+serde = { version = "1.0.230", features = ["derive"] }
+compact_str = { version = "0.10.0", features = ["serde"] }
+smallvec = { version = "1.16.6", features = ["serde", "union"] }
+zeroize = "1"

@@ -1,0 +1,43 @@
+import { Theme } from "../theme.slint";
+
+// GIF que se mueven en el chat (`ui/chat_gif.rs`): como mucho dos. Rust pone
+// aquí el cuadro de cada uno junto a la clave de su tarjeta.
+export global ChatGif {
+    // Apagado con la ventana tapada o minimizada: las tarjetas no avisan.
+    in property <bool> active: true;
+    in property <string> key0;
+    in property <image> frame0;
+    in property <string> key1;
+    in property <image> frame1;
+    out property <color> back: Theme.surface-3;
+    // Esta tarjeta está a la vista (clave, ratón encima).
+    callback here(string, bool);
+}
+
+// Capa sobre la imagen fija. Con «Reducir movimiento» solo se mueve con el
+// ratón encima.
+export component GifLayer inherits Rectangle {
+    in property <string> key;
+    in property <bool> hovered;
+    in property <length> top-edge;
+    in property <length> bottom-edge;
+
+    function report() {
+        if root.absolute-position.y < root.bottom-edge && root.absolute-position.y + root.height > root.top-edge {
+            ChatGif.here(root.key, root.hovered);
+        }
+    }
+
+    clip: true;
+    Timer {
+        interval: 300ms;
+        running: ChatGif.active && (root.hovered || !Theme.reduce-motion);
+        triggered => { root.report(); }
+    }
+    if root.key == ChatGif.key0 || root.key == ChatGif.key1: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.key == ChatGif.key0 ? ChatGif.frame0 : ChatGif.frame1;
+        image-fit: cover;
+    }
+}

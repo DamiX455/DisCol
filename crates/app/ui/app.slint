@@ -1,0 +1,1302 @@
+// Ventana principal del cliente: carril de servidores, lista de canales y
+// mensajes. Solo vista: Rust rellena los modelos y atiende los callbacks.
+
+import { Settings, AppPrefs, PluginRow, PluginOption } from "components/settings-controls.slint";
+import { SettingsPanel, SettingsTitle } from "components/settings-panel.slint";
+export { Settings, AppPrefs, PluginRow, PluginOption }
+import { Palette } from "std-widgets.slint";
+import { FadeIn } from "theme.slint";
+import { Backdrop } from "components/backdrop.slint";
+import { Theme } from "theme.slint";
+import { ServerItem, MiniServer, ChannelItem, SpanItem, ReactionItem, MessageItem, AttachmentItem, EmbedItem, VoiceMember, VideoTile, FileChip, SuggestItem, ProfileView, MemberRow } from "types.slint";
+import { MemberList } from "components/member-list.slint";
+import { EmojiPicker, Selector, PickCell, PickTitle } from "components/selector.slint";
+import { VoiceNotes } from "components/media.slint";
+import { Soundboard, SoundboardPanel, SoundCell } from "components/soundboard.slint";
+export { Selector, PickCell, PickTitle, VoiceNotes, Soundboard, SoundCell }
+import { PeoplePicker } from "components/people-picker.slint";
+import { ServerRail } from "components/server-rail.slint";
+import { ChannelList } from "components/channel-list.slint";
+import { Sidebar } from "components/sidebar.slint";
+export { Sidebar }
+import { MessageList, RowProbe } from "components/message-list.slint";
+import { Composer, BigFiles } from "components/composer.slint";
+export { BigFiles }
+import { TypingIndicator } from "components/typing-indicator.slint";
+import { Toast } from "components/toast.slint";
+import { ChatVideo, ClipControls } from "components/chat-video.slint";
+export { ChatVideo }
+import { VideoStage, VideoFullscreen } from "components/video-stage.slint";
+import { ShareDialog, ShareBar, ShareOps, ShareCard } from "components/share-dialog.slint";
+export { ShareOps, ShareCard }
+import { GhostButton, IconButton, Glyphs } from "components/common.slint";
+import { UserPanel } from "components/user-panel.slint";
+import { StatusMenu } from "components/status-menu.slint";
+import { ProfileEditor } from "components/profile-editor.slint";
+import { QuickSwitcher } from "components/quick-switcher.slint";
+import { ContextMenu } from "components/context-menu.slint";
+import { PinsPanel, PinItem } from "components/pins-panel.slint";
+export { PinItem }
+import { Extras, StatusBar, TranslateConsent } from "components/extras.slint";
+export { Extras }
+import { Activity, MyActivity, RichItem, FriendItem } from "components/activity.slint";
+export { Activity, RichItem, FriendItem }
+import { Person, PersonBadge, PersonLine, PersonRole, PersonLink, PersonRow } from "components/person.slint";
+import { PersonLayer } from "components/person-card.slint";
+export { Person, PersonBadge, PersonLine, PersonRole, PersonLink, PersonRow }
+import { CallScreen, CallBanner, CallTile } from "components/call-screen.slint";
+import { FindBar, DropOverlay } from "components/find-bar.slint";
+import { Lightbox } from "components/lightbox.slint";
+import { ServerDialog, ServerOps } from "components/add-server-dialog.slint";
+export { ServerOps }
+import { ModOps, MemberRoleRow, UserMenu, ModerationDialog } from "components/moderation.slint";
+export { ModOps, MemberRoleRow }
+import { NameArt, NamePicture, NameDialog } from "components/name-style.slint";
+export { NameArt, NamePicture }
+import { RolesOps, RoleRow, PermRow, RolesEditor } from "components/roles-editor.slint";
+export { RolesOps, RoleRow, PermRow }
+import { AnimatedBackdrop } from "components/backdrop.slint";
+import { GuildSettings, GuildAdmin, AdminRow, AuditRow, PickRow } from "components/guild-settings.slint";
+export { GuildAdmin, AdminRow, AuditRow, PickRow }
+import { SocialOps, PickPerson, SocialDialog } from "components/social.slint";
+export { SocialOps, PickPerson }
+import { FriendsOps, FriendRow, FriendsPage } from "components/friends.slint";
+export { FriendsOps, FriendRow }
+import { InboxOps, MentionRow, UnreadRow, InboxButton, InboxPanel } from "components/inbox-panel.slint";
+export { InboxOps, MentionRow, UnreadRow }
+import { ThreadOps, ThreadRow, TagRow, ThreadsPanel, ThreadBar, CreateThreadDialog } from "components/threads.slint";
+export { ThreadOps, ThreadRow, TagRow }
+import { ForumUi, PostRow, ForumView } from "components/forum.slint";
+export { ForumUi, PostRow }
+import { SearchUi, SearchHint, SearchHit, SearchPanel } from "components/search-panel.slint";
+export { SearchUi, SearchHint, SearchHit }
+
+export { Theme, ServerItem, MiniServer, ChannelItem, SpanItem, ReactionItem, MessageItem, AttachmentItem, EmbedItem, VoiceMember, VideoTile, FileChip, SuggestItem, ProfileView, MemberRow }
+export { LoginWindow } from "login.slint";
+export { RingWindow } from "ring.slint";
+import { Replies } from "components/message-item.slint";
+export { Replies }
+import { Updates, UpdateNotice } from "components/updates.slint";
+export { Updates }
+export { CallOverlay } from "call-overlay.slint";
+export { CallTile }
+export { RowProbe }
+export { ChatGif } from "components/gif.slint";
+export { QuickReact, QuickEmoji } from "components/quick-bar.slint";
+export { Viewer } from "components/lightbox.slint";
+export { AudioSettings, UserVolume } from "components/voice-panel.slint";
+export { UserAudio } from "components/user-audio.slint";
+export { CallStats } from "components/call-stats.slint";
+export { Backdrop, Mote } from "components/backdrop.slint";
+
+export component AppWindow inherits Window {
+    title: (ShareOps.live ? "● Compartiendo · " : "") + root.window-title;
+    icon: @image-url("assets/discol.png");
+    preferred-width: 1100px;
+    preferred-height: 700px;
+    min-width: Settings.no-min ? 0px : 760px;
+    min-height: Settings.no-min ? 0px : 480px;
+    no-frame: Settings.frameless;
+    // Sin el marco de Windows, los bordes los agarra Slint.
+    resize-border-width: Settings.frameless ? 5px : 0px;
+    // Barra de título propia y franja de «Compartiendo».
+    property <length> title-height: Settings.frameless ? 34px : 0px;
+    property <length> bar-height: ShareOps.live ? ShareOps.bar-height : 0px;
+    // Hay algo encima del chat: Windows no debe pintar la vista previa ahí.
+    property <bool> covered: Soundboard.shown || root.status-open || root.profile-open || Person.open
+        || root.people-open || root.lightbox-open || root.switcher-open || ChatVideo.full || root.video-full
+        || root.share-dialog-open || ServerOps.page != 0 || RolesOps.open || ModOps.menu-open || ModOps.page != 0
+        || GuildAdmin.page != 0 || root.menu-open || root.pins-open || InboxOps.open || SocialOps.page != 0
+        || ThreadOps.open || ThreadOps.create != 0 || Extras.consent-open || root.drop-hover || root.picker-open
+        || Settings.shown || NameArt.open-id != "";
+
+    // Suelta el fotograma del fondo animado (ver backdrop.slint).
+    public function release-backdrop() -> int { return backdrop.release(); }
+
+    function show-settings() {
+        root.status-open = false;
+        if root.switcher-open { root.close-switcher(); }
+        Settings.shown = true;
+        Settings.go(0);
+    }
+    background: Theme.bg;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.font-size;
+
+    in property <[ServerItem]> servers;
+    in property <[ChannelItem]> channels;
+
+    // --- Menú del clic derecho, ajustes de la app, fijados y atajos.
+    // «(3) DisCol» con menciones sin leer.
+    in property <string> window-title: "DisCol";
+    // Ids silenciados (";a;b;"): servidores del carril y canales/categorías.
+    in property <string> muted-servers: ";";
+    in property <string> muted-channels: ";";
+    // Menú: Rust rellena el resto al recibir `context-menu(id, tipo)`.
+    in-out property <bool> menu-open;
+    in property <string> menu-kind;
+    in property <string> menu-name;
+    in property <bool> menu-unread;
+    in property <bool> menu-muted;
+    in property <string> menu-muted-until;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    callback context-menu(string, string);
+    // 10 = marcar como leído; 0–5 = silenciar (ver ContextMenu).
+    callback menu-action(int);
+    callback close-menu();
+    // «Ajustes de la app»: Rust abre Ajustes en Apariencia. Las
+    // preferencias están en el global `AppPrefs`.
+    callback open-settings();
+    // Mensajes fijados del canal abierto.
+    in-out property <bool> pins-open;
+    in property <[PinItem]> pins;
+    in property <bool> pins-loading;
+    in property <string> pins-error;
+    callback open-pins();
+    callback pin-jump(string);
+    callback close-pins();
+    // Alt ↑/↓ (canal anterior/siguiente; con Mayús, el siguiente sin leer)
+    // y Esc (marcar el canal abierto como leído).
+    callback nav-channel(int, bool);
+    callback mark-open-read();
+    // Fijado pulsado que está cargado: el componente de mensajes debe
+    // desplazarse a esta fila (id del mensaje) y dejarla en "".
+    in-out property <string> jump-to-message;
+    // Fila de un mensaje cargado por su id (-1 si no está): para los saltos.
+    pure callback message-index(string) -> int;
+    pure function overlay-open() -> bool {
+        return root.menu-open || root.pins-open || root.switcher-open
+            || root.profile-open || root.people-open || root.status-open
+            || Person.open || root.picker-open
+            || ThreadOps.open || ThreadOps.create != 0 || Soundboard.shown
+            || InboxOps.open || SocialOps.page != 0;
+    }
+
+    in property <[MessageItem]> messages;
+    in-out property <int> older-epoch;
+    in property <bool> history-start;
+    in property <bool> has-newer;
+    callback load-newer();
+    // Lista de MD abierta: «+» y diálogo para escribir a alguien nuevo.
+    in property <bool> dms-selected;
+    in-out property <bool> people-open;
+    in property <[SuggestItem]> people;
+    in property <bool> people-searching;
+    in property <string> people-query;
+    callback new-dm();
+    callback people-search(string);
+    callback people-chosen(int);
+    callback close-people();
+    // Buscador rápido (Ctrl+K): Rust rellena `switcher-items` al abrir y
+    // en cada búsqueda.
+    in-out property <bool> switcher-open;
+    in property <[SuggestItem]> switcher-items;
+    in property <string> switcher-preset;
+    callback open-switcher();
+    callback switcher-search(string);
+    callback switcher-chosen(int);
+    callback close-switcher();
+    in property <string> channel-title;
+    // La conversación abierta es un MD: la cabecera lleva «@» y no «#».
+    in property <bool> dm-open;
+    in property <string> server-title;
+    in property <string> typing-text;
+    in property <string> error-text;
+    // Estado vacío amable cuando no hay canal que abrir.
+    in property <string> empty-text;
+    in property <bool> reduce-motion;
+    // Conversación a la que pertenece el borrador del editor.
+    in property <string> composer-channel;
+    // Texto del editor, para guardar y recuperar el borrador de cada canal.
+    in-out property <string> draft <=> composer.text;
+    // Hilo archivado o bloqueado: aviso en lugar del editor.
+    in property <string> composer-locked;
+    // Archivos elegidos para el próximo envío, y el estado de la subida de
+    // esta conversación («Enviando 2 archivos (3,0 MB)…» o vacío).
+    in property <[FileChip]> files;
+    in property <string> upload-status;
+    // La conversación abierta es un hilo: icono de hilo en la cabecera.
+    in property <bool> thread-open;
+    callback pick-files();
+    callback remove-file(int);
+    // Editor: Ctrl+V adjunta imágenes o archivos copiados (`true` si Rust
+    // se encarga), ↑ edita el último mensaje propio, el límite de
+    // caracteres de la cuenta y el velo al arrastrar archivos encima.
+    callback paste-files() -> bool;
+    pure callback last-own-message() -> string;
+    in property <int> max-message-chars: 2000;
+    in property <bool> drop-hover;
+    // Buscar en el canal (Ctrl+F), solo en los mensajes ya cargados.
+    // `find-current-id` y `find-query`: la coincidencia actual y el texto
+    // buscado, para que la lista de mensajes la resalte y salte a ella.
+    in-out property <bool> find-open;
+    in property <string> find-status;
+    in property <string> find-current-id;
+    in property <string> find-query;
+    property <int> find-focus-tick;
+    callback find-search(string);
+    callback find-step(int);
+    callback close-find();
+
+    // Voz: el panel se muestra mientras `voice-title` no esté vacío.
+    in property <string> voice-title;
+    in property <string> voice-status;
+    in property <bool> voice-connected;
+    in property <bool> voice-muted;
+    in property <bool> voice-deafened;
+    // Código de privacidad DAVE, ya agrupado; solo para el tooltip.
+    in property <string> voice-privacy;
+    // El MD abierto es la llamada en curso (el botón de llamar se oculta).
+    in property <bool> call-here;
+    callback join-voice(string);
+    callback toggle-mute();
+    callback toggle-deaf();
+    callback hang-up();
+    // Botón de llamar de la cabecera de un MD.
+    callback start-call();
+    // Pantalla de llamada (con `call-here`) y aviso de llamada en curso en
+    // el MD abierto (`call-banner` no vacío).
+    in property <[CallTile]> call-tiles;
+    in property <string> call-duration;
+    in property <bool> call-overlay-enabled;
+    in-out property <bool> call-collapsed;
+    in property <string> call-banner;
+    callback join-call();
+    callback toggle-call-overlay();
+
+    // Vídeo de la llamada: el escenario se muestra con `video-visible`.
+    in property <bool> video-visible;
+    in property <[VideoTile]> video-tiles;
+    in property <image> video-frame;
+    in property <string> video-focus-name;
+    in property <bool> video-focus-stream;
+    in property <string> video-notice;
+    in property <bool> sharing-screen;
+    in property <bool> sharing-camera;
+    callback focus-camera(string);
+    callback watch-stream(string);
+    callback join-stream(string, string);
+    callback stop-watching();
+    callback toggle-screen();
+    callback toggle-camera();
+    // Panel grande en píxeles lógicos; Rust lo pasa a físicos.
+    callback video-panel(float, float);
+    // Vídeo enfocado a pantalla completa (doble clic, botón; Esc sale).
+    in property <bool> video-full;
+    callback video-fullscreen(bool);
+    // Diálogo de calidad antes de compartir pantalla (720p60, 1080p, 2K).
+    in property <bool> share-dialog-open;
+    in property <int> share-quality;
+    in property <int> share-max-quality;
+    in property <string> share-notice;
+    // Pantallas y ventanas para elegir (`share-screens` son pantallas) y los fps
+    // (0: 60 · 1: 90 · 2: 120).
+    in property <[string]> share-sources;
+    in property <int> share-source;
+    in property <int> share-screens;
+    in property <int> share-fps;
+    callback share-pick-source(int);
+    callback share-pick-fps(int);
+    callback share-pick(int);
+    callback share-confirm();
+    callback share-cancel();
+
+    callback select-server(string);
+    callback select-channel(string);
+    // (texto, respuesta, canal del borrador) -> aceptado. El editor solo se
+    // vacía si Rust acepta el envío.
+    callback send(string, string, string) -> bool;
+    callback edit(string, string, string) -> bool;
+    callback logout();
+
+    // Panel de usuario (pie de la columna de canales) y menú de estado.
+    in property <image> me-avatar;
+    in property <string> me-initials;
+    in property <string> me-name;
+    // "online" | "idle" | "dnd" | "invisible"
+    in property <string> me-status: "online";
+    in property <string> me-custom-text;
+    in property <string> me-custom-emoji;
+    in-out property <bool> status-open;
+    callback set-status(string);
+    // (texto, emoji, caducidad 0–4: nunca, 30 min, 1 h, 4 h, hoy)
+    callback save-custom-status(string, string, int);
+    callback clear-custom-status();
+
+    // Editor «Mi perfil».
+    in-out property <bool> profile-open;
+    callback open-profile();
+    in property <ProfileView> profile;
+    in property <int> profile-epoch;
+    in property <image> profile-avatar;
+    in property <image> profile-banner;
+    in property <bool> profile-images-changed;
+    in property <bool> profile-busy;
+    in property <bool> profile-loading;
+    in property <string> profile-status;
+    in property <string> profile-error;
+    callback profile-pick-avatar();
+    callback profile-remove-avatar();
+    callback profile-pick-banner();
+    callback profile-remove-banner();
+    callback profile-save(ProfileView);
+    callback profile-discard();
+    callback profile-close();
+    // «#rrggbb» → color, y el texto de un campo hexadecimal normalizado
+    // ("" si no es un color).
+    pure callback hex-color(string) -> color;
+    pure callback normalize-hex(string) -> string;
+
+    // Lista de miembros: panel derecho plegable (botón de la cabecera).
+    // `members-available`: la conversación abierta tiene lista.
+    in-out property <bool> members-open;
+    in property <bool> members-available;
+    in property <[MemberRow]> member-rows;
+    in property <string> members-title;
+    callback toggle-members();
+    // Filas a la vista (primera, última).
+    callback members-scrolled(int, int);
+    callback member-clicked(int);
+    callback delete(string);
+    callback react(string, string);
+    callback load-older();
+    callback typing();
+    // Clic en un adjunto o en un embed: Rust comprueba la URL y abre el navegador.
+    callback open-url(string);
+    // Una fila de mensaje está en pantalla: Rust pide sus imágenes.
+    callback message-shown(string);
+    // Texto actual de un mensaje propio, para precargarlo al editar.
+    pure callback message-content(string) -> string;
+    // Mensajes: imagen ampliada, menú contextual y separador de no leídos.
+    // Fila del primer mensaje sin leer (-1 si no hay).
+    in property <int> unread-index: -1;
+    in property <bool> lightbox-open;
+    in property <image> lightbox-image;
+    in property <string> lightbox-name;
+    in property <string> lightbox-url;
+    // Clic en una imagen: id del mensaje y URL del adjunto.
+    callback open-image(string, string);
+    callback close-image();
+    // Texto para copiar de un mensaje: ("text" | "link" | "id", id).
+    pure callback message-copy(string, string) -> string;
+    // Mensaje que no se pudo enviar: reenviar, devolver al editor o quitar.
+    callback retry(string);
+    callback recover(string);
+    callback discard(string);
+
+    // Autocompletado del editor (@usuario, #canal, :emoji).
+    in property <[SuggestItem]> suggestions;
+    in-out property <int> suggest-index;
+    callback composer-query(string, int);
+    callback close-suggestions();
+    callback accept-suggestion(int, string, int) -> int;
+
+    // Selector de GIF, stickers y emojis, para el editor (`open-picker("")`)
+    // o para reaccionar a un mensaje. Lo rellena el global `Selector`.
+    in-out property <bool> picker-open;
+    callback open-picker(string);
+    callback close-picker();
+    // (índice, texto del editor, cursor) -> nuevo cursor del editor.
+    callback picker-chosen(int, string, int) -> int;
+
+    // Tras cerrar un diálogo: el foco vuelve al editor o, si está
+    // bloqueado, a la ventana, para que Ctrl+K siga funcionando.
+    function refocus() {
+        keys.focus();
+        composer.focus-input();
+    }
+
+    public function focus-composer() {
+        composer.focus-input();
+    }
+
+    // Foco al editor con el cursor en `pos` (bytes).
+    public function focus-composer-at(pos: int) {
+        composer.focus-at(pos);
+    }
+
+    // Muestra el aviso aunque el texto no haya cambiado y reinicia los 4 s.
+    public function show-toast() {
+        if root.error-text != "" {
+            toast.show();
+        }
+    }
+
+    // Estado local del composer.
+    property <string> reply-id;
+    property <string> reply-author;
+    property <string> editing-id;
+
+    // ↑ con el editor vacío: edita el último mensaje propio del canal.
+    public function edit-last() {
+        let id = root.last-own-message();
+        if id != "" {
+            root.reply-id = "";
+            root.reply-author = "";
+            root.editing-id = id;
+            composer.text = root.message-content(id);
+            composer.focus-end();
+        }
+    }
+
+    // Al cambiar de conversación no se arrastra una respuesta ni una edición.
+    public function reset-composer() {
+        root.reply-id = "";
+        root.reply-author = "";
+        root.editing-id = "";
+    }
+
+    init => {
+        Palette.color-scheme = ColorScheme.dark;
+        Theme.reduce-motion = root.reduce-motion;
+        toast.shown = root.error-text != "";
+    }
+    changed reduce-motion => {
+        Theme.reduce-motion = root.reduce-motion;
+    }
+    changed error-text => {
+        toast.shown = root.error-text != "";
+    }
+
+    wallpaper := Image {
+        source: Backdrop.wallpaper;
+        image-fit: cover;
+        visible: Backdrop.photo > 0;
+        width: root.width;
+        height: root.height;
+    }
+    public function release-wallpaper() -> int { return wallpaper.source.width; }
+
+    // Ctrl+K desde cualquier sitio de la ventana (también desde el editor):
+    // se captura antes de que llegue al elemento con el foco.
+    if Settings.frameless: SettingsTitle { y: 0; title: root.title; }
+    keys := FocusScope {
+        y: root.title-height + root.bar-height;
+        height: root.height - self.y - (Extras.monitor ? 22px : 0px);
+        enabled: !Settings.shown;
+        focus-on-click: false;
+        init => { self.focus(); }
+        capture-key-pressed(event) => {
+            // Tamaño del texto: Ctrl + (o =), Ctrl − y Ctrl 0.
+            if event.modifiers.control && !event.modifiers.alt
+                && (event.text == "+" || event.text == "=" || event.text == "-" || event.text == "0") {
+                AppPrefs.zoom-step(event.text == "0" ? 0 : event.text == "-" ? -1 : 1);
+                return accept;
+            }
+            if event.modifiers.alt && !event.modifiers.control && !root.overlay-open()
+                && (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                root.nav-channel(event.text == Key.UpArrow ? -1 : 1, event.modifiers.shift);
+                return accept;
+            }
+            // Esc también cancela la respuesta o la edición en el editor:
+            // por eso no se acepta aquí.
+            if event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt
+                && !event.modifiers.shift && !root.overlay-open() {
+                root.mark-open-read();
+                return reject;
+            }
+            if event.modifiers.control && !event.modifiers.alt && event.text == "," {
+                root.show-settings();
+                return accept;
+            }
+            if event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift
+                && (event.text == "k" || event.text == "K") {
+                if root.switcher-open {
+                    root.close-switcher();
+                    root.refocus();
+                } else {
+                    root.status-open = false;
+                    root.open-switcher();
+                }
+                return accept;
+            }
+            if event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift
+                && (event.text == "f" || event.text == "F") {
+                // Con un foro abierto no hay mensajes donde buscar.
+                if root.empty-text == "" {
+                    root.find-open = true;
+                    root.find-focus-tick += 1;
+                }
+                return accept;
+            }
+            // Buscar en el servidor o en el MD, con filtros.
+            if event.modifiers.control && !event.modifiers.alt && event.modifiers.shift
+                && (event.text == "f" || event.text == "F") {
+                SearchUi.action("toggle", 0);
+                return accept;
+            }
+            return reject;
+        }
+
+    HorizontalLayout {
+        ServerRail {
+            background: Backdrop.panel(Theme.bg);
+            servers: root.servers;
+            select-server(id) => { root.select-server(id); }
+            muted-ids: root.muted-servers;
+            context-menu(id, x, y) => {
+                root.menu-x = x;
+                root.menu-y = y;
+                root.context-menu(id, id == "@me" ? "dms" : "server");
+            }
+        }
+
+        channel-column := VerticalLayout {
+            ChannelList {
+                background: Backdrop.panel(Theme.surface);
+                vertical-stretch: 1;
+                channels: root.channels;
+                title: root.server-title;
+                select-channel(id) => { root.select-channel(id); }
+                join-voice(id) => { root.join-voice(id); }
+                join-stream(channel, id) => { root.join-stream(channel, id); }
+                muted-ids: root.muted-channels;
+                context-menu(id, kind, x, y) => {
+                    root.menu-x = x;
+                    root.menu-y = y;
+                    root.context-menu(id, kind == "category" ? "category" : "channel");
+                }
+                dms: root.dms-selected;
+                new-dm => { root.new-dm(); }
+                voice-title: root.voice-title;
+                voice-status: root.voice-status;
+                voice-connected: root.voice-connected;
+                voice-muted: root.voice-muted;
+                voice-deafened: root.voice-deafened;
+                voice-privacy: root.voice-privacy;
+                sharing-screen: root.sharing-screen;
+                sharing-camera: root.sharing-camera;
+                toggle-mute => { root.toggle-mute(); }
+                toggle-deaf => { root.toggle-deaf(); }
+                hang-up => { root.hang-up(); }
+                toggle-screen => { root.toggle-screen(); }
+                toggle-camera => { root.toggle-camera(); }
+            }
+
+            if Activity.mine.length > 0 && !Sidebar.folded: MyActivity { }
+            UserPanel {
+                background: Backdrop.panel(Theme.bg);
+                avatar: root.me-avatar;
+                initials: root.me-initials;
+                name: root.me-name;
+                status: root.me-status;
+                custom: root.me-custom-emoji + (root.me-custom-emoji != "" && root.me-custom-text != "" ? " " : "") + root.me-custom-text;
+                menu-open: root.status-open;
+                open-status => { root.status-open = !root.status-open; }
+                open-profile => {
+                    root.show-settings();
+                }
+                open-settings => {
+                    root.status-open = false;
+                    root.open-settings();
+                }
+            }
+        }
+
+        Rectangle {
+            background: Theme.surface-2;
+            states [
+                photo when Backdrop.photo > 0 : { background: Backdrop.panel(Theme.surface-2); }
+            ]
+            channel-fade := FadeIn { channel: root.composer-channel; }
+
+            // Fondo animado de Temas, detrás de todo el chat.
+            backdrop := AnimatedBackdrop { dm: root.dm-open; }
+
+            VerticalLayout {
+                visible: !FriendsOps.open;
+                // Cabecera
+                Rectangle {
+                    height: 48px;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        spacing: 8px;
+                        if root.thread-open: VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 20px;
+                                height: 20px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                stroke: Theme.text-faint;
+                                stroke-width: 1.6px;
+                                commands: Glyphs.thread;
+                            }
+                        }
+                        if !root.thread-open: Text {
+                            text: root.dm-open ? "@" : "#";
+                            color: Theme.text-faint;
+                            font-size: 20px;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: ForumUi.open ? ForumUi.name : root.channel-title;
+                            color: Theme.text;
+                            font-size: Theme.font-size-title;
+                            font-weight: Theme.weight-title;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            // MD: el nombre abre la ficha del otro.
+                            if root.dm-open && root.channel-title != "": TouchArea {
+                                width: min(parent.width, parent.preferred-width);
+                                x: 0;
+                                mouse-cursor: pointer;
+                                clicked => { Person.show("dm", "", self.absolute-position.x, self.absolute-position.y + 44px); }
+                            }
+                        }
+                        if root.channel-title != "" || ForumUi.open: VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                glyph: "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
+                                label: "Buscar mensajes (Ctrl+Mayús+F)";
+                                active: SearchUi.open;
+                                slashed: false;
+                                active-tint: Theme.text;
+                                clicked => {
+                                    if SearchUi.open {
+                                        SearchUi.action("close", 0);
+                                        root.refocus();
+                                    } else {
+                                        SearchUi.action("toggle", 0);
+                                    }
+                                }
+                            }
+                        }
+                        if !root.dm-open && root.channel-title != "" && root.empty-text == "": VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                glyph: "M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 4v2h12V7H6zm0 4v2h8v-2H6z";
+                                label: "Hilos de este canal";
+                                active: ThreadOps.open;
+                                slashed: false;
+                                active-tint: Theme.text;
+                                clicked => { ThreadOps.action("panel", ""); }
+                            }
+                        }
+                        if root.members-available: VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                glyph: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z";
+                                label: root.members-open ? "Ocultar la lista de miembros" : "Mostrar la lista de miembros";
+                                active: root.members-open;
+                                slashed: false;
+                                active-tint: Theme.text;
+                                clicked => { root.toggle-members(); }
+                            }
+                        }
+                        if root.channel-title != "" && root.empty-text == "": VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                glyph: "M16 3l5 5-2 .8-3.2 3.2.7 4.5-1.5 1.5-4.2-4.2L5 19.6 4.4 19l5.8-5.8L6 9l1.5-1.5 4.5.7L15.2 5z";
+                                label: root.pins-open ? "Ocultar los mensajes fijados" : "Mensajes fijados";
+                                active: root.pins-open;
+                                slashed: false;
+                                active-tint: Theme.text;
+                                clicked => {
+                                    if root.pins-open {
+                                        root.close-pins();
+                                    } else {
+                                        root.open-pins();
+                                    }
+                                }
+                            }
+                        }
+                        if root.dm-open && root.channel-title != "" && !root.call-here: VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                glyph: Glyphs.phone;
+                                label: "Llamar";
+                                slashed: false;
+                                clicked => { root.start-call(); }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            InboxButton { }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            GhostButton {
+                                text: "Cerrar sesión";
+                                clicked => { root.logout(); }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.divider;
+                    }
+                }
+
+                body := HorizontalLayout {
+                vertical-stretch: 1;
+                msg-col := VerticalLayout {
+                horizontal-stretch: 1;
+                if ThreadOps.bar: ThreadBar { }
+                if root.call-here: CallScreen {
+                    tiles: root.call-tiles;
+                    title: root.voice-title;
+                    status: root.voice-status;
+                    duration: root.call-duration;
+                    connected: root.voice-connected;
+                    muted: root.voice-muted;
+                    deafened: root.voice-deafened;
+                    sharing-screen: root.sharing-screen;
+                    sharing-camera: root.sharing-camera;
+                    video-active: root.video-visible;
+                    overlay-enabled: root.call-overlay-enabled;
+                    collapsed <=> root.call-collapsed;
+                    toggle-mute => { root.toggle-mute(); }
+                    toggle-deaf => { root.toggle-deaf(); }
+                    toggle-camera => { root.toggle-camera(); }
+                    toggle-screen => { root.toggle-screen(); }
+                    hang-up => { root.hang-up(); }
+                    toggle-overlay => { root.toggle-call-overlay(); }
+                }
+                if !root.call-here && root.call-banner != "": CallBanner {
+                    text: root.call-banner;
+                    join => { root.join-call(); }
+                }
+
+                if root.video-visible: VideoStage {
+                    tiles: root.video-tiles;
+                    frame: root.video-frame;
+                    focus-name: root.video-focus-name;
+                    focus-stream: root.video-focus-stream;
+                    notice: root.video-notice;
+                    select-camera(id) => { root.focus-camera(id); }
+                    watch(id) => { root.watch-stream(id); }
+                    stop-watching => { root.stop-watching(); }
+                    fullscreen => { root.video-fullscreen(true); }
+                    panel-resized(w, h) => { root.video-panel(w, h); }
+                }
+
+                if root.empty-text != "": Text {
+                    vertical-stretch: 1;
+                    text: root.empty-text;
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-title;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                if root.empty-text == "": MessageList {
+                    opacity: channel-fade.progress;
+                    vertical-stretch: 1;
+                    messages: root.messages;
+                    older-epoch: root.older-epoch;
+                    history-start: root.history-start;
+                    has-newer: root.has-newer;
+                    load-newer => { root.load-newer(); }
+                    load-older => { root.load-older(); }
+                    react(id, emoji) => { root.react(id, emoji); }
+                    react-pick(id) => { root.open-picker(id); }
+                    retry(id) => { root.retry(id); }
+                    recover(id) => { root.recover(id); }
+                    discard(id) => { root.discard(id); }
+                    delete(id) => { root.delete(id); }
+                    open-url(url) => { root.open-url(url); }
+                    shown(id) => { root.message-shown(id); }
+                    unread-index: root.unread-index;
+                    find-current-id: root.find-current-id;
+                    find-query: root.find-query;
+                    jump-to-message <=> root.jump-to-message;
+                    index-of(id) => { return root.message-index(id); }
+                    open-image(id, url) => { root.open-image(id, url); }
+                    copy-text-of(what, id) => { return root.message-copy(what, id); }
+                    refocus => { root.refocus(); }
+                    reply(id, author) => {
+                        root.editing-id = "";
+                        root.reply-id = id;
+                        root.reply-author = author;
+                        composer.focus-input();
+                    }
+                    edit-request(id) => {
+                        root.reply-id = "";
+                        root.reply-author = "";
+                        root.editing-id = id;
+                        composer.text = root.message-content(id);
+                        composer.focus-input();
+                    }
+                }
+
+                // Hueco fijo para el indicador: así la lista no salta.
+                Rectangle {
+                    height: 20px;
+                    if root.typing-text != "": TypingIndicator {
+                        text: root.typing-text;
+                    }
+                }
+
+                composer := Composer {
+                    channel-name: root.channel-title;
+                    dm: root.dm-open;
+                    reply-author: root.reply-author;
+                    editing: root.editing-id != "";
+                    locked-text: root.composer-locked;
+                    files: root.files;
+                    upload-status: root.upload-status;
+                    thread: root.thread-open;
+                    pick-files => { root.pick-files(); }
+                    remove-file(i) => { root.remove-file(i); }
+                    suggestions: root.suggestions;
+                    suggest-index <=> root.suggest-index;
+                    query(text, cursor) => { root.composer-query(text, cursor); }
+                    close-suggestions => { root.close-suggestions(); }
+                    accept-suggestion(i, text, cursor) => { return root.accept-suggestion(i, text, cursor); }
+                    open-emoji => { root.open-picker(""); }
+                    send-note => {
+                        if VoiceNotes.send(root.reply-id) {
+                            root.reply-id = "";
+                            root.reply-author = "";
+                        }
+                    }
+                    max-chars: root.max-message-chars;
+                    paste => { return root.paste-files(); }
+                    edit-last => { root.edit-last(); }
+                    typing => { root.typing(); }
+                    cancel => {
+                        root.reply-id = "";
+                        root.reply-author = "";
+                        root.editing-id = "";
+                    }
+                    submit(text) => {
+                        if root.editing-id != "" {
+                            if root.edit(root.editing-id, text, root.composer-channel) {
+                                self.text = "";
+                                root.reset-composer();
+                            }
+                        } else if root.send(text, root.reply-id, root.composer-channel) {
+                            self.text = "";
+                            root.reset-composer();
+                        }
+                    }
+                }
+                }
+
+                if SearchUi.open: SearchPanel {
+                    width: max(280px, min(400px, root.width - 660px));
+                    closed => {
+                        SearchUi.action("close", 0);
+                        root.refocus();
+                    }
+                }
+
+                MemberList {
+                    // La búsqueda ocupa su sitio si no caben las dos.
+                    open: root.members-open && root.members-available && !(SearchUi.open && root.width < 1290px);
+                    rows: root.member-rows;
+                    title: root.members-title;
+                    scrolled(first, last) => { root.members-scrolled(first, last); }
+                    clicked(i, y) => {
+                        Person.x = root.width - 240px - 328px;
+                        Person.y = y;
+                        root.member-clicked(i);
+                    }
+                }
+                }
+            }
+
+            // Amigos, en lugar del chat (MD sin conversación abierta).
+            if FriendsOps.open: FriendsPage {
+                logout => { root.logout(); }
+            }
+
+            // Un foro tapa los mensajes y el editor; la búsqueda queda al lado.
+            if ForumUi.open: ForumView {
+                x: 0px;
+                y: body.y;
+                width: msg-col.width;
+                height: body.height;
+            }
+
+            // Selector de emojis sobre el editor; un clic fuera lo cierra.
+            if root.picker-open: TouchArea {
+                clicked => { root.close-picker(); }
+            }
+            if root.picker-open: picker := EmojiPicker {
+                x: body.x + msg-col.width - self.width - 16px;
+                y: body.y + composer.y - self.height - 4px;
+                closed => {
+                    root.close-picker();
+                    composer.focus-input();
+                }
+                picked(i) => {
+                    if Selector.tab == 2 {
+                        let pos = root.picker-chosen(i, composer.text, composer.cursor);
+                        composer.focus-at(pos);
+                    } else if Selector.send(i, root.reply-id, root.composer-channel) {
+                        root.close-picker();
+                        root.reset-composer();
+                        composer.focus-input();
+                    }
+                }
+            }
+
+            // Buscar en el canal, arriba a la derecha de los mensajes.
+            if root.find-open: FindBar {
+                x: body.x + msg-col.width - self.width - 16px;
+                y: body.y + 8px;
+                status: root.find-status;
+                focus-tick: root.find-focus-tick;
+                preset: root.find-query;
+                search(q) => { root.find-search(q); }
+                step(d) => { root.find-step(d); }
+                closed => {
+                    root.close-find();
+                    composer.focus-input();
+                }
+            }
+
+            toast := Toast {
+                x: (parent.width - self.width) / 2;
+                text: root.error-text;
+            }
+        }
+    }
+    }
+
+    // Lista de canales plegada: el nombre del canal bajo el ratón.
+    if Sidebar.folded && Sidebar.tip != "": Rectangle {
+        x: channel-column.x + channel-column.width + 6px;
+        y: Sidebar.tip-y + 4px;
+        width: tip-text.preferred-width + 16px;
+        height: 26px;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.divider;
+        background: Theme.surface-3;
+        tip-text := Text {
+            text: Sidebar.tip;
+            color: Theme.text;
+            font-size: Theme.font-size-small;
+        }
+    }
+
+    // Soundboard de la llamada, sobre el panel de voz.
+    if Soundboard.shown: TouchArea {
+        clicked => { Soundboard.toggle(); }
+    }
+    if Soundboard.shown: SoundboardPanel {
+        x: channel-column.x + 8px;
+        y: root.height - self.height - 60px - Theme.voice-panel-height;
+    }
+
+    // Menú de estado sobre el panel de usuario; un clic fuera lo cierra.
+    if root.status-open: TouchArea {
+        clicked => { root.status-open = false; }
+    }
+    if root.status-open: status-menu := StatusMenu {
+        x: channel-column.x + 8px;
+        y: root.height - self.height - 60px + (1 - self.appear) * Theme.enter-offset;
+        status: root.me-status;
+        custom-text: root.me-custom-text;
+        custom-emoji: root.me-custom-emoji;
+        set-status(s) => {
+            root.status-open = false;
+            root.set-status(s);
+        }
+        save-custom(text, emoji, expiry) => {
+            root.status-open = false;
+            root.save-custom-status(text, emoji, expiry);
+        }
+        clear-custom => {
+            root.status-open = false;
+            root.clear-custom-status();
+        }
+        closed => { root.status-open = false; }
+    }
+
+    // Editor «Mi perfil» sobre toda la ventana.
+    if root.profile-open: ProfileEditor {
+        width: root.width;
+        height: root.height;
+        profile: root.profile;
+        epoch: root.profile-epoch;
+        avatar: root.profile-avatar;
+        banner: root.profile-banner;
+        initials: root.me-initials;
+        status: root.me-status;
+        custom: root.me-custom-emoji + (root.me-custom-emoji != "" && root.me-custom-text != "" ? " " : "") + root.me-custom-text;
+        images-changed: root.profile-images-changed;
+        busy: root.profile-busy;
+        loading: root.profile-loading;
+        status-text: root.profile-status;
+        error-text: root.profile-error;
+        to-color(h) => { return root.hex-color(h); }
+        normalize(h) => { return root.normalize-hex(h); }
+        pick-avatar => { root.profile-pick-avatar(); }
+        remove-avatar => { root.profile-remove-avatar(); }
+        pick-banner => { root.profile-pick-banner(); }
+        remove-banner => { root.profile-remove-banner(); }
+        save(view) => { root.profile-save(view); }
+        discard => { root.profile-discard(); }
+        closed => {
+            root.profile-open = false;
+            root.profile-close();
+        }
+    }
+
+    if ShareOps.live: ShareBar { y: root.title-height; covered: root.covered; }
+    if Extras.monitor: StatusBar { y: root.height - self.height; }
+
+    // Ficha de una persona; un clic fuera la cierra.
+    if Person.open: PersonLayer {
+        width: root.width;
+        height: root.height;
+    }
+
+    // Diálogo «Nuevo mensaje directo» sobre toda la ventana.
+    if root.people-open: PeoplePicker {
+        width: root.width;
+        height: root.height;
+        people: root.people;
+        searching: root.people-searching;
+        preset: root.people-query;
+        search(q) => { root.people-search(q); }
+        chosen(i) => { root.people-chosen(i); }
+        closed => { root.close-people(); }
+    }
+
+    // Imagen ampliada sobre toda la ventana.
+    if root.lightbox-open: Lightbox {
+        width: root.width;
+        height: root.height;
+        source: root.lightbox-image;
+        name: root.lightbox-name;
+        url: root.lightbox-url;
+        open-url(url) => { root.open-url(url); }
+        closed => {
+            root.close-image();
+            root.refocus();
+        }
+    }
+
+    // Buscador rápido sobre toda la ventana.
+    if root.switcher-open: QuickSwitcher {
+        width: root.width;
+        height: root.height;
+        items: root.switcher-items;
+        preset: root.switcher-preset;
+        search(q) => { root.switcher-search(q); }
+        chosen(i) => {
+            root.switcher-chosen(i);
+            root.refocus();
+        }
+        closed => {
+            root.close-switcher();
+            root.refocus();
+        }
+    }
+
+    if ChatVideo.full: Rectangle {
+        VideoFullscreen {
+            frame: ChatVideo.frame;
+            focus-name: ChatVideo.name;
+            notice: ChatVideo.notice;
+            exit => { ChatVideo.control("full", 0); }
+        }
+        ClipControls { y: parent.height - self.height; }
+    }
+
+    // Vídeo enfocado sobre toda la ventana.
+    if root.video-full: VideoFullscreen {
+        width: root.width;
+        height: root.height;
+        frame: root.video-frame;
+        focus-name: root.video-focus-name;
+        focus-stream: root.video-focus-stream;
+        notice: root.video-notice;
+        exit => { root.video-fullscreen(false); }
+        panel-resized(w, h) => { root.video-panel(w, h); }
+    }
+
+    // Calidad de la pantalla compartida.
+    if root.share-dialog-open: ShareDialog {
+        width: root.width;
+        height: root.height;
+        quality: root.share-quality;
+        max-quality: root.share-max-quality;
+        notice: root.share-notice;
+        source: root.share-source;
+        screens: root.share-screens;
+        fps: root.share-fps;
+        pick-source(i) => { root.share-pick-source(i); }
+        pick-fps(i) => { root.share-pick-fps(i); }
+        pick(q) => { root.share-pick(q); }
+        confirm => { root.share-confirm(); }
+        closed => { root.share-cancel(); }
+    }
+
+    // Crear, unirse y gestionar servidores («+» del carril y menú).
+    if ServerOps.page != 0: ServerDialog {
+        width: root.width;
+        height: root.height;
+    }
+
+    // Editor de roles o de permisos de un canal, menú de una persona de la
+    // lista de miembros y confirmaciones de moderación.
+    if RolesOps.open: RolesEditor {
+        width: root.width;
+        height: root.height;
+    }
+    if ModOps.menu-open: UserMenu {
+        width: root.width;
+        height: root.height;
+        closed => { root.refocus(); }
+    }
+    if ModOps.page != 0: ModerationDialog {
+        width: root.width;
+        height: root.height;
+    }
+    if NameArt.open-id != "": NameDialog {
+        width: root.width;
+        height: root.height;
+        closed => { root.refocus(); }
+    }
+
+    // Ajustes del servidor y mi perfil en él.
+    if GuildAdmin.page != 0: GuildSettings {
+        width: root.width;
+        height: root.height;
+        status: root.me-status;
+    }
+
+    // Menú del clic derecho; un clic fuera lo cierra.
+    if root.menu-open: TouchArea {
+        clicked => {
+            root.close-menu();
+            root.refocus();
+        }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                root.close-menu();
+            }
+        }
+    }
+    if root.menu-open: ContextMenu {
+        x: max(4px, min(root.menu-x, root.width - self.width - 4px));
+        y: max(4px, min(root.menu-y, root.height - self.height - 4px));
+        kind: root.menu-kind;
+        name: root.menu-name;
+        unread: root.menu-unread;
+        muted: root.menu-muted;
+        muted-until: root.menu-muted-until;
+        action(a) => {
+            root.menu-action(a);
+            root.refocus();
+        }
+        closed => {
+            root.close-menu();
+            root.refocus();
+        }
+    }
+
+    // Mensajes fijados bajo la chincheta; un clic fuera los cierra.
+    if root.pins-open: TouchArea {
+        clicked => {
+            root.close-pins();
+            root.refocus();
+        }
+    }
+    if root.pins-open: PinsPanel {
+        x: root.width - self.width - 16px;
+        y: 52px;
+        height: min(480px, root.height - 120px);
+        pins: root.pins;
+        loading: root.pins-loading;
+        error-text: root.pins-error;
+        jump(id) => {
+            root.pin-jump(id);
+            root.refocus();
+        }
+        closed => {
+            root.close-pins();
+            root.refocus();
+        }
+    }
+
+    // Bandeja (menciones y no leídos); un clic fuera la cierra.
+    if InboxOps.open: TouchArea {
+        clicked => { InboxOps.action("close", ""); }
+    }
+    if InboxOps.open: InboxPanel {
+        x: root.width - self.width - 16px;
+        y: 52px;
+        width: min(460px, root.width - 32px);
+        height: min(560px, root.height - 100px);
+    }
+    // Diálogos de amigos y grupos.
+    if SocialOps.page != 0: SocialDialog {
+        width: root.width;
+        height: root.height;
+    }
+
+    // Hilos del canal bajo su botón y diálogo de crear.
+    if ThreadOps.open: TouchArea {
+        clicked => {
+            ThreadOps.action("close", "");
+            root.refocus();
+        }
+    }
+    if ThreadOps.open: ThreadsPanel {
+        x: root.width - self.width - 16px;
+        y: 52px;
+        height: min(520px, root.height - 120px);
+        closed => {
+            ThreadOps.action("close", "");
+            root.refocus();
+        }
+    }
+    if ThreadOps.create != 0: CreateThreadDialog {
+        width: root.width;
+        height: root.height;
+    }
+
+    // Primera traducción: qué servicio recibe el texto.
+    if Extras.consent-open: TranslateConsent {
+        width: root.width;
+        height: root.height;
+        done(yes) => {
+            Extras.answer(yes);
+            root.refocus();
+        }
+    }
+
+    // Archivos arrastrados sobre la ventana.
+    if root.drop-hover: DropOverlay {
+        width: root.width;
+        height: root.height;
+    }
+
+    if Updates.open && Updates.version != "" && !Settings.shown && !root.video-full: UpdateNotice {
+        x: root.width - self.width - 16px;
+        y: root.height - self.height - 84px;
+    }
+
+    if Settings.shown: SettingsPanel {
+        settings-fade := FadeIn { }
+        opacity: settings-fade.progress;
+        y: root.title-height;
+        width: root.width;
+        height: root.height - self.y;
+        name: root.me-name;
+        avatar: root.me-avatar;
+        initials: root.me-initials;
+        profile => {
+            Settings.shown = false;
+            Settings.action("dismiss", "", "");
+            root.open-profile();
+        }
+        closed => {
+            Settings.shown = false;
+            Settings.action("dismiss", "", "");
+            root.refocus();
+        }
+    }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "900000000000000011",
+  "channel_id": "300000000000000001",
+  "guild_id": "200000000000000001",
+  "type": 0,
+  "author": { "id": "100000000000000002", "username": "rocky_pal", "global_name": "Rocky Pal", "avatar": null, "discriminator": "0" },
+  "member": { "roles": [], "joined_at": "2026-01-01T00:00:00.000000+00:00" },
+  "content": "hello <@100000000000000001>",
+  "timestamp": "2026-12-17T10:00:00.000000+00:00",
+  "edited_timestamp": null,
+  "tts": false,
+  "mention_everyone": false,
+  "mentions": [ { "id": "100000000000000001", "username": "cave_tester" } ],
+  "mention_roles": [],
+  "attachments": [],
+  "embeds": [],
+  "message_reference": { "message_id": "900000000000000010", "channel_id": "300000000000000001" },
+  "reactions": [ { "emoji": { "id": null, "name": "🔥" }, "count": 2, "me": true } ],
+  "nonce": "123"
+}

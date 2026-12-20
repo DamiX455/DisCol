@@ -1,0 +1,57 @@
+{
+  "v": 9,
+  "session_id": "fakesession0001",
+  "resume_gateway_url": "wss://gateway.example.invalid",
+  "analytics_token": "not-used",
+  "user": {
+    "id": "100000000000000001",
+    "username": "cave_tester",
+    "global_name": "Cave Tester",
+    "avatar": null,
+    "discriminator": "0",
+    "email": "nobody@example.invalid",
+    "flags": 0
+  },
+  "guilds": [
+    {
+      "id": "200000000000000001",
+      "name": "Alpha Den",
+      "icon": "abc123",
+      "member_count": 7,
+      "roles": [{ "id": "200000000000000001", "name": "@everyone", "permissions": "0" }],
+      "emojis": [],
+      "channels": [
+        { "id": "300000000000000001", "type": 0, "name": "general", "position": 2, "parent_id": "300000000000000003", "last_message_id": "900000000000000010", "topic": "chat", "permission_overwrites": [] },
+        { "id": "300000000000000002", "type": 0, "name": "rules", "position": 0, "parent_id": null, "last_message_id": null, "nsfw": false },
+        { "id": "300000000000000003", "type": 4, "name": "Talk", "position": 1 }
+      ]
+    },
+    {
+      "id": "200000000000000002",
+      "properties": { "name": "Beta Hut", "icon": null, "description": null },
+      "stickers": [],
+      "channels": [
+        { "id": "300000000000000004", "type": 2, "name": "Voice Room", "position": 0, "bitrate": 64000 },
+        { "id": "300000000000000005", "type": 99, "name": "mystery", "position": 1 }
+      ]
+    }
+  ],
+  "private_channels": [
+    { "id": "400000000000000001", "type": 1, "recipient_ids": ["100000000000000002"], "last_message_id": "900000000000000005", "flags": 0 }
+  ],
+  "users": [
+    { "id": "100000000000000002", "username": "rocky_pal", "global_name": "Rocky Pal", "avatar": null }
+  ],
+  "user_guild_settings": {
+    "entries": [
+      { "guild_id": "200000000000000001", "muted": false, "channel_overrides": [ { "channel_id": "300000000000000002", "muted": true, "message_notifications": 3 } ], "suppress_everyone": false },
+      { "guild_id": null, "muted": false, "channel_overrides": [] }
+    ],
+    "partial": false,
+    "version": 12
+  },
+  "read_state": { "entries": [], "partial": false, "version": 1 },
+  "relationships": [],
+  "experiments": [[1, 2, 3]],
+  "geo_ordered_rtc_regions": ["nowhere"]
+}

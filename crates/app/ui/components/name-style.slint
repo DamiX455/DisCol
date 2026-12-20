@@ -1,0 +1,320 @@
+// Nombres con estilo y letra de la app. Rust (`ui/names.rs`) pinta las
+// imágenes y guarda lo elegido; aquí solo se colocan. Todo es local: Discord
+// no se entera.
+
+import { Theme } from "../theme.slint";
+import { Card, Heading, Hint, Action, AppPrefs } from "settings-controls.slint";
+
+// Un nombre pintado. `before` y `after` son lo que el estilo no sabe escribir
+// (un emoji, por ejemplo) y va con la letra normal; si `width` es 0, va todo
+// el nombre en `before`.
+export struct NamePicture {
+    image: image,
+    before: string,
+    after: string,
+    // Ancho y alto de las mayúsculas, sin el margen de los efectos.
+    width: length,
+    cap: length,
+    margin-x: length,
+    margin-y: length,
+    image-width: length,
+    image-height: length,
+}
+
+export global NameArt {
+    // Falso en la bandeja: se sueltan las imágenes y no se anima nada.
+    in property <bool> awake: true;
+    // Cambia al elegir un estilo: `look-of` se vuelve a preguntar.
+    in property <int> version;
+    out property <[string]> looks: ["Sin estilo", "Eclipse", "Void", "Horizon", "Ashes", "Storm", "Blade", "Static", "Phantom"];
+    // (nombre, estilo, alto de la letra, ancho máximo, paso de la animación)
+    pure callback picture(string, int, length, length, int) -> NamePicture;
+    // Id de una persona; "" soy yo.
+    pure callback look-of(string, int) -> int;
+    callback choose(string, int);
+
+    // Diálogo para el nombre de otra persona.
+    in-out property <string> open-id;
+    in-out property <string> open-name;
+
+    in property <int> font;
+    in property <[string]> fonts;
+    // Frase de muestra escrita con la letra `i`, a un tamaño y con un color.
+    pure callback sample(int, length, color) -> image;
+    callback pick-font(int);
+}
+
+// Un nombre con su estilo. Quieto hasta que `hot` (el ratón encima) o `live`
+// (la ficha abierta) lo animan; el temporizador solo existe entonces.
+export component StyledName inherits Rectangle {
+    in property <string> name;
+    in property <int> look;
+    in property <length> size: Theme.font-size;
+    in property <length> limit: 320px;
+    in property <bool> hot;
+    in property <bool> live;
+    in property <color> tint: Theme.text;
+    in property <int> weight: Theme.weight-title;
+
+    property <int> frame;
+    // Como los fondos animados: lo para «Reducir movimiento» de DisCol, no el
+    // ajuste de Windows, porque el estilo se elige a propósito.
+    // `art` va primero: al vigilar `moving` también se recalcula con la
+    // ventana oculta, y suelta la imagen.
+    property <bool> moving: root.art.width > 0px && (root.hot || root.live) && NameArt.awake && !AppPrefs.reduce-motion;
+    property <NamePicture> art: NameArt.awake ? NameArt.picture(root.name, root.look, root.size, root.limit, root.frame) : { before: root.name };
+
+    changed moving => {
+        if !root.moving {
+            root.frame = 0;
+        }
+    }
+
+    height: root.size * 1.35;
+    preferred-width: min(row.preferred-width, root.limit);
+    horizontal-stretch: 0;
+    accessible-role: text;
+    accessible-label: root.name;
+
+    row := HorizontalLayout {
+        x: 0px;
+        width: parent.width;
+        if root.art.before != "": Text {
+            text: root.art.before;
+            color: root.tint;
+            font-size: root.size;
+            font-weight: root.weight;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.art.width > 0px: Rectangle {
+            width: root.art.width;
+            Image {
+                x: -root.art.margin-x;
+                // La base de las letras, a la altura de la del texto normal.
+                y: root.size * 1.06 - root.art.cap - root.art.margin-y;
+                width: root.art.image-width;
+                height: root.art.image-height;
+                source: root.art.image;
+                accessible-role: none;
+            }
+        }
+        if root.art.after != "": Text {
+            text: root.art.after;
+            color: root.tint;
+            font-size: root.size;
+            font-weight: root.weight;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+
+    if root.moving: Rectangle {
+        width: 0px;
+        height: 0px;
+        Timer {
+            interval: 66ms;
+            running: true;
+            triggered => { root.frame += 1; }
+        }
+    }
+}
+
+component LookTile inherits Rectangle {
+    in property <string> name;
+    in property <int> look;
+    in property <bool> selected;
+    callback clicked();
+    height: 62px;
+    border-radius: 8px;
+    border-width: root.selected || focus.has-focus ? 2px : 1px;
+    border-color: root.selected || focus.has-focus ? Theme.accent : Theme.divider;
+    background: root.selected ? Theme.accent.with-alpha(0.12) : area.has-hover ? Theme.surface-3 : Theme.bg;
+    clip: true;
+    accessible-role: AccessibleRole.radio-button;
+    accessible-label: NameArt.looks[root.look];
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    if root.look == 0: Text {
+        x: 14px;
+        y: 8px;
+        width: parent.width - 28px;
+        height: 27px;
+        text: root.name;
+        color: Theme.text;
+        font-size: 18px;
+        font-weight: Theme.weight-title;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.look != 0: StyledName {
+        x: 14px;
+        y: 10px;
+        width: parent.width - 28px;
+        name: root.name;
+        look: root.look;
+        size: 19px;
+        limit: parent.width - 28px;
+        hot: area.has-hover;
+    }
+    Text {
+        x: 14px;
+        y: parent.height - self.height - 5px;
+        width: parent.width - 28px;
+        text: NameArt.looks[root.look];
+        color: root.selected ? Theme.text : Theme.text-faint;
+        font-size: 11px;
+        overflow: elide;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    }
+}
+
+// Los ocho estilos con el nombre de verdad, en dos columnas.
+export component LookPicker inherits VerticalLayout {
+    in property <string> id;
+    in property <string> name;
+    property <int> current: NameArt.look-of(root.id, NameArt.version);
+    spacing: 8px;
+    LookTile {
+        name: root.name;
+        look: 0;
+        selected: root.current == 0;
+        clicked => { NameArt.choose(root.id, 0); }
+    }
+    for pair in [1, 3, 5, 7]: HorizontalLayout {
+        spacing: 8px;
+        for n in [pair, pair + 1]: LookTile {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            name: root.name;
+            look: n;
+            selected: root.current == n;
+            clicked => { NameArt.choose(root.id, n); }
+        }
+    }
+}
+
+// Ajustes › Apariencia: la letra de toda la app.
+export component FontCard inherits Card {
+    Heading { text: "Letra de la app"; }
+    Hint { text: "Se aplica al momento en toda la ventana, para leer y para escribir."; }
+    for label[i] in NameArt.fonts: Rectangle {
+        height: 50px;
+        border-radius: 8px;
+        border-width: NameArt.font == i || focus.has-focus ? 2px : 1px;
+        border-color: NameArt.font == i || focus.has-focus ? Theme.accent : Theme.divider;
+        background: NameArt.font == i ? Theme.accent.with-alpha(0.12) : area.has-hover ? Theme.surface-3 : Theme.bg;
+        clip: true;
+        accessible-role: AccessibleRole.radio-button;
+        accessible-label: label;
+        accessible-checked: NameArt.font == i;
+        accessible-action-default => { NameArt.pick-font(i); }
+        property <image> shown: NameArt.sample(i, 15px, Theme.text);
+        Text {
+            x: 14px;
+            y: 5px;
+            width: parent.width - 28px;
+            text: label;
+            color: NameArt.font == i ? Theme.text : Theme.text-faint;
+            font-size: 11px;
+            overflow: elide;
+        }
+        // La de Windows ya está cargada: se escribe tal cual.
+        if i == 0: Text {
+            x: 14px;
+            y: 21px;
+            width: parent.width - 28px;
+            text: "El pingüino Íñigo añadió 25 canciones. ¿Te gusta?";
+            font-family: "Segoe UI";
+            font-size: 15px;
+            color: Theme.text;
+            overflow: clip;
+        }
+        if i != 0: Image {
+            x: 13px;
+            y: 20px;
+            source: parent.shown;
+            width: self.source.width * 1phx;
+            height: self.source.height * 1phx;
+        }
+        focus := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == " " {
+                    NameArt.pick-font(i);
+                    return accept;
+                }
+                return reject;
+            }
+            area := TouchArea { mouse-cursor: pointer; clicked => { NameArt.pick-font(i); } }
+        }
+    }
+}
+
+// Ajustes › Apariencia: mi nombre.
+export component MyNameCard inherits Card {
+    in property <string> name;
+    Heading { text: "Estilo de tu nombre"; }
+    Hint { text: "Solo se ve en DisCol: en Discord tu nombre sigue igual. Pasa el ratón por un estilo para verlo moverse. El de otra persona se elige con clic derecho sobre ella."; }
+    LookPicker { name: root.name; }
+}
+
+// El nombre de otra persona, desde su menú.
+export component NameDialog inherits Rectangle {
+    callback closed();
+    function close() {
+        NameArt.open-id = "";
+        root.closed();
+    }
+    background: Theme.scrim;
+    TouchArea { clicked => { root.close(); } }
+    focus := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    property <length> box-width: min(460px, root.width - 32px);
+    Rectangle {
+        width: root.box-width;
+        height: min(box.preferred-height, root.height - 32px);
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.divider;
+        background: Theme.surface;
+        clip: true;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Estilo del nombre de " + NameArt.open-name;
+        TouchArea { }
+        Flickable {
+            content-height: box.preferred-height;
+            box := VerticalLayout {
+                width: root.box-width;
+                padding: 18px;
+                spacing: 10px;
+                Heading { text: "Estilo del nombre de " + NameArt.open-name; }
+                Hint { text: "Solo lo ves tú, en DisCol. En Discord no cambia nada."; }
+                LookPicker {
+                    id: NameArt.open-id;
+                    name: NameArt.open-name;
+                }
+                Action { label: "Listo"; primary: true; clicked => { root.close(); } }
+            }
+        }
+    }
+}

@@ -1,0 +1,176 @@
+import { Theme } from "../theme.slint";
+import { GhostButton } from "common.slint";
+
+// Las demás imágenes del mismo mensaje (`ui/messages.rs`).
+export global Viewer {
+    // Desde 1; con una sola imagen no hay flechas.
+    in property <int> position;
+    in property <int> count;
+    // Cuántas avanzar (negativo: hacia atrás); no pasa de los extremos.
+    callback step(int);
+}
+
+component Arrow inherits Rectangle {
+    in property <string> label;
+    in property <string> shape;
+    callback clicked();
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background: touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.text;
+        stroke-width: 2px;
+        commands: root.shape;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Imagen ampliada sobre toda la ventana. Rust la decodifica al tamaño de la
+// ventana (sin ampliarla) y la suelta al cerrar. Esc, un clic fuera o
+// «Cerrar» la cierran; las flechas pasan por las del mensaje. Entra con un
+// fundido corto (0 ms con reduce-motion).
+export component Lightbox inherits Rectangle {
+    in property <image> source;
+    in property <string> name;
+    // Original en el navegador; vacío si no hay enlace.
+    in property <string> url;
+    callback closed();
+    callback open-url(string);
+
+    background: Theme.scrim;
+    opacity: 0;
+    init => {
+        self.opacity = 1;
+        keys.focus();
+    }
+    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    property <bool> many: Viewer.count > 1;
+
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Imagen ampliada: " + root.name + (root.many ? ", \{Viewer.position} de \{Viewer.count}" : "");
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.closed();
+                return accept;
+            }
+            if event.text == Key.LeftArrow {
+                Viewer.step(-1);
+                return accept;
+            }
+            if event.text == Key.RightArrow {
+                Viewer.step(1);
+                return accept;
+            }
+            if event.text == Key.Home {
+                Viewer.step(1 - Viewer.position);
+                return accept;
+            }
+            if event.text == Key.End {
+                Viewer.step(Viewer.count - Viewer.position);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // Clic en el fondo: cerrar.
+    TouchArea {
+        clicked => { root.closed(); }
+    }
+
+    property <length> avail-w: root.width - (root.many ? 144px : 64px);
+    property <length> avail-h: root.height - 112px;
+    property <bool> loaded: root.source.width > 0;
+
+    if !root.loaded: Text {
+        text: "Cargando imagen…";
+        color: Theme.text-muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    // Nunca más grande que sus píxeles: una imagen pequeña no se emborrona.
+    if root.loaded: Image {
+        property <length> w: min(root.avail-w, root.source.width * 1phx);
+        property <length> h: min(root.avail-h, root.source.height * 1phx);
+        x: (root.width - self.width) / 2;
+        y: 40px + (root.avail-h - self.height) / 2;
+        width: self.w;
+        height: self.h;
+        source: root.source;
+        image-fit: contain;
+        accessible-role: image;
+        accessible-label: root.name;
+        opacity: 0;
+        init => { self.opacity = 1; }
+        animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        // Un clic en la imagen no cierra.
+        TouchArea { }
+    }
+
+    if root.many && Viewer.position > 1: Arrow {
+        x: 14px;
+        y: (root.height - self.height) / 2;
+        label: "Imagen anterior";
+        shape: "M15 4 L7 12 L15 20";
+        clicked => { Viewer.step(-1); }
+    }
+    if root.many && Viewer.position < Viewer.count: Arrow {
+        x: root.width - self.width - 14px;
+        y: (root.height - self.height) / 2;
+        label: "Imagen siguiente";
+        shape: "M9 4 L17 12 L9 20";
+        clicked => { Viewer.step(1); }
+    }
+
+    // Barra de arriba: nombre, cuál es, abrir el original y cerrar.
+    HorizontalLayout {
+        y: 0;
+        height: 40px;
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 8px;
+        Text {
+            text: root.name;
+            color: Theme.text;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.many: Text {
+            text: "\{Viewer.position} / \{Viewer.count}";
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+        if root.url != "": VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Abrir original";
+                clicked => { root.open-url(root.url); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Cerrar (Esc)";
+                clicked => { root.closed(); }
+            }
+        }
+    }
+}

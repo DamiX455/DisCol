@@ -1,0 +1,524 @@
+// Ficha de una persona, como en Discord: la pequeña junto a donde se pulsó y
+// el perfil completo en el centro. Rust (`ui/card.rs`) rellena el global al
+// abrir y lo vacía al cerrar.
+
+import { Theme } from "../theme.slint";
+import { Avatar, AccentButton, GhostButton, IconButton, Glyphs } from "common.slint";
+import { StatusAvatar } from "user-panel.slint";
+import { SecretCover } from "extras.slint";
+import { SpanFlow } from "message-item.slint";
+import { ModOps } from "moderation.slint";
+import { Activity, RichCard, PlatformIcons } from "activity.slint";
+import { Person } from "person.slint";
+import { StyledName } from "name-style.slint";
+
+component Title inherits Text {
+    color: Theme.text-muted;
+    font-size: 11px;
+    font-weight: Theme.weight-bold;
+    overflow: elide;
+}
+
+component Small inherits Text {
+    color: Theme.text-muted;
+    font-size: Theme.font-size-small;
+    overflow: elide;
+}
+
+component Gap inherits Rectangle {
+    height: 6px;
+}
+
+// Campo de una línea con fondo propio.
+component Line inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> hint;
+    in property <string> label;
+    in property <bool> ready: true;
+    callback accepted();
+    callback left();
+    property <length> caret;
+    height: 34px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.divider;
+    background: Theme.surface-2;
+    clip: true;
+    if root.text == "": Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.hint;
+        color: Theme.text-faint;
+        font-size: Theme.font-size-small;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        // Con textos largos, sigue al cursor.
+        x: 10px + min(0px, parent.width - 20px - root.caret);
+        width: max(self.preferred-width, parent.width - 20px);
+        height: parent.height;
+        color: Theme.text;
+        font-size: Theme.font-size-small;
+        selection-background-color: Theme.accent;
+        vertical-alignment: center;
+        single-line: true;
+        read-only: !root.ready;
+        accessible-role: text-input;
+        accessible-label: root.label;
+        cursor-position-changed(p) => { root.caret = p.x + 4px; }
+        accepted => { root.accepted(); }
+        changed has-focus => {
+            if !self.has-focus {
+                root.left();
+            }
+        }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                Person.close();
+                return accept;
+            }
+            return reject;
+        }
+    }
+}
+
+// Servidor o amigo en común.
+component Row inherits Rectangle {
+    in property <string> name;
+    in property <string> detail;
+    in property <string> initials;
+    in property <image> picture;
+    callback clicked();
+    height: 40px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Avatar { size: 28px; source: root.picture; initials: root.initials; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.name; color: Theme.text; overflow: elide; }
+            if root.detail != "": Small { text: root.detail; }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Badges inherits VerticalLayout {
+    property <string> over;
+    spacing: 2px;
+    FlexboxLayout {
+        flex-direction: row;
+        flex-wrap: wrap;
+        spacing: 4px;
+        for b in Person.badges: Rectangle {
+            width: 22px;
+            height: 22px;
+            border-radius: 4px;
+            background: t.has-hover ? Theme.hover : transparent;
+            accessible-role: image;
+            accessible-label: b.name;
+            if b.image.width > 0: Image { width: 20px; height: 20px; source: b.image; image-fit: contain; }
+            if b.image.width == 0: Rectangle {
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: Theme.accent;
+            }
+            t := TouchArea {
+                changed has-hover => { root.over = self.has-hover ? b.name : ""; }
+            }
+        }
+    }
+    Small { text: root.over != "" ? root.over : Person.badge-names; font-size: 11px; }
+}
+
+component Connections inherits VerticalLayout {
+    spacing: 4px;
+    Title { text: "CUENTAS CONECTADAS"; }
+    if Person.private: Small { text: "Ocultas por el modo streamer."; }
+    for a in Person.connections: Rectangle {
+        height: 40px;
+        border-radius: 6px;
+        background: go.has-hover ? Theme.hover : Theme.surface-2;
+        accessible-role: button;
+        accessible-label: a.service + ", " + a.name + (a.url != "" ? ". Abrir en el navegador" : "");
+        accessible-action-default => { if a.url != "" { Person.link(a.url); } }
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Small { text: a.service; font-size: 11px; }
+                Text {
+                    text: a.name + (a.verified ? "  ✓" : "");
+                    color: a.url != "" && go.has-hover ? Theme.accent-hover : Theme.text;
+                    overflow: elide;
+                }
+            }
+            if a.url != "": Small { text: "Abrir"; vertical-alignment: center; }
+        }
+        go := TouchArea {
+            enabled: a.url != "";
+            mouse-cursor: pointer;
+            clicked => { Person.link(a.url); }
+        }
+    }
+}
+
+component Body inherits VerticalLayout {
+    in property <bool> full;
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-bottom: 14px;
+    spacing: 4px;
+
+    // Con estilo, más grande y en su propia línea: se mueve mientras la ficha
+    // está abierta.
+    if Person.name-style != 0: VerticalLayout {
+        padding-top: root.full ? 16px : 10px;
+        padding-bottom: root.full ? 16px : 10px;
+        padding-left: root.full ? 14px : 8px;
+        StyledName {
+            name: Person.name;
+            look: Person.name-style;
+            size: root.full ? 46px : 32px;
+            limit: root.full ? 440px : 260px;
+            weight: Theme.weight-bold;
+            live: true;
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        min-height: Person.name-style != 0 && Activity.card-platform != 0 ? 18px : 0px;
+        if Person.name-style == 0: Text {
+            text: Person.name;
+            color: Theme.text;
+            font-size: root.full ? 22px : 18px;
+            font-weight: Theme.weight-bold;
+            overflow: elide;
+        }
+        if Person.bot: Text {
+            text: "BOT";
+            color: Theme.accent-hover;
+            font-size: 10px;
+            font-weight: Theme.weight-bold;
+            vertical-alignment: center;
+        }
+        if Activity.card-platform != 0 && Person.status != "offline" && Person.status != "": PlatformIcons {
+            platform: Activity.card-platform;
+            tint: Theme.text-muted;
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if Person.username != "" || Person.pronouns != "": Small {
+        text: Person.username + (Person.username != "" && Person.pronouns != "" ? "  ·  " : "") + Person.pronouns;
+    }
+    if Person.badges.length > 0: Badges { }
+    if Person.custom != "": Text {
+        text: Person.custom;
+        color: Theme.text;
+        font-size: Theme.font-size-small;
+        wrap: word-wrap;
+        SecretCover { text: Person.custom; }
+    }
+
+    if Person.bio.length > 0: Gap { }
+    if Person.bio.length > 0: Title { text: "SOBRE MÍ"; }
+    for l in Person.bio: VerticalLayout {
+        if l.spans.length == 0: Rectangle { height: 8px; }
+        if l.spans.length > 0: SpanFlow {
+            spans: l.spans;
+            open-url(url) => { Person.link(url); }
+        }
+    }
+    if Person.loading: Small { text: "Cargando perfil…"; color: Theme.text-faint; }
+    if Person.notice != "": Rectangle {
+        height: warn.preferred-height;
+        border-radius: 6px;
+        background: Theme.surface-2;
+        warn := HorizontalLayout {
+            padding: 8px;
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: Person.notice;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                wrap: word-wrap;
+            }
+            VerticalLayout {
+                alignment: center;
+                GhostButton {
+                    text: "Reintentar";
+                    text-color: Theme.accent-hover;
+                    clicked => { Person.retry(); }
+                }
+            }
+        }
+    }
+
+    for r in Activity.card: VerticalLayout {
+        padding-top: 4px;
+        RichCard { item: r; }
+    }
+
+    if Person.since != "": Gap { }
+    if Person.since != "": Title { text: "MIEMBRO DESDE"; }
+    if Person.since != "": Small {
+        text: "Discord: " + Person.since + (Person.joined != "" ? "\n" + Person.server + ": " + Person.joined : "");
+        color: Theme.text;
+    }
+
+    if Person.roles.length > 0: Gap { }
+    if Person.roles.length > 0: Title { text: Person.roles.length == 1 ? "ROL" : "ROLES"; }
+    if Person.roles.length > 0: FlexboxLayout {
+        flex-direction: row;
+        flex-wrap: wrap;
+        spacing: 4px;
+        for r in Person.roles: Rectangle {
+            width: min(220px, chip.preferred-width);
+            height: 22px;
+            border-radius: 4px;
+            background: Theme.surface-2;
+            chip := HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 6px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        background: r.has-color ? r.color : Theme.text-faint;
+                    }
+                }
+                Text {
+                    text: r.name;
+                    color: Theme.text;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+
+    if !Person.me: Gap { }
+    if !Person.me: Title { text: "NOTA (SOLO LA VES TÚ)"; }
+    if !Person.me && Person.private: Small { text: "Oculta por el modo streamer."; }
+    if !Person.me && !Person.private: Line {
+        text <=> Person.note;
+        hint: Person.note-ready ? "Pulsa para añadir una nota" : "Cargando nota…";
+        label: "Nota privada";
+        ready: Person.note-ready;
+        accepted => { Person.save-note(); }
+        left => { Person.save-note(); }
+    }
+
+    if !root.full && (Person.guilds.length > 0 || Person.friends-text != "" || Person.connections.length > 0): Gap { }
+    if !root.full: HorizontalLayout {
+        Small {
+            horizontal-stretch: 1;
+            text: Person.common;
+            wrap: word-wrap;
+            overflow: clip;
+            vertical-alignment: center;
+        }
+        if !Person.loading && Person.notice == "": GhostButton {
+            text: "Ver perfil completo";
+            text-color: Theme.accent-hover;
+            clicked => {
+                Person.full = true;
+                Person.expanded();
+            }
+        }
+    }
+
+    if root.full && (Person.connections.length > 0 || Person.private): Gap { }
+    if root.full && (Person.connections.length > 0 || Person.private): Connections { }
+    if root.full && Person.guilds.length > 0: Gap { }
+    if root.full && Person.guilds.length > 0: Title { text: "SERVIDORES EN COMÚN — " + Person.guilds.length; }
+    if root.full: VerticalLayout {
+        for g in Person.guilds: Row {
+            name: g.name;
+            detail: g.detail;
+            initials: g.initials;
+            picture: g.image;
+            clicked => { Person.server-clicked(g.id); }
+        }
+    }
+    if root.full && Person.friends-text != "": Gap { }
+    if root.full && Person.friends-text != "": Title { text: Person.friends-text; }
+    if root.full: VerticalLayout {
+        for f in Person.friends: Row {
+            name: f.name;
+            initials: f.initials;
+            picture: f.image;
+            clicked => { Person.show("user", f.id, Person.x, Person.y); }
+        }
+    }
+
+    Gap { }
+    // Amigos y bloqueos: sus filas van en el menú «Más opciones»
+    // (`UserMenu`), el mismo del clic derecho.
+    if !Person.me: HorizontalLayout {
+        spacing: 6px;
+        Line {
+            horizontal-stretch: 1;
+            text <=> Person.draft;
+            hint: "Mensaje para " + Person.name;
+            label: "Mensaje rápido para " + Person.name;
+            accepted => { Person.message(); }
+        }
+        IconButton {
+            y: 1px;
+            glyph: "M2 21l21-9L2 3v7l15 2-15 2z";
+            label: Person.draft == "" ? "Abrir el mensaje directo" : "Enviar el mensaje";
+            slashed: false;
+            clicked => { Person.message(); }
+        }
+        if Person.can-call: IconButton {
+            y: 1px;
+            glyph: Glyphs.phone;
+            label: "Llamar";
+            slashed: false;
+            clicked => { Person.call(); }
+        }
+        IconButton {
+            y: 1px;
+            glyph: "M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+            label: "Más opciones";
+            slashed: false;
+            clicked => {
+                ModOps.load("member", Person.id, Person.name);
+                ModOps.menu-id = Person.id;
+                ModOps.menu-x = self.absolute-position.x;
+                ModOps.menu-y = self.absolute-position.y + 34px;
+                ModOps.menu-open = true;
+            }
+        }
+    }
+    if Person.me: AccentButton {
+        text: "Editar perfil";
+        clicked => { Person.edit(); }
+    }
+}
+
+// Sobre toda la ventana: un clic fuera cierra la ficha.
+export component PersonLayer inherits Rectangle {
+    background: Person.full ? Theme.scrim : transparent;
+    TouchArea {
+        clicked => { Person.close(); }
+    }
+
+    property <length> card-width: min(Person.full ? 520px : 320px, root.width - 16px);
+    property <length> banner-height: Person.full ? 170px : 104px;
+    property <length> face: Person.full ? 104px : 80px;
+    property <length> low: Person.left ? 60px : 8px;
+
+    property <float> appear: 0;
+    animate appear { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        root.appear = 1;
+        focus.focus();
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                Person.close();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    card := Rectangle {
+        width: root.card-width;
+        height: min(root.height - 16px, content.preferred-height);
+        x: Person.full ? (root.width - self.width) / 2 : max(8px, min(Person.x, root.width - self.width - 8px));
+        y: Person.full ? (root.height - self.height) / 2 : max(8px, min(Person.y, root.height - self.height - root.low));
+        opacity: root.appear;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Person.themed ? Person.primary : Theme.divider;
+        background: Theme.surface;
+        clip: true;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Perfil de " + Person.name;
+
+        // Colores del perfil (Nitro), oscurecidos para que se lea encima.
+        if Person.themed: Rectangle {
+            background: @linear-gradient(180deg, Person.primary 0%, Person.secondary 100%);
+            Rectangle { background: Theme.surface.with-alpha(0.8); }
+        }
+        // Que los clics de dentro no cierren.
+        TouchArea { }
+
+        Flickable {
+            content-height: content.preferred-height;
+            content-width: root.card-width;
+            content := VerticalLayout {
+                width: root.card-width;
+                Rectangle {
+                    height: root.banner-height + root.face / 2 + 6px;
+                    Rectangle {
+                        y: 0;
+                        height: root.banner-height;
+                        background: Person.has-accent ? Person.accent : Theme.surface-3;
+                        clip: true;
+                        if Person.banner.width > 0: Image {
+                            width: 100%;
+                            height: 100%;
+                            source: Person.banner;
+                            image-fit: cover;
+                        }
+                    }
+                    Rectangle {
+                        x: 12px;
+                        y: root.banner-height - root.face / 2 - 4px;
+                        width: root.face + 8px;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: Theme.surface;
+                        if Person.status != "": StatusAvatar {
+                            size: root.face;
+                            source: Person.avatar;
+                            initials: Person.initials;
+                            status: Person.status == "offline" ? "invisible" : Person.status;
+                            ring: Theme.surface;
+                        }
+                        if Person.status == "": Avatar {
+                            size: root.face;
+                            source: Person.avatar;
+                            initials: Person.initials;
+                        }
+                        // El marco sobresale un quinto del avatar.
+                        if Person.decoration.width > 0: Image {
+                            width: root.face * 1.2;
+                            height: self.width;
+                            source: Person.decoration;
+                        }
+                    }
+                }
+                Body { full: Person.full; }
+            }
+        }
+    }
+}

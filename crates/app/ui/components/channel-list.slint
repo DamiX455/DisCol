@@ -1,0 +1,643 @@
+import { Theme } from "../theme.slint";
+import { ChannelItem, VoiceMember } from "../types.slint";
+import { Avatar, Badge, SpeakerIcon, Glyphs, FadeImage, IconButton } from "common.slint";
+import { Sidebar } from "sidebar.slint";
+import { VoicePanel } from "voice-panel.slint";
+import { UserAudio, UserAudioPopup } from "user-audio.slint";
+import { ModOps } from "moderation.slint";
+import { Activity, PlatformIcons } from "activity.slint";
+import { StatusAvatar } from "user-panel.slint";
+import { SecretCover } from "extras.slint";
+import { Person } from "person.slint";
+
+component VoiceBadge inherits Rectangle {
+    in property <string> glyph;
+    width: 14px;
+    Path {
+        width: 14px;
+        height: 14px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: Theme.text-faint;
+        commands: root.glyph;
+    }
+    Path {
+        width: 14px;
+        height: 14px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.danger;
+        stroke-width: 2.5px;
+        commands: Glyphs.slash;
+    }
+}
+
+// Miembro bajo un canal de voz: avatar de 20 px con el anillo verde de
+// «hablando», que entra y sale con un fundido de Theme.fast (120 ms; 0 ms con
+// reduce-motion). Solo anima cuando cambia `speaking`.
+component VoiceMemberRow inherits Rectangle {
+    in property <VoiceMember> member;
+    // Clic en «EN DIRECTO»: ver su Go Live.
+    callback watch();
+    height: 26px;
+    accessible-role: list-item;
+    accessible-label: root.member.name + (root.member.speaking ? ", hablando" : "") + (root.member.stream ? ", en directo" : "") + (root.member.camera ? ", con cámara" : "") + (root.member.deaf ? ", ensordecido" : root.member.mute ? ", silenciado" : "");
+
+    // Clic: su ficha. Clic derecho: su volumen y silenciarla para ti.
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Person.show("user", root.member.id, root.absolute-position.x + root.width + 8px, root.absolute-position.y); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                UserAudio.load(root.member.id, root.member.name);
+                ModOps.load("voice", root.member.id, root.member.name);
+                root.menu-x = self.mouse-x;
+                member-menu.show();
+            }
+        }
+    }
+    property <length> menu-x;
+    member-menu := UserAudioPopup {
+        x: min(root.menu-x, root.width - self.width);
+        y: root.height;
+    }
+
+    HorizontalLayout {
+        padding-left: Sidebar.folded ? 20px : 34px;
+        padding-right: 8px;
+        spacing: 6px;
+        Rectangle {
+            width: 24px;
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                border-width: 2px;
+                border-color: Theme.voice;
+                opacity: root.member.speaking ? 1 : 0;
+                animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            }
+            Avatar {
+                size: 20px;
+                source: root.member.avatar;
+                initials: root.member.initials;
+            }
+        }
+        if !Sidebar.folded: Text {
+            horizontal-stretch: 1;
+            text: root.member.name;
+            color: root.member.speaking ? Theme.text : Theme.text-muted;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+            overflow: elide;
+            animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+        // Go Live: insignia roja como en Discord; un clic lo abre.
+        if root.member.stream && !Sidebar.folded: VerticalLayout {
+            alignment: center;
+            live := Rectangle {
+                width: live-text.preferred-width + 8px;
+                height: 16px;
+                border-radius: 4px;
+                background: live-touch.has-hover ? Theme.danger : Theme.danger-fill;
+                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                accessible-role: button;
+                accessible-label: "Ver la transmisión de " + root.member.name;
+                accessible-action-default => { root.watch(); }
+                live-text := Text {
+                    text: live-touch.has-hover ? "VER" : "EN DIRECTO";
+                    color: Theme.on-accent;
+                    font-size: 10px;
+                    font-weight: Theme.weight-bold;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                live-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.watch(); }
+                }
+            }
+        }
+        if root.member.camera && !Sidebar.folded: Rectangle {
+            width: 14px;
+            Path {
+                width: 14px;
+                height: 14px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: Theme.text-muted;
+                commands: Glyphs.camera;
+            }
+        }
+        // Silenciado y ensordecido, cada uno con su insignia.
+        if root.member.mute && !Sidebar.folded: VoiceBadge { glyph: Glyphs.mic; }
+        if root.member.deaf && !Sidebar.folded: VoiceBadge { glyph: Glyphs.headphones; }
+    }
+}
+
+// Una fila de la lista: categoría plegable o canal.
+component ChannelRow inherits Rectangle {
+    in property <ChannelItem> item;
+    // Categoría: está plegada. Canal: su categoría está plegada.
+    in property <bool> collapsed;
+    // Silenciado (él o su categoría): se pinta apagado.
+    in property <bool> muted;
+    // Cerca de lo que se ve. El resto solo guarda su hueco: en un servidor
+    // con 260 canales son 1,2 MB menos.
+    in property <bool> near: true;
+    callback clicked();
+    // Clic derecho: posición en la ventana.
+    callback context(length, length);
+    // «EN DIRECTO» de un miembro de este canal de voz (id del miembro).
+    callback watch-stream(string);
+
+    property <bool> is-category: root.item.kind == "category";
+    property <bool> is-voice: root.item.kind == "voice";
+    property <bool> is-dm: root.item.kind == "dm";
+    // Un MD lleva debajo qué hace el otro.
+    property <length> base: root.is-dm ? 44px : 34px;
+    // Plegada, una categoría es solo una raya entre grupos de canales.
+    property <length> category-height: Sidebar.folded ? 17px : 36px;
+    property <string> detail: root.is-dm && root.item.id == Activity.typing-dm ? "Escribiendo…" : root.item.detail;
+    property <bool> hidden: !root.is-category && root.collapsed && !root.item.selected && !root.item.in-call;
+    // Giro de la flecha de categoría: 0° plegada, 90° abierta.
+    property <angle> arrow: root.collapsed ? 0deg : 90deg;
+    animate arrow { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    property <float> c: cos(root.arrow);
+    property <float> s: sin(root.arrow);
+
+    accessible-role: list-item;
+    accessible-label: (root.is-voice ? "Canal de voz " + root.item.name + (root.item.in-call ? ", conectado" : "") : root.item.kind == "thread" ? "Hilo " + root.item.name : root.item.name + (root.item.kind == "dm" && root.item.in-call ? ", llamada en curso" : "")) + (root.muted ? ", silenciado" : "");
+    accessible-action-default => { root.clicked(); }
+
+    height: root.is-category ? root.category-height : root.hidden ? 0px : root.base + (root.is-voice ? root.item.members.length * 26px : 0px);
+    clip: true;
+    animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    if root.is-category && root.near && Sidebar.folded: Rectangle {
+        width: 32px;
+        height: 1px;
+        background: touch.has-hover ? Theme.text-faint : Theme.divider;
+    }
+    if root.is-category && root.near && !Sidebar.folded: Rectangle {
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 12px;
+            spacing: 2px;
+            // Flecha girada a mano: el renderizador por software no rota
+            // elementos, así que se recalculan los tres puntos del trazo.
+            VerticalLayout {
+                alignment: center;
+                Path {
+                    width: 12px;
+                    height: 12px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: touch.has-hover ? Theme.text : Theme.text-muted;
+                    stroke-width: 1.5px;
+                    commands: "M \{12 - 4 * root.c + 7 * root.s} \{12 - 4 * root.s - 7 * root.c} L \{12 + 4 * root.c} \{12 + 4 * root.s} L \{12 - 4 * root.c - 7 * root.s} \{12 - 4 * root.s + 7 * root.c}";
+                }
+            }
+            Text {
+                text: root.item.name.to-uppercase();
+                color: touch.has-hover ? Theme.text : root.muted ? Theme.text-faint : Theme.text-muted;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-title;
+                letter-spacing: 0.4px;
+                vertical-alignment: center;
+                overflow: elide;
+                animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            }
+        }
+    }
+
+    // Guía vertical a la izquierda de los hilos: los une con su canal.
+    if root.item.depth > 0 && !root.hidden && root.near && !Sidebar.folded: Rectangle {
+        x: 8px + root.item.depth * 12px - 6px;
+        y: 0;
+        width: 1px;
+        height: 34px;
+        background: Theme.divider;
+    }
+
+    if !root.is-category && root.near: Rectangle {
+        x: 8px + (Sidebar.folded ? 0px : root.item.depth * 12px);
+        animate x { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        y: 1px;
+        width: parent.width - self.x - 8px;
+        height: root.base - 2px;
+        border-radius: 6px;
+        background: root.item.selected || (root.item.in-call && root.item.kind != "dm") || touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+        // Plegada: avatar, altavoz o las primeras letras del canal.
+        if Sidebar.folded: Rectangle {
+            property <bool> hover: touch.has-hover;
+            changed hover => {
+                if self.hover {
+                    Sidebar.tip = root.item.name;
+                    Sidebar.tip-y = root.absolute-position.y;
+                } else if Sidebar.tip == root.item.name {
+                    Sidebar.tip = "";
+                }
+            }
+            if root.is-voice: SpeakerIcon {
+                tint: root.item.in-call ? Theme.voice : Theme.text-muted;
+            }
+            if root.is-dm && root.item.status == "": Avatar {
+                size: 28px;
+                source: root.item.avatar;
+                initials: root.item.initials;
+            }
+            if root.is-dm && root.item.status != "": StatusAvatar {
+                size: 28px;
+                source: root.item.avatar;
+                initials: root.item.initials;
+                status: root.item.status;
+                ring: Theme.surface;
+            }
+            if !root.is-voice && !root.is-dm: Text {
+                text: root.item.initials != "" ? root.item.initials : "#";
+                color: root.item.selected || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint.with-alpha(0.6) : root.item.unread ? Theme.text : Theme.text-muted;
+                font-size: Theme.font-size-small;
+                font-weight: root.item.unread && !root.muted ? Theme.weight-title : 400;
+            }
+            if root.item.unread && !root.muted && root.item.mentions == 0: Rectangle {
+                x: 0;
+                width: 4px;
+                height: 8px;
+                border-top-right-radius: 4px;
+                border-bottom-right-radius: 4px;
+                background: Theme.text;
+            }
+            if root.item.mentions > 0: Badge {
+                x: parent.width - self.width;
+                y: parent.height - self.height;
+                count: root.item.mentions;
+            }
+            if root.is-dm && root.item.in-call: Path {
+                x: 0;
+                y: 0;
+                width: 14px;
+                height: 14px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: Theme.voice;
+                commands: Glyphs.phone;
+            }
+        }
+
+        if !Sidebar.folded: HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 6px;
+
+            Rectangle {
+                width: root.is-dm ? 28px : 18px;
+                if root.is-voice: SpeakerIcon {
+                    tint: root.item.in-call ? Theme.voice : Theme.text-muted;
+                }
+                // MD: avatar de 24 px con iniciales mientras carga.
+                if root.is-dm && root.item.status == "": Avatar {
+                    size: 28px;
+                    source: root.item.avatar;
+                    initials: root.item.initials;
+                }
+                if root.is-dm && root.item.status != "": StatusAvatar {
+                    size: 28px;
+                    source: root.item.avatar;
+                    initials: root.item.initials;
+                    status: root.item.status;
+                    ring: Theme.surface;
+                }
+                // Hilo o publicación de foro: bocadillo en vez de «#».
+                if root.item.kind == "thread": Path {
+                    width: 16px;
+                    height: 16px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: Theme.text-faint;
+                    stroke-width: 1.6px;
+                    commands: Glyphs.thread;
+                }
+                if !root.is-voice && root.item.kind != "dm" && root.item.kind != "thread": Text {
+                    text: root.item.kind == "forum" ? "≡" : root.item.kind == "announcement" ? "!" : "#";
+                    color: Theme.text-faint;
+                    font-size: 18px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: root.is-dm ? center : stretch;
+                Text {
+                horizontal-stretch: 1;
+                text: root.item.name;
+                color: root.item.selected || root.item.in-call || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint.with-alpha(0.6) : root.item.unread ? Theme.text : Theme.text-muted;
+                font-size: Theme.font-size;
+                font-weight: root.item.unread && !root.muted ? Theme.weight-title : 400;
+                vertical-alignment: center;
+                overflow: elide;
+                animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                }
+                if root.detail != "": Text {
+                    text: root.detail;
+                    color: Theme.text-faint;
+                    font-size: 11px;
+                    overflow: elide;
+                    SecretCover { text: root.detail; }
+                }
+            }
+            if root.item.platform != 0 && root.item.status != "invisible": PlatformIcons { platform: root.item.platform; }
+            if root.item.mentions > 0: VerticalLayout {
+                alignment: center;
+                Badge { count: root.item.mentions; }
+            }
+            // MD con una llamada en curso: teléfono verde, como Discord.
+            if root.item.kind == "dm" && root.item.in-call: Path {
+                width: 16px;
+                height: 16px;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: Theme.voice;
+                commands: Glyphs.phone;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        y: 0;
+        height: root.is-category ? root.category-height : root.base;
+        enabled: !root.hidden;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                root.context(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+
+    if root.is-voice && !root.hidden: VerticalLayout {
+        y: 34px;
+        height: root.item.members.length * 26px;
+        for m in root.item.members: VoiceMemberRow {
+            member: m;
+            watch => { root.watch-stream(m.id); }
+        }
+    }
+}
+
+import { FriendsEntry } from "friends.slint";
+
+// Pliega la lista a iconos o la despliega.
+component FoldButton inherits IconButton {
+    width: 28px;
+    height: 28px;
+    label: Sidebar.folded ? "Desplegar la lista de canales" : "Plegar la lista de canales";
+    glyph: Sidebar.folded ? "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" : "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z";
+    slashed: false;
+    clicked => { Sidebar.fold(!Sidebar.folded); }
+}
+
+// Lista de canales y mensajes directos (240 px, o 64 plegada a iconos). Las categorías se pliegan en
+// la propia interfaz: no hace falta avisar a Rust.
+export component ChannelList inherits Rectangle {
+    in property <[ChannelItem]> channels;
+    in property <string> title;
+    callback select-channel(string);
+    // Clic derecho en una fila: (id, tipo, x, y en la ventana).
+    callback context-menu(string, string, length, length);
+    // Ids silenciados (canales y categorías), separados por ';' (";a;b;").
+    in property <string> muted-ids: ";";
+    pure function is-muted(id: string) -> bool {
+        return id != "" && root.muted-ids != ";" && root.muted-ids.replace-all(";" + id + ";", ";") != root.muted-ids;
+    }
+    // Clic en un canal de voz: entrar.
+    callback join-voice(string);
+    // «EN DIRECTO → Ver» en la lista de voz (id del miembro que emite).
+    callback join-stream(string, string);
+
+    // Panel de voz: visible mientras `voice-title` no esté vacío.
+    in property <string> voice-title;
+    in property <string> voice-status;
+    in property <bool> voice-connected;
+    in property <bool> voice-muted;
+    in property <bool> voice-deafened;
+    in property <string> voice-privacy;
+    in property <bool> sharing-screen;
+    in property <bool> sharing-camera;
+    callback toggle-mute();
+    callback toggle-deaf();
+    callback hang-up();
+    callback toggle-screen();
+    callback toggle-camera();
+
+    // Ids de las categorías plegadas, separados por ';' (";a;b;").
+    property <string> collapsed-ids: ";";
+    // Lista de MD: botón «+» para escribir a alguien nuevo.
+    in property <bool> dms;
+    callback new-dm();
+
+    pure function is-collapsed(id: string) -> bool {
+        return id != "" && root.collapsed-ids.replace-all(";" + id + ";", ";") != root.collapsed-ids;
+    }
+
+    function toggle(id: string) {
+        if root.is-collapsed(id) {
+            root.collapsed-ids = root.collapsed-ids.replace-all(";" + id + ";", ";");
+        } else {
+            root.collapsed-ids = root.collapsed-ids + id + ";";
+        }
+    }
+
+    width: Sidebar.width;
+    animate width { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    clip: true;
+    background: Theme.surface;
+    property <bool> with-banner: Sidebar.has-banner && !Sidebar.folded;
+
+    VerticalLayout {
+        Rectangle {
+            height: root.with-banner ? 120px : 48px;
+            animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+            clip: true;
+            // Banner del servidor: se oscurece bajo el nombre y se funde
+            // con el color de la lista por abajo.
+            if root.with-banner: FadeImage {
+                y: 0;
+                width: 240px;
+                height: 120px;
+                radius: 0px;
+                source: Sidebar.banner;
+            }
+            if root.with-banner && Sidebar.banner.width > 0: Rectangle {
+                y: 0;
+                height: 120px;
+                background: @linear-gradient(180deg, Theme.bg.with-alpha(0.7) 0%, Theme.surface.with-alpha(0) 50%, Theme.surface 100%);
+            }
+            if Sidebar.folded: FoldButton { }
+            if !Sidebar.folded: HorizontalLayout {
+                y: 0;
+                height: 48px;
+                padding-left: 16px;
+                padding-right: 8px;
+                spacing: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.title == "" ? "DisCol" : root.title;
+                    color: Theme.text;
+                    font-size: Theme.font-size-title;
+                    font-weight: Theme.weight-title;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.dms: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 6px;
+                        background: new-touch.has-hover ? Theme.hover : transparent;
+                        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                        accessible-role: button;
+                        accessible-label: "Nuevo mensaje directo";
+                        accessible-action-default => { root.new-dm(); }
+                        Path {
+                            width: 18px;
+                            height: 18px;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            stroke: new-touch.has-hover ? Theme.text : Theme.text-muted;
+                            stroke-width: 2px;
+                            commands: Glyphs.plus;
+                        }
+                        new-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.new-dm(); }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    FoldButton { }
+                }
+            }
+            if !root.with-banner: Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.divider;
+            }
+        }
+
+        view := Flickable {
+            content-height: rows.preferred-height;
+            rows := VerticalLayout {
+                padding-top: 8px;
+                padding-bottom: 8px;
+                alignment: start;
+                if root.dms: FriendsEntry { }
+                for channel in root.channels: ChannelRow {
+                    item: channel;
+                    near: self.height > 0px && self.y < view.height - view.content-y + 300px && self.y + self.height > -view.content-y - 300px;
+                    collapsed: root.is-collapsed(channel.kind == "category" ? channel.id : channel.parent);
+                    muted: root.is-muted(channel.id) || (channel.kind != "category" && root.is-muted(channel.parent));
+                    context(x, y) => { root.context-menu(channel.id, channel.kind, x, y); }
+                    // Fuera de la llamada, primero se entra en el canal.
+                    watch-stream(id) => { root.join-stream(channel.id, id); }
+                    clicked => {
+                        if channel.kind == "category" {
+                            root.toggle(channel.id);
+                        } else if channel.kind == "voice" {
+                            root.join-voice(channel.id);
+                        } else {
+                            root.select-channel(channel.id);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Plegada: solo micrófono, cascos y colgar.
+        if root.voice-title != "" && Sidebar.folded: Rectangle {
+            height: 108px;
+            background: Theme.bg;
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.divider;
+            }
+            IconButton {
+                y: 5px;
+                glyph: Glyphs.mic;
+                label: root.voice-muted ? "Activar micrófono (Ctrl+Mayús+M)" : "Silenciar (Ctrl+Mayús+M)";
+                active: root.voice-muted;
+                clicked => { root.toggle-mute(); }
+            }
+            IconButton {
+                y: 39px;
+                glyph: Glyphs.headphones;
+                label: root.voice-deafened ? "Dejar de ensordecer (Ctrl+Mayús+D)" : "Ensordecer (Ctrl+Mayús+D)";
+                active: root.voice-deafened;
+                clicked => { root.toggle-deaf(); }
+            }
+            IconButton {
+                y: 73px;
+                glyph: Glyphs.hang-up;
+                label: "Colgar";
+                slashed: false;
+                tint: Theme.danger;
+                clicked => { root.hang-up(); }
+            }
+        }
+        if root.voice-title != "" && !Sidebar.folded: panel := VoicePanel {
+            title: root.voice-title;
+            status: root.voice-status;
+            connected: root.voice-connected;
+            muted: root.voice-muted;
+            deafened: root.voice-deafened;
+            privacy: root.voice-privacy;
+            sharing-screen: root.sharing-screen;
+            sharing-camera: root.sharing-camera;
+            toggle-mute => { root.toggle-mute(); }
+            toggle-deaf => { root.toggle-deaf(); }
+            hang-up => { root.hang-up(); }
+            toggle-screen => { root.toggle-screen(); }
+            toggle-camera => { root.toggle-camera(); }
+            changed show-privacy => { root.privacy-open = self.show-privacy; }
+        }
+    }
+
+    // Tooltip con el código de privacidad, encima del panel.
+    property <bool> privacy-open;
+    if root.privacy-open && root.voice-title != "" && !Sidebar.folded: Rectangle {
+        x: 8px;
+        y: root.height - Theme.voice-panel-height - self.height - 4px;
+        width: root.width - 16px;
+        height: tip.preferred-height + 16px;
+        border-radius: 6px;
+        background: Theme.surface-3;
+        border-width: 1px;
+        border-color: Theme.divider;
+        tip := VerticalLayout {
+            padding: 8px;
+            spacing: 4px;
+            Text {
+                text: "Código de privacidad (cifrado de extremo a extremo)";
+                color: Theme.text-muted;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.voice-privacy;
+                color: Theme.text;
+                font-family: "Consolas";
+                font-size: Theme.font-size;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
