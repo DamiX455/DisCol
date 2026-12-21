@@ -228,6 +228,8 @@ pub(super) fn window_attributes(
 
 pub(super) fn connect(ctrl: &Rc<Controller>) {
     let w = &ctrl.window;
+    w.global::<crate::CallStats>()
+        .on_watch_video(call_stats::watch_video);
     show_enabled(ctrl, enabled());
     let generation = ctrl.generation;
     connect_ui(ctrl);
@@ -874,6 +876,13 @@ fn fill_stats(ctrl: &Controller, duration: SharedString) {
     let s = call_stats::get();
     let g = ctrl.window.global::<crate::CallStats>();
     g.set_duration(duration);
+    if g.get_duration().is_empty() && call_stats::watching_video() {
+        call_stats::watch_video(false);
+        g.set_video(SharedString::default());
+    }
+    if call_stats::watching_video() {
+        g.set_video(call_stats::video_text().into());
+    }
     g.set_ping(call_stats::ping_text(s.ping_ms).into());
     g.set_ping_level(call_stats::ping_level(s.ping_ms));
     g.set_loss(call_stats::loss_text(s.loss_permille).into());

@@ -51,7 +51,7 @@ fn details(panel: &Settings<'_>, cfg: &Config, name: &str) {
     panel.set_options(model(items));
 }
 
-fn page(w: &AppWindow, cfg: &Config, defaults: &[Color]) {
+pub(super) fn page(w: &AppWindow, cfg: &Config, defaults: &[Color]) {
     let s = w.global::<Settings>();
     let page = if s.get_shown() { s.get_page() } else { -1 };
     themes::apply(w, defaults, &cfg.css);
@@ -60,6 +60,10 @@ fn page(w: &AppWindow, cfg: &Config, defaults: &[Color]) {
     s.set_frameless(!cfg.system_bar);
     w.global::<crate::Updates>().set_automatic(!cfg.no_updates);
     crate::updater::automatic(w, !cfg.no_updates);
+    super::ports::sync(w, cfg);
+    if page != 10 {
+        super::store::close(w);
+    }
     if page == 10 {
         let mut rows: Vec<_> = REGISTRY
             .iter()
@@ -97,7 +101,7 @@ fn page(w: &AppWindow, cfg: &Config, defaults: &[Color]) {
     }
 }
 
-fn feedback(s: &Settings<'_>, msg: &str, error: bool) {
+pub(super) fn feedback(s: &Settings<'_>, msg: &str, error: bool) {
     s.set_error(error);
     s.set_status(msg.into());
 }
@@ -268,6 +272,11 @@ fn action(
             details(&s, &Config::load()?, name);
             return Ok(());
         }
+        "store-refresh" => {
+            refresh();
+            return Ok(());
+        }
+        "store" => return super::store::action(w, defaults, key, value, refresh),
         "restart" => return restart(),
         "open" => {
             let file = config::path()?;
@@ -305,6 +314,7 @@ fn action(
         }
         "css" => {
             cfg.css = themes::normalize(key)?;
+            cfg.store_theme = None;
             msg = t!("Colores guardados.").into();
         }
         "install" | "folder" | "export" | "import" | "file" => {
@@ -394,9 +404,14 @@ mod tests {
         assert_eq!(s.get_plugins().row_count(), REGISTRY.len());
         details(&s, &cfg, "FakeNitro");
         assert_eq!(s.get_options().row_count(), 2);
+        let shop = w.global::<crate::PluginShop>();
+        shop.set_items(model(vec![crate::ShopItem::default()]));
+        let epoch = shop.get_epoch();
         s.set_page(11);
         page(&w, &cfg, &defaults);
         assert_eq!(s.get_plugins().row_count(), 0);
+        assert_eq!(shop.get_items().row_count(), 0);
+        assert_ne!(shop.get_epoch(), epoch);
         let initial = w.global::<crate::Theme>().get_surface_2();
         draft(&w, &defaults, "--background-primary:#432;").unwrap();
         assert_ne!(initial, w.global::<crate::Theme>().get_surface_2());

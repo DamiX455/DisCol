@@ -497,16 +497,30 @@ impl E2ee {
     /// Una AU H.264 Annex B antes de fragmentar. davey determina los rangos
     /// autenticados en claro (SPS, PPS, SEI y cabeceras hasta el PPS ID).
     pub fn encrypt_video(&mut self, frame: &[u8], out: &mut Vec<u8>) -> bool {
+        self.encrypt_video_as(video_rtp::Codec::H264, frame, out)
+    }
+    pub fn encrypt_video_as(
+        &mut self,
+        format: video_rtp::Codec,
+        frame: &[u8],
+        out: &mut Vec<u8>,
+    ) -> bool {
+        use video_rtp::Codec as Format;
+        let codec = match format {
+            Format::H264 => Codec::H264,
+            Format::Hevc => Codec::H265,
+            Format::Av1 => Codec::AV1,
+        };
         out.clear();
-        if !self.is_e2ee_active() || !video_rtp::valid_frame(frame) {
+        if !self.is_e2ee_active() || !format.valid(frame) {
             return false;
         }
         if self
             .session
-            .encrypt_into(MediaType::VIDEO, Codec::H264, frame, out)
+            .encrypt_into(MediaType::VIDEO, codec, frame, out)
             .is_err()
             || out.len() > video_rtp::MAX_FRAME
-            || !out.starts_with(&[0, 0, 0, 1])
+            || (format != Format::Av1 && !out.starts_with(&[0, 0, 0, 1]))
         {
             out.clear();
             return false;
@@ -1116,6 +1130,26 @@ mod tests {
         assert_eq!(a.user_for_ssrc(2), None);
         assert_eq!(a.user_for_ssrc(1000), Some(1000));
         assert_eq!(a.user_for_ssrc(1255), Some(1255));
+    }
+
+    #[test]
+    fn hardware_video_ranges() {
+        use crate::video_rtp::Codec as Format;
+        let (mut a, mut b) = Sfu::new().active();
+        let mut wire = Vec::new();
+        let mut clear = Vec::new();
+        for (codec, prefix) in [
+            (Format::Hevc, &[0u8, 0, 0, 1, 38, 1][..]),
+            (Format::Av1, &[0x30][..]),
+        ] {
+            let mut frame = prefix.to_vec();
+            frame.extend_from_slice(&[7; 64]);
+            assert!(a.encrypt_video_as(codec, &frame, &mut wire));
+            assert!(wire.starts_with(prefix));
+            assert_ne!(&wire[prefix.len()..frame.len()], &frame[prefix.len()..]);
+            assert!(b.decrypt_media(A, MediaType::VIDEO, &wire, &mut clear));
+            assert_eq!(clear, frame);
+        }
     }
 
     #[test]

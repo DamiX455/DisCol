@@ -369,6 +369,7 @@ fn stickers(id: u64, list: &[Sticker], r: &mut Rich) {
         let name = display_line(&s.name);
         match sticker_url(s) {
             Some(url) => r.attachments.push(AttachmentData {
+                url: url.clone(),
                 image: Some(ImageReq {
                     key: ImageKey::EmbedThumb(
                         id,
@@ -382,6 +383,13 @@ fn stickers(id: u64, list: &[Sticker], r: &mut Rich) {
                     h: STICKER_SIDE,
                 }),
                 name: tf!("Sticker: {}", name),
+                ..Default::default()
+            }),
+            // Lottie no se rasteriza en el chat. Su archivo conserva el menú.
+            None if s.format == 3 => r.attachments.push(AttachmentData {
+                name: tf!("Sticker: {}", name),
+                size: "Lottie".into(),
+                url: format!("https://cdn.discordapp.com/stickers/{}.json", s.id),
                 ..Default::default()
             }),
             None => block(r.spans, vec![("system", tf!("Sticker: {}", name))]),
@@ -751,6 +759,7 @@ thread_local! {
 }
 
 pub(super) fn connect(c: &std::rc::Rc<Controller>) {
+    super::attachment_tools::connect(c);
     let weak = std::rc::Rc::downgrade(c);
     c.window.global::<crate::Viewer>().on_step(move |by| {
         if let Some(c) = weak.upgrade() {
@@ -835,10 +844,12 @@ pub(super) fn open_image(c: &Controller, id: &str, url: &str) {
     ) else {
         return;
     };
+    super::attachment_tools::reset(c);
     c.state.borrow_mut().lightbox = Some(req.key.clone());
     c.window.set_lightbox_image(slint::Image::default());
     c.window.set_lightbox_name(name.as_str().into());
     let g = c.window.global::<crate::Viewer>();
+    g.set_native_width(w.unwrap_or_default().min(16384) as i32);
     g.set_position(at as i32 + 1);
     g.set_count(all.len() as i32);
     VIEWING.set((id.to_owned(), all.into_iter().map(|p| p.url).collect(), at));
@@ -855,6 +866,7 @@ pub(super) fn open_image(c: &Controller, id: &str, url: &str) {
 
 /// Cierra el visor y suelta la imagen.
 pub(super) fn close_image(c: &Controller) {
+    super::attachment_tools::reset(c);
     c.state.borrow_mut().lightbox = None;
     VIEWING.take();
     c.window.set_lightbox_open(false);
@@ -1050,6 +1062,27 @@ mod tests {
     }
 
     #[test]
+    fn voice_upload_metadata_reaches_the_chat_player() {
+        use slint::Model;
+
+        let req =
+            dl_core::media::send_note(1, "test/voice-message.ogg", 62_500, &[0, 255], None, 2);
+        let mut body: Value = serde_json::from_str(req.body.as_deref().unwrap()).unwrap();
+        assert_eq!(body["flags"], 8192);
+        let a = &mut body["attachments"][0];
+        assert_eq!(a["duration_secs"], 62.5);
+        assert_eq!(a["filename"], "voice-message.ogg");
+        a["id"] = json!("42");
+        a["url"] = json!("https://cdn.discordapp.com/attachments/1/42/voice-message.ogg");
+        let row = one(json!({"flags": 8192, "attachments": [a]}));
+        let item = row.to_item(&mut |_| None).attachments.row_data(0).unwrap();
+        assert_eq!(item.voice_id, "42");
+        assert_eq!(item.voice_len, "1:02");
+        assert!(item.voice.starts_with("M2 11.0v2.0"));
+        assert!(item.voice.ends_with("v22.0"));
+    }
+
+    #[test]
     fn chat_video_links_and_embeds() {
         let r = one(json!({"content":"https://example.org/clip.MP4?title=1"}));
         assert_eq!(r.attachments.len(), 1);
@@ -1228,8 +1261,15 @@ mod tests {
                                              {"id": "6", "name": "baile", "format_type": 3}]}),
         );
         assert_eq!(r.attachments[0].name, "Sticker: gato");
+        assert_eq!(
+            r.attachments[0].url,
+            "https://media.discordapp.net/stickers/5.png?size=160"
+        );
         assert!(r.attachments[0].image.is_some());
-        assert_eq!(r.spans, vec![("system", "Sticker: baile".to_owned())]);
+        let lottie = &r.attachments[1];
+        assert_eq!(lottie.name, "Sticker: baile");
+        assert!(lottie.image.is_none());
+        assert_eq!(lottie.url, "https://cdn.discordapp.com/stickers/6.json");
 
         let r = one(json!({"message_snapshots": [{"message": {"content": "hola **ya**"}}]}));
         assert_eq!(r.spans[0], ("system", "Reenviado".to_owned()));

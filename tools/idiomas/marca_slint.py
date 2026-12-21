@@ -170,6 +170,8 @@ def _clasifica(ctx, i, reglas):
             dentro_tr = True
         elif f.startswith("@"):
             return "no", f
+        elif f.endswith(".starts-with") and reglas.igual(valor(texto)):
+            return "no", "prefijo de nombre propio"
         elif f and f not in reglas.funciones_visibles:
             return ("no", "argumento de " + f) if not reglas.parece_texto(valor(texto)) else (
                 "duda", "argumento de " + f)

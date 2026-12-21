@@ -3,6 +3,7 @@ import { FileChip, SuggestItem } from "../types.slint";
 import { AccentButton, GhostButton, Glyphs, Avatar, FadeImage } from "common.slint";
 import { VoiceNotes, RecorderBar } from "media.slint";
 import { Spell, SpellMarks, SpellMenu } from "spell.slint";
+import { AttachmentOptions } from "attachment-options.slint";
 
 // Una sugerencia del autocompletado: avatar con iniciales, «#» o el emoji,
 // nombre y detalle. La elegida lleva el fondo de selección.
@@ -91,10 +92,19 @@ component SuggestRow inherits Rectangle {
 // Entra con un fundido corto (0 ms con reduce-motion).
 component Chip inherits Rectangle {
     in property <FileChip> file;
+    in property <int> position;
+    in property <bool> active;
+    property <string> current-name: root.file.name;
+    changed current-name => {
+        if editor.text != root.current-name { editor.text = root.current-name; }
+    }
     callback remove();
 
-    width: min(200px, row.preferred-width);
-    height: 32px;
+    width: 294px;
+    height: 66px;
+    border-width: 1px;
+    border-color: editor.has-focus ? Theme.accent : Theme.divider;
+    animate border-color { duration: Theme.fast; }
     border-radius: Theme.corner(6px);
     background: Theme.surface-3;
     opacity: 0;
@@ -110,8 +120,8 @@ component Chip inherits Rectangle {
         if root.file.thumb.width > 0: VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 24px;
-                height: 24px;
+                width: 54px;
+                height: 54px;
                 border-radius: 4px;
                 clip: true;
                 Image {
@@ -124,20 +134,44 @@ component Chip inherits Rectangle {
                 }
             }
         }
-        Text {
+        VerticalLayout {
             horizontal-stretch: 1;
-            text: root.file.name;
-            color: Theme.text;
-            font-size: Theme.font-size-small;
-            vertical-alignment: center;
-            overflow: elide;
-            min-width: 24px;
-        }
-        Text {
-            text: root.file.size;
-            color: Theme.text-muted;
-            font-size: Theme.font-size-small;
-            vertical-alignment: center;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            editor := TextInput {
+                accessible-label: @tr("Nombre del archivo");
+                read-only: !AttachmentOptions.enabled || !root.active;
+                text: root.file.name;
+                single-line: true;
+                color: Theme.text;
+                font-size: Theme.font-size-small;
+                min-width: 0px;
+                edited => {
+                    if root.active {
+                        BigFiles.change-file(root.position, self.text, root.file.spoiler);
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                Text {
+                    text: root.file.size;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                if AttachmentOptions.enabled: GhostButton {
+                    text: root.file.spoiler ? @tr("✓ Spoiler") : @tr("Spoiler");
+                    accessible-checked: root.file.spoiler;
+                    clicked => {
+                        if root.active {
+                            BigFiles.change-file(root.position, root.file.name, !root.file.spoiler);
+                        }
+                    }
+                }
+            }
         }
         VerticalLayout {
             alignment: center;
@@ -152,6 +186,7 @@ component Chip inherits Rectangle {
 
 // Archivos que pasan del límite de Discord.
 export global BigFiles {
+    callback change-file(int, string, bool);
     // Discord no los aceptó: preguntar si van a Litterbox.
     in-out property <bool> offer;
     // El próximo envío va a Litterbox (lo lee y lo apaga Rust).
@@ -385,7 +420,7 @@ export component Composer inherits Rectangle {
         if BigFiles.photo-offer && root.files.length > 0 && !root.locked: Rectangle { height: 8px; }
 
         if root.files.length > 0 && !root.locked: Rectangle {
-            height: 40px;
+            height: 74px;
             Flickable {
                 content-width: chips.preferred-width;
                 chips := HorizontalLayout {
@@ -394,6 +429,8 @@ export component Composer inherits Rectangle {
                     padding-bottom: 8px;
                     for f[i] in root.files: Chip {
                         file: f;
+                        position: i;
+                        active: root.active;
                         remove => { root.remove-file(i); }
                     }
                 }

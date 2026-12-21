@@ -66,10 +66,11 @@ pub fn fold(s: &str) -> String {
     s.chars()
         .flat_map(char::to_lowercase)
         .map(|c| match c {
-            'á' | 'à' | 'ä' | 'â' => 'a',
+            'á' | 'à' | 'ä' | 'â' | 'ã' => 'a',
+            'ç' => 'c',
             'é' | 'è' | 'ë' | 'ê' => 'e',
             'í' | 'ì' | 'ï' | 'î' => 'i',
-            'ó' | 'ò' | 'ö' | 'ô' => 'o',
+            'ó' | 'ò' | 'ö' | 'ô' | 'õ' => 'o',
             'ú' | 'ù' | 'ü' | 'û' => 'u',
             'ñ' => 'n',
             c => c,
@@ -464,13 +465,27 @@ pub const EMOJIS: &[(&str, &str)] = &[
     ("🥲", "sonrisa lagrima smile tear"),
 ];
 
+const EMOJIS_PT: &[(&str, &str)] = include!("emoji_pt.rs");
+
+pub fn emoji_index() -> &'static [(&'static str, &'static str)] {
+    if dl_core::idioma::actual() == dl_core::idioma::Idioma::Pt {
+        EMOJIS_PT
+    } else {
+        EMOJIS
+    }
+}
+
 /// Built-in emoji matching `query` (all of them when it is empty), best
 /// matches first, at most `max`.
 pub fn emoji_matches(query: &str, max: usize) -> Vec<&'static str> {
+    matching(emoji_index(), query, max)
+}
+
+fn matching(index: &[(&'static str, &str)], query: &str, max: usize) -> Vec<&'static str> {
     if query.is_empty() {
-        return EMOJIS.iter().take(max).map(|e| e.0).collect();
+        return index.iter().take(max).map(|e| e.0).collect();
     }
-    let mut hits: Vec<(u8, usize, &str)> = EMOJIS
+    let mut hits: Vec<(u8, usize, &str)> = index
         .iter()
         .enumerate()
         .filter_map(|(i, (e, words))| rank(query, words).map(|r| (r, i, *e)))
@@ -482,6 +497,21 @@ pub fn emoji_matches(query: &str, max: usize) -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn portuguese_search_covers_the_picker_without_changing_global_language() {
+        assert!(EMOJIS.iter().map(|e| e.0).eq(EMOJIS_PT.iter().map(|e| e.0)));
+        for (query, emoji) in [
+            ("coração", "❤️"),
+            ("CORACAO", "❤️"),
+            ("aviao", "✈️"),
+            ("cachorro", "🐶"),
+            ("foguete", "🚀"),
+        ] {
+            assert_eq!(matching(EMOJIS_PT, query, 1), [emoji]);
+        }
+        assert!(matching(EMOJIS, "cachorro", 1).is_empty());
+    }
 
     #[test]
     fn word_needs_a_trigger_at_a_word_start() {

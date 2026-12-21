@@ -86,8 +86,43 @@ pub(crate) fn valid_datagram(mut packet: &[u8]) -> bool {
     true
 }
 
-// Tras split, la longitud ya es múltiplo de cuatro. Un NACK requiere al
-// menos una entrada. Para decidir si se pide un IDR basta leer el SSRC.
+/// Fracción perdida en el bloque de nuestro SSRC de un RR o SR autenticado.
+pub fn report_loss(mut packet: &[u8], ssrc: u32) -> Option<u32> {
+    while !packet.is_empty() {
+        let (p, rest) = split(packet)?;
+        packet = rest;
+        let offset = match p[1] {
+            200 => 28,
+            201 => 8,
+            _ => continue,
+        };
+        for block in p
+            .get(offset..)?
+            .as_chunks::<24>()
+            .0
+            .iter()
+            .take((p[0] & 31) as usize)
+        {
+            if block[..4] == ssrc.to_be_bytes() {
+                return Some((u32::from(block[4]) * 1000 + 128) / 256);
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn report_by_source() {
+    let mut rr = [0u8; 32];
+    rr[..4].copy_from_slice(&[129, 201, 0, 7]);
+    rr[11] = 7;
+    rr[12] = 32;
+    assert_eq!(report_loss(&rr, 7), Some(125));
+    assert_eq!(report_loss(&rr, 8), None);
+    assert_eq!(report_loss(&rr[..24], 7), None);
+}
+
+// Tras split la longitud es múltiplo de cuatro. Un NACK necesita una entrada.
 fn feedback_media(p: &[u8]) -> Option<u32> {
     match (*p.first_chunk::<2>()?, p.len()) {
         ([0x81, 206], 12) | ([0x81, 205], 16..) => Some(u32::from_be_bytes(*p[8..].first_chunk()?)),

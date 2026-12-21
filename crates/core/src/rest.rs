@@ -446,6 +446,23 @@ fn reaction_request(method: Method, channel: u64, path: String) -> Request {
     }
 }
 
+/// Consulta puntual con el mismo codificador de emoji que las reacciones.
+pub fn reaction_users(channel: u64, id: u64, emoji: &str, limit: u8) -> Option<Request> {
+    if !(1..=10).contains(&limit) {
+        return None;
+    }
+    let key = encode_emoji(emoji)?;
+    Some(Request {
+        method: Method::Get,
+        path: format!("/channels/{channel}/messages/{id}/reactions/{key}?limit={limit}"),
+        body: None,
+        route: route(
+            Method::Get,
+            &format!("/channels/{channel}/messages/{{id}}/reactions/{{emoji}}"),
+        ),
+    })
+}
+
 fn try_reaction(method: Method, channel: u64, id: u64, emoji: &str) -> Option<Request> {
     let key = encode_emoji(emoji)?;
     let path = format!("/channels/{channel}/messages/{id}/reactions/{key}/@me");
@@ -759,6 +776,16 @@ mod tests {
             try_add_reaction(1, 2, "../%2e?#\\").unwrap().path,
             "/channels/1/messages/2/reactions/..%2F%252e%3F%23%5C/@me"
         );
+    }
+
+    #[test]
+    fn reaction_names_use_bounded_read_only_route() {
+        assert!(reaction_users(1, 2, ".", 5).is_none());
+        assert!(reaction_users(1, 2, "a", 11).is_none());
+        let r = reaction_users(1, 2, "a:7", 4).unwrap();
+        assert_eq!(r.method, Method::Get);
+        assert_eq!(r.path, "/channels/1/messages/2/reactions/a:7?limit=4");
+        assert_eq!(r.route, reaction_users(1, 3, "👍", 2).unwrap().route);
     }
 
     #[test]

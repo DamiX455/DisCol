@@ -1110,7 +1110,6 @@ No avisar	Don't alert	Não avisar
 No borrar nada	Don't delete any	Não excluir nada
 No disponible	Unavailable	Indisponível
 No encontré a nadie con ese nombre en el servidor. Prueba con su ID o pulsa su nombre en la lista.	No one with that name was found in the server. Try their ID or click their name in the list.	Não encontrei ninguém com esse nome no servidor. Tente o ID ou clique no nome na lista.
-No encuentro nada con ese filtro.	Nothing found with that filter.	Nada encontrado com esse filtro.
 No has bloqueado a nadie.	You haven't blocked anyone.	Você não bloqueou ninguém.
 No hay amigos en línea ahora mismo.	No friends online right now.	Nenhum amigo online agora.
 No hay cambios que guardar.	No changes to save.	Não há alterações para salvar.
@@ -1602,7 +1601,6 @@ Solo lo ves tú. Vacío, vuelve a su nombre.	Only you see it. Leave empty to res
 Solo nombre	Name only	Só o nome
 Solo puedes cambiar los permisos de miembros que estén por debajo de ti.	You can only change permissions of members below you.	Você só pode mudar as permissões de membros abaixo de você.
 Solo se admiten manifiestos JSON de DisCol. Los plugins externos no pueden acceder a archivos ni a la red.	Only DisCol JSON manifests are allowed. External plugins can't access files or the network.	Só são aceitos manifestos JSON do DisCol. Plugins externos não podem acessar arquivos nem a rede.
-Solo se puede compartir una cosa a la vez: deja de compartir la pantalla o la cámara primero.	Only one thing can be shared at a time: stop sharing the screen or camera first.	Só dá para compartilhar uma coisa por vez: pare primeiro de compartilhar a tela ou a câmera.
 Solo se ve en DisCol: en Discord tu nombre sigue igual. Pasa el ratón por un estilo para verlo moverse. El de otra persona se elige con clic derecho sobre ella.	Only visible in DisCol: in Discord your name stays the same. Hover over a style to see it move. To choose another person's, right-click them.	Só aparece no DisCol: no Discord seu nome continua igual. Passe o mouse sobre um estilo para vê-lo se mover. O de outra pessoa se escolhe clicando nela com o botão direito.
 Solo si el mensaje contiene	Only if the message contains	Só se a mensagem contiver
 Solo su dueño puede quitar personas.	Only its owner can remove people.	Só o dono pode remover pessoas.
@@ -1704,7 +1702,6 @@ Una aplicación ofrece una mejora de pago.	An app offers a paid upgrade.	Um apli
 Una barra abajo con la memoria privada y el procesador de DisCol, y del auxiliar de vídeo si está en marcha. Se mide cada 2 segundos y se para sin foco o en la bandeja.	A bar at the bottom with the private memory and CPU of DisCol, and of the video helper if it's running. Measured every 2 seconds; stops when unfocused or in the tray.	Uma barra embaixo com a memória privada e o processador do DisCol, e do auxiliar de vídeo se estiver ativo. Mede a cada 2 segundos e para sem foco ou na bandeja.
 Una por línea o separadas por comas. Con * al principio o al final también coincide dentro de otra palabra: gato*	One per line or separated by commas. With * at the start or end it also matches inside another word: cat*	Uma por linha ou separadas por vírgulas. Com * no início ou no fim, também corresponde dentro de outra palavra: gato*
 Una por línea, con la sintaxis de Rust; hasta 10 de 260 caracteres.	One per line, with Rust syntax; up to 10 of 260 characters.	Uma por linha, com a sintaxe do Rust; até 10 de 260 caracteres.
-Unindent	Unindent	Unindent
 Unirse	Join	Entrar
 Unirse a la llamada	Join the call	Entrar na chamada
 Unirse a un servidor	Join a server	Entrar em um servidor
@@ -1901,7 +1898,6 @@ el auxiliar de vídeo no es el que se compiló con la app	the video helper isn't
 el auxiliar de vídeo solo existe en Windows	the video helper only exists on Windows	o auxiliar de vídeo só existe no Windows
 el auxiliar de vídeo terminó	the video helper ended	o auxiliar de vídeo terminou
 el auxiliar de vídeo terminó con código {}	the video helper ended with code {}	o auxiliar de vídeo terminou com o código {}
-el auxiliar sigue cerrándose	the helper is still closing	o auxiliar ainda está fechando
 el decodificador no da imágenes	the decoder returns no images	o decodificador não dá imagens
 el mensaje está vacío.	the message is empty.	a mensagem está vazia.
 el mensaje supera los 2000 caracteres.	the message exceeds 2000 characters.	a mensagem passa de 2000 caracteres.
@@ -1911,7 +1907,6 @@ en qué canal	in which channel	em qual canal
 ene	Jan	jan
 enero	January	janeiro
 enlace	link	link
-enlace, imagen, vídeo, archivo o sticker	link, image, video, file or sticker	link, imagem, vídeo, arquivo ou figurinha
 error {} del registro	registry error {}	erro {} do registro
 esa persona no acepta solicitudes tuyas.	that person isn't accepting requests from you.	essa pessoa não aceita pedidos seus.
 esta semana	this week	esta semana
@@ -2100,7 +2095,6 @@ ya sois amigos.	you're already friends.	vocês já são amigos.
 {}, y {} más	{}, and {} more	{}, e mais {}
 {}, {} respuestas	{}, {} replies	{}, {} respostas
 {}, {}. Cambiar estado	{}, {}. Change status	{}, {}. Mudar status
-{}. DisCol emite a {}, pero Discord puede rebajar lo que reciben los demás.	{}. DisCol streams at {}, but Discord may lower what others receive.	{}. O DisCol transmite a {}, mas o Discord pode reduzir o que os outros recebem.
 {}: (archivo adjunto)	{}: (attachment)	{}: (anexo)
 {}: cambiados	{}: changed	{}: alterados
 {}: denegar	{}: deny	{}: negar
@@ -2197,7 +2191,6 @@ Dejar de silenciar	Unmute	Reativar som
 Desconocido es quien no está en tu lista de amigos. La imagen nítida no se descarga hasta que la pulsas.	A stranger is anyone not on your friends list. The sharp image isn't downloaded until you click it.	Desconhecido é quem não está na sua lista de amigos. A imagem nítida só é baixada quando você clica.
 Difuminar las imágenes del chat hasta pulsarlas	Blur chat images until clicked	Desfocar as imagens do chat até clicar
 DisCol no conoce esta web. Mira que sea la que esperas.	DisCol doesn't know this site. Check that it's the one you expect.	O DisCol não conhece este site. Confira se é o que você espera.
-Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor optimización carpeta reiniciar	App layout title bar system density text size zoom compact message bubbles columns channels members width drag hide sidebar edge delay two chats parallel side by side split tray startup Windows RAM CPU monitor optimization folder restart	Layout do app barra de título sistema densidade tamanho texto zoom compacto balões mensagens colunas canais membros largura arrastar esconder barra lateral borda atraso dois chats paralelo ao lado dividir bandeja início Windows RAM CPU monitor otimização pasta reiniciar
 Dominios en los que confías:	Domains you trust:	Domínios em que você confia:
 Dos chats en paralelo	Two chats side by side	Dois chats lado a lado
 Ecualizador de voces	Voice equalizer	Equalizador de vozes
@@ -2309,3 +2302,209 @@ Timbre suave	Soft chime	Toque suave
 Madera	Wood	Madeira
 Amanecer	Sunrise	Amanhecer
 Toque grave	Low tone	Toque grave
+ · Creado el {} UTC	 · Created on {} UTC	 · Criado em {} UTC
+ · Creado el {} UTC · {}	 · Created on {} UTC · {}	 · Criado em {} UTC · {}
+ · Gestionar canales	 · Manage Channels	 · Gerenciar canais
+ · Gestionar roles	 · Manage Roles	 · Gerenciar cargos
+ · {} miembros	 · {} members	 · {} membros
+ · {} miembros · {} en línea	 · {} members · {} online	 · {} membros · {} online
+2 Mb/s	2 Mb/s	2 Mb/s
+3 Mb/s	3 Mb/s	3 Mb/s
+4 Mb/s	4 Mb/s	4 Mb/s
+6 Mb/s	6 Mb/s	6 Mb/s
+AV1	AV1	AV1
+Abre Ajustes para conectar una cuenta.	Open Settings to connect an account.	Abra as configurações para conectar uma conta.
+Acción de tienda inválida.	Invalid store action.	Ação inválida na loja.
+Actualiza DisCol para instalar este elemento.	Update DisCol to install this item.	Atualize o DisCol para instalar este item.
+Actualizar Spotify	Refresh Spotify	Atualizar Spotify
+Actualizar catálogo	Update catalog	Atualizar catálogo
+Ajustar la tasa de vídeo a la conexión	Adjust video bitrate to the connection	Ajustar a taxa de bits do vídeo à conexão
+Ajustes	Settings	Configurações
+Amigos desde el {}	Friends since {}	Amigos desde {}
+Anuncio	Ad	Anúncio
+Automático	Automatic	Automático
+Autoriza la cuenta en el navegador. Apagar YuTify cancela la espera.	Authorize the account in your browser. Turning off YuTify cancels the request.	Autorize a conta no navegador. Desligar o YuTify cancela a solicitação.
+Avisa cuando cambia el número de amigos o llegan solicitudes.	Notifies you when your friend count changes or you get a friend request.	Avisa quando o número de amigos muda ou chegam pedidos de amizade.
+Avisar de nuevas solicitudes	Notify me of new requests	Avisar sobre novos pedidos
+Biblioteca	Library	Biblioteca
+Busca un enlace público de imagen desde el menú del mensaje. Se comparte la URL con el servicio elegido.	Search by public image link from the message menu. The URL is shared with the selected service.	Pesquise pelo link público da imagem no menu da mensagem. A URL é compartilhada com o serviço escolhido.
+Canción o artista	Song or artist	Música ou artista
+Catálogo actualizado y firma verificada.	Catalog updated and signature verified.	Catálogo atualizado e assinatura verificada.
+Catálogo de plugins inválido.	Invalid plugin catalog.	Catálogo de plugins inválido.
+Catálogo firmado. Solo se conecta a GitHub cuando lo pides.	Signed catalog. Connects to GitHub only when you ask.	Catálogo assinado. Só se conecta ao GitHub quando você pede.
+Cerrar ficha	Close details	Fechar detalhes
+Cerrar texto	Close text	Fechar texto
+Client ID de Google	Google Client ID	Client ID do Google
+Client ID de Spotify	Spotify Client ID	Client ID do Spotify
+Client secret de Google	Google client secret	Client secret do Google
+Cola	Queue	Fila
+Conecta la cuenta en los ajustes de YuTify.	Connect your account in YuTify settings.	Conecte sua conta nas configurações do YuTify.
+Conectar Google	Connect Google	Conectar Google
+Conectar Spotify	Connect Spotify	Conectar Spotify
+Connect	Connect	Connect
+Conservar el aviso de mensajes que me mencionan	Keep notifications for messages that mention me	Manter avisos de mensagens que me mencionam
+Copia el enlace de un perfil desde su ficha.	Copy a profile link from the profile card.	Copie o link do perfil pelo cartão do usuário.
+Copiar enlace	Copy link	Copiar link
+Copiar enlace del perfil	Copy profile link	Copiar link do perfil
+Copiar imagen	Copy image	Copiar imagem
+Copiar todo	Copy all	Copiar tudo
+Crea una aplicación Web API en developer.spotify.com/dashboard. Registra http://127.0.0.1/callback sin puerto y copia el Client ID.	Create a Web API app at developer.spotify.com/dashboard. Register http://127.0.0.1/callback without a port and copy the Client ID.	Crie um app Web API em developer.spotify.com/dashboard. Cadastre http://127.0.0.1/callback sem porta e copie o Client ID.
+Cuenta conectada.	Account connected.	Conta conectada.
+Códec de pantalla compartida	Screen sharing codec	Codec de compartilhamento de tela
+Declarativos	Declarative	Declarativos
+Descarga cancelada.	Download canceled.	Download cancelado.
+Descargando desde GitHub…	Downloading from GitHub…	Baixando do GitHub…
+Desconectar Google	Disconnect Google	Desconectar Google
+Desconectar Spotify	Disconnect Spotify	Desconectar Spotify
+Discord eligió un códec que no se puede enviar con DAVE.	Discord chose a codec that DAVE can't transmit.	O Discord escolheu um codec que o DAVE não consegue transmitir.
+Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor optimización carpeta reiniciar adjuntos pegar imagen OCR spoiler	App layout title bar system density text size zoom compact message bubbles columns channels members width drag hide sidebar edge delay two chats parallel side by side split tray startup Windows RAM CPU monitor optimization folder restart attachments paste image OCR spoiler	Layout do app barra de título sistema densidade tamanho texto zoom compacto balões mensagens colunas canais membros largura arrastar esconder barra lateral borda atraso dois chats paralelo ao lado dividir bandeja início Windows RAM CPU monitor otimização pasta reiniciar anexos colar imagem OCR spoiler
+Dispositivo seleccionado.	Device selected.	Dispositivo selecionado.
+Dispositivos	Devices	Dispositivos
+Diámetro del punto en píxeles (8–14)	Dot diameter in pixels (8–14)	Diâmetro do ponto em pixels (8–14)
+Editar mis mensajes	Edit my messages	Editar minhas mensagens
+El archivo no coincide con el hash firmado.	The file doesn't match the signed hash.	O arquivo não corresponde ao hash assinado.
+El archivo no coincide con la ficha firmada.	The file doesn't match the signed listing.	O arquivo não corresponde à ficha assinada.
+El auxiliar sigue cerrándose.	The helper keeps closing.	O processo auxiliar continua fechando.
+El navegador controla esta pista. Pausa la pestaña antes de cambiar de fuente.	Your browser controls this track. Pause playback in the tab before switching sources.	O navegador controla esta faixa. Pause a reprodução na aba antes de mudar de fonte.
+Elemento desconocido.	Unknown item.	Item desconhecido.
+Elige tus canciones guardadas, la cola de Connect o tus listas y vídeos de YouTube.	Choose your saved songs, Connect queue or YouTube playlists and videos.	Escolha suas músicas salvas, a fila do Connect ou suas playlists e vídeos do YouTube.
+Elige una canción para ver la letra.	Choose a song to see its lyrics.	Escolha uma música para ver a letra.
+Elige una pista.	Choose a track.	Escolha uma faixa.
+En Google Cloud activa YouTube Data API v3. Crea un cliente OAuth de escritorio y añade tu correo como usuario de prueba. Una aplicación sin verificar en pruebas admite hasta 100 usuarios.	Enable YouTube Data API v3 in Google Cloud. Create a desktop OAuth client and add your email as a test user. An unverified app in testing supports up to 100 users.	Ative a YouTube Data API v3 no Google Cloud. Crie um cliente OAuth para computador e adicione seu e-mail como usuário de teste. Um app não verificado em teste aceita até 100 usuários.
+En el navegador debes pausar la pestaña tú mismo. Usa WebView2 para controlar la cola desde DisCol.	In the browser, you need to pause playback in the tab yourself. Use WebView2 to control the queue from DisCol.	No navegador, você precisa pausar a reprodução na aba. Use o WebView2 para controlar a fila pelo DisCol.
+Enlace copiado	Link copied	Link copiado
+Escribe un nombre de archivo válido sin rutas.	Enter a valid file name without a path.	Digite um nome de arquivo válido sem caminho.
+Espera a que termine el anuncio.	Wait for the ad to end.	Aguarde o fim do anúncio.
+Etiquetar mensajes visibles	Label visible messages	Marcar mensagens visíveis
+Falta la carpeta de datos.	Data folder missing.	Pasta de dados ausente.
+Faltan los datos de la aplicación.	App details missing.	Faltam os dados do app.
+Fijar {} %	Set {} %	Definir {} %
+Firma de catálogo inválida.	Invalid catalog signature.	Assinatura do catálogo inválida.
+Google Lens	Google Lens	Google Lens
+Google denegó el acceso. Revisa los permisos y la cuota.	Google denied access. Check permissions and quota.	O Google negou o acesso. Confira as permissões e a cota.
+Guardar como…	Save as…	Salvar como…
+H.264	H.264	H.264
+HEVC	HEVC	HEVC
+Hasta {}p · {} fps	Up to {}p · {} fps	Até {}p · {} fps
+Hay otra operación de adjuntos en curso.	Another attachment operation is in progress.	Outra operação com anexos está em andamento.
+Haz clic derecho en una reacción para consultar quién reaccionó.	Right-click a reaction to see who reacted.	Clique com o botão direito em uma reação para ver quem reagiu.
+Haz doble clic para editar tu mensaje o responder al de otra persona.	Double-click to edit your message or reply to someone else's.	Clique duas vezes para editar sua mensagem ou responder à de outra pessoa.
+Herramientas de adjuntos	Attachment tools	Ferramentas de anexos
+Incluir conectados	Include online count	Incluir total online
+Incluir el identificador	Include ID	Incluir ID
+Incluir la palabra usuario	Include the word user	Incluir a palavra usuário
+Incluir permisos de gestión	Include management permissions	Incluir permissões de gerenciamento
+Instalado	Installed	Instalado
+Instalar	Install	Instalar
+Juego mantiene 60 fps y puede bajar de 720p a 540p si la conexión empeora.	Game keeps 60 fps and may drop from 720p to 540p if the connection gets worse.	Jogo mantém 60 fps e pode baixar de 720p para 540p se a conexão piorar.
+Juego usa 720p a 30 fps. Los 60 fps requieren Nitro.	Game uses 720p at 30 fps. 60 fps requires Nitro.	Jogo usa 720p a 30 fps. Para usar 60 fps, é preciso ter Nitro.
+La cola admite 100 pistas.	The queue holds up to 100 tracks.	A fila comporta até 100 faixas.
+La descarga supera el tamaño permitido.	Download exceeds the size limit.	O download excede o tamanho permitido.
+Letra	Lyrics	Letra
+Letras de LRCLIB	Lyrics from LRCLIB	Letras do LRCLIB
+Lista	Playlist	Playlist
+Listas	Playlists	Playlists
+Los anuncios de Spotify no se saltan.	Spotify ads can't be skipped.	Não é possível pular anúncios do Spotify.
+Límite de consultas alcanzado. Inténtalo más tarde.	Request limit reached. Try again later.	Limite de consultas atingido. Tente de novo mais tarde.
+Me gusta	Liked songs	Curtidas
+Modo	Mode	Modo
+Mostrar el nombre del autor	Show author name	Mostrar nome do autor
+Mostrar la fecha en UTC	Show date in UTC	Mostrar data em UTC
+Mostrar solo móviles	Show mobile only	Mostrar só celulares
+Mostrar «Escuchando» en Discord	Show «Listening» on Discord	Mostrar «Ouvindo» no Discord
+Muestra el identificador en las menciones de usuarios sin nombre conocido.	Shows the ID in mentions when the user's name is unknown.	Mostra o ID nas menções quando o nome do usuário é desconhecido.
+Muestra el total de miembros bajo los canales cuando hay lista disponible.	Shows the member count below the channels when the list is available.	Mostra o total de membros abaixo dos canais quando a lista está disponível.
+Muestra la fecha de creación del servidor bajo los canales.	Shows the server creation date below the channels.	Mostra a data de criação do servidor abaixo dos canais.
+Muestra la fecha de inicio de la amistad en el perfil si Discord la proporciona.	Shows when you became friends on the profile if Discord provides the date.	Mostra no perfil quando a amizade começou se o Discord informar a data.
+Muestra los dispositivos conocidos junto al autor en el chat.	Shows known devices next to the author in chat.	Mostra os dispositivos conhecidos ao lado do autor no chat.
+Muestra tus permisos de escritura y gestión en el canal abierto.	Shows your messaging and management permissions in the current channel.	Mostra suas permissões de envio de mensagens e gerenciamento no canal atual.
+Móvil	Mobile	Celular
+Música	Music	Música
+Nativos	Native	Nativos
+No hay letra disponible.	No lyrics available.	Letra indisponível.
+No hay resultados.	No results.	Nenhum resultado.
+No se encontró el recurso o dispositivo.	Resource or device not found.	Recurso ou dispositivo não encontrado.
+No se encontró texto en la imagen.	No text found in the image.	Nenhum texto encontrado na imagem.
+No se pudo abrir YouTube Music.	Couldn't open YouTube Music.	Não foi possível abrir o YouTube Music.
+No se pudo acceder al Administrador de credenciales.	Couldn't access Credential Manager.	Não foi possível acessar o Gerenciador de Credenciais.
+No se pudo autorizar la cuenta. Revisa el Client ID y la redirección.	Couldn't authorize the account. Check the Client ID and redirect URI.	Não foi possível autorizar a conta. Confira o Client ID e o URI de redirecionamento.
+No se pudo consultar el servicio.	Couldn't reach the service.	Não foi possível acessar o serviço.
+No se pudo consultar la reacción	Couldn't check the reaction	Não foi possível consultar a reação
+No se pudo copiar el enlace.	Couldn't copy the link.	Não foi possível copiar o link.
+No se pudo copiar la imagen.	Couldn't copy the image.	Não foi possível copiar a imagem.
+No se pudo descargar el archivo de GitHub.	Couldn't download the file from GitHub.	Não foi possível baixar o arquivo do GitHub.
+No se pudo guardar el adjunto. Elige un archivo nuevo.	Couldn't save the attachment. Choose a new file.	Não foi possível salvar o anexo. Escolha um novo arquivo.
+No se pudo guardar el catálogo.	Couldn't save the catalog.	Não foi possível salvar o catálogo.
+No se pudo guardar el perfil.	Couldn't save the profile.	Não foi possível salvar o perfil.
+No se pudo iniciar YuTify.	Couldn't start YuTify.	Não foi possível iniciar o YuTify.
+No se pudo iniciar la conexión segura.	Couldn't establish a secure connection.	Não foi possível iniciar uma conexão segura.
+No se pudo leer la imagen. Comprueba el idioma de OCR instalado en Windows.	Couldn't read the image. Check the OCR language installed in Windows.	Não foi possível ler a imagem. Confira o idioma de OCR instalado no Windows.
+No se pudo leer la lista de reacciones.	Couldn't load the reaction list.	Não foi possível carregar a lista de reações.
+Nombre del archivo	File name	Nome do arquivo
+Número máximo de nombres (1–10)	Maximum number of names (1–10)	Número máximo de nomes (1–10)
+OCR	OCR	OCR
+Oculta el indicador de escritura recibido en el chat.	Hides other people's typing indicators in chat.	Oculta o indicador de que alguém está digitando no chat.
+Oculta por completo los mensajes de personas bloqueadas.	Completely hides messages from blocked users.	Oculta por completo as mensagens de pessoas bloqueadas.
+Ocultarlo también en mensajes privados	Hide it in direct messages too	Ocultar também nas mensagens diretas
+Otra aplicación usa las teclas multimedia.	Another app is using the media keys.	Outro app está usando as teclas de mídia.
+Permiso denegado. Spotify Connect requiere Premium y un dispositivo activo.	Permission denied. Spotify Connect requires Premium and an active device.	Permissão negada. O Spotify Connect exige Premium e um dispositivo ativo.
+Permisos: {}	Permissions: {}	Permissões: {}
+Permite editar el nombre, marcar spoilers, usar el menú de adjuntos, ampliar imágenes y reconocer texto con el OCR local de Windows.	Rename files, mark spoilers, use the attachment menu, zoom in on images and recognize text with local Windows OCR.	Permite renomear arquivos, marcar spoilers, usar o menu de anexos, ampliar imagens e reconhecer texto com o OCR local do Windows.
+Pista añadida a la cola.	Track added to the queue.	Faixa adicionada à fila.
+Pista enviada a Spotify Connect.	Track sent to Spotify Connect.	Faixa enviada ao Spotify Connect.
+Portado de Vencord · GPL-3.0 · Vendicated y colaboradores. Se activa sin descargar código. Ajustes en Todos.	Ported from Vencord · GPL-3.0 · Vendicated and contributors. Enables without downloading code. Settings under All.	Adaptado do Vencord · GPL-3.0 · Vendicated e colaboradores. A ativação dispensa o download de código. Configurações em Todos.
+Previsualiza enlaces a mensajes ya cargados del mismo canal.	Previews links to messages already loaded in the same channel.	Mostra uma prévia dos links para mensagens já carregadas no mesmo canal.
+Puedes cerrar esta ventana y volver a DisCol.	You can close this window and return to DisCol.	Você pode fechar esta janela e voltar ao DisCol.
+Puedes enviar mensajes	You can send messages	Você pode enviar mensagens
+Reaccionaron · {}	Reacted · {}	Reagiram · {}
+Requiere una versión compatible de DisCol a partir de {}.	Requires a compatible version of DisCol, {} or later.	Requer uma versão compatível do DisCol a partir de {}.
+Resalta el color del rol junto al autor y en las etiquetas del perfil.	Highlights the role color next to the author and on profile tags.	Destaca a cor do cargo ao lado do autor e nas etiquetas do perfil.
+Responder a otros	Reply to others	Responder a outras pessoas
+Respuesta demasiado grande.	Response too large.	Resposta muito grande.
+Revisa el filtro o elige una sugerencia.	Check the filter or choose a suggestion.	Confira o filtro ou escolha uma sugestão.
+Revisa el permiso y activa el plugin en Todos.	Check the permission and enable the plugin under All.	Confira a permissão e ative o plugin em Todos.
+Se agotó el tiempo de autorización.	Authorization timed out.	O tempo de autorização acabou.
+AV1 y HEVC (experimental, sin probar con Discord real). Se aplica al próximo directo. Si falta hardware compatible o Discord no acepta el códec, se usará H.264.	AV1 and HEVC (experimental, untested on live Discord). Applies to the next stream. H.264 will be used if your hardware doesn't support the codec or Discord rejects it.	AV1 e HEVC (experimental, sem testes no Discord real). Vale para a próxima transmissão. Se o hardware for incompatível ou o Discord recusar o codec, será usado H.264.
+Se instala desactivado. Revisa su acción en Todos antes de activarlo.	Installed disabled by default. Check what it does under All before enabling it.	Instalado desativado por padrão. Confira o que ele faz em Todos antes de ativá-lo.
+Servicio de búsqueda	Search service	Serviço de busca
+Solicitud no válida.	Invalid request.	Solicitação inválida.
+Solo las pistas de Spotify se pueden enviar a Connect.	Only Spotify tracks can be sent to Connect.	Só é possível enviar faixas do Spotify ao Connect.
+Solo lectura	Read only	Somente leitura
+Spotify en modo de lectura. El control requiere Premium.	Spotify is in read-only mode. Playback controls require Premium.	Spotify em modo de leitura. O controle exige Premium.
+Spotify gratis permite consultar lo que suena. El control requiere Premium.	Spotify Free shows what's playing. Playback controls require Premium.	O Spotify grátis mostra o que está tocando. O controle exige Premium.
+Spotify gratis solo permite ver lo que suena. Para controlar la reproducción necesitas Premium. Si Spotify no indica tu plan, confírmalo aquí.	Spotify Free only shows what's playing. You need Premium to control playback. If Spotify doesn't show your plan, confirm it here.	O Spotify grátis só mostra o que está tocando. Para controlar a reprodução, você precisa do Premium. Se o Spotify não informar seu plano, confirme aqui.
+Sustituir un comando al enviar	Replace a command on send	Substituir um comando ao enviar
+Teclas multimedia	Media keys	Teclas de mídia
+Tema aplicado.	Theme applied.	Tema aplicado.
+Tema de tienda inválido.	Invalid store theme.	Tema da loja inválido.
+Tengo Premium	I have Premium	Tenho Premium
+Texto	Text	Texto
+Texto conserva el tamaño de origen hasta {}p y ajusta entre 5 y 30 fps.	Text keeps the original resolution up to {}p and adjusts between 5 and 30 fps.	Texto mantém a resolução original até {}p e varia entre 5 e 30 fps.
+Texto de la imagen	Image text	Texto da imagem
+Teñir las etiquetas de roles del perfil	Color profile role tags	Colorir etiquetas de cargos no perfil
+Tienda	Store	Loja
+Tienes nuevas solicitudes de amistad. Pendientes: {}	You have new friend requests. Pending: {}	Você recebeu novos pedidos de amizade. Pendentes: {}
+Todo	All	Tudo
+Tu cola está vacía. Añade canciones con + desde Biblioteca o Buscar.	Your queue is empty. Add songs with + from Library or Search.	Sua fila está vazia. Adicione músicas com + na Biblioteca ou na Busca.
+Tu lista de amigos cambió de {} a {}.	Your friend count changed from {} to {}.	Seu número de amigos passou de {} para {}.
+Usar enlaces discord://	Use discord:// links	Usar links discord://
+Usuario {}	User {}	Usuário {}
+Ver ficha	View details	Ver detalhes
+Vuelve a conectar la cuenta.	Reconnect your account.	Reconecte sua conta.
+Web	Web	Web
+Ya no hay reacciones.	No reactions left.	Não há mais reações.
+YouTube en el navegador	YouTube in browser	YouTube no navegador
+YouTube en la app · WebView2	YouTube in app · WebView2	YouTube no app · WebView2
+YuTify está ocupado.	YuTify is busy.	O YuTify está ocupado.
+enlace, imagen, vídeo, archivo, embed o sticker	link, image, video, file, embed or sticker	link, imagem, vídeo, arquivo, conteúdo incorporado ou figurinha
+hardware	hardware	hardware
+no está WebView2	WebView2 is missing	WebView2 ausente
+no se pudo abrir WebView2	couldn't open WebView2	não foi possível abrir o WebView2
+sin controlador de WebView2	no WebView2 controller	sem controlador do WebView2
+sin entorno de WebView2	no WebView2 environment	sem ambiente do WebView2
+software	software	software
+{} · Versión {} · Autor {}	{} · Version {} · Author {}	{} · Versão {} · Autor {}
+{} · {}×{} · {} fps · {} · {}\n{} kb/s · objetivo {} kb/s · pérdida {}	{} · {}×{} · {} fps · {} · {}\n{} kb/s · target {} kb/s · loss {}	{} · {}×{} · {} fps · {} · {}\n{} kb/s · meta {} kb/s · perda {}
+{}. El perfil {} no está disponible. Se emitirá hasta {}p a {} fps.	{}. Profile {} is unavailable. Streaming at up to {}p at {} fps.	{}. O perfil {} está indisponível. A transmissão será de até {}p a {} fps.
+✓ Spoiler	✓ Spoiler	✓ Spoiler
+✓ Tengo Premium	✓ I have Premium	✓ Tenho Premium

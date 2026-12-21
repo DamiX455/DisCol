@@ -238,4 +238,4 @@ def sueltas(texto, archivo, reglas):
     """[(línea, texto)] de un archivo que solo se cataloga."""
     ctx = Contexto(texto)
     return [(linea(texto, ctx.ps[i].ini), valor(ctx.ps[i].texto))
-            for i, q in textos(ctx, reglas, archivo) if q == "suelta" or q.startswith("tabla:")]
+            for i, q in textos(ctx, reglas, archivo) if q == "suelta" or q.startswith(("tabla:", "const:"))]

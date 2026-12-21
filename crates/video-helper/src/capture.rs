@@ -97,6 +97,7 @@ pub enum Event {
     Failure(crate::Error),
     /// Otra fuente u otra calidad desde ya: fps y bits por segundo.
     Changed {
+        mode: u8,
         fps: u32,
         bitrate: u32,
     },
@@ -149,17 +150,18 @@ impl Latest {
         Ok(())
     }
 
-    pub fn update(&self, current: &mut Image) -> Result<()> {
+    pub fn update(&self, current: &mut Image) -> Result<bool> {
         let mut slot = self
             .0
             .lock()
             .map_err(|_| "intercambio de vídeo interrumpido")?;
-        if slot.changed {
+        let fresh = slot.changed;
+        if fresh {
             std::mem::swap(&mut slot.image, current);
             slot.image.native = None;
             slot.changed = false;
         }
-        Ok(())
+        Ok(fresh)
     }
 }
 
@@ -284,6 +286,7 @@ pub fn start(source: Source, picked: Option<Picked>, mut feed: Feed, live: Live)
                 feed.fps = order.fps;
                 feed.max = order.size;
                 feed.tx.send(Event::Changed {
+                    mode: order.mode,
                     fps: order.fps,
                     bitrate: order.kbps * 1000,
                 })?;
@@ -519,6 +522,7 @@ struct Desktop {
     black: Option<Black>,
     feed: Feed,
     resize: Resize,
+    reduced: bool,
     processor: Option<Processor>,
     retry: Retry,
     cpu_only: bool,
@@ -541,11 +545,20 @@ impl Desktop {
             black: None,
             feed,
             resize: Resize::default(),
+            reduced: false,
             processor: None,
             retry: Retry::default(),
             cpu_only: false,
             staging: None,
             data: Vec::new(),
+        }
+    }
+
+    fn limit(&self) -> (u32, u32) {
+        if self.reduced {
+            (self.feed.max.0.min(960), self.feed.max.1.min(540))
+        } else {
+            self.feed.max
         }
     }
 
@@ -562,7 +575,7 @@ impl Desktop {
                 context,
                 active,
                 self.feed.fps,
-                self.feed.max,
+                self.limit(),
             )?);
         }
         self.processor
@@ -605,6 +618,15 @@ impl Desktop {
         if self.feed.control.paused() || input.0 < 2 || input.1 < 2 {
             return Ok(());
         }
+        let reduced = self
+            .feed
+            .control
+            .downscale
+            .load(std::sync::atomic::Ordering::Relaxed);
+        if reduced != self.reduced {
+            self.reduced = reduced;
+            self.processor = None;
+        }
         let active = self.resize.select(input, now);
         while !self.cpu_only {
             match gpu(self, active) {
@@ -634,7 +656,7 @@ impl Desktop {
         if self.feed.control.paused() {
             return Ok(());
         }
-        let output = scale_to(active.0, active.1, self.feed.max).ok_or("tamaño WGC inválido")?;
+        let output = scale_to(active.0, active.1, self.limit()).ok_or("tamaño WGC inválido")?;
         cpu(self, output)?;
         self.feed.latest.publish(output.0, output.1, &mut self.data)
     }
@@ -732,6 +754,8 @@ fn read_camera(source: &IMFMediaSource, feed: Feed) -> Result<()> {
     let ty = mf::video_type(
         &MFVideoFormat_NV12,
         Config {
+            text: false,
+            codec: 0,
             width: 1280,
             height: 720,
             fps: 30,

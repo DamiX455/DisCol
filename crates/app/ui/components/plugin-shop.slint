@@ -1,0 +1,120 @@
+import { Theme } from "../theme.slint";
+import { Settings, Action, Card, Hint } from "settings-controls.slint";
+
+export struct ShopItem {
+    code: string, name: string, description: string, author: string,
+    release: string, category: string, permission: string, minimum: string,
+    supported: bool, installed: bool, update: bool,
+}
+
+export global PluginShop {
+    in-out property <[ShopItem]> items;
+    in-out property <bool> busy;
+    in-out property <int> epoch;
+    in-out property <bool> copy-link;
+    in-out property <bool> app-link;
+    in-out property <string> friend-date;
+    in-out property <int> dot-size;
+    in-out property <bool> role-chips;
+    in-out property <bool> who-reacted;
+    in-out property <string> image-engine;
+    pure callback click-action(bool, bool, bool) -> string;
+    callback reactors(string, string);
+    pure callback image-search(string) -> string;
+    callback search-image(string);
+    pure callback profile-url(string, bool) -> string;
+}
+
+export component ProfileLink inherits Action {
+    in property <string> user-id;
+    property <bool> copied;
+    changed user-id => { root.copied = false; }
+    label: root.copied ? @tr("Enlace copiado") : @tr("Copiar enlace del perfil");
+    width: 208px;
+    clip := TextInput { width: 0px; height: 0px; opacity: 0; read-only: true; }
+    clicked => {
+        clip.text = PluginShop.profile-url(root.user-id, PluginShop.app-link);
+        if clip.text != "" {
+            clip.select-all();
+            clip.copy();
+            clip.text = "";
+            root.copied = true;
+        }
+    }
+}
+
+export component ShopList inherits VerticalLayout {
+    in property <string> query;
+    property <int> filter;
+    property <string> expanded;
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 8px;
+        Hint { horizontal-stretch: 1; text: @tr("Catálogo firmado. Solo se conecta a GitHub cuando lo pides."); }
+        if !PluginShop.busy: Action {
+            label: @tr("Actualizar catálogo");
+            clicked => { Settings.action("store", "sync", ""); }
+        }
+        if PluginShop.busy: Hint { text: @tr("Descargando…"); }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        alignment: start;
+        for title[i] in [@tr("Todo"), @tr("Nativos"), @tr("Declarativos"), @tr("Temas")]: Action {
+            label: title;
+            active: i == root.filter;
+            clicked => { root.filter = i; }
+        }
+    }
+    for p in PluginShop.items: VerticalLayout {
+        if (root.filter == 0 || (root.filter == 1 && p.category == "nativo")
+            || (root.filter == 2 && p.category == "declarativo") || (root.filter == 3 && p.category == "tema"))
+            && Settings.matches(p.name + " " + p.description + " " + p.author, root.query): Card {
+            border-color: root.expanded == p.code ? Theme.accent : Theme.divider;
+            animate border-color { duration: Theme.fast; easing: ease-out; }
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: p.name;
+                    color: Theme.text;
+                    font-weight: 600;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                if p.installed: Hint { text: @tr("Instalado"); }
+                Action {
+                    label: root.expanded == p.code ? @tr("Cerrar ficha") : @tr("Ver ficha");
+                    clicked => { root.expanded = root.expanded == p.code ? "" : p.code; }
+                }
+            }
+            Hint { text: p.description; }
+            if root.expanded == p.code: VerticalLayout {
+                spacing: 6px;
+                Hint { text: @tr("{} · Versión {} · Autor {}", p.category, p.release, p.author); }
+                Hint { text: @tr("Permisos: {}", p.permission); }
+                if p.category == "nativo": Hint {
+                    text: @tr("Portado de Vencord · GPL-3.0 · Vendicated y colaboradores. Se activa sin descargar código. Ajustes en Todos.");
+                }
+                if p.category == "declarativo": Hint {
+                    text: @tr("Se instala desactivado. Revisa su acción en Todos antes de activarlo.");
+                }
+                if !p.supported: Hint { text: @tr("Requiere una versión compatible de DisCol a partir de {}.", p.minimum); }
+                if !PluginShop.busy: HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    if p.supported && (!p.installed || p.update): Action {
+                        primary: true;
+                        label: p.update ? @tr("Actualizar") : @tr("Instalar");
+                        clicked => { Settings.action("store", "install", p.code); }
+                    }
+                    if p.installed: Action {
+                        danger: true;
+                        label: @tr("Desinstalar");
+                        clicked => { Settings.action("store", "remove", p.code); }
+                    }
+                }
+            }
+        }
+    }
+}

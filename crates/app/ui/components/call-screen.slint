@@ -605,11 +605,16 @@ export component CallView inherits Rectangle {
             }
         }
     }
+    private property <bool> stats-open: more-menu.is-open;
+    changed stats-open => {
+        CallStats.watch-video(root.stats-open);
+        if !root.stats-open { CallStats.video = ""; }
+    }
     more-menu := PopupWindow {
         x: max(4px, min(root.bar-x + 190px, root.width - self.width - 4px));
         y: root.bar-top - self.height - 6px;
-        width: 270px;
-        height: 190px;
+        width: min(root.sharing-camera || root.sharing-screen ? 390px : 270px, root.width - 8px);
+        height: 190px + (root.sharing-camera ? 48px : 0px) + (root.sharing-screen ? 48px : 0px);
         close-policy: close-on-click-outside;
         MenuBox {
             VerticalLayout {
@@ -637,6 +642,12 @@ export component CallView inherits Rectangle {
                 }
                 MenuTitle { text: @tr("Estadísticas"); }
                 if CallStats.duration != "": CallMeter { wide: true; }
+                if CallStats.video != "": Text {
+                    text: CallStats.video;
+                    font-size: Theme.font-size-small;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
                 if CallStats.duration == "": Text {
                     text: root.status;
                     color: Theme.text-muted;

@@ -992,6 +992,8 @@ mod tests {
         let _media = mf::Media::start()?;
         let (w, h) = (2560usize, 1440usize);
         let config = Config {
+            text: false,
+            codec: 0,
             width: w,
             height: h,
             fps: 60,

@@ -1,3 +1,6 @@
+import { PluginShop } from "plugin-shop.slint";
+import { AttachmentOptions } from "attachment-options.slint";
+import { Viewer } from "lightbox.slint";
 import { ClipCard } from "chat-video.slint";
 import { Theme } from "../theme.slint";
 import { MessageItem, SpanItem, ReactionItem, AttachmentItem, EmbedItem } from "../types.slint";
@@ -141,6 +144,7 @@ component ReactionChip inherits Rectangle {
     in property <ReactionItem> reaction;
     in property <float> bounce: 1;
     callback clicked();
+    callback inspect();
 
     height: 24px;
     width: label.preferred-width;
@@ -203,6 +207,11 @@ component ReactionChip inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if PluginShop.who-reacted && e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                root.inspect();
+            }
+        }
     }
 }
 
@@ -221,9 +230,23 @@ export component SpanFlow inherits FlexboxLayout {
     }
 }
 
-// Caja de imagen de tamaño fijo (reservado antes de cargar): fondo apagado,
-// la imagen entra con un fundido y un clic abre el original.
+// El menú nativo de Slint intercepta solo el botón derecho.
+component AttachmentMenu inherits ContextMenuArea {
+    in property <string> url;
+    in property <bool> picture;
+    in property <image> cached;
+    enabled: AttachmentOptions.enabled && root.url != "";
+    Menu {
+        MenuItem { title: @tr("Copiar enlace"); activated => { Viewer.action("link", root.url, root.cached); } }
+        if root.picture: MenuItem { title: @tr("Copiar imagen"); activated => { Viewer.action("image", root.url, root.cached); } }
+        MenuItem { title: @tr("Abrir"); activated => { Viewer.action("open", root.url, root.cached); } }
+        MenuItem { title: @tr("Guardar como…"); activated => { Viewer.action("save", root.url, root.cached); } }
+    }
+}
+
+// Caja de imagen de tamaño fijo, reservado antes de cargar.
 component ImageBox inherits Rectangle {
+    in property <string> file-url;
     in property <image> source;
     in property <string> label;
     // Sin URL no es un botón: ni cursor de enlace ni acción.
@@ -323,6 +346,11 @@ component ImageBox inherits Rectangle {
         clicked => { root.press(); }
         changed has-hover => { root.hovered = self.has-hover; }
     }
+    if root.file-url != "" && !root.covered && root.reveal == "": AttachmentMenu {
+        url: root.file-url;
+        picture: true;
+        cached: root.source;
+    }
 }
 
 // Varias imágenes de un mensaje, en el mosaico que da Rust (`ui/gallery.rs`).
@@ -341,6 +369,7 @@ component Mosaic inherits Rectangle {
         width: tile.w * root.k * 1px;
         height: tile.h * root.k * 1px;
         source: tile.image;
+        file-url: tile.url;
         label: tile.name;
         link: tile.url != "";
         spoiler: tile.spoiler;
@@ -538,7 +567,22 @@ component AuthorTouch inherits TouchArea {
 }
 
 // Solo anima un id recién recibido, incluso cuando ListView recicla la fila.
+component ChatRoleDot inherits Rectangle {
+    in property <color> tint;
+    width: PluginShop.dot-size > 0 ? PluginShop.dot-size * 1px + 2px : 9px;
+    if PluginShop.dot-size == 0: RoleDot { tint: root.tint; }
+    if PluginShop.dot-size > 0: Rectangle {
+        width: PluginShop.dot-size * 1px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.tint;
+        border-width: 1px;
+        border-color: Theme.text.with-alpha(0.45);
+    }
+}
+
 export component MessageRow inherits Rectangle {
+    callback edit-request(string);
     in property <MessageItem> msg;
     in property <length> clip-top;
     in property <length> clip-bottom;
@@ -588,8 +632,8 @@ export component MessageRow inherits Rectangle {
     property <length> bubble-bottom: root.last ? Theme.corner(root.compact ? 10px : 14px) : 0px;
     property <color> tint: root.msg.mentions-me || root.highlight ? Theme.mention-bg : touch.has-hover ? Theme.hover : transparent;
     // IrcColors: color del autor si el plugin lo da (alfa distinto de 0).
-    property <color> role-tint: Theme.role-mode == 1 || Theme.role-mode == 2 ? Theme.member-color(root.msg.id, Theme.roles-version) : transparent;
-    property <bool> role-dot: Theme.role-mode == 2 && root.role-tint != transparent;
+    property <color> role-tint: Theme.role-mode == 1 || Theme.role-mode == 2 || PluginShop.dot-size > 0 ? Theme.member-color(root.msg.id, Theme.roles-version) : transparent;
+    property <bool> role-dot: (Theme.role-mode == 2 || PluginShop.dot-size > 0) && root.role-tint != transparent;
     property <color> author-color: Theme.role-mode == 1 && root.role-tint != transparent ? Theme.role(root.role-tint)
         : root.msg.plugin-author-color != transparent ? Theme.role(root.msg.plugin-author-color) : Theme.text;
     property <float> pending-factor: root.msg.pending ? 0.6 : root.msg.failed ? 0.85 : 1;
@@ -615,6 +659,13 @@ export component MessageRow inherits Rectangle {
     height: content.preferred-height;
 
     touch := TouchArea {
+        double-clicked => {
+            if PluginShop.click-action(root.msg.mine, root.msg.pending, root.msg.failed) == "edit" {
+                root.edit-request(root.msg.id);
+            } else if PluginShop.click-action(root.msg.mine, root.msg.pending, root.msg.failed) == "reply" {
+                root.reply(root.msg.id, root.msg.author);
+            }
+        }
         pointer-event(event) => {
             if event.button == PointerEventButton.right && event.kind == PointerEventKind.up
                 && !root.msg.pending && !root.msg.failed {
@@ -803,7 +854,7 @@ export component MessageRow inherits Rectangle {
                         if root.header && !root.compact: HorizontalLayout {
                             spacing: 8px;
                             alignment: start;
-                            if root.role-dot: RoleDot { tint: Theme.role(root.role-tint); }
+                            if root.role-dot: ChatRoleDot { tint: Theme.role(root.role-tint); }
                             if root.msg.name-style != 0: StyledName {
                                 name: root.msg.author;
                                 look: root.msg.name-style;
@@ -851,7 +902,7 @@ export component MessageRow inherits Rectangle {
                             spacing-horizontal: 0px;
                             spacing-vertical: 2px;
                             cross-axis-alignment: center;
-                            if root.header && root.compact && root.role-dot: RoleDot { tint: Theme.role(root.role-tint); height: Theme.font-size; }
+                            if root.header && root.compact && root.role-dot: ChatRoleDot { tint: Theme.role(root.role-tint); height: Theme.font-size; }
                             // Compacto: el nombre abre la línea del mensaje.
                             if root.compact && root.header && root.msg.name-style != 0: HorizontalLayout {
                                 padding-right: 8px;
@@ -914,6 +965,7 @@ export component MessageRow inherits Rectangle {
                                 width: att.w * root.fit(att.w) * 1px;
                                 height: att.h * root.fit(att.w) * 1px;
                                 source: att.image;
+                                file-url: att.url;
                                 label: att.name;
                                 link: att.url != "";
                                 spoiler: att.spoiler;
@@ -928,6 +980,7 @@ export component MessageRow inherits Rectangle {
                                 url: att.url;
                                 path: att.voice;
                                 length: att.voice-len;
+                                AttachmentMenu { url: att.url; }
                             }
                             if att.clip != 0: ClipCard {
                                 width: min(root.room, max(300px, att.w * 1px));
@@ -936,11 +989,13 @@ export component MessageRow inherits Rectangle {
                                 item: att;
                                 message: root.msg.id;
                                 index: i;
+                                AttachmentMenu { url: att.url; picture: att.clip != 3 && !att.spoiler; cached: att.image; }
                             }
                             if !att.is-image && att.voice == "" && att.clip == 0: FileCard {
                                 limit: root.room;
                                 item: att;
                                 clicked => { root.open-url(att.url); }
+                                AttachmentMenu { url: att.url; }
                             }
                         }
 
@@ -1032,6 +1087,7 @@ export component MessageRow inherits Rectangle {
                                     ? Theme.curve(root.bounce) : 1;
                                 reaction: reaction;
                                 clicked => { root.react(root.msg.id, reaction.key); }
+                                inspect => { PluginShop.reactors(root.msg.id, reaction.key); }
                             }
                         }
                     }

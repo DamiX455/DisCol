@@ -19,6 +19,12 @@ export struct ShareCard {
 }
 
 export global ShareOps {
+    in-out property <int> mode;
+    in-out property <bool> economy;
+    in-out property <int> codec;
+    callback pick-codec(int);
+    in-out property <bool> adaptive;
+    callback set-adaptive(bool);
     in property <[ShareCard]> screens;
     in property <[ShareCard]> windows;
     // 0: ventanas · 1: pantallas.
@@ -556,6 +562,29 @@ export component ShareDialog inherits Rectangle {
                 }
 
                 HorizontalLayout {
+                    spacing: 10px;
+                    Heading { text: @tr("Modo"); }
+                    Segments {
+                        for name[i] in [@tr("Automático"), @tr("Juego"), @tr("Texto")]: Segment {
+                            text: name;
+                            selected: ShareOps.mode == i;
+                            clicked => { ShareOps.mode = i; root.pick(root.quality); }
+                        }
+                    }
+                    if ShareOps.mode == 0 && root.quality == 0: Segments {
+                        Segment {
+                            text: root.max-quality == 0 ? @tr("2 Mb/s") : @tr("4 Mb/s");
+                            selected: ShareOps.economy;
+                            clicked => { ShareOps.economy = true; root.pick(0); }
+                        }
+                        Segment {
+                            text: root.max-quality == 0 ? @tr("3 Mb/s") : @tr("6 Mb/s");
+                            selected: !ShareOps.economy;
+                            clicked => { ShareOps.economy = false; root.pick(0); }
+                        }
+                    }
+                }
+                if ShareOps.mode == 0: HorizontalLayout {
                     spacing: 10px;
                     Heading { text: @tr("Calidad"); }
                     Segments {

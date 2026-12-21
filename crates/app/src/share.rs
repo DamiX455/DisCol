@@ -164,6 +164,31 @@ pub(crate) async fn open_helper(args: &[&str]) -> io::Result<(OwnedHandle, Named
     Ok((job, pipe))
 }
 
+/// Prueba los MFT en un auxiliar efímero antes de SELECT_PROTOCOL.
+pub async fn encoders(q: crate::video_quality::Limits) -> u8 {
+    let probe = async {
+        let (_job, mut pipe) = open_helper(&[
+            "--source",
+            "probe",
+            "--max-size",
+            &format!("{}x{}", q.width, q.height),
+            "--fps",
+            &q.fps.to_string(),
+            "--max-bitrate",
+            &q.kbps.to_string(),
+        ])
+        .await
+        .ok()?;
+        pipe.read_u8().await.ok()
+    };
+    time::timeout(Duration::from_secs(3), probe)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(0)
+        & 3
+}
+
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
 const IDR_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -179,8 +204,7 @@ pub enum ShareKind {
 pub struct ShareFrame {
     /// Reloj RTP de 90 kHz, con vuelta natural de u32.
     pub ts: u32,
-    /// Informativo: la emisión no lo necesita (el IDR se reconoce en la AU).
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// AV1 necesita este dato antes de cifrar para marcar la nueva secuencia RTP.
     pub keyframe: bool,
     /// Una unidad de acceso H.264 Annex B, antes de DAVE y de la paquetización.
     pub data: Vec<u8>,
@@ -194,6 +218,7 @@ pub enum ShareEvent {
 /// Lo que llega del auxiliar además del vídeo.
 #[derive(Debug)]
 pub enum Extra {
+    Stats(u32, [u8; 5]),
     /// 20 ms de PCM estéreo de 16 bits a 48 kHz; `ts` en muestras.
     Audio {
         ts: u32,
@@ -246,13 +271,23 @@ impl ShareManager {
         fps: u32,
         cancelled: Arc<AtomicBool>,
     ) -> Result<(Self, Receiver<ShareFrame>), ShareError> {
-        Self::start_sized(kind, bitrate, fps, (1280, 720), None, false, cancelled)
+        Self::start_sized(
+            kind,
+            bitrate,
+            fps,
+            (1280, 720),
+            None,
+            false,
+            cancelled,
+            (crate::video_quality::Mode::Auto, 0),
+        )
     }
 
     /// Like `start_unless`, with the largest picture to encode (the
     /// quality the user chose for a screen; the camera is always 720p)
     /// and the screen or window chosen in DisCol's dialog. Windows' own
     /// picker is never used: on some PCs it does not open.
+    #[allow(clippy::too_many_arguments)]
     pub fn start_sized(
         kind: ShareKind,
         bitrate: u32,
@@ -261,6 +296,7 @@ impl ShareManager {
         source: Option<Picked>,
         audio: bool,
         cancelled: Arc<AtomicBool>,
+        (mode, codec): (crate::video_quality::Mode, u8),
     ) -> Result<(Self, Receiver<ShareFrame>), ShareError> {
         check_limits(bitrate, fps)?;
         check_cancelled(&cancelled)?;
@@ -270,6 +306,18 @@ impl ShareManager {
         let _pin = pin_helper(&exe, helper_hash())?;
         check_cancelled(&cancelled)?;
         let mut cmd = Command::new(exe);
+        if !crate::video_quality::adaptive() {
+            cmd.args(["--fixed", "on"]);
+        }
+        if mode == crate::video_quality::Mode::Game {
+            cmd.args(["--game", "on"]);
+        }
+        if mode == crate::video_quality::Mode::Text {
+            cmd.args(["--text", "on"]);
+        }
+        if codec != 0 {
+            cmd.args(["--codec", if codec == 1 { "hevc" } else { "av1" }]);
+        }
         if matches!(kind, ShareKind::Camera) && crate::cameras::chosen() != 0 {
             cmd.args(["--camera-id", &crate::cameras::chosen().to_string()]);
         }
@@ -442,6 +490,8 @@ pub struct Sharing {
     manager: Option<ShareManager>,
     frames: Receiver<ShareFrame>,
     frames_open: bool,
+    // Solo la cámara cambia de perfil al ocupar o liberar la pantalla.
+    compact: Option<bool>,
     /// The helper slot (E04, I2): freed only once the helper has stopped.
     slot: Option<Slot>,
 }
@@ -449,8 +499,6 @@ pub struct Sharing {
 /// Why a capture did not start.
 #[derive(Debug, PartialEq, Eq)]
 pub enum StartFailed {
-    /// The other source (screen or camera) has the helper slot.
-    Busy,
     /// The helper did not start: the reason, for the user's toast.
     Failed(String),
 }
@@ -461,70 +509,22 @@ enum Source {
     Camera,
 }
 
-/// Final review I2: one capture helper in the whole process, screen or
-/// camera, until their combined memory is measured (the screen helper
-/// alone takes 66–70 MiB). A new launch of the same source waits until the
-/// previous one has stopped (E04); the other source is refused at once.
-struct Slots {
-    one: Semaphore,
-    holder: std::sync::Mutex<Option<Source>>,
-}
-
-fn slots() -> &'static Slots {
-    static SLOTS: Slots = Slots {
-        one: Semaphore::const_new(1),
-        holder: std::sync::Mutex::new(None),
-    };
-    // Tests run in parallel threads: each gets its own slot.
+/// Un proceso por conexión. Al reiniciar una fuente esperamos a que
+/// termine su proceso anterior, sin bloquear la otra conexión.
+type Slot = SemaphorePermit<'static>;
+fn slot(source: Source) -> &'static Semaphore {
+    #[cfg(not(test))]
+    static SLOTS: [Semaphore; 2] = [const { Semaphore::const_new(1) }; 2];
+    #[cfg(not(test))]
+    {
+        &SLOTS[source as usize]
+    }
     #[cfg(test)]
     {
         thread_local! {
-            static TEST_SLOTS: &'static Slots = Box::leak(Box::new(Slots {
-                one: Semaphore::new(1),
-                holder: std::sync::Mutex::new(None),
-            }));
+            static LOCAL: &'static [Semaphore;2] = Box::leak(Box::new([Semaphore::new(1),Semaphore::new(1)]));
         }
-        let _ = &SLOTS;
-        TEST_SLOTS.with(|s| *s)
-    }
-    #[cfg(not(test))]
-    &SLOTS
-}
-
-/// The held slot; dropping it frees it.
-struct Slot {
-    slots: &'static Slots,
-    _permit: SemaphorePermit<'static>,
-}
-
-impl Slots {
-    fn holder(&self) -> std::sync::MutexGuard<'_, Option<Source>> {
-        self.holder.lock().unwrap_or_else(|p| p.into_inner())
-    }
-
-    async fn take(&'static self, source: Source) -> Result<Slot, StartFailed> {
-        let permit = match self.one.try_acquire() {
-            Ok(permit) => permit,
-            // The previous helper of this source is still stopping.
-            Err(_) if *self.holder() == Some(source) => self
-                .one
-                .acquire()
-                .await
-                .map_err(|_| StartFailed::Failed(t!("el auxiliar sigue cerrándose").into()))?,
-            Err(_) => return Err(StartFailed::Busy),
-        };
-        *self.holder() = Some(source);
-        Ok(Slot {
-            slots: self,
-            _permit: permit,
-        })
-    }
-}
-
-impl Drop for Slot {
-    fn drop(&mut self) {
-        // Before the permit goes (fields drop after this).
-        *self.slots.holder() = None;
+        LOCAL.with(|&pair| &pair[source as usize])
     }
 }
 
@@ -538,27 +538,36 @@ impl Drop for CancelOnDrop {
 }
 
 /// La cámara: 720p30 a 2,5 Mbit/s. La pantalla usa la calidad elegida
-/// (`video_quality`), sin recortar: Discord rebaja si la cuenta no llega.
+/// (`video_quality`) con los límites de la cuenta.
 const BITRATE_KBPS: u32 = 2500;
 const FPS: u32 = 30;
 
 impl Sharing {
     /// Lanza el auxiliar en el pool bloqueante: crear la pipe, el Job y
     /// el proceso tarda decenas de ms y el hilo de red lleva el audio.
-    /// Un error si no arrancó (el motivo queda en el registro) o si la
-    /// otra fuente ocupa el auxiliar (I2).
+    /// Cada fuente conserva su propio permiso hasta cerrar el proceso.
+    #[cfg(test)]
     pub fn start(kind: ShareKind) -> impl Future<Output = Result<Self, StartFailed>> + 'static {
+        Self::start_codec(kind, 0)
+    }
+    pub fn start_codec(
+        kind: ShareKind,
+        codec: u8,
+    ) -> impl Future<Output = Result<Self, StartFailed>> + 'static {
         // La costura de las pruebas es por hilo: se elige aquí.
         let cancelled = Arc::new(AtomicBool::new(false));
-        let launch = launcher(kind, cancelled.clone());
+        let launch = launcher(kind, codec, cancelled.clone());
         let source = match kind {
             ShareKind::Screen | ShareKind::Window => Source::Screen,
             ShareKind::Camera => Source::Camera,
         };
-        let slots = slots();
+        let slot = slot(source);
         async move {
             // Dropped while waiting (turned off again): it never launches.
-            let permit = slots.take(source).await?;
+            let permit = slot
+                .acquire()
+                .await
+                .map_err(|_| StartFailed::Failed(t!("El auxiliar sigue cerrándose.").into()))?;
             let _cancel = CancelOnDrop(cancelled.clone());
             // The permit goes with the launch: if this future is dropped
             // meanwhile, the helper it started is stopped first (the
@@ -574,6 +583,7 @@ impl Sharing {
                     manager: Some(manager),
                     frames,
                     frames_open: true,
+                    compact: (source == Source::Camera).then_some(false),
                     slot: Some(permit),
                 }),
                 Ok((Err(e), _)) => {
@@ -592,6 +602,27 @@ impl Sharing {
         }
     }
 
+    pub fn camera_fps(&self) -> u32 {
+        if self.compact == Some(true) { 15 } else { FPS }
+    }
+
+    pub fn queued(&self) -> bool {
+        self.frames.len() >= 2
+    }
+    pub fn feedback(&self, bad: bool, stats: bool) {
+        if let Some(m) = &self.manager {
+            let cmd = if bad {
+                ipc::Command::Congested
+            } else {
+                ipc::Command::Clear
+            };
+            let mut bytes = vec![cmd as u8];
+            if stats {
+                bytes.push(ipc::Command::Stats as u8);
+            }
+            let _ = m.orders.try_send(bytes);
+        }
+    }
     /// Cambia la fuente o la calidad en marcha.
     pub fn set_source(&self, order: &Order) -> bool {
         self.manager.as_ref().is_some_and(|m| m.set_source(order))
@@ -606,6 +637,21 @@ impl Sharing {
         let Some(manager) = &mut self.manager else {
             return std::future::pending().await;
         };
+        // Con dos auxiliares limitamos la cámara a H.264 software, 360p/15 fps.
+        // Consultar el permiso al recibir tramas cubre ambos órdenes de arranque.
+        if let Some(compact) = &mut self.compact {
+            let dual = slot(Source::Screen).available_permits() == 0;
+            if dual != *compact {
+                let cmd = if dual {
+                    ipc::Command::Compact
+                } else {
+                    ipc::Command::Full
+                };
+                if manager.orders.try_send(vec![cmd as u8]).is_ok() {
+                    *compact = dual;
+                }
+            }
+        }
         loop {
             tokio::select! {
                 frame = self.frames.recv(), if self.frames_open => match frame {
@@ -682,6 +728,7 @@ type Launched = Result<(ShareManager, Receiver<ShareFrame>), ShareError>;
 
 fn launcher(
     kind: ShareKind,
+    codec: u8,
     cancelled: Arc<AtomicBool>,
 ) -> impl FnOnce() -> Launched + Send + 'static {
     #[cfg(any(test, feature = "mock"))]
@@ -691,6 +738,7 @@ fn launcher(
     // Lo elegido se lee aquí, en el mismo instante en que la sesión anota
     // qué se comparte: lo que cambie mientras arranca va después como orden.
     let quality = crate::video_quality::chosen();
+    let q = quality.effective();
     let source = crate::video_quality::source();
     let audio = crate::video_quality::audio_on();
     move || match seam {
@@ -698,13 +746,12 @@ fn launcher(
         None => match kind {
             ShareKind::Camera => ShareManager::start_unless(kind, BITRATE_KBPS, FPS, cancelled),
             ShareKind::Screen | ShareKind::Window => {
-                let q = quality.limits();
                 let kind = match source {
                     Some(Picked::Window { .. }) => ShareKind::Window,
                     _ => ShareKind::Screen,
                 };
                 eprintln!(
-                    "vídeo: pantalla a {}x{} {} fps, {} kbit/s como máximo",
+                    "vídeo: pantalla a {}x{} {} fps, {} kbit/s de media",
                     q.width, q.height, q.fps, q.kbps
                 );
                 ShareManager::start_sized(
@@ -715,6 +762,7 @@ fn launcher(
                     source,
                     audio,
                     cancelled,
+                    (quality.mode, codec),
                 )
             }
         },
@@ -1155,6 +1203,12 @@ async fn read_frames(
             }
             continue;
         }
+        if frame.flags == ipc::STATS {
+            if let Ok(info) = frame.data.try_into() {
+                let _ = out.extra.try_send(Extra::Stats(frame.ts, info));
+            }
+            continue;
+        }
         if frame.flags == ipc::NOTE {
             let _ = out
                 .extra
@@ -1513,30 +1567,12 @@ mod tests {
         seam::LAUNCH.set(None);
     }
 
-    /// Final review I2: while the camera holds the helper slot, the
-    /// screen is refused at once (and the other way round), not queued.
     #[tokio::test]
-    async fn other_source_is_refused_while_one_runs() {
-        seam::LAUNCH.set(Some(|_| {
-            thread::sleep(Duration::from_millis(300));
-            Err(io::Error::other("falso"))
-        }));
-        let camera = Sharing::start(ShareKind::Camera);
-        tokio::pin!(camera);
-        tokio::select! {
-            _ = &mut camera => unreachable!("too fast"),
-            () = tokio::time::sleep(Duration::from_millis(50)) => {}
-        }
-        let screen = Sharing::start(ShareKind::Screen).await;
-        assert_eq!(screen.err(), Some(StartFailed::Busy));
-        assert_eq!(
-            camera.await.err(),
-            Some(StartFailed::Failed("falso".into()))
-        );
-        // Free again: the screen may start now (and fails in the seam).
-        let screen = Sharing::start(ShareKind::Window).await;
-        assert_eq!(screen.err(), Some(StartFailed::Failed("falso".into())));
-        seam::LAUNCH.set(None);
+    async fn two_sources_but_one_launch_per_connection() {
+        let _camera = slot(Source::Camera).try_acquire().unwrap();
+        let _screen = slot(Source::Screen).try_acquire().unwrap();
+        assert!(slot(Source::Camera).try_acquire().is_err());
+        assert!(slot(Source::Screen).try_acquire().is_err());
     }
 
     #[tokio::test]
@@ -1667,7 +1703,7 @@ mod tests {
                     audio += 1;
                 }
                 Extra::Note(note) => assert_eq!(note, Note::Black),
-                Extra::Preview(_) => panic!("sin cámara"),
+                Extra::Preview(_) | Extra::Stats(..) => panic!("sin cámara"),
             }
         }
         assert_eq!(audio as usize, EXTRA_QUEUE - NOTE_ROOM);
@@ -1686,6 +1722,7 @@ mod tests {
         let (tx, mut orders) = mpsc::channel(8);
         let idr = Notify::new();
         let order = Order {
+            mode: 0,
             window: true,
             a: 0x1234,
             b: 77,

@@ -49,6 +49,103 @@ macro_rules! plugin {
 }
 pub static REGISTRY: &[Native] = &[
     plugin!(
+        "MessageClickActions",
+        "Haz doble clic para editar tu mensaje o responder al de otra persona.",
+        Opt("edit", "Editar mis mensajes", Bool(true)),
+        Opt("reply", "Responder a otros", Bool(true))
+    ),
+    plugin!(
+        "BetterRoleDot",
+        "Resalta el color del rol junto al autor y en las etiquetas del perfil.",
+        Opt(
+            "size",
+            "Diámetro del punto en píxeles (8–14)",
+            Number(11, 8, 14)
+        ),
+        Opt(
+            "chips",
+            "Teñir las etiquetas de roles del perfil",
+            Bool(true)
+        )
+    ),
+    plugin!(
+        "FriendsSince",
+        "Muestra la fecha de inicio de la amistad en el perfil si Discord la proporciona.",
+        Opt("utc", "Mostrar la fecha en UTC", Bool(false))
+    ),
+    plugin!(
+        "WhoReacted",
+        "Haz clic derecho en una reacción para consultar quién reaccionó.",
+        Opt("limit", "Número máximo de nombres (1–10)", Number(5, 1, 10))
+    ),
+    plugin!(
+        "ReverseImageSearch",
+        "Busca un enlace público de imagen desde el menú del mensaje. Se comparte la URL con el servicio elegido.",
+        Opt(
+            "engine",
+            "Servicio de búsqueda",
+            Choice(&[("lens", "Google Lens"), ("tineye", "TinEye")])
+        )
+    ),
+    plugin!(
+        "RelationshipNotifier",
+        "Avisa cuando cambia el número de amigos o llegan solicitudes.",
+        Opt("requests", "Avisar de nuevas solicitudes", Bool(true))
+    ),
+    plugin!(
+        "PermissionsViewer",
+        "Muestra tus permisos de escritura y gestión en el canal abierto.",
+        Opt("manage", "Incluir permisos de gestión", Bool(true))
+    ),
+    plugin!(
+        "MessageLinkEmbeds",
+        "Previsualiza enlaces a mensajes ya cargados del mismo canal.",
+        Opt("author", "Mostrar el nombre del autor", Bool(true))
+    ),
+    plugin!(
+        "CopyUserURLs",
+        "Copia el enlace de un perfil desde su ficha.",
+        Opt("app", "Usar enlaces discord://", Bool(false))
+    ),
+    plugin!(
+        "MemberCount",
+        "Muestra el total de miembros bajo los canales cuando hay lista disponible.",
+        Opt("online", "Incluir conectados", Bool(true))
+    ),
+    plugin!(
+        "ServerInfo",
+        "Muestra la fecha de creación del servidor bajo los canales.",
+        Opt("id", "Incluir el identificador", Bool(false))
+    ),
+    plugin!(
+        "NoBlockedMessages",
+        "Oculta por completo los mensajes de personas bloqueadas.",
+        Opt(
+            "mentions",
+            "Conservar el aviso de mensajes que me mencionan",
+            Bool(false)
+        )
+    ),
+    plugin!(
+        "PlatformIndicators",
+        "Muestra los dispositivos conocidos junto al autor en el chat.",
+        Opt("mobile", "Mostrar solo móviles", Bool(false))
+    ),
+    plugin!(
+        "NoTypingAnimation",
+        "Oculta el indicador de escritura recibido en el chat.",
+        Opt(
+            "private",
+            "Ocultarlo también en mensajes privados",
+            Bool(true)
+        )
+    ),
+    plugin!(
+        "ValidUser",
+        "Muestra el identificador en las menciones de usuarios sin nombre conocido.",
+        Opt("prefix", "Incluir la palabra usuario", Bool(true))
+    ),
+    plugin!(
         "AnonymiseFileNames",
         "Cambia el nombre de los archivos al subirlos y conserva la extensión.",
         Opt("prefix", "Prefijo del archivo", Text("archivo"))

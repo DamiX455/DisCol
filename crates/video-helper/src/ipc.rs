@@ -9,6 +9,8 @@ pub const END: u8 = 2;
 /// 20 ms de PCM estéreo de 16 bits a 48 kHz; `ts` en muestras.
 pub const AUDIO: u8 = 4;
 pub const AUDIO_LEN: usize = 48_000 / 50 * 4;
+/// Ancho y alto u16, indicador de hardware y objetivo en bits/s en ts.
+pub const STATS: u8 = 32;
 /// Un aviso de un byte ([`Note`]).
 pub const NOTE: u8 = 8;
 /// Nuestra cámara en pequeño, RGB24 ya en espejo, para nuestra tarjeta.
@@ -98,6 +100,7 @@ impl<'a> Frame<'a> {
             END if self.data.is_empty() => Ok(()),
             AUDIO if self.data.len() == AUDIO_LEN => Ok(()),
             PREVIEW if self.data.len() == PREVIEW_LEN => Ok(()),
+            STATS if self.data.len() == 5 => Ok(()),
             NOTE if self.data.len() == 1 => Note::try_from(self.data[0]).map(drop),
             0 | KEYFRAME if (1..=MAX_PAYLOAD).contains(&self.data.len()) => Ok(()),
             _ => Err(InvalidData.into()),
@@ -140,11 +143,18 @@ pub enum Command {
     Source = 4,
     AudioOn = 5,
     AudioOff = 6,
+    Stats = 8,
+    Congested = 9,
+    Clear = 10,
+    Compact = 11,
+    Full = 12,
 }
 
 /// Fuente y calidad nuevas para una emisión en marcha (orden 4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Order {
+    /// 0 automático, 1 juego, 2 texto.
+    pub mode: u8,
     /// Ventana (HWND y PID) o pantalla (un punto suyo).
     pub window: bool,
     pub a: i64,
@@ -159,7 +169,7 @@ impl Order {
 
     pub fn encode(&self) -> [u8; Self::LEN] {
         let mut out = [0; Self::LEN];
-        out[0] = u8::from(self.window);
+        out[0] = u8::from(self.window) | (self.mode << 1);
         out[1..9].copy_from_slice(&self.a.to_le_bytes());
         out[9..17].copy_from_slice(&self.b.to_le_bytes());
         for (i, v) in [self.size.0, self.size.1, self.fps, self.kbps]
@@ -175,7 +185,8 @@ impl Order {
         let long = |i: usize| i64::from_le_bytes(std::array::from_fn(|n| b[i + n]));
         let int = |i: usize| u32::from_le_bytes(std::array::from_fn(|n| b[i + n]));
         Self {
-            window: b[0] != 0,
+            window: b[0] & 1 != 0,
+            mode: b[0] >> 1,
             a: long(1),
             b: long(9),
             size: (int(17), int(21)),
@@ -196,6 +207,11 @@ impl TryFrom<u8> for Command {
             4 => Ok(Self::Source),
             5 => Ok(Self::AudioOn),
             6 => Ok(Self::AudioOff),
+            8 => Ok(Self::Stats),
+            9 => Ok(Self::Congested),
+            10 => Ok(Self::Clear),
+            11 => Ok(Self::Compact),
+            12 => Ok(Self::Full),
             _ => Err(InvalidData.into()),
         }
     }
@@ -270,6 +286,11 @@ mod tests {
             (4, Command::Source),
             (5, Command::AudioOn),
             (6, Command::AudioOff),
+            (8, Command::Stats),
+            (9, Command::Congested),
+            (10, Command::Clear),
+            (11, Command::Compact),
+            (12, Command::Full),
         ] {
             assert_eq!(Command::try_from(op).unwrap(), cmd);
             assert_eq!(cmd as u8, op);
@@ -281,6 +302,7 @@ mod tests {
     #[test]
     fn order_roundtrip() {
         let order = Order {
+            mode: 2,
             window: true,
             a: -1920,
             b: i64::MAX,
@@ -323,5 +345,7 @@ mod tests {
         assert!(frame(NOTE, &[Note::Black as u8]).is_ok());
         assert!(frame(NOTE, &[0]).is_err());
         assert!(frame(NOTE, &[]).is_err());
+        assert!(frame(STATS, &[0; 5]).is_ok());
+        assert!(frame(STATS, &[0; 6]).is_err());
     }
 }

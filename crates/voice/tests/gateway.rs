@@ -549,7 +549,7 @@ fn ready_selects_udp_once_and_prefers_aes() {
         json!({"op":1,"d":{"protocol":"udp",
         "data":{"address":"1.1.1.1","port":3030,"mode":AES},
         "codecs":[{"name":"opus","type":"audio","priority":1000,"payload_type":120},
-        {"name":"H264","type":"video","priority":1000,"payload_type":101,
+        {"name":"H264","type":"video","priority":3000,"payload_type":101,
          "rtx_payload_type":102,"encode":true,"decode":true}]}})
     );
     s.on_text(READY);

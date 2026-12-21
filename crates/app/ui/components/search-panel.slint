@@ -32,6 +32,7 @@ export global SearchUi {
     in-out property <[string]> chips;
     in-out property <[SearchHint]> hints;
     in-out property <int> hint-index: -1;
+    in-out property <bool> invalid-filter;
     in-out property <[SearchHit]> hits;
     in-out property <bool> loading;
     in-out property <bool> failed;
@@ -257,6 +258,12 @@ export component SearchPanel inherits Rectangle {
                     return reject;
                 }
             }
+        }
+        if SearchUi.invalid-filter: Text {
+            text: @tr("Revisa el filtro o elige una sugerencia.");
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            wrap: word-wrap;
         }
         if SearchUi.chips.length > 0: FlexboxLayout {
             flex-direction: row;

@@ -78,6 +78,252 @@ pub(crate) fn valid_frame(frame: &[u8]) -> bool {
     size != 0
 }
 
+/// Cargas de envío de SELECT_PROTOCOL. La recepción sigue en H.264.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Codec {
+    #[default]
+    H264,
+    Hevc,
+    Av1,
+}
+impl Codec {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::H264 => "H264",
+            Self::Hevc => "H265",
+            Self::Av1 => "AV1",
+        }
+    }
+    pub fn pt(self) -> u8 {
+        match self {
+            Self::H264 => 101,
+            Self::Hevc => 103,
+            Self::Av1 => 105,
+        }
+    }
+    pub fn negotiated(name: Option<&str>, available: u8) -> Option<Self> {
+        match name {
+            None => Some(Self::H264),
+            Some(n) if n.eq_ignore_ascii_case("H264") => Some(Self::H264),
+            Some(n)
+                if available & 1 != 0
+                    && (n.eq_ignore_ascii_case("H265") || n.eq_ignore_ascii_case("HEVC")) =>
+            {
+                Some(Self::Hevc)
+            }
+            Some(n) if available & 2 != 0 && n.eq_ignore_ascii_case("AV1") => Some(Self::Av1),
+            _ => None,
+        }
+    }
+    pub(crate) fn valid(self, frame: &[u8]) -> bool {
+        if frame.is_empty() || frame.len() > MAX_FRAME {
+            return false;
+        }
+        match self {
+            Self::H264 => valid_frame(frame),
+            Self::Hevc => {
+                let mut units = nals(frame).peekable();
+                units.peek().is_some()
+                    && units.all(|n| {
+                        n.len() >= 3 && n[0] & 128 == 0 && n[1] & 7 != 0 && (n[0] >> 1) < 48
+                    })
+            }
+            Self::Av1 => {
+                let mut rest = frame;
+                let mut last = None;
+                while !rest.is_empty() {
+                    let Some((unit, tail)) = obu(rest) else {
+                        return false;
+                    };
+                    let kind = (unit[0] >> 3) & 15;
+                    if kind != 2 {
+                        last = Some(kind);
+                    }
+                    rest = tail;
+                }
+                !matches!(last, None | Some(8 | 15))
+            }
+        }
+    }
+}
+
+// Un OBU con tamaño LEB128, o el último sin tamaño (incluye el tráiler DAVE).
+fn obu(data: &[u8]) -> Option<(&[u8], &[u8])> {
+    let h = *data.first()?;
+    let mut pos = 1 + usize::from(h & 4 != 0);
+    if h & 0x81 != 0 || data.len() <= pos {
+        return None;
+    }
+    if h & 2 == 0 {
+        return Some((data, &[]));
+    }
+    let mut size = 0usize;
+    for shift in (0..28).step_by(7) {
+        let b = *data.get(pos)?;
+        pos += 1;
+        size |= usize::from(b & 127) << shift;
+        if b < 128 {
+            return data.split_at_checked(pos + size);
+        }
+    }
+    None
+}
+
+fn skip_delimiters(mut rest: &[u8]) -> Option<&[u8]> {
+    while rest.first().is_some_and(|h| (h >> 3) & 15 == 2) {
+        rest = obu(rest)?.1;
+    }
+    Some(rest)
+}
+pub fn packetize_as(
+    codec: Codec,
+    keyframe: bool,
+    mut header: RtpHeader,
+    frame: &[u8],
+    mut emit: impl FnMut(VideoPacket<'_>) -> Option<()>,
+) -> Option<u16> {
+    if codec == Codec::H264 {
+        return packetize(header, frame, emit);
+    }
+    if !codec.valid(frame) {
+        return None;
+    }
+    let mut buf = [0u8; PAYLOAD];
+    let mut send = |payload: &[u8], marker| {
+        emit(VideoPacket {
+            header,
+            marker,
+            payload,
+        })?;
+        header.seq = header.seq.wrapping_add(1);
+        Some(())
+    };
+    if codec == Codec::Hevc {
+        // RFC 7798, una NAL o FU sin DONL.
+        let mut units = nals(frame).peekable();
+        while let Some(nal) = units.next() {
+            let last = units.peek().is_none();
+            if nal.len() <= PAYLOAD {
+                send(nal, last)?;
+                continue;
+            }
+            buf[0] = (nal[0] & 0x81) | (49 << 1);
+            buf[1] = nal[1];
+            let chunks = nal[2..].chunks(PAYLOAD - 3);
+            let count = chunks.len();
+            for (i, part) in chunks.enumerate() {
+                let end = i + 1 == count;
+                buf[2] = ((nal[0] >> 1) & 63) | ((i == 0) as u8) << 7 | (end as u8) << 6;
+                buf[3..3 + part.len()].copy_from_slice(part);
+                send(&buf[..3 + part.len()], end && last)?;
+            }
+        }
+    } else {
+        // AV1 RTP, W=1. El receptor reconstruye los tamaños de los OBU intermedios.
+        let mut rest = skip_delimiters(frame)?;
+        let mut new_sequence = keyframe;
+        while !rest.is_empty() {
+            let (unit, tail) = obu(rest)?;
+            let tail = skip_delimiters(tail)?;
+            let h = unit[0];
+            let head = 1 + usize::from(h & 4 != 0);
+            let mut pos = head;
+            if h & 2 != 0 {
+                while unit[pos] & 128 != 0 {
+                    pos += 1
+                }
+                pos += 1;
+            }
+            let mut first = true;
+            loop {
+                let start = if first { 1 + head } else { 1 };
+                let n = (unit.len() - pos).min(PAYLOAD - start);
+                let end = pos + n == unit.len();
+                buf[0] = 0x10
+                    | ((!first as u8) << 7)
+                    | ((!end as u8) << 6)
+                    | ((std::mem::take(&mut new_sequence) as u8) << 3);
+                if first {
+                    buf[1..start].copy_from_slice(&unit[..head]);
+                    buf[1] &= !2;
+                }
+                buf[start..start + n].copy_from_slice(&unit[pos..pos + n]);
+                send(&buf[..start + n], end && tail.is_empty())?;
+                if end {
+                    break;
+                }
+                first = false;
+                pos += n;
+            }
+            rest = tail;
+        }
+    }
+    Some(header.seq)
+}
+
+#[test]
+fn av1_delimiters_and_sequence_bit() {
+    for key in [false, true] {
+        let mut flags = Vec::new();
+        packetize_as(
+            Codec::Av1,
+            key,
+            RtpHeader {
+                seq: 0,
+                ts: 0,
+                ssrc: 1,
+            },
+            &[
+                0x12, 0, 0x2a, 1, 9, 0x12, 0, 0x0a, 1, 8, 0x32, 1, 7, 0x12, 0,
+            ],
+            |p| {
+                flags.push((p.payload[0] & 8, p.payload[1], p.marker));
+                Some(())
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            flags,
+            [
+                (if key { 8 } else { 0 }, 0x28, false),
+                (0, 8, false),
+                (0, 0x30, true)
+            ]
+        );
+    }
+}
+#[test]
+fn negotiated_payloads_and_markers() {
+    assert_eq!(Codec::negotiated(Some("AV1"), 1), None);
+    assert_eq!(Codec::negotiated(None, 3), Some(Codec::H264));
+    for (codec, prefix) in [
+        (Codec::Hevc, &[0u8, 0, 0, 1, 38, 1][..]),
+        (Codec::Av1, &[8][..]),
+    ] {
+        assert_eq!(Codec::negotiated(Some(codec.name()), 3), Some(codec));
+        let mut f = prefix.to_vec();
+        f.resize(1800, 7);
+        let mut markers = Vec::new();
+        packetize_as(
+            codec,
+            true,
+            RtpHeader {
+                seq: 1,
+                ssrc: 2,
+                ts: 3,
+            },
+            &f,
+            |p| {
+                assert!(p.payload.len() <= PAYLOAD);
+                markers.push(p.marker);
+                Some(())
+            },
+        )
+        .unwrap();
+        assert_eq!(markers, [false, true]);
+    }
+}
+
 pub fn is_keyframe(frame: &[u8]) -> bool {
     nals(frame).any(|nal| valid_nal(nal) && nal[0] & 31 == 5)
 }

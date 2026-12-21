@@ -1,13 +1,10 @@
-- La app en español, inglés y portugués.
-- Llamada nueva: tarjetas para cada persona y cada transmisión, del tamaño que quieras, en grande, a pantalla completa o en su propia ventana.
-- El sonido de las transmisiones ya se oye, con su propio volumen.
-- Dos chats a la vez, columnas que se arrastran y barras que se esconden solas.
-- Fondos vivos nítidos y a 60 fps, con opción de 15 o 30 para gastar menos.
-- Atajos de teclado a tu gusto, también fuera de la app: silenciar, ensordecer, pulsar para hablar y más.
-- Invitaciones y enlaces con tarjeta, y unirse a un servidor desde el mensaje.
-- Transparencia de cada panel, forma y tamaño de avatares, esquinas, grosor de letra y modos para daltonismo.
-- Sonidos por servidor y por amigo, avisos por servidor, ecualizador de voces y perfiles de ajustes.
-- Corrector ortográfico de Windows.
-- Privacidad: quita la ubicación de tus fotos, confirma antes de llamar y avisa antes de abrir un enlace desconocido.
-- Bienvenida, nieve en diciembre y animaciones a elegir.
-- Los botones de la ventana van ahora en este orden: verde, amarillo y rojo a la derecha.
+- YuTify: música dentro de DisCol. Mini reproductor en la barra de título y un cajón con cola, biblioteca, búsqueda y letras. Spotify (con tu propio Client ID) y YouTube Music, una sola cola para los dos, «Escuchando» en tu estado y teclas multimedia.
+- Tienda de plugins firmada, con 15 plugins portados de Vencord: acciones con doble clic, quién reaccionó, búsqueda inversa de imágenes, contador de miembros y más.
+- Directos mejores: 720p a 60 fps, modos Juego y Texto, calidad que se adapta a tu red y estadísticas en vivo.
+- Cámara y pantalla a la vez.
+- AV1 y HEVC por hardware, como opción experimental.
+- Clic derecho en los adjuntos: copiar enlace o imagen, abrir y guardar como.
+- Al pegar imágenes o archivos, vista previa antes de enviar, con nombre y spoiler.
+- Visor de imágenes con zoom y texto reconocido (OCR) para copiarlo.
+- Búsqueda con filtros: de, en, tiene, menciona, antes, después.
+- Emojis que se buscan también en portugués.

@@ -135,6 +135,8 @@ mod links;
 mod media_mock;
 #[path = "../src/modes.rs"]
 mod modes;
+#[path = "../src/music/mod.rs"]
+mod music;
 #[path = "../src/net.rs"]
 mod net;
 #[path = "../src/notify.rs"]

@@ -44,6 +44,7 @@ dependencies = [
  "keyring",
  "ring",
  "serde_json",
+ "zeroize",
 ]
 
 [[package]]

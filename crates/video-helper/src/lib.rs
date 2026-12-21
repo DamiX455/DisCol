@@ -14,6 +14,7 @@ mod mf;
 mod pipe;
 mod play;
 mod play_wire;
+mod rate;
 mod scale;
 #[cfg(test)]
 #[path = "../examples/support/mod.rs"]
@@ -45,6 +46,7 @@ pub fn exit_code(error: &Error) -> std::process::ExitCode {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Source {
+    Probe,
     Screen,
     Window,
     Camera,
@@ -56,6 +58,9 @@ enum Source {
 }
 
 struct Options {
+    adaptive: bool,
+    mode: u8,
+    codec: u8,
     pipe: String,
     parent_pid: u32,
     source: Source,
@@ -92,6 +97,9 @@ fn check_limits(fps: u32, kbps: u32, max: (u32, u32)) -> Result<()> {
 
 impl Options {
     fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Self> {
+        let mut adaptive = true;
+        let mut mode = 0;
+        let mut codec = 0;
         let mut parent_pid = None;
         let mut audio = None;
         let utf8 = |s: OsString| s.into_string().map_err(|_| "argumento no Unicode");
@@ -103,6 +111,16 @@ impl Options {
             let flag = utf8(flag)?;
             let value = utf8(args.next().ok_or("falta un valor de argumento")?)?;
             match flag.as_str() {
+                "--fixed" if value == "on" => adaptive = false,
+                "--text" if value == "on" => mode = 2,
+                "--game" if value == "on" => mode = 1,
+                "--codec" => {
+                    codec = match value.as_str() {
+                        "hevc" => 1,
+                        "av1" => 2,
+                        _ => return Err("Códec inválido".into()),
+                    }
+                }
                 "--pipe"
                     if pipe.is_none()
                         && (1..=247).contains(&value.len())
@@ -115,6 +133,7 @@ impl Options {
                 }
                 "--source" if source.is_none() => {
                     source = Some(match value.as_str() {
+                        "probe" => Source::Probe,
                         "screen" => Source::Screen,
                         "window" => Source::Window,
                         "camera" => Source::Camera,
@@ -166,9 +185,12 @@ impl Options {
         let coherent = match (source, picked) {
             (Some(Source::Screen), Some(Picked::Monitor(..)))
             | (Some(Source::Window), Some(Picked::Window(..))) => true,
-            (Some(Source::Camera | Source::Decode | Source::Play | Source::Login), None) => {
-                audio != Some(true)
-            }
+            (
+                Some(
+                    Source::Probe | Source::Camera | Source::Decode | Source::Play | Source::Login,
+                ),
+                None,
+            ) => audio != Some(true),
             (None, _) => return Err("falta --source".into()),
             _ => false,
         };
@@ -176,6 +198,9 @@ impl Options {
             return Err("la pantalla o la ventana no corresponde al origen".into());
         }
         Ok(Self {
+            adaptive,
+            mode,
+            codec,
             parent_pid: parent_pid.ok_or("falta --parent-pid")?,
             pipe: pipe.ok_or("falta --pipe")?,
             source: source.ok_or("falta --source")?,
@@ -193,6 +218,25 @@ impl Options {
 /// cuanto llega Stop o se desconecta el servidor, incluso durante la selección.
 pub fn run() -> Result<()> {
     let opts = Options::parse(std::env::args_os().skip(1))?;
+    if opts.source == Source::Probe {
+        let (pipe, _parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
+        let _media = mf::Media::start()?;
+        let mut mask = 0;
+        for codec in [1, 2] {
+            let config = Config {
+                width: opts.max.0 as usize,
+                height: opts.max.1 as usize,
+                bitrate: opts.bitrate,
+                fps: opts.fps,
+                text: false,
+                codec,
+            };
+            if mf::Mft::probe(config).unwrap_or(false) {
+                mask |= codec;
+            }
+        }
+        return pipe.send(&[mask]);
+    }
     if opts.source == Source::Login {
         let (pipe, _parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
         let base = std::env::var_os("LOCALAPPDATA").ok_or("falta LOCALAPPDATA")?;
@@ -248,15 +292,76 @@ const MAX_FPS: u32 = 120;
 fn start_encoder(config: Config, image: &Image) -> Result<Encoder> {
     let device = image.native.as_ref().and_then(capture::Native::device);
     if device.is_some() {
-        eprintln!(
-            "H.264: entrada D3D11 NV12 {}x{}",
-            config.width, config.height
-        );
+        eprintln!("Entrada D3D11 NV12 {}x{}", config.width, config.height);
     }
     // Sin textura WGC, el MFT de hardware recibe NV12 compacto en memoria.
     Encoder::new(config, device)
 }
 
+// La cámara entrega NV12 720p. Reducir en el mismo búfer, por pares UV.
+fn compact_nv12(image: &mut Image) -> Result<()> {
+    if let Some(native) = image.native.take() {
+        native.download(&mut image.data)?;
+    }
+    let data = &mut image.data;
+    if (image.width, image.height) != (1280, 720) || data.len() < 1280 * 1080 {
+        return Err("NV12".into());
+    }
+    for y in 0..360 {
+        for x in 0..640 {
+            data[y * 640 + x] = data[y * 2560 + x * 2];
+        }
+    }
+    for y in 0..180 {
+        for x in 0..320 {
+            let src = 1280 * 720 + y * 2560 + x * 4;
+            let dst = 640 * 360 + y * 640 + x * 2;
+            data[dst] = data[src];
+            data[dst + 1] = data[src + 1];
+        }
+    }
+    data.truncate(640 * 540);
+    (image.width, image.height) = (640, 360);
+    Ok(())
+}
+
+fn applied_rate(current: u32, next: u32, set: impl FnOnce(u32) -> bool) -> u32 {
+    if current != next && set(next) {
+        next
+    } else {
+        current
+    }
+}
+
+#[test]
+fn rejected_rate_keeps_previous_target() {
+    assert_eq!(applied_rate(800, 600, |_| false), 800);
+    assert_eq!(applied_rate(800, 600, |_| true), 600);
+    assert_eq!(applied_rate(800, 800, |_| unreachable!()), 800);
+}
+fn can_restart(elapsed: Duration) -> bool {
+    elapsed >= Duration::from_secs(5)
+}
+
+#[test]
+fn dual_camera_and_restart_limit() {
+    let mut im = Image {
+        width: 1280,
+        height: 720,
+        data: vec![42; 1280 * 1080],
+        native: None,
+    };
+    im.data[1280 * 720..]
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .for_each(|uv| uv.copy_from_slice(&[100, 150]));
+    compact_nv12(&mut im).unwrap();
+    assert_eq!((im.width, im.height, im.data.len()), (640, 360, 640 * 540));
+    assert_eq!(&im.data[640 * 360 - 1..640 * 360 + 2], &[42, 100, 150]);
+    assert!(!can_restart(Duration::from_millis(4999)));
+    assert!(can_restart(Duration::from_secs(5)));
+}
 fn stream(
     opts: &Options,
     ctl: &Control,
@@ -280,8 +385,31 @@ fn stream(
     let mut rate: Option<Rate> = None;
     let mut change = false;
     let mut preview = Preview::default();
-    let emit = |packet: Packet, awaiting: &mut bool, epoch: usize| -> Result<Option<Vec<u8>>> {
+    let mut mode = opts.mode;
+    let mut last = None::<Instant>;
+    let mut mean = opts.bitrate;
+    let mut window = rate::Window::default();
+    let mut adapt = rate::Adapt::default();
+    let mut since = Instant::now();
+    let mut spent = Duration::ZERO;
+    let mut count = 0u32;
+    let mut recover = false;
+    let mut retry_at = Instant::now();
+    let mut restarted = None::<Instant>;
+    let mut started = false;
+    let mut dual = false;
+    let mut emit = |packet: Packet,
+                    mean: u32,
+                    recover: &mut bool,
+                    awaiting: &mut bool,
+                    epoch: usize|
+     -> Result<Option<Vec<u8>>> {
         if ctl.epoch() != epoch || (*awaiting && !packet.keyframe) {
+            return Ok(None);
+        }
+        if !window.allow(Instant::now(), packet.data.len(), mean) {
+            *awaiting = true;
+            *recover = true;
             return Ok(None);
         }
         *awaiting = false;
@@ -307,13 +435,26 @@ fn stream(
             epoch = now;
             awaiting_idr = true;
         }
-        match rx.try_recv() {
+        let compact = opts.source == Source::Camera && ctl.compact.load(Ordering::Acquire);
+        // Al volver a 720p, seguir enviando 360p hasta poder recrear.
+        let event =
+            if compact != dual && (compact || restarted.is_none_or(|t| can_restart(t.elapsed()))) {
+                dual = compact;
+                Ok(Event::Changed {
+                    fps: if dual { 15 } else { opts.fps },
+                    bitrate: if dual { 800_000 } else { opts.bitrate },
+                    mode: opts.mode,
+                })
+            } else {
+                rx.try_recv()
+            };
+        match event {
             Ok(Event::Closed) => {
                 if let Some((_, mut enc)) = encoder
                     && let Ok(packets) = enc.finish()
                 {
                     for p in packets {
-                        if let Some(wire) = emit(p, &mut awaiting_idr, epoch)? {
+                        if let Some(wire) = emit(p, mean, &mut recover, &mut awaiting_idr, epoch)? {
                             send(wire)?;
                         }
                     }
@@ -321,12 +462,22 @@ fn stream(
                 return send(ipc::Frame::end(ts as u32).encode()?);
             }
             Ok(Event::Failure(e)) => return Err(e),
-            Ok(Event::Changed { fps: f, bitrate: b }) => {
+            Ok(Event::Changed {
+                fps: f,
+                bitrate: b,
+                mode: t,
+            }) => {
                 if first.is_some() {
                     // Las marcas siguen creciendo con el ritmo nuevo.
                     base = ts + 90_000 / u64::from(fps);
                 }
-                (fps, bitrate) = (f, b);
+                (fps, bitrate, mean, mode) = (f, b, b, t);
+                ctl.downscale
+                    .store(false, std::sync::atomic::Ordering::Relaxed);
+                adapt = rate::Adapt::default();
+                since = Instant::now();
+                count = 0;
+                spent = Duration::ZERO;
                 (first, index, rate) = (None, 0, None);
                 change = true;
             }
@@ -336,7 +487,24 @@ fn stream(
         if epoch & 1 != 0 || ctl.epoch() != epoch {
             continue;
         }
-        latest.update(&mut image)?;
+        // Evitar codificar IDR en cada paso mientras se libera presupuesto.
+        if recover && Instant::now() < retry_at {
+            continue;
+        }
+        let fresh = latest.update(&mut image)?;
+        if dual && fresh {
+            compact_nv12(&mut image)?;
+        }
+        if opts.source == Source::Camera && (image.width == 640) != dual {
+            continue;
+        }
+        if !rate::due(
+            mode == 2,
+            fresh || awaiting_idr || change,
+            last.map_or(Duration::MAX, |t| t.elapsed()),
+        ) {
+            continue;
+        }
         if image.data.is_empty() && image.native.is_none() {
             continue;
         }
@@ -346,6 +514,8 @@ fn stream(
             send(wire)?;
         }
         let config = Config {
+            text: mode == 2,
+            codec: opts.codec,
             width: image.width,
             height: image.height,
             fps,
@@ -357,6 +527,13 @@ fn stream(
             .as_ref()
             .is_none_or(|(old, enc)| *old != config || (compact_camera && enc.uses_hardware()))
         {
+            if restarted.is_some_and(|t| !can_restart(t.elapsed())) {
+                continue;
+            }
+            if started {
+                restarted = Some(Instant::now());
+            }
+            started = true;
             drop(encoder.take());
             let enc = if compact_camera {
                 Encoder::fallback(config)?
@@ -371,19 +548,58 @@ fn stream(
         ts = base + index * 90_000 / u64::from(fps);
         index += 1;
         // Al cambiar de fuente, un IDR: quien mira no arrastra la anterior.
-        let force = ctl.take_request() | std::mem::take(&mut change);
-        let (_, enc) = encoder.as_mut().ok_or("sin codificador")?;
+        let force = ctl.take_request() | std::mem::take(&mut recover) | std::mem::take(&mut change);
+        let (active, enc) = encoder.as_mut().ok_or("sin codificador")?;
         if ctl.epoch() != epoch {
             continue;
         }
+        let begin = Instant::now();
+        last = Some(begin);
         for p in enc.push(&mut image, ts, force, ctl)? {
-            if let Some(wire) = emit(p, &mut awaiting_idr, epoch)? {
+            if let Some(wire) = emit(p, mean, &mut recover, &mut awaiting_idr, epoch)? {
                 send(wire)?;
                 let now = Instant::now();
                 if let Some(real) = rate.get_or_insert_with(|| Rate::new(now)).frame(now) {
-                    eprintln!("H.264: {real:.1} fps reales de {fps} pedidos");
+                    eprintln!("Vídeo: {real:.1} fps reales de {fps} pedidos");
                 }
             }
+        }
+        if recover {
+            retry_at = Instant::now() + Duration::from_millis(150);
+        }
+        spent += begin.elapsed();
+        count += 1;
+        use std::sync::atomic::Ordering;
+        if ctl.stats.swap(false, Ordering::AcqRel) {
+            let [a, b] = (config.width as u16).to_le_bytes();
+            let [c, d] = (config.height as u16).to_le_bytes();
+            send(
+                ipc::Frame {
+                    flags: ipc::STATS,
+                    ts: bitrate,
+                    data: &[a, b, c, d, u8::from(enc.uses_hardware())],
+                }
+                .encode()?,
+            )?;
+        }
+        if since.elapsed() >= Duration::from_secs(1) {
+            let feedback = ctl.feedback.swap(0, Ordering::AcqRel);
+            let bad = rate::overloaded(feedback == 2, spent / count, interval);
+            let next_rate = if opts.adaptive {
+                adapt.next(bitrate, mean, bad)
+            } else {
+                mean
+            };
+            bitrate = applied_rate(bitrate, next_rate, |n| enc.set_rate(n));
+            active.bitrate = bitrate;
+            let small = ctl.downscale.load(Ordering::Relaxed);
+            ctl.downscale.store(
+                mode == 1 && rate::reduce_game(small, bitrate, mean),
+                Ordering::Relaxed,
+            );
+            since = Instant::now();
+            count = 0;
+            spent = Duration::ZERO;
         }
     }
 }
@@ -476,6 +692,15 @@ mod tests {
         Options::parse(args.split_whitespace().map(OsString::from))
     }
 
+    #[test]
+    fn probe_and_mode_options() {
+        let p =
+            parse("--parent-pid 1 --source probe --pipe p --max-size 1920x1080 --fps 60").unwrap();
+        assert_eq!(p.source, Source::Probe);
+        let q=parse("--parent-pid 1 --source screen --monitor-at 0:0 --pipe p --codec av1 --text on --fixed on").unwrap();
+        assert!(q.mode == 2 && !q.adaptive);
+        assert_eq!(q.codec, 2);
+    }
     #[test]
     fn arguments_and_limits() {
         let opts =

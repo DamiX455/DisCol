@@ -210,6 +210,8 @@ pub fn install_base_panic_hook() {
         std::panic::set_hook(Box::new(move |info| {
             previous(info);
             if panic_action(crate::images::in_decode()) == PanicAction::RemoveIconAndAbort {
+                #[cfg(windows)]
+                crate::music::recover();
                 std::process::abort();
             }
         }));

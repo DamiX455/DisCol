@@ -2,6 +2,7 @@
 // el perfil completo en el centro. Rust (`ui/card.rs`) rellena el global al
 // abrir y lo vacía al cerrar.
 
+import { PluginShop } from "plugin-shop.slint";
 import { Theme, FadeIn } from "../theme.slint";
 import { Avatar, AccentButton, GhostButton, IconButton, Glyphs } from "common.slint";
 import { StatusAvatar } from "user-panel.slint";
@@ -285,6 +286,9 @@ component Body inherits VerticalLayout {
         color: Theme.text;
     }
 
+    if PluginShop.friend-date != "" && !Person.private: Small {
+        text: @tr("Amigos desde el {}", PluginShop.friend-date);
+    }
     if Person.roles.length > 0: Gap { }
     if Person.roles.length > 0: Title { text: Person.roles.length == 1 ? @tr("ROL") : @tr("ROLES"); }
     if Person.roles.length > 0: FlexboxLayout {
@@ -295,7 +299,10 @@ component Body inherits VerticalLayout {
             width: min(220px, chip.preferred-width);
             height: 22px;
             border-radius: 4px;
-            background: Theme.surface-2;
+            property <bool> accented: PluginShop.role-chips && r.has-color;
+            background: accented ? Theme.role(r.color).with-alpha(0.15) : Theme.surface-2;
+            border-color: accented ? Theme.role(r.color).with-alpha(0.65) : transparent;
+            border-width: accented ? 1px : 0px;
             chip := HorizontalLayout {
                 padding-left: 8px;
                 padding-right: 8px;
@@ -303,9 +310,9 @@ component Body inherits VerticalLayout {
                 VerticalLayout {
                     alignment: center;
                     Rectangle {
-                        width: 10px;
-                        height: 10px;
-                        border-radius: 5px;
+                        width: PluginShop.dot-size > 0 ? PluginShop.dot-size * 1px : 10px;
+                        height: self.width;
+                        border-radius: self.width / 2;
                         background: r.has-color ? Theme.role(r.color) : Theme.text-faint;
                     }
                 }

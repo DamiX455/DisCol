@@ -20,6 +20,22 @@ use dl_core::media::{self, Slot};
 use super::*;
 use crate::files::{self, Picked};
 
+/// Un cambio de nombre posterior a la vista previa debe respetar el spoiler.
+pub(super) fn spoilers<T>(files: &[(String, T)]) -> Vec<bool> {
+    files
+        .iter()
+        .map(|(name, _)| name.starts_with("SPOILER_"))
+        .collect()
+}
+
+pub(super) fn restore_spoilers<T>(files: &mut [(String, T)], hidden: &[bool]) {
+    for ((name, _), &hide) in files.iter_mut().zip(hidden) {
+        if hide && !name.starts_with("SPOILER_") {
+            name.insert_str(0, "SPOILER_");
+        }
+    }
+}
+
 /// Subida que el usuario canceló (su `seq`); 0: ninguna.
 static CANCELLED: AtomicU64 = AtomicU64::new(0);
 
@@ -195,7 +211,9 @@ pub async fn to_discord(
 ) -> Result<Vec<u8>, NetError> {
     let now = describe(chosen).await?;
     let mut names: Vec<(String, ())> = now.iter().map(|f| (f.name.clone(), ())).collect();
+    let hidden = spoilers(&names);
     crate::plugins::filenames(&mut names);
+    restore_spoilers(&mut names, &hidden);
     let list: Vec<(String, u64)> = names
         .into_iter()
         .zip(&now)
@@ -269,7 +287,12 @@ pub async fn outside(
     progress: &Progress<'_>,
 ) -> Result<Vec<u8>, NetError> {
     let now = describe(chosen).await?;
-    if now.iter().any(|f| refused(&f.name)) {
+    if now.iter().any(|f| {
+        refused(&f.name)
+            || f.path
+                .file_name()
+                .is_some_and(|n| refused(&n.to_string_lossy()))
+    }) {
         return Err(NetError::Files(t!(HOST_REFUSES)));
     }
     // Se comprueba con sitio para los enlaces antes de subir nada.
@@ -328,7 +351,13 @@ pub async fn outside(
         if !text.is_empty() {
             text.push('\n');
         }
-        text.push_str(url);
+        if file.name.starts_with("SPOILER_") {
+            text.push_str("||");
+            text.push_str(url);
+            text.push_str("||");
+        } else {
+            text.push_str(url);
+        }
     }
     let req = rest::send_message(channel, &text, reply_to, nonce)?;
     rest.call(&crate::plugins::reply(req, reply_to)).await
@@ -337,6 +366,17 @@ pub async fn outside(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spoilers_survive_renaming_once() {
+        let mut files = [("SPOILER_a.png".to_owned(), ()), ("b.png".to_owned(), ())];
+        let hidden = spoilers(&files);
+        files[0].0 = "1.png".into();
+        restore_spoilers(&mut files, &hidden);
+        restore_spoilers(&mut files, &hidden);
+        assert_eq!(files[0].0, "SPOILER_1.png");
+        assert_eq!(files[1].0, "b.png");
+    }
 
     #[test]
     fn outside_links_are_only_its_own() {

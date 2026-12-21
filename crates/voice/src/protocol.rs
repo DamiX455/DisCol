@@ -520,18 +520,47 @@ pub(crate) fn identify(
     )
 }
 
-fn codecs() -> Value {
-    json!([
+fn codecs(available: u8) -> Value {
+    let mut list = json!([
         {"name":"opus","type":"audio","priority":1000,"payload_type":OPUS},
-        {"name":"H264","type":"video","priority":1000,"payload_type":H264,
+        {"name":"H264","type":"video","priority":3000,"payload_type":H264,
          "rtx_payload_type":RTX,"encode":true,"decode":true}
-    ])
+    ]);
+    use crate::video_rtp::Codec;
+    for (bit, c, priority) in [(2, Codec::Av1, 1000), (1, Codec::Hevc, 2000)] {
+        if available & bit != 0
+            && let Some(v) = list.as_array_mut()
+        {
+            v.push(json!({"name":c.name(),"type":"video","priority":priority,"payload_type":c.pt(),"rtx_payload_type":c.pt()+1,"encode":true,"decode":false}));
+        }
+    }
+    list
 }
 
-pub(crate) fn select_protocol(address: IpAddr, port: u16, mode: &str) -> VoiceAction {
+#[test]
+fn video_offer_keeps_h264_and_only_encodes_other_formats() {
+    assert_eq!(codecs(0).as_array().unwrap().len(), 2);
+    let all = codecs(3);
+    assert_eq!(all[1]["name"], "H264");
+    assert_eq!(all[2]["name"], "AV1");
+    assert_eq!(all[3]["name"], "H265");
+    assert_eq!(all[1]["priority"], 3000);
+    assert_eq!(all[2]["priority"], 1000);
+    assert_eq!(all[3]["priority"], 2000);
+    assert_eq!(all[3]["decode"], false);
+    assert_eq!(all[2]["decode"], false);
+    assert_eq!(all[3]["encode"], true);
+}
+
+pub(crate) fn select_protocol(
+    address: IpAddr,
+    port: u16,
+    mode: &str,
+    available: u8,
+) -> VoiceAction {
     text(
         1,
-        json!({"protocol":"udp", "data":{"address":address, "port":port, "mode":mode}, "codecs":codecs()}),
+        json!({"protocol":"udp", "data":{"address":address, "port":port, "mode":mode}, "codecs":codecs(available)}),
     )
 }
 
@@ -582,7 +611,7 @@ pub(crate) fn video(
 }
 
 pub fn session_update() -> VoiceAction {
-    text(14, json!({"codecs":codecs()}))
+    text(14, json!({"codecs":codecs(0)}))
 }
 
 /// Op 15. La capa enfocada a 100 con los píxeles que ocupa en pantalla (la

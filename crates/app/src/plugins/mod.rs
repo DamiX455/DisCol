@@ -2,8 +2,11 @@
 //! solo necesita la política de respuesta y el prefijo de los adjuntos.
 mod config;
 mod panel;
+pub(crate) mod ports;
 mod registry;
+mod store;
 mod themes;
+pub(crate) use ports::{decorate, hide_message, relationships, server_title, unknown_user};
 pub(crate) use themes::inherit;
 
 use config::{Config, Hook};
@@ -133,7 +136,7 @@ pub fn paint(
             "ShowMeYourName",
             "ReplyTimestamp",
             "ImageFilename",
-            t!("Unindent"),
+            "Unindent",
         ] {
             if c.enabled(name) {
                 find(name).unwrap().paint(c, &ctx, row);

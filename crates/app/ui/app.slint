@@ -10,6 +10,8 @@ import { Palette } from "std-widgets.slint";
 import { FadeIn } from "theme.slint";
 import { Backdrop } from "components/backdrop.slint";
 import { Theme } from "theme.slint";
+import { Yutify, YutifyMini, YutifyLayer } from "components/yutify.slint";
+export { Yutify }
 import { ServerItem, MiniServer, ChannelItem, SpanItem, ReactionItem, MessageItem, AttachmentItem, EmbedItem, VoiceMember, FileChip, SuggestItem, ProfileView, MemberRow, InviteItem } from "types.slint";
 import { MemberList } from "components/member-list.slint";
 import { EmojiPicker, Selector, PickCell, PickTitle } from "components/selector.slint";
@@ -26,6 +28,7 @@ import { Panes, PaneView, PaneBar, ChatColumn } from "components/panes.slint";
 export { Panes, PaneView }
 import { BigFiles } from "components/composer.slint";
 export { BigFiles }
+export { AttachmentOptions } from "components/attachment-options.slint";
 import { Toast } from "components/toast.slint";
 import { ChatVideo, ClipControls } from "components/chat-video.slint";
 export { ChatVideo }
@@ -45,6 +48,8 @@ export { Extras }
 import { Activity, MyActivity, RichItem, FriendItem } from "components/activity.slint";
 export { Activity, RichItem, FriendItem }
 import { Person, PersonBadge, PersonLine, PersonRole, PersonLink, PersonRow } from "components/person.slint";
+import { PluginShop, ShopItem, ProfileLink } from "components/plugin-shop.slint";
+export { PluginShop, ShopItem }
 import { PersonLayer } from "components/person-card.slint";
 export { Person, PersonBadge, PersonLine, PersonRole, PersonLink, PersonRow }
 import { CallView, CallBanner, CallTile, CallCard, CallUi } from "components/call-screen.slint";
@@ -281,6 +286,9 @@ export component AppWindow inherits Window {
     // Conversación de grupo: su nombre va sin «@» en el editor.
     in property <bool> group-open;
     in property <string> server-title;
+    in property <string> plugin-suffix;
+    in property <bool> hide-typing;
+    in property <bool> hide-private-typing;
     in property <string> typing-text;
     in property <string> error-text;
     // Estado vacío amable cuando no hay canal que abrir.
@@ -531,7 +539,7 @@ export component AppWindow inherits Window {
         group: root.group-open,
         thread: root.thread-open,
         locked: root.composer-locked,
-        typing: root.typing-text,
+        typing: root.hide-typing && (!root.dm-open || root.hide-private-typing) ? "" : root.typing-text,
         empty: root.empty-text,
         channel: root.composer-channel,
         reply-id: root.reply-id,
@@ -804,6 +812,20 @@ export component AppWindow inherits Window {
                 toggle-camera => { root.toggle-camera(); }
             }
 
+            if root.plugin-suffix != "" && !Sidebar.folded: Rectangle {
+                width: root.channels-now;
+                height: summary.preferred-height + 14px;
+                background: Theme.surface;
+                summary := Text {
+                    x: 12px;
+                    width: max(1px, parent.width - 24px);
+                    text: root.plugin-suffix;
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+            }
             if Activity.mine.length > 0 && !Sidebar.folded: MyActivity { }
             UserPanel {
                 background: Backdrop.layer(Theme.bg, Theme.channels-alpha);
@@ -1289,10 +1311,26 @@ export component AppWindow inherits Window {
     if ShareOps.live: ShareBar { y: root.title-height; covered: root.covered; }
     if Extras.monitor: StatusBar { y: root.height - self.height; }
 
+    // Mini reproductor de la barra de título y su cajón.
+    YutifyMini {
+        x: (root.width - self.width) / 2;
+        y: Settings.frameless ? 2px : root.bar-height + 8px;
+    }
+    YutifyLayer {
+        y: root.title-height;
+        width: root.width;
+        height: root.height - self.y;
+    }
+
     // Ficha de una persona; un clic fuera la cierra.
     if Person.open: PersonLayer {
         width: root.width;
         height: root.height;
+    }
+    if Person.open && PluginShop.copy-link && Person.id != "": ProfileLink {
+        x: 12px;
+        y: root.height - self.height - 12px;
+        user-id: Person.id;
     }
 
     // Diálogo «Nuevo mensaje directo» sobre toda la ventana.

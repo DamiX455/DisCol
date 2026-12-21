@@ -2,6 +2,7 @@ import { Snowfall } from "welcome.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme, FadeIn } from "../theme.slint";
 import { MessageItem } from "../types.slint";
+import { PluginShop } from "plugin-shop.slint";
 import { MessageRow } from "message-item.slint";
 import { Extras } from "extras.slint";
 import { ModOps, ModerationRows } from "moderation.slint";
@@ -495,6 +496,7 @@ export component MessageList inherits Rectangle {
                     // Fin del grupo: ahí cierra la burbuja.
                     last: AppPrefs.bubbles && (i == root.count - 1 || root.messages[i + 1].group-start
                         || root.messages[i + 1].reply-to != "" || root.messages[i + 1].new-marker);
+                    edit-request(id) => { root.edit-request(id); }
                     reply(id, author) => { root.reply(id, author); }
                     react(id, emoji) => { root.react(id, emoji); }
                     retry(id) => { root.retry(id); }
@@ -645,6 +647,10 @@ export component MessageList inherits Rectangle {
                 Rectangle {
                     height: 9px;
                     Rectangle { height: 1px; background: Theme.divider; }
+                }
+                if PluginShop.image-engine != "" && PluginShop.image-search(root.copy-text-of("text", root.menu-id)) != "": MenuRow {
+                    text: @tr("Buscar en {}", PluginShop.image-engine);
+                    clicked => { PluginShop.search-image(root.menu-id); root.close-menu(); }
                 }
                 MenuRow {
                     text: @tr("Copiar texto");

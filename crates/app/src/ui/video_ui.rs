@@ -148,6 +148,10 @@ fn picture_of(_: &video_quality::Screen) -> Image {
 pub(super) fn connect(ctrl: &Rc<Controller>) {
     BAR.set(None);
     let g = ctrl.window.global::<ShareOps>();
+    g.set_adaptive(video_quality::adaptive());
+    g.on_set_adaptive(video_quality::set_adaptive);
+    g.set_codec(i32::from(video_quality::codec()));
+    g.on_pick_codec(video_quality::set_codec);
     g.set_audio(video_quality::audio_on());
     g.set_volume(i32::from(video_quality::volume()));
     let weak = Rc::downgrade(ctrl);
@@ -293,6 +297,8 @@ impl Controller {
         g.set_audio(video_quality::audio_on());
         g.set_volume(i32::from(video_quality::volume()));
         self.share_tab(tab);
+        g.set_economy(quality.economy);
+        g.set_mode(quality.mode as i32);
         self.show_share_choice(quality);
         w.set_share_dialog_open(true);
     }
@@ -314,7 +320,10 @@ impl Controller {
         }
     }
 
-    fn show_share_choice(&self, q: Quality) {
+    fn show_share_choice(&self, mut q: Quality) {
+        q.economy = self.window.global::<ShareOps>().get_economy();
+        q.mode =
+            video_quality::Mode::from_index(self.window.global::<crate::ShareOps>().get_mode());
         OPEN.with_borrow_mut(|o| {
             if let Some(o) = o {
                 o.quality = q;
@@ -467,7 +476,8 @@ impl Controller {
         g.set_live_icon(icon.unwrap_or_default());
         if let Some((name, quality, _)) = &shown {
             g.set_live_title(live_title(source, name).into());
-            g.set_live_quality(quality.label().into());
+            let q = quality.effective();
+            g.set_live_quality(tf!("Hasta {}p · {} fps", q.height, q.fps).into());
         }
         g.set_live(live);
         if !live {

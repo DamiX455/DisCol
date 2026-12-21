@@ -215,6 +215,12 @@ pub enum UiCommand {
         channel: u64,
         message: u64,
     },
+    ReactionUsers {
+        channel: u64,
+        message: u64,
+        emoji: String,
+        limit: u8,
+    },
     /// `emoji` is a unicode emoji or `name:id` for a custom one.
     React {
         channel: u64,
@@ -535,6 +541,11 @@ pub enum UiUpdate {
     /// Respuesta a `UiCommand::Search`.
     Search(SearchReply),
     Media(crate::net::MediaReply),
+    ReactionNames {
+        channel: u64,
+        message: u64,
+        names: String,
+    },
     /// Human-readable Spanish text. Never contains the token or headers.
     Error(String),
     /// The token was rejected (`requested: false`) or the user logged out;

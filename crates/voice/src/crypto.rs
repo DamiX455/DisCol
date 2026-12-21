@@ -130,6 +130,14 @@ impl Transport {
     }
 
     pub fn seal_video(&mut self, packet: VideoPacket<'_>, out: &mut Vec<u8>) -> Option<()> {
+        self.seal_video_as(video_rtp::Codec::H264, packet, out)
+    }
+    pub fn seal_video_as(
+        &mut self,
+        codec: video_rtp::Codec,
+        packet: VideoPacket<'_>,
+        out: &mut Vec<u8>,
+    ) -> Option<()> {
         out.clear();
         if packet.payload.is_empty() || packet.payload.len() > video_rtp::PAYLOAD {
             return None;
@@ -137,7 +145,7 @@ impl Transport {
         let mut aad = [0; 16];
         aad[..12].copy_from_slice(&packet.header.to_bytes());
         aad[0] |= 0x10;
-        aad[1] = rtp::H264 | (u8::from(packet.marker) << 7);
+        aad[1] = (codec.pt()) | (u8::from(packet.marker) << 7);
         aad[12..].copy_from_slice(&[0xbe, 0xde, 0, 1]);
         // Playout-delay, ID 6 de UDP, mínimo y máximo cero. Va cifrado.
         self.seal_parts(&aad, &[0x62, 0, 0, 0], packet.payload, out)
@@ -148,6 +156,15 @@ impl Transport {
     /// secuencia original (OSN). Conserva el marcador y el timestamp.
     pub fn seal_video_rtx(
         &mut self,
+        packet: VideoPacket<'_>,
+        rtx: RtpHeader,
+        out: &mut Vec<u8>,
+    ) -> Option<()> {
+        self.seal_video_rtx_as(video_rtp::Codec::H264, packet, rtx, out)
+    }
+    pub fn seal_video_rtx_as(
+        &mut self,
+        codec: video_rtp::Codec,
         packet: VideoPacket<'_>,
         rtx: RtpHeader,
         out: &mut Vec<u8>,
@@ -163,7 +180,7 @@ impl Transport {
         };
         aad[..12].copy_from_slice(&header.to_bytes());
         aad[0] |= 0x10;
-        aad[1] = rtp::RTX | (u8::from(packet.marker) << 7);
+        aad[1] = (codec.pt() + 1) | (u8::from(packet.marker) << 7);
         aad[12..].copy_from_slice(&[0xbe, 0xde, 0, 1]);
         let [hi, lo] = packet.header.seq.to_be_bytes();
         // Playout-delay y, ya dentro de la carga cifrada, el OSN.

@@ -298,6 +298,9 @@ pub(super) fn close(c: &Controller) {
     ANIM.with(Timer::stop);
     let g = global(c);
     g.set_open(false);
+    c.window
+        .global::<crate::PluginShop>()
+        .set_friend_date("".into());
     g.set_full(false);
     g.set_avatar(Image::default());
     g.set_banner(Image::default());
@@ -495,6 +498,15 @@ fn fill(c: &Controller) {
             .iter()
             .any(|d| d.kind == ChannelKind::Dm && d.recipients().iter().any(|u| u.id == e.id));
         let friend = s.relations().kind(e.id) == Some(RelKind::Friend);
+        let date = crate::plugins::ports::friend_date(
+            s.relations().get(e.id).and_then(|r| r.friends_since()),
+            private,
+            c.offset_min,
+            day,
+        );
+        c.window
+            .global::<crate::PluginShop>()
+            .set_friend_date(date.into());
         let bot = e.bot || p.is_some_and(|p| p.bot);
         let roles = guild
             .zip(p)

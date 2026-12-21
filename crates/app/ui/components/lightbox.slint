@@ -1,4 +1,6 @@
 import { Theme, FadeIn } from "../theme.slint";
+import { AttachmentOptions } from "attachment-options.slint";
+import { TextEdit } from "std-widgets.slint";
 import { GhostButton } from "common.slint";
 
 // Las demás imágenes del mismo mensaje (`ui/messages.rs`).
@@ -8,6 +10,17 @@ export global Viewer {
     in property <int> count;
     // Cuántas avanzar (negativo: hacia atrás); no pasa de los extremos.
     callback step(int);
+    callback action(string, string, image);
+    callback read-image();
+    in-out property <string> ocr-text;
+    in property <bool> reading;
+    in property <int> native-width;
+    in property <int> generation;
+    in property <int> pinch-tick;
+    in property <float> pinch-factor;
+    in property <length> pinch-x;
+    in property <length> pinch-y;
+    pure callback anchor(length, length, float) -> length;
 }
 
 component Arrow inherits Rectangle {
@@ -67,6 +80,14 @@ export component Lightbox inherits Rectangle {
                 root.closed();
                 return accept;
             }
+            if AttachmentOptions.enabled && event.text == "0" {
+                root.fit();
+                return accept;
+            }
+            if AttachmentOptions.enabled && (event.text == "+" || event.text == "=" || event.text == "-" || event.text == "−") {
+                root.magnify(event.text == "+" || event.text == "=" ? 1.25 : 0.8, 0px, 0px);
+                return accept;
+            }
             if event.text == Key.LeftArrow {
                 Viewer.step(-1);
                 return accept;
@@ -103,23 +124,88 @@ export component Lightbox inherits Rectangle {
         vertical-alignment: center;
     }
 
-    // Nunca más grande que sus píxeles: una imagen pequeña no se emborrona.
-    if root.loaded: Image {
-        property <length> w: min(root.avail-w, root.source.width * 1phx);
-        property <length> h: min(root.avail-h, root.source.height * 1phx);
-        x: (root.width - self.width) / 2;
-        y: 40px + (root.avail-h - self.height) / 2;
-        width: self.w;
-        height: self.h;
-        source: root.source;
-        image-fit: contain;
-        accessible-role: image;
-        accessible-label: root.name;
-        opacity: 0;
-        init => { self.opacity = 1; }
-        animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-        // Un clic en la imagen no cierra.
-        TouchArea { }
+    // El dibujo mantiene su búfer original aunque se amplíe la vista.
+    property <float> base-scale: min(1, max(1px, root.avail-w) / max(1px, root.source.width * 1phx),
+        max(1px, root.avail-h) / max(1px, root.source.height * 1phx));
+    property <float> native-scale: max(1, Viewer.native-width / max(1, root.source.width)) / root.base-scale;
+    property <float> factor: 1;
+    property <length> pan-x;
+    property <length> pan-y;
+    property <bool> tools: AttachmentOptions.enabled;
+    changed tools => { root.fit(); }
+    property <int> page: Viewer.generation;
+    property <int> pinch: Viewer.pinch-tick;
+    changed page => { root.fit(); keys.focus(); }
+    changed pinch => {
+        root.magnify(Viewer.pinch-factor, Viewer.pinch-x - root.width / 2, Viewer.pinch-y - 40px - root.avail-h / 2);
+    }
+    function fit() {
+        root.pan-x = 0px;
+        root.pan-y = 0px;
+        root.factor = 1;
+    }
+    function magnify(by: float, dx: length, dy: length) {
+        if root.loaded && AttachmentOptions.enabled {
+            let next = clamp(root.factor * by, 0.25, max(16, root.native-scale));
+            root.pan-x = Viewer.anchor(root.pan-x, dx, next / root.factor);
+            root.pan-y = Viewer.anchor(root.pan-y, dy, next / root.factor);
+            root.factor = next;
+        }
+    }
+
+    if root.loaded: Rectangle {
+        y: 40px;
+        height: max(1px, root.avail-h);
+        clip: true;
+        photo := Image {
+            x: (parent.width - self.width) / 2 + root.pan-x;
+            y: (parent.height - self.height) / 2 + root.pan-y;
+            width: root.source.width * 1phx * root.base-scale * root.factor;
+            height: root.source.height * 1phx * root.base-scale * root.factor;
+            source: root.source;
+            image-fit: contain;
+            accessible-role: image;
+            accessible-label: root.name;
+            opacity: 0;
+            init => { self.opacity = 1; }
+            animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+        canvas := TouchArea {
+            property <length> start-x;
+            property <length> start-y;
+            property <bool> dragged;
+            property <bool> inside: self.mouse-x >= photo.x && self.mouse-x < photo.x + photo.width
+                && self.mouse-y >= photo.y && self.mouse-y < photo.y + photo.height;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    keys.focus();
+                    self.start-x = root.pan-x - self.mouse-x;
+                    self.start-y = root.pan-y - self.mouse-y;
+                    self.dragged = false;
+                }
+            }
+            moved => {
+                if self.pressed && AttachmentOptions.enabled {
+                    self.dragged = true;
+                    root.pan-x = self.start-x + self.mouse-x;
+                    root.pan-y = self.start-y + self.mouse-y;
+                }
+            }
+            clicked => { if !self.inside && !self.dragged { root.closed(); } }
+            double-clicked => {
+                if root.factor == 1 {
+                    root.magnify(root.native-scale, self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
+                } else {
+                    root.fit();
+                }
+            }
+            scroll-event(e) => {
+                if e.delta-y != 0px {
+                    root.magnify(clamp(1 + e.delta-y / 300px, 0.5, 2), self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
+                }
+                accept
+            }
+        }
     }
 
     if root.many && Viewer.position > 1: Arrow {
@@ -157,6 +243,20 @@ export component Lightbox inherits Rectangle {
             color: Theme.text-muted;
             vertical-alignment: center;
         }
+        if root.loaded && AttachmentOptions.enabled: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "\{round(100 * root.factor / root.native-scale)} %";
+                clicked => { root.fit(); keys.focus(); }
+            }
+        }
+        if root.loaded && AttachmentOptions.enabled: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: Viewer.reading ? @tr("Leyendo…") : @tr("OCR");
+                clicked => { Viewer.read-image(); }
+            }
+        }
         if root.url != "": VerticalLayout {
             alignment: center;
             GhostButton {
@@ -169,6 +269,46 @@ export component Lightbox inherits Rectangle {
             GhostButton {
                 text: @tr("Cerrar (Esc)");
                 clicked => { root.closed(); }
+            }
+        }
+    }
+    if Viewer.ocr-text != "" && AttachmentOptions.enabled: Rectangle {
+        width: min(root.width - 24px, 400px);
+        x: root.width - self.width - 12px;
+        y: 48px;
+        height: max(88px, root.height - 64px);
+        background: Theme.surface;
+        border-radius: Theme.corner(8px);
+        fade := FadeIn { }
+        opacity: fade.progress;
+        TouchArea { }
+        VerticalLayout {
+            padding: 10px;
+            spacing: 8px;
+            result := TextEdit {
+                text: Viewer.ocr-text;
+                read-only: true;
+                wrap: word-wrap;
+                accessible-label: @tr("Texto de la imagen");
+                key-pressed(e) => {
+                    if e.text == Key.Escape {
+                        Viewer.ocr-text = "";
+                        keys.focus();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                GhostButton {
+                    text: @tr("Copiar todo");
+                    clicked => { result.select-all(); result.copy(); }
+                }
+                GhostButton {
+                    text: @tr("Cerrar texto");
+                    clicked => { Viewer.ocr-text = ""; keys.focus(); }
+                }
             }
         }
     }

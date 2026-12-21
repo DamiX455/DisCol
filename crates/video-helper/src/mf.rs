@@ -79,6 +79,18 @@ impl Drop for Media {
 }
 
 pub fn activations(devices: Option<&IMFAttributes>) -> Result<Vec<IMFActivate>> {
+    enumerate(devices, 0)
+}
+
+fn subtype(codec: u8) -> GUID {
+    match codec {
+        1 => MFVideoFormat_HEVC,
+        2 => MFVideoFormat_AV1,
+        _ => MFVideoFormat_H264,
+    }
+}
+
+fn enumerate(devices: Option<&IMFAttributes>, codec: u8) -> Result<Vec<IMFActivate>> {
     let mut base = ptr::null_mut();
     let mut count = 0;
     if let Some(devices) = devices {
@@ -95,7 +107,7 @@ pub fn activations(devices: Option<&IMFAttributes>) -> Result<Vec<IMFActivate>> 
                 MFT_CATEGORY_VIDEO_ENCODER,
                 MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER,
                 Some(&ty(MFVideoFormat_NV12)),
-                Some(&ty(MFVideoFormat_H264)),
+                Some(&ty(subtype(codec))),
                 &mut base,
                 &mut count,
             )?
@@ -234,8 +246,33 @@ pub struct Mft {
 }
 
 impl Mft {
+    /// No basta con que Windows enumere el MFT. Comprobar también que
+    /// da una imagen de sincronización con el formato de la sesión.
+    pub fn probe(c: Config) -> Result<bool> {
+        let mut mft = Self::hardware(c, None)?;
+        let frame = Image {
+            width: c.width,
+            height: c.height,
+            data: vec![128; c.width * c.height * 3 / 2],
+            native: None,
+        };
+        let mut packets = mft.push(&frame, 0, true, &Control::default())?;
+        packets.extend(mft.finish()?);
+        Ok(packets.iter().any(|p| {
+            p.keyframe
+                && match c.codec {
+                    1 => p.data.starts_with(&[0, 0, 0, 1]),
+                    2 => p
+                        .data
+                        .first()
+                        .is_some_and(|h| h & 0x81 == 0 && matches!((h >> 3) & 15, 1 | 2)),
+                    _ => false,
+                }
+        }))
+    }
+
     pub fn hardware(c: Config, device: Option<&ID3D11Device>) -> Result<Self> {
-        for activate in activations(None)? {
+        for activate in enumerate(None, c.codec)? {
             // SAFETY: activación enumerada para un MFT de codificación en este apartamento.
             let Ok(transform) = (unsafe { activate.ActivateObject::<IMFTransform>() }) else {
                 continue;
@@ -249,7 +286,7 @@ impl Mft {
                 }
             }
         }
-        Err("sin MFT NV12 a H.264 utilizable".into())
+        Err("sin MFT NV12 compatible".into())
     }
 
     pub fn software(c: Config) -> Result<Self> {
@@ -302,18 +339,40 @@ impl Mft {
         };
         // SAFETY: la opción de latencia recibe un VARIANT de tipo booleano.
         let _ = unsafe { codec.SetValue(&CODECAPI_AVLowLatencyMode, &true.into()) };
-        set(
-            &CODECAPI_AVEncCommonRateControlMode,
-            eAVEncCommonRateControlMode_CBR.0 as u32,
-        )?;
+        if c.text {
+            let _ = set(
+                &CODECAPI_AVScenarioInfo,
+                eAVScenarioInfo_DisplayRemoting.0 as u32,
+            );
+        }
+        let mode = &CODECAPI_AVEncCommonRateControlMode;
+        if set(
+            mode,
+            eAVEncCommonRateControlMode_PeakConstrainedVBR.0 as u32,
+        )
+        .and_then(|()| {
+            set(
+                &CODECAPI_AVEncCommonMaxBitRate,
+                crate::rate::peak(c.bitrate),
+            )
+        })
+        .is_err()
+        {
+            set(mode, eAVEncCommonRateControlMode_CBR.0 as u32)?;
+        }
         let _ = set(&CODECAPI_AVEncMPVDefaultBPictureCount, 0);
-        set(&CODECAPI_AVEncMPVGOPSize, c.fps * 2)?;
+        let gop = set(&CODECAPI_AVEncMPVGOPSize, c.fps * 2);
+        if c.codec == 0 {
+            gop?;
+        }
         // El MFT de Microsoft requiere negociar primero la salida.
-        let out = video_type(&MFVideoFormat_H264, c)?;
+        let out = video_type(&subtype(c.codec), c)?;
         // SAFETY: tasa UINT32 en bits por segundo validada en Options.
         unsafe { out.SetUINT32(&MF_MT_AVG_BITRATE, c.bitrate)? };
-        // SAFETY: el perfil es un UINT32 válido para H.264.
-        unsafe { out.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32)? };
+        if c.codec == 0 {
+            // SAFETY: el perfil es un UINT32 válido para H.264.
+            unsafe { out.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32)? };
+        }
         // SAFETY: tipo de salida completo y flujo identificado arriba.
         unsafe { t.SetOutputType(output, &out, 0)? };
         let raw = video_type(&MFVideoFormat_NV12, c)?;
@@ -354,7 +413,11 @@ impl Mft {
             let mut bytes = vec![0; len as usize];
             // SAFETY: el slice mide exactamente lo indicado por GetBlobSize.
             unsafe { ty.GetBlob(&MF_MT_MPEG_SEQUENCE_HEADER, &mut bytes, None)? };
-            self.headers.remember(&bytes);
+            if self.config.codec == 0 {
+                self.headers.remember(&bytes);
+            } else if self.config.codec == 1 {
+                self.headers.hevc_headers(&bytes);
+            }
         }
         self.output_sample = self.allocate_output()?;
         Ok(())
@@ -419,6 +482,19 @@ impl Mft {
         // SAFETY: se copiaron exactamente esos bytes en la superficie.
         unsafe { buffer.SetCurrentLength(data.len() as u32)? };
         Ok(sample)
+    }
+
+    pub fn set_rate(&mut self, rate: u32) -> bool {
+        // SAFETY: el mismo VT_UI4 y rango que al negociar el transform.
+        let ok = unsafe {
+            self.codec
+                .SetValue(&CODECAPI_AVEncCommonMeanBitRate, &VARIANT::from(rate))
+        }
+        .is_ok();
+        if ok {
+            self.config.bitrate = rate;
+        }
+        ok
     }
 
     pub fn uses_dxgi(&self) -> bool {
@@ -497,7 +573,7 @@ impl Mft {
                 // SAFETY: primer tipo del flujo que pidió renegociación.
                 let ty = unsafe { self.transform.GetOutputAvailableType(self.output, 0)? };
                 // SAFETY: se lee el GUID de subtipo del tipo propuesto.
-                if unsafe { ty.GetGUID(&MF_MT_SUBTYPE)? } != MFVideoFormat_H264 {
+                if unsafe { ty.GetGUID(&MF_MT_SUBTYPE)? } != subtype(self.config.codec) {
                     return Err(e.into());
                 }
                 // SAFETY: tipo H.264 propuesto por el propio transform para esa salida.
@@ -520,9 +596,18 @@ impl Mft {
         let ts = ((time * 9 + 500) / 1000) as u32;
         // SAFETY: todos los búferes pertenecen a esta muestra completada y acotada.
         let buf = unsafe { s.ConvertToContiguousBuffer()? };
-        if let Some(packet) =
-            read_buffer(&buf, MAX_PAYLOAD, |bytes| self.headers.packet(bytes, ts))?
-        {
+        // SAFETY: atributo booleano de la muestra codificada.
+        let clean = self.config.codec == 2
+            && unsafe { s.GetUINT32(&MFSampleExtension_CleanPoint) }.unwrap_or(0) != 0;
+        if let Some(packet) = read_buffer(&buf, MAX_PAYLOAD, |bytes| match self.config.codec {
+            1 => self.headers.hevc(bytes, ts),
+            2 => Ok(Some(Packet {
+                data: bytes.to_vec(),
+                ts,
+                keyframe: clean,
+            })),
+            _ => self.headers.packet(bytes, ts),
+        })? {
             packets.push(packet);
         }
         Ok(true)
@@ -715,6 +800,8 @@ mod tests {
     fn dxgi_encoder_accepts_cpu_nv12() -> Result<()> {
         let _media = Media::start()?;
         let config = Config {
+            text: false,
+            codec: 0,
             width: 640,
             height: 360,
             fps: 30,
@@ -754,6 +841,8 @@ mod tests {
     fn synchronous_output_sample_reused() -> Result<()> {
         let _media = Media::start()?;
         let config = Config {
+            text: false,
+            codec: 0,
             width: 640,
             height: 360,
             fps: 30,

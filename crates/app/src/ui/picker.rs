@@ -257,7 +257,7 @@ impl Controller {
             Pick::Unicode(e) => SuggestItem {
                 kind: "emoji".into(),
                 label: (*e).into(),
-                detail: compose::EMOJIS
+                detail: compose::emoji_index()
                     .iter()
                     .find(|x| x.0 == *e)
                     .and_then(|x| x.1.split(' ').next())

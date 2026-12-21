@@ -28,6 +28,7 @@ mod hotkeys;
 mod images;
 mod links;
 mod modes;
+mod music;
 mod net;
 #[cfg(test)]
 mod net_mock;
@@ -81,6 +82,8 @@ fn main() -> Result<(), slint::PlatformError> {
     ui::install_tray();
     // Si la vez anterior se cortó con otra aplicación bajada, la devuelve.
     duck::recover();
+    #[cfg(windows)]
+    music::recover();
     ui::start(spawner)?;
     // Hands idle memory back to Windows after start-up and on minimize.
     system::start_memory_care();

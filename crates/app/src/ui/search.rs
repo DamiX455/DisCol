@@ -180,6 +180,8 @@ pub(super) fn close(c: &Controller) {
     PEOPLE.with(Timer::stop);
     let g = ui(c);
     g.set_open(false);
+    g.set_invalid_filter(false);
+    g.set_place("".into());
     g.set_text("".into());
     g.set_chips(ModelRc::default());
     g.set_hints(ModelRc::default());
@@ -224,6 +226,11 @@ pub fn hints(
     offset_min: i32,
 ) -> Vec<Hint> {
     let Some((key, partial, _)) = ops::pending(input) else {
+        // «tiene:» es un alias de «contiene:» también antes de escribir los dos puntos.
+        let last = input.rsplit(char::is_whitespace).next().unwrap_or("");
+        if !last.is_empty() && "tiene".starts_with(&fold(last)) {
+            return vec![Hint::Key(Key::Has)];
+        }
         return ops::key_hints(input)
             .into_iter()
             // En un MD solo hay un sitio donde buscar.
@@ -338,6 +345,7 @@ pub fn hint_row(h: &Hint) -> SearchHint {
 }
 
 fn edited(c: &Controller, text: &str) {
+    ui(c).set_invalid_filter(false);
     let open = c.state.borrow().open;
     let ask = with(|st| {
         st.hints = hints(
@@ -447,8 +455,7 @@ pub(super) fn action(c: &Controller, what: &str, arg: i32) {
             if at >= 0 {
                 accept(c, usize::try_from(at).unwrap_or(0));
             } else if pending {
-                g.set_note(t!("No encuentro nada con ese filtro.").into());
-                g.set_failed(false);
+                g.set_invalid_filter(true);
             } else {
                 start(c);
             }
@@ -509,6 +516,10 @@ pub(super) fn action(c: &Controller, what: &str, arg: i32) {
 fn start(c: &Controller) {
     let g = ui(c);
     let text = g.get_text().trim().to_owned();
+    // Cambiar el orden o quitar una ficha no debe buscar un filtro como texto.
+    if ops::pending(&text).is_some() {
+        return;
+    }
     let oldest_first = g.get_oldest();
     let ready = with(|s| {
         let q = Query {
@@ -897,6 +908,36 @@ mod tests {
         assert_eq!(labels(&s, Some(9), None, "fijado: s"), ["fijado: sí"]);
         assert_eq!(labels(&s, Some(9), None, "antes: ay"), ["antes: ayer"]);
         assert!(labels(&s, Some(9), None, "antes: nunca").is_empty());
+    }
+
+    #[test]
+    fn content_filters_reach_discord_as_parameters() {
+        let s = store();
+        assert_eq!(labels(&s, Some(9), None, "hola tie"), ["contiene:"]);
+        for (value, wire) in [
+            ("enlace", "link"),
+            ("archivo", "file"),
+            ("imagen", "image"),
+            ("video", "video"),
+            ("embed", "embed"),
+            ("sticker", "sticker"),
+        ] {
+            let input = format!("tiene:{value}");
+            let rows = hints(&s, Some(9), None, &input, &[], 0, 0);
+            let [Hint::Filter(filter)] = rows.as_slice() else {
+                panic!("Sugerencias inesperadas para {input}");
+            };
+            let request = ops::request(&Query {
+                scope: Scope::Guild(9),
+                text: String::new(),
+                filters: vec![filter.clone()],
+                oldest_first: false,
+                page: 0,
+            })
+            .unwrap();
+            assert!(request.path.ends_with(&format!("&has={wire}")));
+            assert!(!request.path.contains("content="));
+        }
     }
 
     #[test]

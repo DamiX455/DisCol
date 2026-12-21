@@ -4,6 +4,8 @@
 import { Theme } from "../theme.slint";
 
 export global CallStats {
+    in-out property <string> video;
+    callback watch-video(bool);
     // «12:34»; vacío sin llamada.
     in-out property <string> duration;
     in-out property <string> ping;

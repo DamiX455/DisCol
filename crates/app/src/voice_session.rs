@@ -68,6 +68,7 @@ use share_audio::ShareAudio;
 #[cfg(not(windows))]
 mod nowin {
     pub struct ShareFrame {
+        pub keyframe: bool,
         pub ts: u32,
         pub data: Vec<u8>,
     }
@@ -76,6 +77,7 @@ mod nowin {
         Camera,
     }
     pub struct Order {
+        pub mode: u8,
         pub window: bool,
         pub a: i64,
         pub b: i64,
@@ -94,6 +96,7 @@ mod nowin {
     pub enum Extra {
         Audio { ts: u32, data: Vec<u8> },
         Note(Note),
+        Stats(u32, [u8; 5]),
         Preview(Vec<u8>),
     }
     pub enum ShareNext {
@@ -102,12 +105,18 @@ mod nowin {
         Stopped(String),
     }
     pub enum StartFailed {
-        Busy,
         Failed(String),
     }
     pub struct Sharing;
     impl Sharing {
-        pub fn start(_: ShareKind) -> impl Future<Output = Result<Self, StartFailed>> + 'static {
+        pub fn feedback(&self, _: bool, _: bool) {}
+        pub fn queued(&self) -> bool {
+            false
+        }
+        pub fn start_codec(
+            _: ShareKind,
+            _: u8,
+        ) -> impl Future<Output = Result<Self, StartFailed>> + 'static {
             std::future::ready(Err(StartFailed::Failed(
                 t!("el auxiliar de vídeo solo existe en Windows").into(),
             )))
@@ -186,8 +195,9 @@ impl Shown {
             Source::Window { hwnd, pid } => (true, hwnd as i64, i64::from(pid)),
             Source::Screen(x, y) => (false, i64::from(x), i64::from(y)),
         };
-        let q = self.quality.limits();
+        let q = self.quality.effective();
         Some(Order {
+            mode: self.quality.mode as u8,
             window,
             a,
             b,
@@ -257,6 +267,7 @@ enum Terminal {
 
 /// The helper being launched off the network thread.
 struct Starting {
+    codec: dl_voice::video_rtp::Codec,
     target: ShareTarget,
     stream: VideoSsrc,
     /// What the helper was asked to capture, and whether with sound.
@@ -267,6 +278,13 @@ struct Starting {
 
 /// What we send: the capture helper and its packetizer.
 struct VideoOut {
+    ssrc: u32,
+    report: Option<(std::time::Instant, u32)>,
+    sample_at: std::time::Instant,
+    frames: u32,
+    bytes: u64,
+    blocked: bool,
+    info: Option<(u32, [u8; 5])>,
     share: Sharing,
     sender: Sender,
     target: ShareTarget,
@@ -283,6 +301,77 @@ struct VideoOut {
     audio_on: bool,
     /// Encoder and RTP state of the shared sound, from its first frame.
     audio: Option<ShareAudio>,
+}
+
+impl Drop for VideoOut {
+    fn drop(&mut self) {
+        call_stats::video_line(self.target == ShareTarget::Screen, None);
+    }
+}
+
+fn congested(loss: Option<u32>, ping: u32, queue: bool) -> bool {
+    loss.is_some_and(|p| p >= 30) || ping >= 250 || queue
+}
+
+#[test]
+fn feedback_thresholds() {
+    assert!(congested(Some(30), 10, false));
+    assert!(!congested(Some(29), 249, false));
+    assert!(congested(None, 250, false));
+    assert!(congested(None, 0, true));
+}
+
+impl VideoOut {
+    fn sample(&mut self, ping: u32) {
+        let dt = self.sample_at.elapsed();
+        if dt < Duration::from_secs(1) {
+            return;
+        }
+        let loss = self
+            .report
+            .filter(|(t, _)| t.elapsed() < Duration::from_secs(7))
+            .map(|(_, l)| l);
+        let bad = congested(loss, ping, self.blocked || self.share.queued());
+        let open = call_stats::watching_video();
+        self.share.feedback(bad, open);
+        if open && let Some((target, [a, b, c, d, hw])) = self.info {
+            let screen = self.target == ShareTarget::Screen;
+            let name = if screen {
+                t!("Pantalla")
+            } else {
+                t!("Cámara")
+            };
+            let engine = if hw != 0 {
+                t!("hardware")
+            } else {
+                t!("software")
+            };
+            let lost = loss.map_or_else(|| "—".to_owned(), |n| call_stats::loss_text(Some(n)));
+            let seconds = dt.as_secs_f64();
+            call_stats::video_line(
+                screen,
+                Some(tf!(
+                    "{} · {}×{} · {} fps · {} · {}\n{} kb/s · objetivo {} kb/s · pérdida {}",
+                    name,
+                    u16::from_le_bytes([a, b]),
+                    u16::from_le_bytes([c, d]),
+                    (f64::from(self.frames) / seconds).round() as u32,
+                    self.sender.codec.name(),
+                    engine,
+                    (self.bytes as f64 * 0.008 / seconds).round() as u32,
+                    target / 1000,
+                    lost
+                )),
+            );
+        }
+        if !open {
+            self.info = None;
+        }
+        self.frames = 0;
+        self.bytes = 0;
+        self.blocked = false;
+        self.sample_at = std::time::Instant::now();
+    }
 }
 
 /// Everything that outlives one WebSocket (kept across a Resume).
@@ -393,6 +482,15 @@ pub async fn run(
     #[cfg(any(test, feature = "mock"))]
     if seam::URL.with_borrow(Option::is_some) || seam::MOCK.get().is_some() {
         session = session.with_test_server();
+    }
+    #[cfg(windows)]
+    if mode == VideoMode::Screen {
+        use crate::video_quality as vq;
+        let pref = vq::codec();
+        if matches!(pref, 2 | 3) && !cfg!(test) {
+            let hw = crate::share::encoders(vq::chosen().effective()).await;
+            session.offer_encoders(vq::offered(pref, hw));
+        }
     }
     let Some(e2ee) = E2ee::new(me, dave_channel) else {
         return End::Reconnect { counted: false };
@@ -628,9 +726,9 @@ fn heartbeat_ack(text: &str, pending: &mut Option<u64>) -> Option<u32> {
 
 /// Op 12 for a chosen Go Live quality.
 fn announced(quality: crate::video_quality::Quality) -> dl_voice::protocol::VideoLimits {
-    let q = quality.limits();
+    let q = quality.effective();
     dl_voice::protocol::VideoLimits {
-        max_bitrate: q.kbps * 1000,
+        max_bitrate: q.kbps * 1500,
         max_framerate: q.fps,
         width: q.width,
         height: q.height,
@@ -694,7 +792,7 @@ async fn connection(
     loop {
         // A Go Live session has no audio to mix.
         let media = call.transport.is_some() && call.kind == Kind::Voice;
-        let decoding = call.rx.is_some() || call.out.as_ref().is_some_and(|o| o.window.is_some());
+        let decoding = call.rx.is_some() || call.out.is_some();
         let screen = call
             .out
             .as_ref()
@@ -784,12 +882,21 @@ async fn connection(
             }
             Wake::VideoTick => call.video_tick(),
             Wake::Decoded(pic) => call.show_decoded(pic),
-            Wake::Share(ShareNext::Frame(frame)) => call.send_frame(frame.ts, &frame.data),
+            Wake::Share(ShareNext::Frame(frame)) => {
+                call.send_frame(frame.ts, &frame.data, frame.keyframe)
+            }
             Wake::Share(ShareNext::Extra(Extra::Audio { ts, data })) => {
                 queue.extend(call.share_audio(ts, &data));
             }
             Wake::Share(ShareNext::Extra(Extra::Note(note))) => {
                 queue.extend(call.share_note(note, session));
+            }
+            Wake::Share(ShareNext::Extra(Extra::Stats(target, info))) => {
+                if let Some(out) = &mut call.out
+                    && call_stats::watching_video()
+                {
+                    out.info = Some((target, info));
+                }
             }
             Wake::Share(ShareNext::Extra(Extra::Preview(rgb))) => {
                 (call.emit)(UiUpdate::CameraPreview(rgb));
@@ -917,13 +1024,18 @@ async fn connection(
                 VoiceAction::Resume => return Terminal::Resume,
                 VoiceAction::Reconnect => return Terminal::Reconnect { counted: true },
                 VoiceAction::Fatal(reason) => return Terminal::Fatal(reason),
-                // I8: the helper only makes H.264; a call that moves to
-                // another codec stops our sending instead of sending junk.
+                // Nunca enviar con un formato distinto del negociado.
                 VoiceAction::SessionUpdate {
-                    video_codec: Some(codec),
+                    video_codec: Some(_),
                     ..
-                } if !codec.eq_ignore_ascii_case("H264")
-                    && (call.out.is_some() || call.starting.is_some()) =>
+                } if call
+                    .out
+                    .as_ref()
+                    .is_some_and(|o| Some(o.sender.codec) != session.encoder())
+                    || call
+                        .starting
+                        .as_ref()
+                        .is_some_and(|o| Some(o.codec) != session.encoder()) =>
                 {
                     queue.extend(call.codec_refused(session));
                     if call.kind != Kind::Voice {
@@ -1328,6 +1440,9 @@ impl Call<'_> {
                 return;
             }
             let plain = std::mem::take(&mut self.rtcp);
+            if let Some(loss) = rtcp::report_loss(&plain, out.ssrc) {
+                out.report = Some((std::time::Instant::now(), loss));
+            }
             let wanted = out.sender.on_rtcp(&plain, transport, |p| {
                 let _ = udp.try_send(p);
             });
@@ -1530,12 +1645,19 @@ impl Call<'_> {
                 ShareKind::Camera
             }
         };
+        let Some(codec) = session.encoder() else {
+            (self.emit)(UiUpdate::Error(
+                t!("Discord eligió un códec que no se puede enviar con DAVE.").into(),
+            ));
+            return self.share_failed(target);
+        };
         self.starting = Some(Starting {
+            codec,
             target,
             stream,
             shown: Shown::wanted(),
             audio_on: crate::video_quality::audio_on(),
-            task: Box::pin(Sharing::start(kind)),
+            task: Box::pin(Sharing::start_codec(kind, codec as u8)),
         });
         // Shown as on while it starts, so the next click can cancel it.
         (self.emit)(UiUpdate::Sharing { target, on: true });
@@ -1549,6 +1671,7 @@ impl Call<'_> {
         session: &VoiceSession,
     ) -> Vec<VoiceAction> {
         let Some(Starting {
+            codec,
             target,
             stream,
             shown,
@@ -1562,10 +1685,6 @@ impl Call<'_> {
             Ok(share) => share,
             Err(why) => {
                 let text = match why {
-                    // I2: one capture at a time.
-                    StartFailed::Busy => t!("Solo se puede compartir una cosa a la vez: deja de \
-                                          compartir la pantalla o la cámara primero.")
-                    .to_owned(),
                     StartFailed::Failed(reason) => {
                         tf!("No se pudo iniciar el auxiliar de vídeo: {}.", reason)
                     }
@@ -1589,13 +1708,22 @@ impl Call<'_> {
                     },
                     quality.label()
                 ));
-                quality.fps
+                quality.effective().fps
             }
             ShareTarget::Camera => 30,
         };
+        let mut sender = Sender::new(stream);
+        sender.codec = codec;
         self.out = Some(VideoOut {
+            ssrc: stream.ssrc,
+            report: None,
+            sample_at: std::time::Instant::now(),
+            frames: 0,
+            bytes: 0,
+            blocked: false,
+            info: None,
             share,
-            sender: Sender::new(stream),
+            sender,
             target,
             meter: crate::video_quality::Meter::new(asked),
             window,
@@ -1609,8 +1737,7 @@ impl Call<'_> {
         if target == ShareTarget::Screen {
             crate::video_quality::apply_live();
         }
-        // Op 12 announces what the helper encodes: the chosen Go Live
-        // quality, as asked (Discord may lower it); the camera stays 720p30.
+        // El op 12 usa los mismos límites que el auxiliar.
         let limits = match target {
             ShareTarget::Screen => announced(quality),
             ShareTarget::Camera => dl_voice::protocol::VideoLimits::default(),
@@ -1708,7 +1835,7 @@ impl Call<'_> {
                     out.window = asked.window();
                     out.minimized = false;
                     if asked.quality != out.shown.quality {
-                        out.meter = vq::Meter::new(asked.quality.fps);
+                        out.meter = vq::Meter::new(asked.quality.effective().fps);
                         session.set_video_limits(announced(asked.quality));
                         actions.extend(session.set_video(true));
                     }
@@ -1792,13 +1919,20 @@ impl Call<'_> {
     }
 
     /// One encoded frame from the helper: DAVE, RTP, transport, UDP.
-    fn send_frame(&mut self, ts: u32, data: &[u8]) {
+    fn send_frame(&mut self, ts: u32, data: &[u8], keyframe: bool) {
         let (Some(out), Some(transport), Some(udp)) =
             (&mut self.out, &mut self.transport, &self.udp)
         else {
             return;
         };
-        if let Some(m) = out.meter.frame(std::time::Instant::now()) {
+        #[cfg(windows)]
+        if out.target == ShareTarget::Camera && out.meter.asked != out.share.camera_fps() {
+            out.meter = crate::video_quality::Meter::new(out.share.camera_fps());
+        }
+        if !(out.target == ShareTarget::Screen
+            && out.shown.quality.mode == crate::video_quality::Mode::Text)
+            && let Some(m) = out.meter.frame(std::time::Instant::now())
+        {
             let asked = out.meter.asked;
             vlog::line(&format!("vídeo: {:.1} fps reales de {asked}", m.fps));
             if m.warn {
@@ -1811,10 +1945,19 @@ impl Call<'_> {
             out.share.request_keyframe();
             return;
         }
-        let sent = out.sender.send(ts, data, transport, &mut self.e2ee, |p| {
-            // Lossy anyway: a full socket buffer drops the packet.
-            let _ = udp.try_send(p);
-        });
+        out.blocked |= out.share.queued();
+        let sent = out
+            .sender
+            .send(ts, data, keyframe, transport, &mut self.e2ee, |p| {
+                // Lossy anyway: a full socket buffer drops the packet.
+                if udp.try_send(p).is_err() {
+                    out.blocked = true;
+                }
+            });
+        if sent && call_stats::watching_video() {
+            out.frames += 1;
+            out.bytes += data.len() as u64;
+        }
         if !sent {
             // No DAVE key yet or a frame DAVE refused: start again at an IDR.
             out.share.request_keyframe();
@@ -1824,6 +1967,9 @@ impl Call<'_> {
     /// Every 500 ms while decoding or sharing a window: PLI if a keyframe
     /// is missing, and RR; whether the shared window is minimized.
     fn video_tick(&mut self) {
+        if let Some(out) = &mut self.out {
+            out.sample(self.ping_ms);
+        }
         if let Some(out) = &mut self.out
             && let Some((hwnd, pid)) = out.window
         {

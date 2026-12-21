@@ -8,6 +8,32 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 const UNKNOWN: u32 = u32::MAX;
+static VIDEO_OPEN: AtomicBool = AtomicBool::new(false);
+static VIDEO: Mutex<[Option<String>; 2]> = Mutex::new([None, None]);
+pub fn watch_video(open: bool) {
+    VIDEO_OPEN.store(open, Ordering::Relaxed);
+    if !open {
+        *VIDEO.lock().unwrap_or_else(|p| p.into_inner()) = [None, None];
+    }
+}
+pub fn watching_video() -> bool {
+    VIDEO_OPEN.load(Ordering::Relaxed)
+}
+pub fn video_line(screen: bool, line: Option<String>) {
+    let mut v = VIDEO.lock().unwrap_or_else(|p| p.into_inner());
+    if watching_video() {
+        v[screen as usize] = line;
+    }
+}
+pub fn video_text() -> String {
+    let lines = VIDEO.lock().unwrap_or_else(|p| p.into_inner());
+    match (&lines[0], &lines[1]) {
+        (Some(a), Some(b)) => format!("{a}\n{b}"),
+        (Some(a), _) | (_, Some(a)) => a.clone(),
+        _ => String::new(),
+    }
+}
+
 static PING: AtomicU32 = AtomicU32::new(UNKNOWN);
 static LOSS: AtomicU32 = AtomicU32::new(UNKNOWN);
 
@@ -138,6 +164,17 @@ impl UdpPing {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closed_video_panel_retains_nothing() {
+        watch_video(true);
+        video_line(false, Some("A".into()));
+        video_line(true, Some("B".into()));
+        assert_eq!(video_text(), "A\nB");
+        watch_video(false);
+        video_line(true, Some("C".into()));
+        assert!(video_text().is_empty());
+    }
 
     #[test]
     fn texts_and_levels() {

@@ -524,7 +524,7 @@ fn emoji_entries(c: &Controller, query: &str) -> Vec<Entry> {
             .into_iter()
             .map(|e| Entry::Emoji {
                 pick: Pick::Unicode(e),
-                detail: compose::EMOJIS
+                detail: compose::emoji_index()
                     .iter()
                     .find(|x| x.0 == e)
                     .and_then(|x| x.1.split(' ').next())

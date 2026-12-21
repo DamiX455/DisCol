@@ -100,16 +100,24 @@ pub struct Relation {
     nick: Option<Box<str>>,
     avatar: PackedHash,
     pub kind: RelKind,
+    /// Fecha de amistad enviada por Discord. Cero si se desconoce.
+    friend_seconds: u32,
 }
 
 impl Relation {
-    fn new(user: User, kind: RelKind, nick: Option<Box<str>>) -> Self {
+    pub fn friends_since(&self) -> Option<u64> {
+        (self.kind == RelKind::Friend && self.friend_seconds != 0)
+            .then_some(u64::from(self.friend_seconds) * 1000)
+    }
+
+    fn new(user: User, kind: RelKind, nick: Option<Box<str>>, since: Option<u32>) -> Self {
         let mut r = Self {
             id: user.id,
             username: CompactString::default(),
             global: CompactString::default(),
             nick,
             avatar: PackedHash::default(),
+            friend_seconds: since.unwrap_or_default(),
             kind,
         };
         r.set_user(user);
@@ -151,6 +159,8 @@ struct RawRelation {
     user_id: Option<u64>,
     #[serde(default, rename = "type")]
     kind: Option<u8>,
+    #[serde(default, deserialize_with = "since_seconds")]
+    since: Option<u32>,
     #[serde(default, deserialize_with = "present_name")]
     nickname: Option<Option<CompactString>>,
     #[serde(default)]
@@ -162,6 +172,15 @@ fn present_name<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<Option<Option<CompactString>>, D::Error> {
     optional_name(d).map(Some)
+}
+
+fn since_seconds<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+    let date = Lenient::<CompactString>::deserialize(d)?;
+    Ok(date
+        .0
+        .as_deref()
+        .and_then(crate::model::parse_iso_ms)
+        .and_then(|ms| u32::try_from(ms / 1000).ok()))
 }
 
 impl RawRelation {
@@ -212,7 +231,12 @@ impl Relations {
                         .user
                         .or_else(|| self.0.iter().find(|u| u.id == id).cloned());
                     if let Some(user) = user {
-                        list.push(Relation::new(user, kind, boxed(r.nickname.flatten())));
+                        list.push(Relation::new(
+                            user,
+                            kind,
+                            boxed(r.nickname.flatten()),
+                            r.since,
+                        ));
                     }
                 }
                 Ok(list)
@@ -265,6 +289,9 @@ impl Relations {
                 let rel = &mut self.list[i];
                 let before = rel.clone();
                 rel.kind = kind.unwrap_or(rel.kind);
+                if rel.kind != before.kind || raw.since.is_some() {
+                    rel.friend_seconds = raw.since.unwrap_or_default();
+                }
                 if let Some(nick) = raw.nickname {
                     rel.nick = boxed(nick);
                 }
@@ -280,7 +307,8 @@ impl Relations {
                     return None;
                 }
                 let nick = boxed(raw.nickname.flatten());
-                self.list.insert(i, Relation::new(raw.user?, kind?, nick));
+                self.list
+                    .insert(i, Relation::new(raw.user?, kind?, nick, raw.since));
             }
         }
         Some(id)
@@ -338,6 +366,31 @@ mod tests {
             ])),
             &users,
         )
+    }
+
+    #[test]
+    fn friend_date_survives_nickname_but_not_new_relationship() {
+        let date = "2021-03-04T05:06:07.000000+00:00";
+        let mut r = Relations::from_ready(
+            &raw(json!([
+                {"type":1,"since":date,"user":{"id":"3","username":"a"}},
+                {"type":1,"since":42,"user":{"id":"4","username":"b"}}
+            ])),
+            &[],
+        );
+        assert!(r.get(4).unwrap().friends_since().is_none());
+        r.apply(
+            "RELATIONSHIP_UPDATE",
+            &raw(json!({"id":"3","nickname":"x"})),
+        );
+        assert_eq!(
+            r.get(3).unwrap().friends_since(),
+            Some(crate::model::parse_iso_ms(date).unwrap())
+        );
+        for kind in [2, 1] {
+            r.apply("RELATIONSHIP_UPDATE", &raw(json!({"id":"3","type":kind})));
+            assert!(r.get(3).unwrap().friends_since().is_none());
+        }
     }
 
     #[test]

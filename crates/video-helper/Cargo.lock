@@ -31,6 +31,7 @@ name = "dl-video-helper"
 version = "0.1.0"
 dependencies = [
  "openh264",
+ "openh264-sys2",
  "webview2-com",
  "windows",
  "windows-core",

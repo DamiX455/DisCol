@@ -6,6 +6,8 @@ use windows::Win32::Graphics::Direct3D11::ID3D11Device;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Config {
+    pub text: bool,
+    pub codec: u8,
     pub width: usize,
     pub height: usize,
     pub fps: u32,
@@ -20,6 +22,7 @@ pub struct Packet {
 
 #[derive(Default)]
 pub struct Headers {
+    vps: Vec<u8>,
     sps: Vec<u8>,
     pps: Vec<u8>,
     request_idr: bool,
@@ -88,6 +91,59 @@ impl Headers {
         dst.clear();
         dst.extend_from_slice(START);
         dst.extend_from_slice(n);
+    }
+
+    pub fn hevc_headers(&mut self, bytes: &[u8]) {
+        for n in units(bytes) {
+            let dst = match (n[0] >> 1) & 63 {
+                32 => &mut self.vps,
+                33 => &mut self.sps,
+                34 => &mut self.pps,
+                _ => continue,
+            };
+            dst.clear();
+            dst.extend_from_slice(&[0, 0, 0, 1]);
+            dst.extend_from_slice(n);
+        }
+    }
+    pub fn hevc(&mut self, bytes: &[u8], ts: u32) -> Result<Option<Packet>> {
+        self.hevc_headers(bytes);
+        let mut keyframe = false;
+        let mut data = Vec::with_capacity(bytes.len());
+        for n in units(bytes) {
+            let k = (n[0] >> 1) & 63;
+            if k > 31 {
+                continue;
+            }
+            if n.len() < 3 {
+                return Err("NAL HEVC incompleta".into());
+            }
+            if data.is_empty() {
+                keyframe = matches!(k, 16..=21);
+                if keyframe {
+                    if self.vps.is_empty() || self.sps.is_empty() || self.pps.is_empty() {
+                        self.oversized();
+                        return Ok(None);
+                    }
+                    data.extend_from_slice(&self.vps);
+                    data.extend_from_slice(&self.sps);
+                    data.extend_from_slice(&self.pps);
+                } else if self.waiting_idr {
+                    return Ok(None);
+                }
+            }
+            data.extend_from_slice(&[0, 0, 0, 1]);
+            data.extend_from_slice(n);
+            if data.len() > ipc::MAX_PAYLOAD {
+                self.oversized();
+                return Ok(None);
+            }
+        }
+        if data.is_empty() {
+            return Ok(None);
+        }
+        self.waiting_idr = false;
+        Ok(Some(Packet { data, ts, keyframe }))
     }
 
     pub fn remember(&mut self, bytes: &[u8]) {
@@ -199,9 +255,16 @@ impl Encoder {
     }
 
     pub fn new(config: Config, device: Option<&ID3D11Device>) -> Result<Self> {
-        match Mft::hardware(config, device) {
+        let hw = Mft::hardware(config, device).or_else(|err| {
+            if device.is_some() && config.codec != 0 {
+                Mft::hardware(config, None)
+            } else {
+                Err(err)
+            }
+        });
+        match hw {
             Ok(enc) => {
-                eprintln!("H.264: MFT de hardware");
+                eprintln!("MFT de hardware");
                 Ok(Self::with(config, Backend::Hardware(enc)))
             }
             Err(err) => {
@@ -211,11 +274,28 @@ impl Encoder {
         }
     }
 
+    /// Si no admite el cambio en marcha, se conserva la tasa activa.
+    pub fn set_rate(&mut self, rate: u32) -> bool {
+        let ok = match &mut self.backend {
+            Some(Backend::Hardware(m) | Backend::Microsoft(m)) => m.set_rate(rate),
+            #[cfg(feature = "openh264")]
+            Some(Backend::Open(o)) => o.rate_option(openh264_sys2::ENCODER_OPTION_BITRATE, rate),
+            None => false,
+        };
+        if ok {
+            self.config.bitrate = rate;
+        }
+        ok
+    }
+
     pub fn uses_hardware(&self) -> bool {
         matches!(self.backend, Some(Backend::Hardware(_)))
     }
 
     pub fn fallback(config: Config) -> Result<Self> {
+        if config.codec != 0 {
+            return Err("El códec negociado requiere hardware".into());
+        }
         let result = Self::software(config);
         #[cfg(feature = "openh264")]
         let result = result.or_else(|_| Self::open(config));
@@ -311,6 +391,7 @@ impl Encoder {
 #[cfg(feature = "openh264")]
 struct Open {
     encoder: oh::Encoder,
+    initial_peak: Option<u32>,
     size: (usize, usize),
     chroma: Vec<u8>,
     headers: Headers,
@@ -320,6 +401,11 @@ struct Open {
 impl Open {
     fn new(c: Config) -> Result<Self> {
         let config = oh::EncoderConfig::new()
+            .usage_type(if c.text {
+                oh::UsageType::ScreenContentRealTime
+            } else {
+                oh::UsageType::CameraVideoRealTime
+            })
             .profile(oh::Profile::Baseline)
             .bitrate(oh::BitRate::from_bps(c.bitrate))
             .rate_control_mode(oh::RateControlMode::Bitrate)
@@ -327,11 +413,28 @@ impl Open {
             .intra_frame_period(oh::IntraFramePeriod::from_num_frames(c.fps * 2))
             .skip_frames(true);
         Ok(Self {
+            initial_peak: Some(crate::rate::peak(c.bitrate)),
             encoder: oh::Encoder::with_api_config(OpenH264API::from_source(), config)?,
             size: (c.width, c.height),
             chroma: vec![0; c.width * c.height / 2],
             headers: Headers::default(),
         })
+    }
+
+    fn rate_option(&mut self, key: openh264_sys2::ENCODER_OPTION, rate: u32) -> bool {
+        use openh264_sys2::{SBitrateInfo, SPATIAL_LAYER_ALL};
+        let mut info = SBitrateInfo {
+            iLayer: SPATIAL_LAYER_ALL,
+            iBitrate: rate as i32,
+        };
+        // SAFETY: solo BITRATE y MAX_BITRATE, ambas reciben SBitrateInfo.
+        // encode_at ya inicializó la sesión y no quedan préstamos de la salida.
+        unsafe {
+            self.encoder
+                .raw_api()
+                .set_option(key, (&raw mut info).cast())
+                == 0
+        }
     }
 
     fn push(&mut self, nv12: &[u8], ts: u64, force: bool) -> Result<Vec<Packet>> {
@@ -349,14 +452,17 @@ impl Open {
         let stream = self
             .encoder
             .encode_at(&src, Timestamp::from_millis(ts / 90))?;
-        if stream.num_layers() == 0 {
-            return Ok(Vec::new());
+        let packet = if stream.num_layers() == 0 {
+            None
+        } else {
+            self.headers.packet(&stream.to_vec(), ts as u32)?
+        };
+        // OpenH264 se inicializa al recibir la primera imagen. La ventana
+        // de salida cubre también esa imagen y cualquier rechazo de la opción.
+        if let Some(peak) = self.initial_peak.take() {
+            self.rate_option(openh264_sys2::ENCODER_OPTION_MAX_BITRATE, peak);
         }
-        Ok(self
-            .headers
-            .packet(&stream.to_vec(), ts as u32)?
-            .into_iter()
-            .collect())
+        Ok(packet.into_iter().collect())
     }
 }
 

@@ -2,7 +2,9 @@
 # crates/voice builds libopus from source: CMake must be on PATH for
 # `cargo test --workspace` (e.g. PATH="/c/Program Files/CMake/bin:$PATH").
 # crates/video-helper stays a separate workspace.
-members = ["crates/core", "crates/app", "crates/pixels", "crates/names", "crates/voice"]
+members = ["crates/core", "crates/app", "crates/pixels", "crates/names", "crates/voice",
+    "crates/music",
+]
 exclude = ["spikes", "vendor"]
 resolver = "3"
 

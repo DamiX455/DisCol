@@ -1,6 +1,7 @@
 import { ScrollView, ComboBox, Slider } from "std-widgets.slint";
 import { Backdrop, BackdropFluency } from "backdrop.slint";
 import { Theme } from "../theme.slint";
+import { CallVideoSettings } from "call-video-settings.slint";
 import { AudioSettings } from "voice-panel.slint";
 import { Settings, AppPrefs, Action, Field, Toggle, Hint, Heading, Card } from "settings-controls.slint";
 import { LanguageCard } from "language.slint";
@@ -18,6 +19,7 @@ import { ModesCard } from "modes.slint";
 import { EqualizerCard, DuckCard, SoundsCard } from "sounds.slint";
 import { FontCard, MyNameCard } from "name-style.slint";
 import { Extras, SecretCover, StreamerCard, TranslatorCard, ActivityCard, MonitorCard } from "extras.slint";
+import { AttachmentSettings } from "attachment-options.slint";
 
 component AppSection inherits Card {
     // Punto de integración con las preferencias del agente app.
@@ -45,6 +47,7 @@ component AppSection inherits Card {
         }
         if AudioSettings.in-call: Hint { text: @tr("Los cambios se aplicarán en la próxima llamada."); }
         Rectangle { height: 1px; background: Theme.divider; }
+        CallVideoSettings { }
         Heading { text: @tr("Supresión de ruido"); }
         ComboBox {
             model: AudioSettings.noise-levels;
@@ -401,7 +404,7 @@ export component SettingsPanel inherits Rectangle {
         @tr("Configuración avisos escritorio sonido propio por servidor por amigo entrada a la llamada archivo wav ogg mp3 menciones silenciar"),
         @tr("Configuración teclas teclado combinaciones globales grabar quitar restablecer ratón pulsar para hablar pulsar para silenciar activar micrófono microfono ensordecer colgar contestar cámara camara compartir pantalla mostrar ocultar DisCol ventana flotante volumen llamada supresión de ruido retardo perfil juego trabajo noche"),
         @tr("Configuración español idiomas corrector ortográfico ortografía diccionario faltas"),
-        @tr("Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor optimización carpeta reiniciar"),
+        @tr("Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor optimización carpeta reiniciar adjuntos pegar imagen OCR spoiler"),
         @tr("Diseño de la app extensiones complementos"),
         @tr("Diseño visual colores paleta acento QuickCSS"),
         @tr("Configuración actualizaciones versión"),
@@ -551,6 +554,7 @@ export component SettingsPanel inherits Rectangle {
                         if Settings.page == 4: MyNameCard { name: root.name; }
                         if Settings.page == 9: DisColPage {}
                         if Settings.page == 9: MonitorCard { }
+                        if Settings.page == 9: AttachmentSettings { }
                         if Settings.page == 10: PluginsList {}
                         if Settings.page == 11: ThemesEditor {}
                         if Settings.page == 12: UpdateCard { }

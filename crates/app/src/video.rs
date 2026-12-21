@@ -716,6 +716,7 @@ struct Sent {
 /// Our outgoing stream: DAVE per frame, H.264 packetizer, transport and
 /// a short history to answer NACKs over RTX.
 pub struct Sender {
+    pub codec: video_rtp::Codec,
     stream: VideoSsrc,
     seq: u16,
     rtx_seq: u16,
@@ -736,6 +737,7 @@ impl Sender {
         let random = RandomState::new().hash_one(stream.ssrc);
         Self {
             stream,
+            codec: video_rtp::Codec::H264,
             seq: random as u16,
             rtx_seq: (random >> 16) as u16,
             history: VecDeque::with_capacity(HISTORY),
@@ -752,11 +754,12 @@ impl Sender {
         &mut self,
         ts: u32,
         frame: &[u8],
+        keyframe: bool,
         transport: &mut Transport,
         e2ee: &mut E2ee,
         mut send: impl FnMut(&[u8]),
     ) -> bool {
-        if !e2ee.encrypt_video(frame, &mut self.encrypted) {
+        if !e2ee.encrypt_video_as(self.codec, frame, &mut self.encrypted) {
             return false;
         }
         let Self {
@@ -772,9 +775,10 @@ impl Sender {
             ts,
             ssrc: stream.ssrc,
         };
-        let sent = video_rtp::packetize(header, encrypted, |p| {
+        let codec = self.codec;
+        let sent = video_rtp::packetize_as(codec, keyframe, header, encrypted, |p| {
             *seq = p.header.seq.wrapping_add(1);
-            transport.seal_video(p, wire)?;
+            transport.seal_video_as(codec, p, wire)?;
             send(wire);
             let reused = (history.len() == HISTORY).then(|| history.pop_front());
             let mut payload = reused.flatten().map(|s| s.payload).unwrap_or_default();
@@ -812,6 +816,7 @@ impl Sender {
         transport: &mut Transport,
         mut send: impl FnMut(&[u8]),
     ) -> bool {
+        let codec = self.codec;
         let wanted = rtcp::requests_keyframe(plain, self.stream.ssrc);
         if now.saturating_duration_since(self.rtx_window) >= Duration::from_secs(1) {
             self.rtx_window = now;
@@ -862,7 +867,10 @@ impl Sender {
                     ts: sent.ts,
                     ssrc: rtx_ssrc,
                 };
-                if transport.seal_video_rtx(packet, rtx, wire).is_some() {
+                if transport
+                    .seal_video_rtx_as(codec, packet, rtx, wire)
+                    .is_some()
+                {
                     *rtx_seq = rtx_seq.wrapping_add(1);
                     send(wire);
                 }
@@ -1998,7 +2006,7 @@ mod tests {
             ts += 3000;
             let mut packets = Vec::new();
             assert!(
-                sender.send(ts, frame, &mut tx_transport, &mut tx_e2ee, |p| {
+                sender.send(ts, frame, false, &mut tx_transport, &mut tx_e2ee, |p| {
                     packets.push(p.to_vec())
                 })
             );
@@ -2061,6 +2069,7 @@ mod tests {
             assert!(sender.send(
                 i as u32 * 3000,
                 frame,
+                false,
                 &mut tx_transport,
                 &mut tx_e2ee,
                 |p| packets.push(p.to_vec())
@@ -2105,9 +2114,16 @@ mod tests {
         let mut e2ee = dave_pair(1, 2).0;
         let mut seqs = Vec::new();
         for (i, frame) in access_units(CB).into_iter().enumerate() {
-            sender.send(i as u32 * 3000, frame, &mut transport, &mut e2ee, |p| {
-                seqs.push(u16::from_be_bytes([p[2], p[3]]));
-            });
+            sender.send(
+                i as u32 * 3000,
+                frame,
+                false,
+                &mut transport,
+                &mut e2ee,
+                |p| {
+                    seqs.push(u16::from_be_bytes([p[2], p[3]]));
+                },
+            );
         }
         assert!(seqs.len() > 200, "{} packets", seqs.len());
         let newest = seqs[seqs.len() - 17];
@@ -2248,7 +2264,7 @@ mod tests {
             for (i, frame) in frames.iter().enumerate() {
                 let ts = (round * 30 + i as u32) * 3000;
                 let mut packets = Vec::new();
-                sender.send(ts, frame, &mut tx_transport, &mut tx_e2ee, |p| {
+                sender.send(ts, frame, false, &mut tx_transport, &mut tx_e2ee, |p| {
                     packets.push(p.to_vec())
                 });
                 for p in &packets {

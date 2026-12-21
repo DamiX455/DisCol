@@ -1,3 +1,4 @@
+import { ShopList } from "plugin-shop.slint";
 import { ComboBox } from "std-widgets.slint";
 import { IconButton } from "common.slint";
 import { Theme } from "../theme.slint";
@@ -65,23 +66,28 @@ export component PluginsList inherits VerticalLayout {
     spacing: 12px;
     HorizontalLayout {
         spacing: 8px;
-        query := Field { horizontal-stretch: 1; hint: @tr("Buscar plugins"); }
-        Action { width: 132px; label: @tr("Instalar archivo"); clicked => { Settings.action("install","",""); } }
-        Action { width: 94px; label: @tr("Carpeta"); clicked => { Settings.action("folder","",""); } }
+        search-box := Field { horizontal-stretch: 1; hint: @tr("Buscar plugins"); }
+        if root.filter != 3: Action { width: 132px; label: @tr("Instalar archivo"); clicked => { Settings.action("install","",""); } }
+        if root.filter != 3: Action { width: 94px; label: @tr("Carpeta"); clicked => { Settings.action("folder","",""); } }
     }
     HorizontalLayout {
         spacing: 6px;
         alignment: start;
-        for label[i] in [@tr("Todos"), @tr("Activados"), @tr("Desactivados")]: Action {
+        for label[i] in [@tr("Todos"), @tr("Activados"), @tr("Desactivados"), @tr("Tienda")]: Action {
             label: label;
             primary: i == root.filter;
-            clicked => { root.filter = i; }
+            clicked => {
+                if i == 3 { Settings.action("store", "open", ""); }
+                else if root.filter == 3 { Settings.action("store", "close", ""); }
+                root.filter = i;
+            }
         }
     }
+    if root.filter == 3: ShopList { query: search-box.value; }
     for p in Settings.plugins: VerticalLayout {
-        if (root.filter == 0 || (root.filter == 1) == p.enabled) && Settings.matches(p.name + " " + p.description, query.value): PluginCard {
+        if root.filter != 3 && (root.filter == 0 || (root.filter == 1) == p.enabled) && Settings.matches(p.name + " " + p.description, search-box.value): PluginCard {
             item: p;
         }
     }
-    Hint { text: @tr("Solo se admiten manifiestos JSON de DisCol. Los plugins externos no pueden acceder a archivos ni a la red."); }
+    if root.filter != 3: Hint { text: @tr("Solo se admiten manifiestos JSON de DisCol. Los plugins externos no pueden acceder a archivos ni a la red."); }
 }

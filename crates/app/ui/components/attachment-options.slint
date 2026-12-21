@@ -1,0 +1,17 @@
+import { Card, Toggle, Hint } from "settings-controls.slint";
+
+export global AttachmentOptions {
+    in property <bool> enabled: true;
+    callback toggle();
+}
+
+export component AttachmentSettings inherits Card {
+    Toggle {
+        label: @tr("Herramientas de adjuntos");
+        checked: AttachmentOptions.enabled;
+        toggled => { AttachmentOptions.toggle(); }
+    }
+    Hint {
+        text: @tr("Permite editar el nombre, marcar spoilers, usar el menú de adjuntos, ampliar imágenes y reconocer texto con el OCR local de Windows.");
+    }
+}

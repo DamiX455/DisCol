@@ -73,6 +73,7 @@ export struct ChannelItem {
 
 // Archivo elegido para enviar, encima del editor: nombre y tamaño legible.
 export struct FileChip {
+    spoiler: bool,
     name: string,
     size: string,
     // Miniatura de una imagen (64 px como mucho); vacía si no lo es.

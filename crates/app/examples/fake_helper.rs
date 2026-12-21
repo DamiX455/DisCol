@@ -91,13 +91,14 @@ mod client {
                         }
                         avail = avail.saturating_sub(33);
                         let x = i64::from_le_bytes(order[1..9].try_into().unwrap());
-                        let refused = order[0] == 0 && x < 0;
+                        let refused = order[0] & 1 == 0 && x < 0;
                         if note(&mut pipe, if refused { 2 } else { 1 }).is_err() {
                             return;
                         }
                     }
                     5 => tone = Some(n * 5 / 3),
                     6 => tone = None,
+                    8..=10 => {}
                     _ => return,
                 }
             }

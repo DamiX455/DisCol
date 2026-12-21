@@ -275,6 +275,7 @@ pub struct VideoSource {
 }
 
 pub struct VoiceSession {
+    offered: u8,
     server_id: u64,
     user_id: u64,
     session_id: Zeroizing<String>,
@@ -334,6 +335,7 @@ impl VoiceSession {
             video_limits: std::cell::Cell::new(VideoLimits::default()),
             audio_ssrc: None,
             local_video: None,
+            offered: 0,
             video_codec: None,
             sources: HashMap::new(),
             source_order: VecDeque::new(),
@@ -359,6 +361,12 @@ impl VoiceSession {
         self
     }
 
+    pub fn offer_encoders(&mut self, mask: u8) {
+        self.offered = mask & 3;
+    }
+    pub fn encoder(&self) -> Option<crate::video_rtp::Codec> {
+        crate::video_rtp::Codec::negotiated(self.video_codec(), self.offered)
+    }
     pub fn video_codec(&self) -> Option<&str> {
         self.video_codec.as_deref()
     }
@@ -369,11 +377,7 @@ impl VoiceSession {
             return None;
         }
         let stream = if active {
-            if self.video_mode == VideoMode::Watch
-                || self
-                    .video_codec()
-                    .is_some_and(|c| !c.eq_ignore_ascii_case("H264"))
-            {
+            if self.video_mode == VideoMode::Watch || self.encoder().is_none() {
                 return None;
             }
             Some((self.video_mode, self.local_video?))
@@ -618,7 +622,7 @@ impl VoiceSession {
             return None;
         };
         self.udp_mode = UdpMode::Selected(mode);
-        Some(protocol::select_protocol(address, port, mode))
+        Some(protocol::select_protocol(address, port, mode, self.offered))
     }
 
     /// El llamador entrega un nonce distinto por latido y cancela el temporizador al cerrar.

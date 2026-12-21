@@ -41,6 +41,8 @@ use crate::{
 
 #[path = "ui/arrivals.rs"]
 mod arrivals;
+#[path = "ui/attachment_tools.rs"]
+mod attachment_tools;
 #[path = "ui/audio_ui.rs"]
 mod audio_ui;
 #[path = "ui/auto_camera.rs"]
@@ -63,6 +65,8 @@ mod chat_video;
 mod editor;
 #[path = "ui/extras.rs"]
 mod extras;
+#[path = "ui/file_preview.rs"]
+mod file_preview;
 #[path = "ui/forum.rs"]
 mod forum;
 #[path = "ui/gallery.rs"]
@@ -2125,6 +2129,9 @@ pub fn build_rows(
     let mut rows = Vec::with_capacity(msgs.len() + pending.len());
     let mut prev: Option<(u64, u64)> = None;
     for m in msgs {
+        if crate::plugins::hide_message(store, m) {
+            continue;
+        }
         let ms = snowflake_ms(m.id);
         let start = group_start(prev, m.author.id, ms, m.referenced_id.is_some());
         prev = Some((m.author.id, ms));
@@ -2138,6 +2145,7 @@ pub fn build_rows(
                     names.iter().find(|n| n.0 == id).map(|n| display_line(&n.1))
                 })
                 .or_else(|| role_name(store, guild?, id))
+                .or_else(|| crate::plugins::unknown_user(id))
         };
         let reply_to = m.referenced_id.map_or_else(String::new, |r| {
             let quoted = extra.and_then(|x| x.quoted.as_deref());
@@ -2220,6 +2228,7 @@ pub fn build_rows(
             .map(|x| (x, display_line(&store.user_look(guild, &x.author).0)));
         let reply = replied.as_ref().map(|(x, name)| (*x, name.as_str()));
         crate::plugins::paint(rows.last_mut().unwrap(), m, reply, now, offset_min);
+        crate::plugins::decorate(store, m, rows.last_mut().unwrap());
     }
     for p in pending.iter().filter(|p| p.channel == channel) {
         let start = group_start(prev, me.id, p.sent_ms, p.reply_to.is_some());
@@ -2452,6 +2461,7 @@ impl Inbox {
                     _ => self.urgent.push(u),
                 }
             }
+            UiUpdate::ReactionNames { .. } if self.urgent.len() >= MAX_URGENT => {}
             UiUpdate::Error(_) | UiUpdate::VideoUnsupported { .. } | UiUpdate::ImageFailed(_)
                 if self.urgent.len() >= MAX_URGENT => {}
             // One READY is enough: the UI reads the Store after it.
@@ -2641,6 +2651,9 @@ impl Attach {
             return Err(t!(UPLOAD_WAIT));
         }
         self.percent = None;
+        for f in &mut self.files {
+            f.thumb = None;
+        }
         self.upload = Some(InFlight {
             seq,
             channel,
@@ -2767,7 +2780,8 @@ impl Attach {
         files
             .iter()
             .map(|f| FileChip {
-                name: display_line(&f.name).into(),
+                name: display_line(file_preview::split(&f.name).0).into(),
+                spoiler: file_preview::split(&f.name).1,
                 size: format_size(u32::try_from(f.size).unwrap_or(u32::MAX)).into(),
                 thumb: f.thumb.as_ref().map(thumb_image).unwrap_or_default(),
             })
@@ -3380,6 +3394,7 @@ pub fn quit_app() {
 /// Stops the network thread, hides every window and removes the tray
 /// icon; hands back the thread to join. Safe to call twice.
 fn close_all() -> Option<JoinHandle<()>> {
+    crate::music::shutdown();
     let join = CURRENT.with(|c| c.borrow_mut().take()).and_then(|c| {
         c.stop.shutdown();
         c.balloon_timer.stop();
@@ -3754,6 +3769,8 @@ pub fn open_app(spawner: Spawner, token: Token) -> Result<(), slint::PlatformErr
                 };
                 empty();
                 panes::in_idle(&c, empty);
+                let _ = crate::plugins::relationships(&lock(&c.store), true);
+                c.refresh_plugin_title();
                 c.refresh_messages();
             }
         }
@@ -3803,6 +3820,7 @@ impl Controller {
             })
         });
         w.set_files(ModelRc::from(Rc::clone(&*self.file_chips.borrow())));
+        file_preview::connect(self);
         let cb = with.clone();
         w.on_pick_files(move || cb(&|c| c.pick_files()));
         let cb = with.clone();
@@ -3967,6 +3985,41 @@ impl Controller {
         });
         let cb = with.clone();
         w.on_open_url(move |url| cb(&|c| c.open_url(&url)));
+        crate::music::bind(w);
+        let cb = with.clone();
+        w.global::<crate::PluginShop>().on_search_image(move |id| {
+            cb(&|c| {
+                if let Some(url) =
+                    crate::plugins::ports::search_url(&messages::copy_text(c, "text", &id))
+                {
+                    privacy_ui::open_link(c, &url, "");
+                }
+            })
+        });
+        let cb = with.clone();
+        w.global::<crate::PluginShop>()
+            .on_reactors(move |id, emoji| {
+                cb(&|c| {
+                    let (Some(channel), Ok(message)) = (c.state.borrow().open, id.parse::<u64>())
+                    else {
+                        return;
+                    };
+                    let limit = crate::plugins::ports::reaction_limit();
+                    if limit > 0
+                        && !extras::streamer_on(c)
+                        && lock(&c.store).messages(channel).iter().any(|m| {
+                            m.id == message && m.reactions.iter().any(|r| r.emoji == emoji.as_str())
+                        })
+                    {
+                        c.command(UiCommand::ReactionUsers {
+                            channel,
+                            message,
+                            emoji: emoji.to_string(),
+                            limit,
+                        });
+                    }
+                })
+            });
         let cb = with.clone();
         w.on_open_image(move |id, url| cb(&|c| messages::open_image(c, &id, &url)));
         let cb = with.clone();
@@ -4028,11 +4081,15 @@ impl Controller {
         // Ctrl+Shift+M / Ctrl+Shift+D: winit only sends keys to the focused
         // window, so they never act outside it (no global hook).
         let weak_c: Weak<Controller> = Rc::downgrade(self);
+        let mut pinch = attachment_tools::Pinch::default();
         let mut wheel = scroll::Wheel::default();
         w.window().on_winit_window_event(move |_, event| {
             let Some(c) = weak_c.upgrade() else {
                 return EventResult::Propagate;
             };
+            if pinch.input(&c.window, event) {
+                return EventResult::PreventDefault;
+            }
             if wheel.input(&c.window, event) {
                 return EventResult::PreventDefault;
             }
@@ -4367,6 +4424,21 @@ impl Controller {
     }
 
     fn on_update(&self, update: UiUpdate) {
+        if matches!(
+            &update,
+            UiUpdate::Ready | UiUpdate::Social(crate::bridge::SocialReply::Changed)
+        ) {
+            let note = crate::plugins::relationships(
+                &lock(&self.store),
+                matches!(&update, UiUpdate::Ready),
+            );
+            if let Some(note) = note {
+                self.show_error(&note);
+            }
+        }
+        if matches!(&update, UiUpdate::MemberList) && crate::plugins::enabled("MemberCount") {
+            self.refresh_plugin_title();
+        }
         if social::on_update(self, &update)
             || members::on_update(self, &update)
             || card::on_update(self, &update)
@@ -4576,6 +4648,24 @@ impl Controller {
                 self.state.borrow_mut().images.dropped(&key);
                 self.dirty.set(self.dirty.get() | DIRTY_REASK);
             }
+            UiUpdate::ReactionNames {
+                channel,
+                message,
+                names,
+            } => {
+                if self.state.borrow().open == Some(channel)
+                    && crate::plugins::enabled("WhoReacted")
+                    && !extras::streamer_on(self)
+                    && self
+                        .state
+                        .borrow()
+                        .data
+                        .iter()
+                        .any(|r| r.id.parse::<u64>() == Ok(message))
+                {
+                    self.show_error(&names);
+                }
+            }
             UiUpdate::Error(text) => self.show_error(&text),
             // Los atiende `menu::on_update`.
             UiUpdate::Pins { .. } => {}
@@ -4734,6 +4824,7 @@ impl Controller {
     /// Asks the network thread to log out; once it has ended (I3) the
     /// token is deleted here, on a worker thread, and the login shown.
     fn logout(&self) {
+        crate::music::shutdown();
         if !self.net_stopped.get() {
             self.stop.logout();
             return;
@@ -5077,6 +5168,7 @@ impl Controller {
 
     /// Title and kind of the open conversation.
     fn refresh_title(&self) {
+        self.refresh_plugin_title();
         let (sel, open) = {
             let st = self.state.borrow();
             (st.selection, st.open)
@@ -5716,6 +5808,18 @@ impl Controller {
                 .unwrap_or_default(),
         };
         self.window.set_server_title(title.into());
+        self.refresh_plugin_title();
+    }
+
+    fn refresh_plugin_title(&self) {
+        let state = self.state.borrow();
+        let suffix = match state.selection {
+            Some(Selection::Guild(g)) => {
+                crate::plugins::server_title(&lock(&self.store), g, state.open)
+            }
+            _ => String::new(),
+        };
+        self.window.set_plugin_suffix(suffix.into());
     }
 
     fn select(&self, sel: Selection) {
@@ -6281,6 +6385,10 @@ impl Controller {
     /// Sends the chosen files with `text` (may be empty). The chips leave
     /// the composer for a status line, so texts can be sent meanwhile.
     fn send_files(&self, ch: u64, text: &str, reply: &str) -> bool {
+        if !self.attach.borrow().files.iter().all(file_preview::valid) {
+            self.show_error(t!("Escribe un nombre de archivo válido sin rutas."));
+            return false;
+        }
         if let Err(e) = files_send_check(text, reply) {
             self.show_error(e);
             return false;
@@ -6290,7 +6398,10 @@ impl Controller {
             st.next_seq += 1;
             st.next_seq
         };
-        let files = self.attach.borrow().files.clone();
+        let mut files = self.attach.borrow().files.clone();
+        for f in &mut files {
+            f.thumb = None;
+        }
         let big = self.window.global::<BigFiles>();
         if !big.get_photo_ok() && crate::guard::strip_photos() && crate::exif::any_dirty(&files) {
             big.set_photo_offer(true);

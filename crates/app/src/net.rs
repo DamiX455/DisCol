@@ -2089,6 +2089,7 @@ fn failure_label(cmd: &UiCommand) -> &'static str {
         UiCommand::SendFiles { .. } => t!("No se pudieron enviar los archivos"),
         UiCommand::Edit { .. } => t!("No se pudo editar el mensaje"),
         UiCommand::Delete { .. } => t!("No se pudo borrar el mensaje"),
+        UiCommand::ReactionUsers { .. } => t!("No se pudo consultar la reacción"),
         UiCommand::React { .. } => t!("No se pudo cambiar la reacción"),
         UiCommand::Typing(_) => t!("No se pudo avisar de que escribes"),
         UiCommand::MarkRead { .. } | UiCommand::AckBulk(_) => t!("No se pudo marcar como leído"),
@@ -2435,6 +2436,25 @@ async fn command_loop(
                     .call(&rest::delete_message(channel, message))
                     .await
                     .map(drop),
+                UiCommand::ReactionUsers {
+                    channel,
+                    message,
+                    emoji,
+                    limit,
+                } => {
+                    if let Some(req) = rest::reaction_users(channel, message, &emoji, limit) {
+                        rest.call(&req).await.map(|body| {
+                            let names = crate::plugins::ports::reaction_names(&body, limit);
+                            emit(UiUpdate::ReactionNames {
+                                channel,
+                                message,
+                                names,
+                            });
+                        })
+                    } else {
+                        Ok(())
+                    }
+                }
                 UiCommand::React {
                     channel,
                     message,
@@ -2748,6 +2768,7 @@ async fn beside<T>(
                             | UiCommand::SendFiles { .. }
                             | UiCommand::Edit { .. }
                             | UiCommand::Delete { .. }
+                            | UiCommand::ReactionUsers { .. }
                             | UiCommand::React { .. }
                             // A1 review N9: explicit actions with no retry.
                             | UiCommand::OpenChannel { .. }
@@ -2852,7 +2873,9 @@ async fn send_files(
         .map_err(|_| NetError::Files(t!(crate::files::UNREADABLE)))?
         .map_err(NetError::Files)?;
     let mut read = read;
+    let hidden = upload::spoilers(&read);
     crate::plugins::filenames(&mut read);
+    upload::restore_spoilers(&mut read, &hidden);
     let req = {
         let parts: Vec<(&str, &[u8])> = read
             .iter()

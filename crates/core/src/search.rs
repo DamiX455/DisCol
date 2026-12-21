@@ -73,7 +73,7 @@ impl Key {
             Key::From => t!("quién lo escribió"),
             Key::Mentions => t!("a quién menciona"),
             Key::In => t!("en qué canal"),
-            Key::Has => t!("enlace, imagen, vídeo, archivo o sticker"),
+            Key::Has => t!("enlace, imagen, vídeo, archivo, embed o sticker"),
             Key::Before => t!("anteriores a una fecha"),
             Key::After => t!("posteriores a una fecha"),
             Key::During => t!("de un día, mes o año"),
@@ -119,11 +119,19 @@ pub enum Has {
     Image,
     Video,
     File,
+    Embed,
     Sticker,
 }
 
 impl Has {
-    pub const ALL: [Has; 5] = [Has::Link, Has::Image, Has::Video, Has::File, Has::Sticker];
+    pub const ALL: [Has; 6] = [
+        Has::Link,
+        Has::Image,
+        Has::Video,
+        Has::File,
+        Has::Embed,
+        Has::Sticker,
+    ];
 
     pub fn word(self) -> &'static str {
         match self {
@@ -131,6 +139,7 @@ impl Has {
             Has::Image => t!("imagen"),
             Has::Video => t!("vídeo"),
             Has::File => t!("archivo"),
+            Has::Embed => "embed",
             Has::Sticker => t!("sticker"),
         }
     }
@@ -141,7 +150,8 @@ impl Has {
             Has::Image => "image",
             Has::Video => "video",
             Has::File => "file",
-            Has::Sticker => t!("sticker"),
+            Has::Embed => "embed",
+            Has::Sticker => "sticker",
         }
     }
 }
@@ -627,7 +637,10 @@ mod tests {
         assert_eq!(with_key("hola d", Key::From), "hola de: ");
         assert_eq!(with_key("", Key::In), "en: ");
         assert_eq!(has_hints("vid"), vec![Has::Video]);
-        assert_eq!(has_hints("").len(), 5);
+        assert_eq!(has_hints("").len(), 6);
+        assert_eq!(has_hints("emb"), vec![Has::Embed]);
+        let req = request(&query(vec![Filter::Has(Has::Embed)])).unwrap();
+        assert!(req.path.ends_with("&has=embed"));
     }
 
     #[test]

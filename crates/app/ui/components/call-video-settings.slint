@@ -1,0 +1,22 @@
+import { ComboBox } from "std-widgets.slint";
+import { ShareOps } from "share-dialog.slint";
+import { Toggle, Heading, Hint } from "settings-controls.slint";
+
+export component CallVideoSettings inherits VerticalLayout {
+    spacing: 10px;
+    Toggle {
+        label: @tr("Ajustar la tasa de vídeo a la conexión");
+        checked: ShareOps.adaptive;
+        toggled => {
+            ShareOps.adaptive = !ShareOps.adaptive;
+            ShareOps.set-adaptive(ShareOps.adaptive);
+        }
+    }
+    Heading { text: @tr("Códec de pantalla compartida"); }
+    ComboBox {
+        model: [@tr("H.264"), @tr("HEVC"), @tr("AV1")];
+        current-index: max(0, ShareOps.codec - 1);
+        selected => { ShareOps.codec = self.current-index + 1; ShareOps.pick-codec(self.current-index + 1); }
+    }
+    Hint { text: @tr("AV1 y HEVC (experimental, sin probar con Discord real). Se aplica al próximo directo. Si falta hardware compatible o Discord no acepta el códec, se usará H.264."); }
+}

@@ -1,5 +1,10 @@
 DisCol incluye estas librerías de terceros, cada una con su licencia.
 
+Unicode CLDR 46 | Unicode-3.0 | https://github.com/unicode-org/cldr/blob/release-46/common/annotations/pt.xml
+Copyright © 1991-2024 Unicode, Inc.
+Se adaptaron las anotaciones en portugués para buscar emojis. El texto de
+UNICODE LICENSE V3 figura más abajo.
+
 adler2 2.0.1 | 0BSD OR MIT OR Apache-2.0 | https://github.com/oyvindln/adler2
 aead 0.5.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits
 aes 0.8.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-ciphers
@@ -16168,3 +16173,13 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+Vencord | GPL-3.0 | https://github.com/Vendicated/Vencord
+Créditos a Vendicated y a los colaboradores de Vencord por los plugins
+adaptados en Rust para DisCol. Entre ellos se encuentran ClearURLs,
+SilentTyping, SendTimestamps, ShowMeYourName, Unindent, CopyUserURLs,
+MemberCount, ServerInfo, NoBlockedMessages, PlatformIndicators,
+NoTypingAnimation, PermissionsViewer, RelationshipNotifier, MessageLinkEmbeds,
+ValidUser, MessageClickActions, BetterRoleDot, FriendsSince, WhoReacted y
+ReverseImageSearch. No se distribuye el entorno JavaScript.

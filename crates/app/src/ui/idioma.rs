@@ -215,6 +215,7 @@ mod tests {
         assert_eq!(seen(), texts("Call with Ana", "Connecting…", "Off"));
         assert_eq!(prefs::get().language, Some(Idioma::En));
         g.invoke_pick_language(3);
+        assert_eq!(crate::compose::emoji_matches("coracao", 1), ["❤️"]);
         assert_eq!(
             seen(),
             texts("Chamada com Ana", "Conectando…", "Desativada")
@@ -224,6 +225,7 @@ mod tests {
         // Con la coma decimal, la flecha de las categorías no se pinta.
         assert_eq!(i_slint_core::string::current_decimal_separator(), '.');
         g.invoke_pick_language(0);
+        assert!(crate::compose::emoji_matches("coracao", 1).is_empty());
         assert_eq!(seen(), spanish);
         assert_eq!(prefs::get().language, None);
     }

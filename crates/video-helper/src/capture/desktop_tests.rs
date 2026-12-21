@@ -152,6 +152,8 @@ fn gpu_convert_failure_keeps_hw_encoder() -> Result<()> {
     assert!(image.native.is_none());
     assert_eq!(image.data.len(), 640 * 360 * 3 / 2);
     let config = Config {
+        text: false,
+        codec: 0,
         width: 640,
         height: 360,
         fps: 30,

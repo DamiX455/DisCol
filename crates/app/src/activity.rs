@@ -326,7 +326,8 @@ pub async fn run(
             }
             None => playing = None,
         }
-        if !music {
+        let listening = crate::music::listening();
+        if !music || listening.is_some() {
             spotify = None;
             set_note("");
         } else if me_id != 0 {
@@ -339,7 +340,9 @@ pub async fn run(
         if let Some((name, at)) = &playing {
             acts.push(core::game(name, *at));
         }
-        if let Some(t) = spotify.as_ref().and_then(|s| s.track.as_ref()) {
+        if let Some(track) = listening {
+            acts.push(track);
+        } else if let Some(t) = spotify.as_ref().and_then(|s| s.track.as_ref()) {
             acts.push(t.activity(me_id));
         }
         if me_id != 0 && (published || !acts.is_empty()) {

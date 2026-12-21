@@ -49,9 +49,6 @@ const FOLDER: i32 = 8;
 /// Oscurecido por defecto: el fondo se nota y hasta el texto atenuado se
 /// lee sobre una zona blanca (ver `text_is_readable_at_the_default`).
 const DIM: u8 = 70;
-/// Parte de la ventana que repinta la interfaz (al desplazarse, con un vídeo
-/// de la llamada) desde la que el fondo cede la mitad de sus pasos.
-const BUSY: f32 = 0.25;
 /// Intentos, cada 100 ms, de encontrar la ventana recién creada.
 const RETRIES: u32 = 30;
 /// Bucles de la carpeta que se listan.
@@ -331,8 +328,6 @@ struct State {
     installed: Cell<Option<live::WindowId>>,
     retry: Timer,
     tries: Cell<u32>,
-    /// El paso anterior se cedió a la interfaz.
-    yielded: Cell<bool>,
     focused: Cell<bool>,
     listed: RefCell<Vec<String>>,
     #[cfg(feature = "mock")]
@@ -463,6 +458,26 @@ fn refresh(w: &AppWindow, s: &State) -> io::Result<()> {
     Ok(())
 }
 
+// Solo penalizar repintados cuando el reloj ya pierde pasos.
+fn frame_cost(ms: f32, dt: f64, fps: u32, touched: f32) -> f32 {
+    let budget = 1000. / fps.max(1) as f32;
+    if touched > 0. && dt * 1000. > f64::from(budget) * 1.35 {
+        ms.max(budget)
+    } else {
+        ms
+    }
+}
+
+#[test]
+fn video_only_yields_when_late() {
+    assert_eq!(frame_cost(3., 1. / 60., 60, 0.9), 3.);
+    let mut g = Governor::new(60);
+    for _ in 0..65 {
+        g.feed(frame_cost(3., 0.033, 60, 0.9));
+    }
+    assert!(g.fps < 60);
+}
+
 /// Un paso: avanza hasta `at` y pinta lo que se movió.
 fn tick(w: &AppWindow, s: &State, at: Instant) {
     let Some(engine) = s.engine.borrow().clone() else {
@@ -472,13 +487,7 @@ fn tick(w: &AppWindow, s: &State, at: Instant) {
         pause(s);
         return;
     }
-    let busy = engine.take_touched() > BUSY;
-    // Desplazarse, escribir y el vídeo de la llamada van antes.
-    if busy && !s.yielded.replace(true) {
-        attended(s);
-        return;
-    }
-    s.yielded.set(false);
+    let touched = engine.take_touched();
     let begin = Instant::now();
     let dt = match s.last.replace(Some(at)) {
         Some(last) => at.saturating_duration_since(last).as_secs_f64(),
@@ -498,7 +507,7 @@ fn tick(w: &AppWindow, s: &State, at: Instant) {
     #[cfg(feature = "mock")]
     s.log.borrow_mut().push((Instant::now(), ms));
     if let Some(g) = &mut *s.governor.borrow_mut()
-        && g.feed(ms)
+        && g.feed(frame_cost(ms, dt, engine.fps.get(), touched))
     {
         engine.fps.set(g.fps);
         if let Some(p) = &*s.pace.borrow() {

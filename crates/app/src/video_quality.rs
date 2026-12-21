@@ -1,10 +1,7 @@
 //! Calidad de la pantalla compartida (Go Live), la pantalla que se emite y
 //! el límite de Discord según la suscripción.
 //!
-//! Tres resoluciones: 720p a 60 fps, y 1080p y 2K (1440p) a 60, 90 o 120
-//! fps. DisCol emite lo que el usuario pide; Discord anuncia para Go Live
-//! 720p30 sin Nitro, 1080p60 con Nitro Basic y hasta 4K60 con Nitro, y
-//! puede rebajar lo que reciben los demás. El diálogo lo dice con claridad.
+//! El perfil elegido se conserva y se limita al emitir según la cuenta.
 //!
 //! La elección vive en atómicos del proceso (un byte) y se guarda en
 //! `%LOCALAPPDATA%\DiscordLigero\video.ini` (`resolucion=`, `fps=`, y el
@@ -38,9 +35,27 @@ pub enum Resolution {
 /// Lo que se elige en el diálogo: resolución y fotogramas por segundo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Quality {
+    pub mode: Mode,
+    pub economy: bool,
     pub res: Resolution,
     /// 60, 90 o 120 (720p siempre 60).
     pub fps: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Auto,
+    Game,
+    Text,
+}
+impl Mode {
+    pub fn from_index(i: i32) -> Self {
+        match i {
+            1 => Self::Game,
+            2 => Self::Text,
+            _ => Self::Auto,
+        }
+    }
 }
 
 /// Lo que se codifica y se anuncia a Discord para una calidad.
@@ -110,7 +125,12 @@ impl Quality {
         } else {
             60
         };
-        Self { res, fps }
+        Self {
+            res,
+            fps,
+            mode: Mode::Auto,
+            economy: false,
+        }
     }
 
     /// Índice de los fps en [`FPS`] (0 = 60).
@@ -119,19 +139,28 @@ impl Quality {
     }
 
     pub fn with_fps_index(self, i: i32) -> Self {
-        Self::new(self.res, FPS[i.clamp(0, 2) as usize])
+        Self {
+            mode: self.mode,
+            economy: self.economy,
+            ..Self::new(self.res, FPS[i.clamp(0, 2) as usize])
+        }
     }
 
     pub fn with_res(self, res: Resolution) -> Self {
-        Self::new(res, self.fps)
+        Self {
+            mode: self.mode,
+            economy: self.economy,
+            ..Self::new(res, self.fps)
+        }
     }
 
-    /// Bitrate acorde: unos 4 Mbit/s en 720p60, 8 en 1080p60 y 12 en
+    /// Bitrate acorde: unos 6 Mbit/s en 720p60, 8 en 1080p60 y 12 en
     /// 1440p60; más fps piden más bits. 20 Mbit/s es el techo del auxiliar.
     pub fn limits(self) -> Limits {
         let (width, height) = self.res.size();
         let kbps = match (self.res, self.fps) {
-            (Resolution::P720, _) => 4_000,
+            (Resolution::P720, _) if self.economy => 4_000,
+            (Resolution::P720, _) => 6_000,
             (Resolution::P1080, 60) => 8_000,
             (Resolution::P1080, 90) => 10_000,
             (Resolution::P1080, _) => 12_000,
@@ -147,25 +176,64 @@ impl Quality {
         }
     }
 
+    fn for_account(self, account: Premium) -> Limits {
+        let res = match self.mode {
+            Mode::Game => Resolution::P720,
+            Mode::Text => account.max_res(),
+            Mode::Auto => self.res.min(account.max_res()),
+        };
+        let mut q = Self {
+            economy: self.economy && self.mode == Mode::Auto,
+            ..Self::new(res, 60)
+        }
+        .limits();
+        q.fps = account.cap().1.min(if self.mode == Mode::Text {
+            30
+        } else {
+            self.fps
+        });
+        if self.mode == Mode::Text && account == Premium::Nitro {
+            (q.width, q.height, q.kbps) = (3840, 2160, 20000);
+        }
+        if q.fps == 30 && self.mode != Mode::Text {
+            q.kbps /= 2;
+        }
+        q
+    }
+
+    pub fn effective(self) -> Limits {
+        self.for_account(premium())
+    }
+
     pub fn label(self) -> String {
         tf!("{} · {} fps", self.res.name(), self.fps)
     }
 
     fn pack(self) -> u8 {
-        self.res.index() | (self.fps_index() << 2)
+        ((self.economy as u8) << 6)
+            | ((self.mode as u8) << 4)
+            | self.res.index()
+            | (self.fps_index() << 2)
     }
 
     fn unpack(b: u8) -> Self {
-        Self::new(
-            Resolution::from_index(i32::from(b & 3)),
-            FPS[usize::from((b >> 2) & 3).min(2)],
-        )
+        Self {
+            mode: Mode::from_index(i32::from((b >> 4) & 3)),
+            economy: b & 64 != 0,
+            ..Self::new(
+                Resolution::from_index(i32::from(b & 3)),
+                FPS[usize::from((b >> 2) & 3).min(2)],
+            )
+        }
     }
 
     /// `video.ini`: lo desconocido o roto deja el valor por defecto.
     pub fn parse(text: &str) -> Self {
         let mut res = Quality::default().res;
         let mut fps = 60;
+        let mut mode = Mode::Auto;
+        // El perfil 720p guardado antes de 0.4 era el de 4 Mbit/s.
+        let mut economy = text.lines().any(|line| line.trim() == "resolucion=720");
         for line in text.lines() {
             let Some((k, v)) = line.split_once('=') else {
                 continue;
@@ -174,15 +242,28 @@ impl Quality {
                 ("resolucion", "720") => res = Resolution::P720,
                 ("resolucion", "1080") => res = Resolution::P1080,
                 ("resolucion", "1440") => res = Resolution::P1440,
+                ("720kbps", "4000") => economy = true,
+                ("720kbps", "6000") => economy = false,
+                ("modo", v) => mode = Mode::from_index(v.parse().unwrap_or(0)),
                 ("fps", v) => fps = v.parse().unwrap_or(60),
                 _ => {}
             }
         }
-        Self::new(res, fps)
+        Self {
+            mode,
+            economy,
+            ..Self::new(res, fps)
+        }
     }
 
     pub fn to_text(self) -> String {
-        format!("resolucion={}\nfps={}\n", self.res.size().1, self.fps)
+        format!(
+            "resolucion={}\nfps={}\nmodo={}\n720kbps={}\n",
+            self.res.size().1,
+            self.fps,
+            self.mode as u8,
+            if self.economy { 4000 } else { 6000 }
+        )
     }
 }
 
@@ -219,6 +300,35 @@ impl Premium {
 }
 
 /// Se lee de `video.ini` la primera vez que se pide ([`chosen`]).
+static ADAPTIVE: AtomicBool = AtomicBool::new(true);
+pub fn adaptive() -> bool {
+    chosen();
+    ADAPTIVE.load(Ordering::Relaxed)
+}
+pub fn set_adaptive(on: bool) {
+    let q = chosen();
+    ADAPTIVE.store(on, Ordering::Relaxed);
+    save(q)
+}
+static CODEC: AtomicU8 = AtomicU8::new(1);
+pub fn codec() -> u8 {
+    chosen();
+    CODEC.load(Ordering::Relaxed)
+}
+pub fn set_codec(i: i32) {
+    let q = chosen();
+    CODEC.store(i.clamp(1, 3) as u8, Ordering::Relaxed);
+    save(q)
+}
+pub fn offered(pref: u8, available: u8) -> u8 {
+    available
+        & match pref {
+            2 => 1,
+            3 => 2,
+            _ => 0,
+        }
+}
+
 static CHOSEN: AtomicU8 = AtomicU8::new(0);
 /// 0xff: aún no llegó el READY (se trata como sin Nitro).
 static PREMIUM: AtomicU8 = AtomicU8::new(0xff);
@@ -249,8 +359,7 @@ pub fn premium() -> Premium {
     Premium::from_type(PREMIUM.load(Ordering::Relaxed))
 }
 
-/// La calidad que eligió el usuario, que es también la que se emite:
-/// Discord puede rebajarla para quien mira, pero DisCol envía lo pedido.
+/// Preferencia guardada antes de aplicar los límites de la cuenta.
 pub fn chosen() -> Quality {
     // Una sola vez, y los demás hilos esperan: lo leído nunca pisa lo que
     // el usuario acaba de elegir.
@@ -260,6 +369,16 @@ pub fn chosen() -> Quality {
             .and_then(|p| std::fs::read_to_string(p).ok())
             .unwrap_or_default();
         let (on, volume) = parse_audio(&text);
+        let pref = text
+            .lines()
+            .find_map(|l| l.strip_prefix("codec=")?.parse::<u8>().ok())
+            .filter(|&p| (1..=3).contains(&p))
+            .unwrap_or(1);
+        ADAPTIVE.store(
+            !text.lines().any(|l| l == "adaptativo=no"),
+            Ordering::Relaxed,
+        );
+        CODEC.store(pref, Ordering::Relaxed);
         CHOSEN.store(Quality::parse(&text).pack(), Ordering::Relaxed);
         AUDIO.store(on, Ordering::Relaxed);
         VOLUME.store(volume, Ordering::Relaxed);
@@ -417,13 +536,42 @@ fn save(q: Quality) {
             AUDIO.load(Ordering::Relaxed),
             VOLUME.load(Ordering::Relaxed),
         );
-        let _ = std::fs::write(p, q.to_text() + &audio);
+        let _ = std::fs::write(
+            p,
+            q.to_text()
+                + &audio
+                + &format!(
+                    "codec={}\nadaptativo={}\n",
+                    CODEC.load(Ordering::Relaxed),
+                    if ADAPTIVE.load(Ordering::Relaxed) {
+                        "si"
+                    } else {
+                        "no"
+                    }
+                ),
+        );
     }
 }
 
 /// El aviso para el usuario si pidió más de lo que Discord anuncia para su
-/// cuenta. DisCol emite igualmente lo pedido.
+/// cuenta.
 pub fn notice(q: Quality, premium: Premium) -> Option<String> {
+    if q.mode == Mode::Text {
+        return Some(tf!(
+            "Texto conserva el tamaño de origen hasta {}p y ajusta entre 5 y 30 fps.",
+            q.for_account(premium).height
+        ));
+    }
+    if q.mode == Mode::Game {
+        return Some(
+            if premium == Premium::None {
+                t!("Juego usa 720p a 30 fps. Los 60 fps requieren Nitro.")
+            } else {
+                t!("Juego mantiene 60 fps y puede bajar de 720p a 540p si la conexión empeora.")
+            }
+            .into(),
+        );
+    }
     let (h, fps) = premium.cap();
     if q.res.size().1 <= h && q.fps <= fps {
         return None;
@@ -434,10 +582,11 @@ pub fn notice(q: Quality, premium: Premium) -> Option<String> {
         Premium::Nitro => t!("Discord limita Go Live a 60 fps, también con Nitro"),
     };
     Some(tf!(
-        "{}. DisCol emite a {}, pero Discord puede rebajar lo que \
-         reciben los demás.",
+        "{}. El perfil {} no está disponible. Se emitirá hasta {}p a {} fps.",
         account,
-        q.label()
+        q.label(),
+        q.for_account(premium).height,
+        q.for_account(premium).fps
     ))
 }
 
@@ -583,6 +732,30 @@ pub static TEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profiles_and_modes() {
+        assert_eq!([0, 1, 2, 3].map(|p| offered(p, 3)), [0, 0, 1, 2]);
+        assert_eq!(offered(3, 1), 0);
+        let mut q = Quality::new(Resolution::P720, 60);
+        assert_eq!(q.for_account(Premium::Basic).kbps, 6000);
+        assert_eq!(Quality::parse("resolucion=720\nfps=60").limits().kbps, 4000);
+        assert_eq!(q.for_account(Premium::None).fps, 30);
+        q.economy = true;
+        assert_eq!(q.for_account(Premium::Nitro).kbps, 4000);
+        assert_eq!(Quality::parse(&q.to_text()), q);
+        q.mode = Mode::Game;
+        assert_eq!(
+            q.with_res(Resolution::P1440)
+                .for_account(Premium::Nitro)
+                .height,
+            720
+        );
+        q.mode = Mode::Text;
+        assert_eq!(q.for_account(Premium::Nitro).width, 3840);
+        assert_eq!(Quality::parse(&q.to_text()), q);
+        assert_eq!(Quality::unpack(q.pack()), q);
+    }
 
     #[test]
     fn three_qualities_and_their_fps() {

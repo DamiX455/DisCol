@@ -29,6 +29,7 @@ FUNCIONES_VISIBLES = {"root.label.ends-with"}
 
 # Cadenas que se escriben igual en los tres idiomas: no entran en el catálogo.
 IGUALES = {
+    "Google", "Google Lens", "Unindent", "Lottie", "YuTify", "YouTube Music", "Spotify Connect", "Ⅱ",
     "PC", "Hz", "kHz", "h", "min", "Ctrl", "Alt", "K", "F", "ms", "MB", "GB", "CPU", "RAM", "DisCol", "Discord", "Spotify", "GIF", "Stickers", "Emojis", "QuickCSS", "OK", "URL", "ID",
     "Nitro", "AutoMod", "Windows", "Eclipse", "Void", "Horizon", "Ashes", "Storm", "Blade",
     "Static", "Phantom", "Aa", "Esc", "px", "dB", "Token", "Consolas", "Segoe UI",
@@ -67,6 +68,7 @@ class Slint:
 
 # Archivos sin textos para el usuario (registros, protocolo, pruebas).
 ARCHIVOS_FUERA = {
+    "app/src/emoji_pt.rs",  # Índice de búsqueda de emojis en portugués.
     "app/src/net_mock.rs", "app/src/voice_log.rs", "app/src/voice_live.rs", "app/src/webid.rs",
     "app/src/video_windows.rs", "app/src/animated_bg.rs", "app/src/denoise.rs",
     "core/src/identity.rs", "core/src/rest.rs", "core/src/model.rs", "core/src/store.rs",
@@ -85,6 +87,9 @@ FUNCIONES_OCULTAS = {
 }
 # Cadenas sueltas que parecen texto y no lo son, por archivo.
 CADENAS_OCULTAS = {
+    "music/src/api.rs": {"spotify:track:{id}"},
+    "music/src/oauth.rs": {"200 OK", "400 Bad Request", "user-read-private user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read"},
+    "core/src/search.rs": {"sticker"},
     "app/src/plugins/registry.rs": {"¡Hola!"},
 }
 CADENAS_OCULTAS_SIEMPRE = {
@@ -146,7 +151,8 @@ CONSTANTES = set()
 # Macros propias que envuelven textos de una tabla.
 MACROS_TABLA = {"vec", "matches", "plugin"}
 # Textos que escribe otro crate y que la app traduce al enseñarlos: solo se catalogan.
-SOLO_CATALOGO = {"voice/src/cue.rs", "voice/src/device.rs"}
+SOLO_CATALOGO = {"voice/src/cue.rs", "voice/src/device.rs",
+                 "music/src/api.rs", "music/src/lib.rs", "music/src/oauth.rs"}
 # Frases de registros (voz.log) mezcladas con textos visibles.
 REGISTROS = re.compile(
     r"^(vídeo[ :(]|WebSocket de voz|READY \(|SESSION_DESC|Discord cerró el WebSocket|fin de la sesión|"

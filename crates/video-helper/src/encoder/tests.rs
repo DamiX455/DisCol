@@ -2,6 +2,8 @@ use super::*;
 use crate::mf::Media;
 
 const CONFIG: Config = Config {
+    text: false,
+    codec: 0,
     width: 1280,
     height: 720,
     fps: 30,
@@ -71,6 +73,8 @@ fn encoder_emits_sps_pps_idr() -> Result<()> {
 fn two_second_gop_and_clock_wrap() -> Result<()> {
     let _media = Media::start()?;
     let c = Config {
+        text: false,
+        codec: 0,
         width: 640,
         height: 360,
         fps: 15,
@@ -179,4 +183,19 @@ fn annex_b_handles_mixed_prefixes_and_padding() {
         [&[0x67, 66][..], &[0x68, 7], &[0x65, 0xb8]]
     );
     assert!(units(&[0, 0, 1, 0, 0, 1]).next().is_none());
+}
+
+#[test]
+fn hevc_sync_repeats_parameter_sets() -> Result<()> {
+    let mut h = Headers::default();
+    let idr = [0, 0, 1, 38, 1, 7];
+    assert!(h.hevc(&idr, 0)?.is_none());
+    h.hevc_headers(&[0, 0, 1, 64, 1, 8, 0, 0, 1, 66, 1, 9, 0, 0, 1, 68, 1, 10]);
+    let p = h.hevc(&idr, 90)?.unwrap();
+    assert!(p.keyframe);
+    assert_eq!(
+        units(&p.data).map(|n| n[0] >> 1).collect::<Vec<_>>(),
+        [32, 33, 34, 19]
+    );
+    Ok(())
 }

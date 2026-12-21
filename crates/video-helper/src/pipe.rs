@@ -41,6 +41,10 @@ fn terminate(code: u32) -> ! {
 
 #[derive(Default)]
 pub struct Control {
+    pub downscale: AtomicBool,
+    pub compact: AtomicBool,
+    pub stats: AtomicBool,
+    pub feedback: AtomicUsize,
     epoch: AtomicUsize,
     keyframe: AtomicBool,
 }
@@ -60,6 +64,12 @@ impl Control {
 
     pub(crate) fn command(&self, cmd: Command) {
         match cmd {
+            Command::Compact | Command::Full => self
+                .compact
+                .store(cmd == Command::Compact, Ordering::Release),
+            Command::Stats => self.stats.store(true, Ordering::Release),
+            Command::Congested => self.feedback.store(2, Ordering::Release),
+            Command::Clear => self.feedback.store(1, Ordering::Release),
             Command::Keyframe => self.keyframe.store(true, Ordering::Release),
             Command::TogglePause => {
                 let resume = self.paused();
@@ -364,6 +374,15 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn camera_profile_is_reversible() {
+        let ctl = Control::default();
+        assert!(!ctl.compact.load(Ordering::Acquire));
+        ctl.command(Command::Compact);
+        assert!(ctl.compact.load(Ordering::Acquire));
+        ctl.command(Command::Full);
+        assert!(!ctl.compact.load(Ordering::Acquire));
+    }
     #[test]
     fn resume_requires_idr() {
         let ctl = Control::default();

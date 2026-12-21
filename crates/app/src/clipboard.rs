@@ -565,6 +565,98 @@ pub fn take() -> Result<Vec<Picked>, &'static str> {
     Err(t!(UNREADABLE))
 }
 
+// DIBV5 de arriba abajo, BGRA con máscara de alfa y espacio sRGB.
+#[cfg(any(windows, test))]
+fn write_dib(out: &mut [u8], width: u32, height: u32, pixels: &[u8], channels: usize) {
+    let header = &mut out[..124];
+    header.fill(0);
+    for (offset, value) in [
+        (0, 124),
+        (4, width),
+        (8, height.wrapping_neg()),
+        (12, (32 << 16) | 1),
+        (16, 3),
+        (20, width * height * 4),
+        (40, 0xff0000),
+        (44, 0xff00),
+        (48, 0xff),
+        (52, 0xff000000),
+        (56, 0x73524742),
+    ] {
+        header[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    for (dst, src) in out[124..]
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(pixels.chunks_exact(channels))
+    {
+        dst.copy_from_slice(&[src[2], src[1], src[0], src.get(3).copied().unwrap_or(255)]);
+    }
+}
+
+#[cfg(windows)]
+pub fn put_picture(owner: isize, pixels: &crate::bridge::Pixels) -> bool {
+    let channels = match pixels {
+        crate::bridge::Pixels::Rgb(_) => 3,
+        crate::bridge::Pixels::Rgba(_) => 4,
+    };
+    let (w, h) = (pixels.width(), pixels.height());
+    put(owner, 17, 124 + w as usize * h as usize * 4, |out| {
+        write_dib(out, w, h, pixels.as_bytes(), channels);
+    })
+}
+
+#[cfg(windows)]
+pub fn put_text(owner: isize, text: &str) -> bool {
+    put(owner, 13, (text.encode_utf16().count() + 1) * 2, |out| {
+        for (dest, value) in out
+            .as_chunks_mut::<2>()
+            .0
+            .iter_mut()
+            .zip(text.encode_utf16().chain([0]))
+        {
+            dest.copy_from_slice(&value.to_le_bytes());
+        }
+    })
+}
+
+#[cfg(windows)]
+fn put(owner: isize, format: u32, len: usize, fill: impl FnOnce(&mut [u8])) -> bool {
+    use windows_sys::Win32::Foundation::GlobalFree;
+    use windows_sys::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+    };
+    use windows_sys::Win32::System::Memory::{
+        GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock,
+    };
+
+    // SAFETY: el bloque es nuestro hasta el éxito de SetClipboardData. La vista
+    // solo vive bajo GlobalLock, con la longitud de la reserva.
+    unsafe {
+        let block = GlobalAlloc(GMEM_MOVEABLE, len);
+        if block.is_null() {
+            return false;
+        }
+        let base = GlobalLock(block);
+        if base.is_null() {
+            GlobalFree(block);
+            return false;
+        }
+        fill(std::slice::from_raw_parts_mut(base.cast(), len));
+        GlobalUnlock(block);
+        if OpenClipboard(owner as _) != 0 {
+            let sent = EmptyClipboard() != 0 && !SetClipboardData(format, block).is_null();
+            CloseClipboard();
+            if sent {
+                return true;
+            }
+        }
+        GlobalFree(block);
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -681,5 +773,18 @@ mod tests {
         forget(&ours);
         assert!(!ours.exists());
         std::fs::remove_file(&other).unwrap();
+    }
+
+    #[test]
+    fn clipboard_dib_roundtrip_keeps_orientation_and_alpha() {
+        let pixels = [12, 23, 34, 80, 91, 102, 13, 255];
+        let mut dib = [0; 132];
+        write_dib(&mut dib, 1, 2, &pixels[..6], 3);
+        assert_eq!(
+            dib_to_rgba(&dib),
+            Some((1, 2, vec![12, 23, 34, 255, 80, 91, 102, 255]))
+        );
+        write_dib(&mut dib, 1, 2, &pixels, 4);
+        assert_eq!(dib_to_rgba(&dib), Some((1, 2, pixels.to_vec())));
     }
 }
