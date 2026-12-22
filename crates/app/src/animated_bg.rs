@@ -15,6 +15,7 @@
 
 #[path = "animated_bg/wallpaper.rs"]
 mod wallpaper;
+pub(crate) use wallpaper::{apply_download, download_dir};
 
 use crate::{AppPrefs, AppWindow, Backdrop, Mote, Theme};
 use dl_pixels::hole::{self, Hole, Look};
@@ -41,14 +42,22 @@ pub enum Kind {
     Nebula,
     Rain,
     Aurora,
+    Snow,
+    Sakura,
+    Stars,
+    Ash,
 }
 
-const KINDS: [(Kind, &str); 5] = [
+const KINDS: [(Kind, &str); 9] = [
     (Kind::None, "ninguno"),
     (Kind::BlackHole, "agujero"),
     (Kind::Nebula, "nebulosa"),
     (Kind::Rain, "lluvia"),
     (Kind::Aurora, "aurora"),
+    (Kind::Snow, "nieve"),
+    (Kind::Sakura, "sakura"),
+    (Kind::Stars, "estrellas"),
+    (Kind::Ash, "ceniza"),
 ];
 
 impl Kind {
@@ -67,6 +76,7 @@ impl Kind {
         match self {
             Kind::BlackHole => 8,
             Kind::Rain => 15,
+            Kind::Snow | Kind::Sakura | Kind::Stars | Kind::Ash => 10,
             Kind::None | Kind::Nebula | Kind::Aurora => 5,
         }
     }
@@ -262,7 +272,23 @@ impl Field {
                 p.size = 1.5 + r2;
                 p.len = 22. + r2 * 26.;
             }
-            Kind::Nebula | Kind::Aurora | Kind::BlackHole | Kind::None => {
+            Kind::Snow | Kind::Sakura | Kind::Ash => {
+                p.a = r0;
+                p.b = if first {
+                    r1
+                } else if self.kind == Kind::Ash {
+                    1.02
+                } else {
+                    -0.02
+                };
+                p.v = (0.035 + 0.055 * r2) * if self.kind == Kind::Ash { -1. } else { 1. };
+                p.size = if self.kind == Kind::Sakura {
+                    4. + 3. * r2
+                } else {
+                    1.5 + 2. * r2
+                };
+            }
+            Kind::Stars | Kind::Nebula | Kind::Aurora | Kind::BlackHole | Kind::None => {
                 p.a = r0;
                 p.b = if self.kind == Kind::Aurora {
                     0.05 + r1 * 0.9
@@ -287,6 +313,11 @@ impl Field {
                 Kind::Rain => {
                     p.b += dt * p.v;
                     p.b > 1.05
+                }
+                Kind::Snow | Kind::Sakura | Kind::Ash => {
+                    p.b += dt * p.v;
+                    p.a = (p.a + dt * 0.025 * (self.time * 1.8 + p.twinkle).sin()).rem_euclid(1.);
+                    !(-0.025..=1.025).contains(&p.b)
                 }
                 _ => false,
             };
@@ -370,6 +401,7 @@ impl Driver {
             && self.prefs.get().speed > 0
             && !w.global::<AppPrefs>().get_reduce_motion()
             && !w.global::<Theme>().get_low_power()
+            && !w.global::<crate::Resources>().get_saving()
             && !w.global::<Backdrop>().get_still()
             && (self.focused.get() || self.ignore_focus.get())
     }
@@ -377,7 +409,8 @@ impl Driver {
     fn should_show(&self, w: &AppWindow) -> bool {
         let p = self.prefs.get();
         p.kind != Kind::None
-            && w.global::<Backdrop>().get_photo() == 0
+            && (w.global::<Backdrop>().get_photo() == 0
+                || matches!(p.kind, Kind::Snow | Kind::Sakura | Kind::Stars | Kind::Ash))
             && (p.scope == 1 || (p.scope == 0 && w.get_dm_open()))
             && w.window().is_visible()
             && !w.window().is_minimized()
@@ -504,6 +537,7 @@ impl Driver {
             let field = Field::new(p.kind, 0x9e37_79b9);
             let rows = match p.kind {
                 Kind::None | Kind::BlackHole => 0,
+                Kind::Snow | Kind::Sakura | Kind::Stars | Kind::Ash => 16,
                 _ => MOTES,
             };
             if self.model.row_count() != rows {
@@ -794,6 +828,22 @@ mod tests {
     }
 
     #[test]
+    fn particles_wrap_and_remain_visible() {
+        for kind in [Kind::Snow, Kind::Sakura, Kind::Stars, Kind::Ash] {
+            assert_eq!(Kind::from_key(kind.key()), Some(kind));
+            let mut field = Field::new(kind, 42);
+            let before = field.mote(0);
+            for _ in 0..600 {
+                field.step(0.1);
+            }
+            let after = field.mote(0);
+            assert!((0.0..=1.0).contains(&after.x));
+            assert!((-0.025..=1.025).contains(&after.y));
+            assert!(after.y != before.y || after.alpha != before.alpha);
+        }
+    }
+
+    #[test]
     fn regression_rain_visible() {
         let f = Field::new(Kind::Rain, 1);
         assert!((0..MOTES).all(|i| f.mote(i).size >= 1.5 && f.mote(i).len >= 20.));
@@ -924,6 +974,15 @@ mod tests {
         g.invoke_choose(3, 1, 1, 1);
         assert_eq!(g.get_motes().row_count(), MOTES);
         assert!(d.canvas.borrow().is_none());
+        for i in 5..=8 {
+            g.invoke_choose(i, 1, 2, 1);
+            assert_eq!(g.get_motes().row_count(), 16);
+            assert!(d.timer.running());
+            set_focused(false);
+            assert!(!d.timer.running());
+            set_focused(true);
+            assert!(d.timer.running());
+        }
         g.invoke_choose(0, 1, 1, 1);
         assert!(!d.timer.running());
         assert_eq!(g.get_motes().row_count(), 0);

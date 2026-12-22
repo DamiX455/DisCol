@@ -89,6 +89,16 @@ fn word(text: &str, w: Range<usize>, out: &mut Vec<Range<usize>>) {
     if let Some(r) = invite(s) {
         out.push(w.start + r.start..w.start + r.end);
     }
+    // Las etiquetas antiguas también pueden llegar como un tramo «#1234».
+    for (i, _) in s.match_indices('#') {
+        let rest = &s.as_bytes()[i + 1..];
+        if rest.len() >= 4
+            && rest[..4].iter().all(u8::is_ascii_digit)
+            && !rest.get(4).is_some_and(u8::is_ascii_digit)
+        {
+            out.push(w.start + i..w.start + i + 5);
+        }
+    }
     emails(s, w.start, out);
     tokens(s, w.start, out);
 }
@@ -342,6 +352,13 @@ mod tests {
         ] {
             assert!(matches!(mask(s), Cow::Borrowed(_)), "{s}");
         }
+    }
+
+    #[test]
+    fn streamer_hides_discriminators_and_invites_together() {
+        assert_eq!(found("Árbol#0421, #0000 y #12345"), ["#0421", "#0000"]);
+        let masked = mask("🎧#1234 ana@example.org https://discord.gg/privado");
+        assert_eq!(masked, format!("🎧{HIDDEN} {HIDDEN} {HIDDEN}"));
     }
 
     #[test]

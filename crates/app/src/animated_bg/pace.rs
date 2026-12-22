@@ -178,7 +178,7 @@ const CHEAP: f32 = 0.3;
 
 /// Elige la cadencia según lo que cuesta cada paso.
 pub struct Governor {
-    top: u32,
+    pub(super) top: u32,
     pub fps: u32,
     /// Media de milisegundos por paso.
     cost: f32,

@@ -72,6 +72,27 @@ fn guild_of(store: &Mutex<Store>, channel: u64) -> u64 {
     lock(store).channel_owner(channel).unwrap_or(0)
 }
 
+async fn forum_list(
+    rest: &mut Rest,
+    guild: u64,
+    q: &threads::Query,
+) -> Result<threads::Answer<threads::Page>, NetError> {
+    let active = if q.archived != Some(true) {
+        Some(rest.call_detailed(&threads::active_threads(guild)).await?)
+    } else {
+        None
+    };
+    let archived = if q.archived != Some(false) {
+        Some(
+            rest.call_detailed(&threads::archived_posts(q.channel))
+                .await?,
+        )
+    } else {
+        None
+    };
+    threads::forum_page(q, active.as_deref(), archived.as_deref()).ok_or(NetError::BadResponse)
+}
+
 pub(super) async fn run(
     rest: &mut Rest,
     store: &Mutex<Store>,
@@ -80,11 +101,20 @@ pub(super) async fn run(
 ) -> Result<(), NetError> {
     let reply = match op {
         ThreadOp::List { seq, query } => {
-            let result = match rest.call_detailed(&threads::search(&query)).await {
-                Ok(body) => threads::parse_page(&body).ok_or(NetError::BadResponse),
-                Err(NetError::Unauthorized) => return Err(NetError::Unauthorized),
-                Err(e) => Err(e),
+            let forum = lock(store)
+                .channel_ref(query.channel)
+                .filter(|c| c.kind == dl_core::model::ChannelKind::Forum)
+                .and_then(|c| c.guild);
+            let result = if let Some(guild) = forum {
+                forum_list(rest, guild, &query).await
+            } else {
+                rest.call_detailed(&threads::search(&query))
+                    .await
+                    .and_then(|body| threads::parse_page(&body).ok_or(NetError::BadResponse))
             };
+            if matches!(result, Err(NetError::Unauthorized)) {
+                return Err(NetError::Unauthorized);
+            }
             ThreadReply::List {
                 seq,
                 result: result.map_err(|e| failure(t!("No se pudo cargar la lista"), e)),
@@ -250,6 +280,48 @@ pub(super) async fn search(rest: &mut Rest, emit: Emit<'_>, op: SearchOp) -> Res
         }
     };
     emit(UiUpdate::Search(reply));
+    Ok(())
+}
+
+/// Una página desde la marca original, aunque al abrir ya se haya enviado el acuse.
+pub(super) async fn jump_unread(
+    rest: &mut Rest,
+    store: &Mutex<Store>,
+    emit: Emit<'_>,
+    channel: u64,
+    after: u64,
+) -> Result<(), NetError> {
+    let (epoch, me) = {
+        let s = lock(store);
+        (s.epoch(), s.me().id)
+    };
+    let body = rest.call(&rest::get_messages_after(channel, after)).await?;
+    let page = store::parse_messages(&body, me).map_err(|_| NetError::BadResponse)?;
+    let target = {
+        let mut s = lock(store);
+        if s.epoch() != epoch || !s.channel_visible(channel) {
+            return Ok(());
+        }
+        if !page.is_empty() {
+            s.insert_around(channel, page);
+        }
+        s.messages(channel)
+            .iter()
+            .find(|m| m.id > after && m.author.id != me)
+            .map(|m| m.id)
+    };
+    emit(UiUpdate::Messages(channel));
+    if let Some(message) = target {
+        emit(UiUpdate::Jumped {
+            channel,
+            message,
+            found: true,
+        });
+    } else {
+        emit(UiUpdate::Error(
+            t!("No se encontró un mensaje sin leer en esa página.").into(),
+        ));
+    }
     Ok(())
 }
 

@@ -631,6 +631,23 @@ const MONTHS: [&str; 12] = [
     "diciembre",
 ];
 
+/// La agrupación y la fecha se cortan en la misma medianoche local.
+pub(super) fn day_label(prev: Option<(u64, u64)>, ms: u64, now: u64, offset_min: i32) -> String {
+    let day = |t: u64| (t as i64 + i64::from(offset_min) * 60_000).div_euclid(86_400_000);
+    let current = day(ms);
+    if prev.is_some_and(|(_, last)| day(last) == current) {
+        return String::new();
+    }
+    match day(now) - current {
+        0 => t!("Hoy").into(),
+        1 => t!("Ayer").into(),
+        _ => {
+            let (y, m, d) = civil(current);
+            dl_core::idioma::fecha(y, m.into(), d.into())
+        }
+    }
+}
+
 /// Fecha y hora completas: «jueves, 18 de diciembre de 2026, 14:05:09».
 pub fn full_time(ms: u64, offset_min: i32) -> String {
     const DAY: i64 = 86_400_000;
@@ -661,6 +678,11 @@ pub(super) fn mark_unread(rows: &mut [super::RowData], mark: Option<u64>) -> Opt
         !r.pending && !r.failed && !r.mine && r.id.parse::<u64>().is_ok_and(|id| id > mark)
     })?;
     rows[i].new_marker = true;
+    rows[i].earlier_unread = rows
+        .iter()
+        .filter_map(|r| r.id.parse::<u64>().ok())
+        .next()
+        .is_some_and(|oldest| oldest > mark);
     Some(i)
 }
 
@@ -760,6 +782,19 @@ thread_local! {
 
 pub(super) fn connect(c: &std::rc::Rc<Controller>) {
     super::attachment_tools::connect(c);
+    let weak = std::rc::Rc::downgrade(c);
+    c.window
+        .global::<crate::RowProbe>()
+        .on_earlier_unread(move || {
+            let Some(c) = weak.upgrade() else {
+                return;
+            };
+            let st = c.state.borrow();
+            if let (Some(channel), Some(after)) = (st.open, st.unread_mark) {
+                drop(st);
+                c.command(crate::bridge::UiCommand::JumpUnread { channel, after });
+            }
+        });
     let weak = std::rc::Rc::downgrade(c);
     c.window.global::<crate::Viewer>().on_step(move |by| {
         if let Some(c) = weak.upgrade() {
@@ -1283,6 +1318,22 @@ mod tests {
     }
 
     #[test]
+    fn day_labels_follow_local_midnight() {
+        let midnight = 86_400_000 + 5 * 3_600_000;
+        assert_eq!(day_label(None, midnight - 1, midnight, -300), t!("Ayer"));
+        assert_eq!(
+            day_label(Some((7, midnight - 1)), midnight, midnight, -300),
+            t!("Hoy")
+        );
+        assert!(day_label(Some((7, midnight)), midnight + 1, midnight, -300).is_empty());
+        assert_eq!(
+            day_label(None, 0, midnight, -300),
+            dl_core::idioma::fecha(1969, 12, 31)
+        );
+        assert_eq!(day_label(None, 23 * 3_600_000, 86_400_000, 60), t!("Hoy"));
+    }
+
+    #[test]
     fn first_unread_row_gets_the_marker() {
         let mut rows = rows_of(vec![
             json!({"content": "a"}),
@@ -1293,6 +1344,10 @@ mod tests {
         assert!(rows[1].new_marker && !rows[0].new_marker && !rows[2].new_marker);
         assert_eq!(mark_unread(&mut rows, None), None);
         assert_eq!(mark_unread(&mut rows, Some(102)), None);
+        assert!(!rows[1].earlier_unread);
+        rows[0].mine = true;
+        assert_eq!(mark_unread(&mut rows, Some(90)), Some(1));
+        assert!(rows[1].earlier_unread);
     }
 
     #[test]

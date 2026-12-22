@@ -1,10 +1,7 @@
-- YuTify: música dentro de DisCol. Mini reproductor en la barra de título y un cajón con cola, biblioteca, búsqueda y letras. Spotify (con tu propio Client ID) y YouTube Music, una sola cola para los dos, «Escuchando» en tu estado y teclas multimedia.
-- Tienda de plugins firmada, con 15 plugins portados de Vencord: acciones con doble clic, quién reaccionó, búsqueda inversa de imágenes, contador de miembros y más.
-- Directos mejores: 720p a 60 fps, modos Juego y Texto, calidad que se adapta a tu red y estadísticas en vivo.
-- Cámara y pantalla a la vez.
-- AV1 y HEVC por hardware, como opción experimental.
-- Clic derecho en los adjuntos: copiar enlace o imagen, abrir y guardar como.
-- Al pegar imágenes o archivos, vista previa antes de enviar, con nombre y spoiler.
-- Visor de imágenes con zoom y texto reconocido (OCR) para copiarlo.
-- Búsqueda con filtros: de, en, tiene, menciona, antes, después.
-- Emojis que se buscan también en portugués.
+- DiscolFy (antes YuTify): música de Spotify rehecha dentro de DisCol, con inicio, biblioteca, listas, álbumes, artistas, búsqueda, cola, letras, dispositivos y «me gusta». Inicias sesión en la página oficial de Spotify, que también admite Google. Spotify solo deja usar el Client ID incluido a 5 cuentas autorizadas; el resto pone uno propio en «Avanzado». YouTube Music se retira.
+- Compartir pantalla dentro de la tarjeta: sin franja arriba, vista previa en tu tarjeta y controles al pasar el ratón. Quien mira lo amplía con doble clic.
+- Galería de fondos animados descargables desde la tienda firmada, a 15, 30 o 60 fps.
+- Reloj y fecha en la barra de título, reloj grande en reposo, saludo, barra que se oculta sola y RAM/CPU arriba.
+- Modo cristal, acento según el fondo, alto contraste, fuentes a elegir, modo ultraligero y temas que se exportan e importan.
+- Discord más completo: foros, encuestas, apodos privados, estado con caducidad, silenciar por un tiempo, AutoMod, bienvenida del servidor, traducir, corrector, ir al primer no leído, modo streamer y aviso de enlaces peligrosos.
+- Llamadas: prueba de micrófono, pausar directo, audio de una sola ventana, superposición de quién habla, modo batería y panel de consumo.

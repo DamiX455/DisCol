@@ -77,6 +77,16 @@ export component StatusAvatar inherits Rectangle {
         source: root.source;
         initials: root.initials;
     }
+    if Theme.rings: ring-frame := Rectangle {
+        property <string> state-name: root.status;
+        property <bool> pulse;
+        changed state-name => { self.pulse = !Theme.reduce-motion; }
+        Timer { running: ring-frame.pulse; interval: 160ms; triggered => { ring-frame.pulse = false; } }
+        border-radius: Theme.avatar-radius(root.size);
+        border-width: self.pulse ? 3px : 1px;
+        border-color: StatusColors.of(root.status);
+        animate border-width, border-color { duration: Theme.normal; }
+    }
     StatusDot {
         x: root.size - self.width + 2px;
         y: root.size - self.height + 2px;
@@ -106,6 +116,8 @@ export component UserPanel inherits Rectangle {
     // El ancho lo manda la lista de canales, también mientras se pliega.
     min-width: 64px;
     background: Theme.bg;
+    border-width: Theme.edge;
+    border-color: Theme.rim;
 
     Rectangle {
         height: 1px;

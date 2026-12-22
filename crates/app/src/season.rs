@@ -14,6 +14,9 @@ fn remaining(ac: u8, flags: u8, percent: u8) -> i32 {
     }
 }
 
+#[path = "ui/titlebar.rs"]
+pub(crate) mod titlebar;
+
 fn first_name(display: &str, user: &str) -> String {
     let name = display.split_whitespace().next().unwrap_or(user.trim());
     let mut chars = name.chars().filter(|c| !c.is_control()).take(40);
@@ -30,6 +33,7 @@ pub(crate) fn first_open(w: &AppWindow, hidden: bool) {
     if !FIRST.swap(false, Ordering::Relaxed) || hidden || !theme.get_welcome_enabled() {
         return;
     }
+    titlebar::greet(w);
     w.set_greeting_open(true);
     let reduced = w.get_reduce_motion() || theme.get_low_power();
     let weak = w.as_weak();
@@ -43,6 +47,10 @@ pub(crate) fn first_open(w: &AppWindow, hidden: bool) {
             }
         },
     );
+    if !theme.get_phrase().trim().is_empty() {
+        w.set_greeting(theme.get_phrase());
+        return;
+    }
     let chosen = theme.get_welcome_name();
     if !chosen.trim().is_empty() {
         w.set_greeting(chosen);
@@ -78,6 +86,9 @@ fn dismiss(w: &AppWindow) {
 }
 
 pub(crate) fn input(w: &AppWindow, event: &WindowEvent) -> bool {
+    if titlebar::input(w, event) {
+        return true;
+    }
     match event {
         WindowEvent::Focused(active) => {
             w.set_season_awake(*active && w.window().is_visible() && !w.window().is_minimized());
@@ -106,12 +117,15 @@ pub(crate) fn input(w: &AppWindow, event: &WindowEvent) -> bool {
 
 pub(crate) fn hidden(w: &AppWindow) {
     dismiss(w);
+    titlebar::hide(w);
     w.set_season_awake(false);
     #[cfg(windows)]
     win::BOUNDARY.with(slint::Timer::stop);
 }
 
 pub(crate) fn shown(w: &AppWindow) {
+    titlebar::attach(w);
+    titlebar::configure(w);
     let handle = crate::system::native_hwnd(w.window());
     #[cfg(windows)]
     {
@@ -134,6 +148,7 @@ pub(crate) fn refresh(w: &AppWindow) {
     prefs.set_system_reduce_motion(system);
     w.set_reduce_motion(system || prefs.get_reduce_motion());
     win::calendar(w);
+    titlebar::tick(w);
 }
 
 #[cfg(windows)]
@@ -153,8 +168,8 @@ mod win {
         UI::{
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
             WindowsAndMessaging::{
-                DEVICE_NOTIFY_WINDOW_HANDLE, WM_NCDESTROY, WM_POWERBROADCAST, WM_SETTINGCHANGE,
-                WM_TIMECHANGE,
+                DEVICE_NOTIFY_WINDOW_HANDLE, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_NCDESTROY,
+                WM_POWERBROADCAST, WM_SETTINGCHANGE, WM_TIMECHANGE,
             },
         },
     };
@@ -278,6 +293,10 @@ mod win {
         data: usize,
     ) -> LRESULT {
         match msg {
+            WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
+                // El desplazamiento suave puede consumir la rueda antes de season::input.
+                titlebar::wheel();
+            }
             WM_POWERBROADCAST | WM_TIMECHANGE | WM_SETTINGCHANGE => {
                 // No entrar en Slint desde una llamada reentrante de Windows.
                 let _ = slint::invoke_from_event_loop(crate::ui::season_changed);

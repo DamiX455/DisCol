@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'unsafe-inline' https://sdk.scdn.co; object-src 'none'; base-uri 'none'">
+<title>DiscolFy</title>
+<script>
+"use strict";
+const host = window.chrome.webview;
+let player;
+let failed = false;
+let pending = [];
+function fail(reason) {
+    if (failed) return;
+    failed = true;
+    pending = [];
+    host.postMessage(reason);
+    player?.disconnect();
+}
+host.addEventListener("message", event => {
+    if (!failed && typeof event.data === "string") {
+        for (const callback of pending.splice(0)) callback(event.data);
+    }
+});
+window.onSpotifyWebPlaybackSDKReady = async () => {
+    if (failed) return;
+    try {
+        player = new Spotify.Player({
+            name: "DiscolFy",
+            getOAuthToken(callback) {
+                if (!failed && pending.push(callback) === 1) host.postMessage("token");
+            }
+        });
+        for (const reason of ["initialization_error", "account_error", "authentication_error",
+                               "playback_error", "autoplay_failed", "not_ready"]) {
+            player.addListener(reason, () => fail(reason));
+        }
+        player.addListener("ready", ({device_id}) => {
+            if (!failed) host.postMessage("ready:" + device_id);
+        });
+        if (!await player.connect()) fail("initialization_error");
+    } catch {
+        fail("initialization_error");
+    }
+};
+window.addEventListener("pagehide", () => player?.disconnect());
+if (!window.isSecureContext || !navigator.requestMediaKeySystemAccess) {
+    fail("eme");
+} else {
+    const script = document.createElement("script");
+    script.src = "https://sdk.scdn.co/spotify-player.js";
+    script.onerror = () => fail("initialization_error");
+    document.head.append(script);
+}
+</script>
+</html>

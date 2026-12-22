@@ -336,7 +336,7 @@ component ActiveRow inherits Rectangle {
 // «Activos ahora»: columna derecha de la página de amigos.
 export component ActiveNow inherits Rectangle {
     accessible-role: AccessibleRole.list;
-    accessible-label: @tr("Activos ahora");
+    accessible-label: @tr("Amigos en línea");
     Rectangle {
         x: 0;
         width: 1px;
@@ -348,7 +348,7 @@ export component ActiveNow inherits Rectangle {
         HorizontalLayout {
             padding-left: 16px;
             Text {
-                text: @tr("Activos ahora");
+                text: @tr("Amigos en línea");
                 color: Theme.text;
                 font-size: Theme.font-size-title;
                 font-weight: Theme.weight-title;
@@ -360,7 +360,7 @@ export component ActiveNow inherits Rectangle {
                 x: 16px;
                 y: 0;
                 width: parent.width - 32px;
-                text: @tr("Ahora mismo nadie juega ni escucha nada.");
+                text: @tr("No hay amigos en línea ahora mismo.");
                 color: Theme.text-muted;
                 font-size: Theme.font-size-small;
                 wrap: word-wrap;

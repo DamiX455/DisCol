@@ -173,6 +173,7 @@ struct State {
     prefs: Option<Prefs>,
     /// El banner que se ve o se está pidiendo.
     banner: Option<ImageKey>,
+    selection: Option<Selection>,
     /// Última posición del ratón (px lógicos), solo con `watching`.
     pointer: Option<(f32, f32)>,
 }
@@ -564,12 +565,26 @@ fn banner_req(guild: u64, hash: &str, scale: f32) -> Option<ImageReq> {
 /// El banner del servidor elegido. Al cambiar de servidor, plegar la lista o
 /// esconder la ventana, el anterior se suelta.
 pub(super) fn banner(c: &Controller, s: &Store, sel: Option<Selection>) -> Option<ImageReq> {
+    let previous = STATE.with_borrow_mut(|state| std::mem::replace(&mut state.selection, sel));
+    let theme = c.window.global::<crate::Theme>();
+    if previous.is_some()
+        && sel.is_some()
+        && previous != sel
+        && c.visible.get()
+        && theme.get_slide_server()
+        && !theme.get_reduce_motion()
+    {
+        theme.set_server_change(theme.get_server_change().wrapping_add(1));
+    }
     let req = match sel {
-        Some(Selection::Guild(id)) if c.visible.get() && !prefs(|p| p.folded) => s
-            .guilds()
-            .iter()
-            .find(|g| g.id == id)
-            .and_then(|g| banner_req(id, g.banner.as_deref()?, c.scale())),
+        Some(Selection::Guild(id))
+            if c.visible.get() && !theme.get_ultra() && !prefs(|p| p.folded) =>
+        {
+            s.guilds()
+                .iter()
+                .find(|g| g.id == id)
+                .and_then(|g| banner_req(id, g.banner.as_deref()?, c.scale()))
+        }
         _ => None,
     };
     let key = req.as_ref().map(|r| r.key.clone());

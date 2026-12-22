@@ -33,6 +33,7 @@ pub struct AppPrefs {
     pub always_animate: bool,
     /// Mensajes seguidos de una persona dentro de una burbuja.
     pub bubbles: bool,
+    pub day_labels: bool,
     /// Idioma de la interfaz; `None`, el de Windows.
     pub language: Option<Idioma>,
 }
@@ -46,6 +47,7 @@ impl Default for AppPrefs {
             reduce_motion: false,
             always_animate: false,
             bubbles: false,
+            day_labels: true,
             language: None,
         }
     }
@@ -70,6 +72,7 @@ impl AppPrefs {
                 ("compacto", Some(on)) => p.compact = on,
                 ("sin_movimiento", Some(on)) => p.reduce_motion = on,
                 ("animar_siempre", Some(on)) => p.always_animate = on,
+                ("separadores", Some(on)) => p.day_labels = on,
                 ("burbujas", Some(on)) => p.bubbles = on,
                 ("idioma", _) => {
                     p.language = match v {
@@ -92,13 +95,14 @@ impl AppPrefs {
 
     pub fn to_text(self) -> String {
         format!(
-            "bandeja={}\ntamano={}\ncompacto={}\nsin_movimiento={}\nanimar_siempre={}\nburbujas={}\nidioma={}\n",
+            "bandeja={}\ntamano={}\ncompacto={}\nsin_movimiento={}\nanimar_siempre={}\nburbujas={}\nseparadores={}\nidioma={}\n",
             u8::from(self.start_in_tray),
             self.zoom,
             u8::from(self.compact),
             u8::from(self.reduce_motion),
             u8::from(self.always_animate),
             u8::from(self.bubbles),
+            u8::from(self.day_labels),
             match self.language {
                 None => "auto",
                 Some(Idioma::Es) => "es",
@@ -329,6 +333,7 @@ mod tests {
             reduce_motion: true,
             always_animate: true,
             bubbles: true,
+            day_labels: false,
             language: Some(Idioma::Pt),
         };
         assert_eq!(AppPrefs::parse(&p.to_text()), p);

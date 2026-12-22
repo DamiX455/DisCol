@@ -148,7 +148,7 @@ export component ContextMenu inherits Rectangle {
             padding-left: 8px;
             Text {
                 height: 24px;
-                text: @tr("Silenciar {}", root.what);
+                text: @tr("Silenciar {} en esta sesión", root.what);
                 color: Theme.text-muted;
                 font-size: Theme.font-size-small;
                 vertical-alignment: center;
@@ -247,6 +247,10 @@ export component ContextMenu inherits Rectangle {
         if GuildAdmin.menu-settings: MenuRow {
             text: @tr("Ajustes del servidor");
             clicked => { root.action(40); }
+        }
+        if GuildAdmin.menu-profile: MenuRow {
+            text: @tr("Bienvenida y estadísticas");
+            clicked => { root.action(42); }
         }
         if GuildAdmin.menu-profile: MenuRow {
             text: @tr("Mi perfil en este servidor");

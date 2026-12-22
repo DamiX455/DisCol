@@ -424,7 +424,8 @@ export component SocialDialog inherits Rectangle {
                     init => { if root.page != 4 { self.focus-it(); } }
                 }
                 if root.page == 3: Text {
-                    text: @tr("Solo lo ves tú. Vacío, vuelve a su nombre.");
+                    text: @tr("Se guarda solo en este equipo. Déjalo vacío para quitarlo.");
+                    wrap: word-wrap;
                     color: Theme.text-faint;
                     font-size: Theme.font-size-small;
                 }

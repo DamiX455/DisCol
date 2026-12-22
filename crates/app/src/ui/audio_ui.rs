@@ -9,11 +9,13 @@ use slint::{ComponentHandle, Model};
 
 use super::{Controller, lock};
 use crate::denoise::{self, Level};
+use crate::voice_note::{self, Event, Player, Recorder, State};
 use crate::{AppWindow, AudioSettings, UserAudio, audio_prefs};
 
 pub(super) fn connect(ctrl: &Rc<Controller>) {
     let w = &ctrl.window;
     let audio = w.global::<AudioSettings>();
+    connect_mic_test(w);
     audio.on_set_volume(|id, percent| {
         if let Ok(user) = id.parse() {
             audio_prefs::set_user_volume(user, percent_u16(percent));
@@ -68,6 +70,91 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
         }
     });
     fill(w);
+}
+
+enum MicTest {
+    Recording {
+        _recorder: Recorder,
+        events: std::sync::mpsc::Receiver<Event>,
+    },
+    Playing(Player),
+}
+
+fn connect_mic_test(window: &AppWindow) {
+    use std::cell::RefCell;
+    use std::sync::mpsc::TryRecvError;
+    use std::time::Duration;
+    let weak = window.as_weak();
+    let timer = Rc::new(slint::Timer::default());
+    let test = Rc::new(RefCell::new(None::<MicTest>));
+    window.global::<AudioSettings>().on_test_mic(move || {
+        let Some(w) = weak.upgrade() else { return };
+        let audio = w.global::<AudioSettings>();
+        timer.stop();
+        audio.set_testing_mic(false);
+        audio.set_mic_status("".into());
+        if test.borrow_mut().take().is_some() || super::in_call() {
+            return;
+        }
+        let Some((_recorder, events)) = voice_note::mic_test() else {
+            audio.set_mic_status(t!("No se pudo abrir el micrófono.").into());
+            return;
+        };
+        *test.borrow_mut() = Some(MicTest::Recording { _recorder, events });
+        audio.set_testing_mic(true);
+        audio.set_mic_status(t!("Habla ahora. Te escucharás en tres segundos.").into());
+        let weak = weak.clone();
+        let test = Rc::clone(&test);
+        let clock = Rc::downgrade(&timer);
+        timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(60),
+            move || {
+                let Some(w) = weak.upgrade() else { return };
+                let audio = w.global::<AudioSettings>();
+                let settings = w.global::<crate::Settings>();
+                let mut current = test.borrow_mut();
+                let status = if !settings.get_shown()
+                    || settings.get_page() != 3
+                    || super::in_call()
+                    || w.window().is_minimized()
+                    || !w.window().is_visible()
+                {
+                    ""
+                } else {
+                    match current.as_ref() {
+                        Some(MicTest::Recording { events, .. }) => match events.try_recv() {
+                            Ok(Event::Done(note)) => {
+                                if let Some(player) = Player::start(note.ogg, 10) {
+                                    *current = Some(MicTest::Playing(player));
+                                    audio.set_mic_status(
+                                        t!("Escucha tu voz. El micrófono ya está cerrado.").into(),
+                                    );
+                                    return;
+                                }
+                                t!("No se pudo reproducir la prueba.")
+                            }
+                            Ok(Event::Failed(message)) => message,
+                            Ok(Event::Level(_)) | Err(TryRecvError::Empty) => return,
+                            Err(TryRecvError::Disconnected) => t!("No se pudo abrir el micrófono."),
+                        },
+                        Some(MicTest::Playing(player)) => match player.state() {
+                            State::Playing => return,
+                            State::Ended => t!("Prueba terminada. La grabación se ha descartado."),
+                            State::Failed => t!("No se pudo reproducir la prueba."),
+                        },
+                        None => "",
+                    }
+                };
+                *current = None;
+                if let Some(timer) = clock.upgrade() {
+                    timer.stop();
+                }
+                audio.set_testing_mic(false);
+                audio.set_mic_status(status.into());
+            },
+        );
+    });
 }
 
 /// Los valores guardados, en los ajustes de audio (al arrancar y al

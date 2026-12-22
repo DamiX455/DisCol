@@ -325,6 +325,8 @@ mod tests {
     #[test]
     fn menu_choices_map_to_durations() {
         assert_eq!(MuteFor::from_choice(0), Some(MuteFor::Minutes(15)));
+        assert_eq!(MuteFor::from_choice(1), Some(MuteFor::Minutes(60)));
+        assert_eq!(MuteFor::from_choice(2), Some(MuteFor::Minutes(480)));
         assert_eq!(MuteFor::from_choice(3), Some(MuteFor::Minutes(1440)));
         assert_eq!(MuteFor::from_choice(4), Some(MuteFor::Forever));
         assert_eq!(MuteFor::from_choice(5), Some(MuteFor::Off));

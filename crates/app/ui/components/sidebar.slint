@@ -93,7 +93,7 @@ export component Splitter inherits Rectangle {
     property <length> from-value;
     Rectangle {
         width: 2px;
-        background: touch.has-hover || touch.pressed ? Theme.accent : transparent;
+        background: touch.has-hover || touch.pressed ? Theme.accent : Theme.edge > 0px ? Theme.rim : transparent;
         animate background { duration: Theme.fast; }
     }
     touch := TouchArea {

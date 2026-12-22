@@ -6,6 +6,7 @@ use super::bucle::{Bucle, MAGIC, Source, bad};
 use super::escena::{self, Escena};
 use super::pages::Pages;
 use dl_pixels::scene::Scene;
+use dl_pixels::still::Framing;
 use dl_pixels::tiles::{self, Painter};
 use dl_pixels::video::Video;
 use i_slint_backend_winit::live::{Backdrop, Rect};
@@ -34,15 +35,18 @@ impl Picture {
     }
 }
 
-type Target = ((usize, usize), u8);
+type Target = ((usize, usize), u8, Framing);
 
 struct Inner {
     painter: Painter,
     picture: Picture,
     size: (usize, usize),
     dim: u8,
+    framing: Framing,
     /// Para qué tamaño y oscurecido está hecha la imagen de la escena.
     have: Option<Target>,
+    #[cfg(windows)]
+    softening: Option<mpsc::Receiver<io::Result<Bucle>>>,
     building: Option<(Target, mpsc::Receiver<io::Result<Pages>>)>,
 }
 
@@ -81,12 +85,38 @@ impl Engine {
                 picture,
                 size: (0, 0),
                 dim,
+                framing: Framing::default(),
                 have: None,
+                #[cfg(windows)]
+                softening: None,
                 building: None,
             }),
             fps: Cell::new(60),
             notify: Arc::new(notify),
         })
+    }
+
+    pub fn is_video(&self) -> bool {
+        matches!(&self.inner.borrow().picture, Picture::Video { .. })
+    }
+
+    #[cfg(windows)]
+    pub fn soften(&self, source: Source, level: u8) -> io::Result<()> {
+        let (tx, rx) = mpsc::sync_channel(1);
+        let notify = Arc::downgrade(&self.notify);
+        std::thread::Builder::new()
+            .name("fondo-desenfoque".into())
+            .spawn(move || {
+                let result = Bucle::open(source)
+                    .and_then(|b| b.softened(level, || notify.strong_count() > 0));
+                if tx.send(result).is_ok()
+                    && let Some(notify) = notify.upgrade()
+                {
+                    notify();
+                }
+            })?;
+        self.inner.borrow_mut().softening = Some(rx);
+        Ok(())
     }
 
     /// La cadencia más alta que aprovecha; 0, si está quieto.
@@ -106,13 +136,22 @@ impl Engine {
     }
 
     /// Otro oscurecido: se ve el de antes hasta que el nuevo está listo.
+    #[cfg(test)]
     pub fn set_dim(&self, dim: u8) -> io::Result<()> {
+        self.adjust(dim, Framing::default())
+    }
+
+    pub fn adjust(&self, dim: u8, framing: Framing) -> io::Result<()> {
         let inner = &mut *self.inner.borrow_mut();
+        if inner.dim == dim && inner.framing == framing {
+            return Ok(());
+        }
+        inner.framing = framing;
         inner.dim = dim;
         if let Picture::Video { bucle, video, at } = &mut inner.picture {
             let mut next = Video::new((bucle.width as usize, bucle.height as usize), dim);
             bucle.frame(*at, &mut next.rgb)?;
-            next.resize(inner.size.0.max(1), inner.size.1.max(1));
+            next.resize_framed(inner.size.0.max(1), inner.size.1.max(1), framing);
             *video = next;
         }
         self.build(inner);
@@ -135,6 +174,44 @@ impl Engine {
         Ok(())
     }
 
+    /// Toma una miniatura de la composición real, sin contaminar las
+    /// baldosas que conservan la interfaz ni retener una copia de la ventana.
+    pub fn preview(&self) -> slint::Image {
+        use dl_pixels::tiles::{Block, TH, TW};
+        let inner = &mut *self.inner.borrow_mut();
+        let (w, h) = inner.size;
+        if w < 2
+            || h < 2
+            || matches!(&inner.picture,Picture::Scene{scene,..} if !scene.ready_for(w,h))
+        {
+            return slint::Image::default();
+        }
+        let ratio = (w as f64 / 180.).max(h as f64 / 100.);
+        let (pw, ph) = (
+            ((w as f64 / ratio) as usize).max(1),
+            ((h as f64 / ratio) as usize).max(1),
+        );
+        let mut rgb = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(pw as u32, ph as u32);
+        let bytes = rgb.make_mut_bytes();
+        let mut block = Block::default();
+        let source = inner.picture.source();
+        for row in 0..h.div_ceil(TH) {
+            for col in 0..w.div_ceil(TW) {
+                source.tile(col, row, &mut block);
+                for y in (row * TH * ph).div_ceil(h)..((row + 1) * TH * ph).div_ceil(h).min(ph) {
+                    for x in (col * TW * pw).div_ceil(w)..((col + 1) * TW * pw).div_ceil(w).min(pw)
+                    {
+                        for c in 0..3 {
+                            bytes[(y * pw + x) * 3 + c] =
+                                (block.0[y * h / ph % TH][c][x * w / pw % TW] >> 6) as u8;
+                        }
+                    }
+                }
+            }
+        }
+        slint::Image::from_rgb8(rgb)
+    }
+
     /// Qué parte de la ventana pintó la interfaz desde el último paso.
     pub fn take_touched(&self) -> f32 {
         self.inner.borrow_mut().painter.take_touched()
@@ -143,7 +220,7 @@ impl Engine {
     /// Prepara la imagen en otro hilo, si la que hay no sirve. De una en una:
     /// al estirar la ventana se hacen las que da tiempo.
     fn build(&self, inner: &mut Inner) {
-        let target = (inner.size, inner.dim);
+        let target = (inner.size, inner.dim, inner.framing);
         let Picture::Scene { file, .. } = &inner.picture else {
             return;
         };
@@ -154,7 +231,7 @@ impl Engine {
         let (tx, rx) = mpsc::sync_channel(1);
         let (file, notify) = (file.clone(), self.notify.clone());
         let work = move || {
-            let _ = tx.send(file.still(target.0, target.1));
+            let _ = tx.send(file.framed(target.0, target.1, target.2));
             drop(file);
             notify();
         };
@@ -170,6 +247,36 @@ impl Engine {
     /// la ventana entera.
     pub fn arrived(&self) -> io::Result<bool> {
         let inner = &mut *self.inner.borrow_mut();
+        #[cfg(windows)]
+        if let Some(rx) = &inner.softening {
+            let result = match rx.try_recv() {
+                Ok(value) => value,
+                Err(mpsc::TryRecvError::Empty) => return Ok(false),
+                Err(mpsc::TryRecvError::Disconnected) => Err(bad()),
+            };
+            inner.softening = None;
+            let mut bucle = result?;
+            if let Picture::Video {
+                at,
+                bucle: original,
+                ..
+            } = &inner.picture
+            {
+                if bucle.frames() != original.frames() || bucle.fps != original.fps {
+                    return Err(bad());
+                }
+                let mut video =
+                    Video::new((bucle.width as usize, bucle.height as usize), inner.dim);
+                bucle.frame(*at, &mut video.rgb)?;
+                video.resize_framed(inner.size.0.max(1), inner.size.1.max(1), inner.framing);
+                inner.picture = Picture::Video {
+                    bucle,
+                    video,
+                    at: *at,
+                };
+                return Ok(true);
+            }
+        }
         let Some((target, rx)) = &inner.building else {
             return Ok(false);
         };
@@ -181,7 +288,7 @@ impl Engine {
         };
         inner.building = None;
         if let Picture::Scene { scene, .. } = &mut inner.picture {
-            scene.set_still(target.0, target.1, Box::new(pages?));
+            scene.set_framed(target.0, target.1, Box::new(pages?), target.2);
             inner.have = Some(target);
         }
         self.build(inner);
@@ -230,7 +337,7 @@ impl Backdrop for Engine {
         if inner.size != (width, height) {
             inner.size = (width, height);
             if let Picture::Video { video, .. } = &mut inner.picture {
-                video.resize(width.max(1), height.max(1));
+                video.resize_framed(width.max(1), height.max(1), inner.framing);
             }
             self.build(inner);
         }

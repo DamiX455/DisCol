@@ -38,6 +38,11 @@ const AUTOMOD: i32 = 2;
 const AUDIT: i32 = 3;
 const INVITES: i32 = 4;
 const BANS: i32 = 5;
+const WELCOME: i32 = 6;
+const STATS: i32 = 7;
+const EMOJIS: i32 = 8;
+const CREATE_EXPRESSIONS: u64 = 1 << 43;
+const MANAGE_EXPRESSIONS: u64 = 1 << 30;
 
 /// Acciones del menú del clic derecho (40–49).
 const MENU_SETTINGS: i32 = 40;
@@ -63,11 +68,13 @@ pub struct Access {
     pub audit: bool,
     pub ban: bool,
     pub nick: bool,
+    pub expressions: bool,
+    pub create_expressions: bool,
 }
 
 impl Access {
     pub fn settings(self) -> bool {
-        self.manage || self.audit || self.ban
+        self.manage || self.audit || self.ban || self.expressions || self.create_expressions
     }
 
     fn allows(self, section: i32) -> bool {
@@ -75,12 +82,14 @@ impl Access {
             OVERVIEW | MODERATION | AUTOMOD | INVITES => self.manage,
             AUDIT => self.audit,
             BANS => self.ban,
+            WELCOME | STATS => true,
+            EMOJIS => self.expressions || self.create_expressions,
             _ => false,
         }
     }
 
     fn first(self) -> Option<i32> {
-        [OVERVIEW, AUDIT, BANS]
+        [OVERVIEW, AUDIT, BANS, EMOJIS]
             .into_iter()
             .find(|&s| self.allows(s))
     }
@@ -95,6 +104,8 @@ pub fn access(s: &Store, guild: u64) -> Access {
     let has = |bit| perm::has_guild(g, me, bit);
     Access {
         manage: has(perm::MANAGE_GUILD),
+        expressions: has(MANAGE_EXPRESSIONS),
+        create_expressions: has(CREATE_EXPRESSIONS),
         audit: has(perm::VIEW_AUDIT_LOG),
         ban: has(perm::BAN_MEMBERS),
         nick: has(perm::CHANGE_NICKNAME) || has(perm::MANAGE_NICKNAMES),
@@ -114,6 +125,7 @@ enum Confirm {
     Unban(u64),
     Revoke(String),
     DeleteRule(u64),
+    DeleteEmoji(u64),
     Leave(Next),
 }
 
@@ -227,6 +239,10 @@ pub(super) fn menu_action(c: &Controller, target: Target, action: i32) {
     match action {
         MENU_SETTINGS => open_settings(c, guild),
         MENU_PROFILE => open_profile(c, guild),
+        42 if begin(c, guild).is_some() => {
+            show_section(c, WELCOME);
+            ui(c).set_page(PAGE_SETTINGS);
+        }
         _ => {}
     }
 }
@@ -244,6 +260,9 @@ fn clear(c: &Controller) {
         s.pick_seq += 1;
     });
     let g = ui(c);
+    g.set_community_hint("".into());
+    g.set_emoji_name("".into());
+    g.set_emoji_id("".into());
     g.set_loading(false);
     g.set_busy(false);
     g.set_dirty(false);
@@ -264,6 +283,7 @@ fn clear(c: &Controller) {
     g.set_audit_action(0);
     g.set_audit_user("".into());
     g.set_icon(Image::default());
+    g.set_has_icon(false);
     g.set_avatar(Image::default());
     g.set_banner(Image::default());
     g.set_bio("".into());
@@ -297,6 +317,8 @@ fn begin(c: &Controller, guild: u64) -> Option<Access> {
     g.set_initials(initials(&name).into());
     g.set_server(name.into());
     g.set_can_manage(access.manage);
+    g.set_can_expressions(access.expressions);
+    g.set_can_create_expressions(access.create_expressions);
     g.set_can_audit(access.audit);
     g.set_can_ban(access.ban);
     Some(access)
@@ -334,6 +356,30 @@ fn show_section(c: &Controller, section: i32) {
     match section {
         OVERVIEW | MODERATION => load(c, AdminOp::Info),
         AUTOMOD => load(c, AdminOp::Rules),
+        WELCOME => load(c, AdminOp::Welcome),
+        STATS => {
+            g.set_rows(list(activity(&lock(&c.store), with(|s| s.guild))));
+            g.set_community_hint(t!("Recuentos de Discord no disponibles. La actividad refleja solo los mensajes en memoria.").into());
+            load(c, AdminOp::Counts);
+        }
+        EMOJIS => {
+            let rows = lock(&c.store)
+                .guild_emojis(with(|s| s.guild))
+                .iter()
+                .map(|e| AdminRow {
+                    id: e.id.to_string().into(),
+                    title: e.name.as_str().into(),
+                    detail: if e.animated {
+                        t!("Animado")
+                    } else {
+                        t!("Estático")
+                    }
+                    .into(),
+                    ..Default::default()
+                })
+                .collect();
+            g.set_rows(list(rows));
+        }
         AUDIT => {
             let mut codes = vec![None];
             let mut labels = vec![t!("Todas las acciones")];
@@ -460,6 +506,51 @@ fn row_title(c: &Controller, id: &str) -> String {
         .unwrap_or_default()
 }
 
+fn recommendations(store: &Store, guild: u64, w: &gs::Welcome) -> Vec<AdminRow> {
+    let Some(server) = store.guilds().iter().find(|g| g.id == guild) else {
+        return Vec::new();
+    };
+    w.channels
+        .iter()
+        .filter_map(|(id, desc, emoji)| {
+            let ch = server.channels.iter().find(|ch| {
+                ch.id == *id
+                    && store.channel_visible(*id)
+                    && perm::can_view(server, ch, store.me().id)
+            })?;
+            Some(AdminRow {
+                id: id.to_string().into(),
+                title: format!("{emoji} #{}", display_line(&ch.name)).trim().into(),
+                detail: desc.as_str().into(),
+                ..Default::default()
+            })
+        })
+        .collect()
+}
+
+fn activity(store: &Store, guild: u64) -> Vec<AdminRow> {
+    let Some(server) = store.guilds().iter().find(|g| g.id == guild) else {
+        return Vec::new();
+    };
+    let mut top = Vec::with_capacity(11);
+    for ch in &server.channels {
+        let n = store.messages(ch.id).len();
+        if n > 0 && store.channel_visible(ch.id) && perm::can_view(server, ch, store.me().id) {
+            top.push((std::cmp::Reverse(n), ch.id, &ch.name));
+            top.sort_unstable_by_key(|(count, id, _)| (*count, *id));
+            top.truncate(10);
+        }
+    }
+    top.into_iter()
+        .map(|(n, id, name)| AdminRow {
+            id: id.to_string().into(),
+            title: format!("#{}", display_line(name)).into(),
+            detail: tf!("Mensajes en memoria · {}", n.0).into(),
+            ..Default::default()
+        })
+        .collect()
+}
+
 fn action(c: &Controller, what: &str, arg: &str) {
     let g = ui(c);
     // Con un guardado en camino solo se puede cerrar.
@@ -472,6 +563,82 @@ fn action(c: &Controller, what: &str, arg: &str) {
         "section" => {
             if let Ok(i) = arg.parse() {
                 leave(c, Next::Section(i));
+            }
+        }
+        "community-channel" if matches!(g.get_section(), WELCOME | STATS) => {
+            let Ok(id) = arg.parse::<u64>() else { return };
+            if g.get_rows().iter().any(|r| r.id == arg) && {
+                let store = lock(&c.store);
+                store.channel_visible(id) && store.channel_owner(id) == Some(with(|s| s.guild))
+            } {
+                close(c);
+                super::show_channel(id);
+            }
+        }
+        "pick-emoji" if g.get_section() == EMOJIS && g.get_can_create_expressions() => {
+            pick(c, Picture::Emoji)
+        }
+        "create-emoji" if g.get_section() == EMOJIS => {
+            let guild = with(|s| s.guild);
+            if !access(&lock(&c.store), guild).create_expressions {
+                return fail(c, t!("Ya no puedes crear emojis en este servidor."));
+            }
+            let req = with(|s| match &s.page.icon {
+                Some(IconChange::Set(uri)) => gs::create_emoji(guild, &g.get_emoji_name(), uri),
+                _ => None,
+            });
+            if let Some(req) = req {
+                send(c, AdminOp::CreateEmoji(req), Waiting::Save);
+            } else {
+                fail(
+                    c,
+                    t!(
+                        "Elige una imagen y usa de 2 a 32 letras sin tildes, números o guiones bajos."
+                    ),
+                );
+            }
+        }
+        "choose-emoji" if g.get_section() == EMOJIS => {
+            with(|s| {
+                s.page.icon = None;
+                s.pick_seq += 1;
+            });
+            g.set_has_icon(false);
+            g.set_icon(Image::default());
+            g.set_emoji_id(arg.into());
+            g.set_emoji_name(row_title(c, arg).into());
+            g.set_error("".into());
+            g.set_status("".into());
+        }
+        "rename-emoji" | "delete-emoji" if g.get_section() == EMOJIS => {
+            let guild = with(|s| s.guild);
+            let Ok(id) = g.get_emoji_id().parse::<u64>() else {
+                return;
+            };
+            let allowed = {
+                let store = lock(&c.store);
+                access(&store, guild).expressions
+                    && store.guild_emojis(guild).iter().any(|e| e.id == id)
+            };
+            if !allowed {
+                return fail(c, t!("Ya no puedes editar ese emoji."));
+            }
+            if what == "delete-emoji" {
+                let title = tf!("¿Eliminar el emoji «{}»?", row_title(c, &g.get_emoji_id()));
+                ask(
+                    c,
+                    Confirm::DeleteEmoji(id),
+                    &title,
+                    t!("Se eliminará del servidor de forma permanente."),
+                    t!("Eliminar emoji"),
+                );
+            } else if let Some(req) = gs::rename_emoji(guild, id, &g.get_emoji_name()) {
+                send(c, AdminOp::RenameEmoji(req), Waiting::Save);
+            } else {
+                fail(
+                    c,
+                    t!("Usa de 2 a 32 letras sin tildes, números o guiones bajos."),
+                );
             }
         }
         "rule-back" => leave(c, Next::Rules),
@@ -487,6 +654,9 @@ fn action(c: &Controller, what: &str, arg: &str) {
                 }
                 Some(Confirm::Revoke(code)) => {
                     send(c, AdminOp::Revoke(code.clone()), Waiting::Remove(code));
+                }
+                Some(Confirm::DeleteEmoji(id)) => {
+                    send(c, AdminOp::DeleteEmoji(id), Waiting::Remove(id.to_string()));
                 }
                 Some(Confirm::DeleteRule(id)) => {
                     send(c, AdminOp::DeleteRule(id), Waiting::Remove(id.to_string()));
@@ -1280,6 +1450,7 @@ fn save_profile(g: &GuildAdmin<'_>) -> Result<Option<AdminOp>, String> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Picture {
+    Emoji,
     Icon,
     Avatar,
     Banner,
@@ -1291,6 +1462,7 @@ fn pick(c: &Controller, what: Picture) {
     let seq = with(|s| s.pick_seq);
     let scale = c.scale();
     let title = match what {
+        Picture::Emoji => t!("Elegir imagen para un emoji estático"),
         Picture::Icon => t!("Elegir icono del servidor"),
         Picture::Avatar => t!("Elegir avatar para este servidor"),
         Picture::Banner => t!("Elegir banner para este servidor"),
@@ -1318,7 +1490,7 @@ fn prepare_here(generation: u64, seq: u64, what: Picture, path: &std::path::Path
     };
     on_ui(Box::new(|c| ui(c).set_status(t!(PREPARING).into())));
     let result = match what {
-        Picture::Icon => {
+        Picture::Icon | Picture::Emoji => {
             let side = (88.0 * scale).round().max(1.0) as u32;
             profile_image::prepare_icon(path, side)
         }
@@ -1346,7 +1518,7 @@ fn image_ready(c: &Controller, what: Picture, result: Result<Prepared, &'static 
     };
     let image = Image::from_rgba8(p.preview);
     with(|s| match what {
-        Picture::Icon => {
+        Picture::Icon | Picture::Emoji => {
             s.page.icon = Some(IconChange::Set(p.data_uri));
             g.set_icon(image);
             g.set_has_icon(true);
@@ -1360,6 +1532,11 @@ fn image_ready(c: &Controller, what: Picture, result: Result<Prepared, &'static 
             s.page.banner_preview = Some(image);
         }
     });
+    if what == Picture::Emoji {
+        g.set_emoji_id("".into());
+        g.set_emoji_name("".into());
+        return;
+    }
     g.invoke_edited();
     refresh_images(c);
 }
@@ -1442,6 +1619,41 @@ fn arrived(c: &Controller, reply: &AdminReply, waiting: Waiting) {
         g.set_status(t!(SAVED).into());
     }
     match reply {
+        AdminReply::Welcome(w) => {
+            g.set_community_hint(w.description.as_str().into());
+            g.set_rows(list(recommendations(&lock(&c.store), with(|s| s.guild), w)));
+        }
+        AdminReply::Counts(total, online) => {
+            let count = |n: Option<u64>| n.map_or_else(|| "—".to_owned(), |n| n.to_string());
+            g.set_community_hint(tf!("Miembros ≈ {} · En línea ≈ {}. Discord no proporcionó los valores marcados con —. La actividad refleja solo los mensajes en memoria.",count(*total),count(*online)).into());
+        }
+        AdminReply::EmojiCreated(id, name) => {
+            let mut rows: Vec<_> = g.get_rows().iter().collect();
+            rows.push(AdminRow {
+                id: id.to_string().into(),
+                title: name.as_str().into(),
+                detail: t!("Estático").into(),
+                ..Default::default()
+            });
+            g.set_rows(list(rows));
+            with(|s| s.page.icon = None);
+            g.set_has_icon(false);
+            g.set_icon(Image::default());
+            g.set_emoji_name("".into());
+        }
+        AdminReply::EmojiRenamed => {
+            let rows = g.get_rows();
+            if let Some((i, mut row)) = rows
+                .iter()
+                .enumerate()
+                .find(|(_, r)| r.id == g.get_emoji_id())
+            {
+                row.title = g.get_emoji_name().trim().into();
+                rows.set_row_data(i, row);
+            }
+            g.set_emoji_id("".into());
+            g.set_emoji_name("".into());
+        }
         AdminReply::Info(info) => {
             with(|s| s.page.info = Some((**info).clone()));
             g.set_server(display_line(&info.name).into());
@@ -1502,7 +1714,11 @@ fn removed(c: &Controller, id: &str) {
     let left: Vec<AdminRow> = rows.iter().filter(|r| r.id != id).collect();
     let empty = left.is_empty();
     g.set_rows(list(left));
-    if g.get_section() == BANS {
+    if g.get_section() == EMOJIS {
+        g.set_emoji_id("".into());
+        g.set_emoji_name("".into());
+        g.set_status(t!("Emoji eliminado.").into());
+    } else if g.get_section() == BANS {
         g.set_status(t!("Persona desbaneada.").into());
         if empty && (g.get_has_prev() || g.get_has_next()) {
             with(|s| {
@@ -1584,6 +1800,24 @@ mod tests {
         let mut s = Store::new();
         s.apply_ready(&to_raw_value(&ready).unwrap()).unwrap();
         s
+    }
+
+    #[test]
+    fn community_only_shows_visible_channels() {
+        let mut s = store(0, json!(["8"]));
+        let w = gs::Welcome {
+            description: String::new(),
+            channels: vec![
+                (3, "Chat".into(), String::new()),
+                (5, "Otro".into(), String::new()),
+            ],
+        };
+        assert_eq!(recommendations(&s, 2, &w).len(), 1);
+        s.deny(3);
+        assert!(recommendations(&s, 2, &w).is_empty());
+        assert!(activity(&s, 2).is_empty());
+        assert!(!access(&s, 2).allows(EMOJIS));
+        assert!(access(&store(MANAGE_EXPRESSIONS, json!(["8"])), 2).allows(EMOJIS));
     }
 
     #[test]

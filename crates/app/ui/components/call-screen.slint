@@ -1,5 +1,5 @@
 // La llamada en el área del chat, como Discord: tarjetas 16:9 iguales que
-// llenan el hueco, cada directo en la suya; al ver algo, se ve en grande y el
+// llenan el hueco, cada directo en la suya. Al ampliar una cámara, el
 // resto pasa a una tira. Debajo, la barra de controles en grupos. El alto lo
 // pone el usuario con el tirador (plegada, es una barra de 60 px).
 //
@@ -9,6 +9,7 @@
 import { ComboBox, Switch } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Avatar, FadeImage, Glyphs } from "common.slint";
+import { ShareOps, SharePreview } from "share-dialog.slint";
 import { CallMeter, CallStats } from "call-stats.slint";
 import { AudioSettings } from "voice-panel.slint";
 import { UserAudio, UserAudioPopup, PercentSlider } from "user-audio.slint";
@@ -264,6 +265,9 @@ component Face inherits Rectangle {
 // directo, la cámara o, si no hay vídeo, la ficha de la persona.
 component CardView inherits Rectangle {
     in property <CallCard> card;
+    in property <bool> in-view;
+    property <bool> own-stream: root.card.stream && root.card.me && ShareOps.live;
+    property <bool> inline-stream: root.card.stream && root.card.focused && !CallUi.popped;
     // Clic derecho, en coordenadas de la ventana.
     callback menu(length, length);
 
@@ -277,7 +281,7 @@ component CardView inherits Rectangle {
     background: Theme.panel-color(touch.has-hover ? root.base.brighter(0.18) : root.base, Theme.call-alpha);
     animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: list-item;
-    accessible-label: root.card.name + (root.card.stream ? @tr(", en directo") : "") + (root.card.camera ? @tr(", cámara encendida") : "") + (root.card.pending ? @tr(", llamando") : root.card.speaking ? @tr(", hablando") : "") + (root.card.deaf ? @tr(", ensordecido") : root.card.mute ? @tr(", silenciado") : "") + (root.card.focused ? @tr(", en grande") : "");
+    accessible-label: root.card.name + (root.card.stream ? @tr(", en directo") : "") + (root.card.camera ? @tr(", cámara encendida") : "") + (root.card.pending ? @tr(", llamando") : root.card.speaking ? @tr(", hablando") : "") + (root.card.deaf ? @tr(", ensordecido") : root.card.mute ? @tr(", silenciado") : "") + (root.card.focused ? @tr(", en reproducción") : "");
     accessible-action-default => { root.activate(); }
 
     function activate() {
@@ -313,8 +317,12 @@ component CardView inherits Rectangle {
         opacity: root.card.pending ? 0.45 : 1;
     }
 
-    // El directo: un botón grande (toda la tarjeta lo abre).
-    if root.card.stream: VerticalLayout {
+    if root.own-stream: SharePreview {
+        in-view: root.in-view;
+        name: root.card.name;
+        border-radius: root.border-radius;
+    }
+    if root.card.stream && !root.own-stream && !root.inline-stream: VerticalLayout {
         alignment: center;
         spacing: 8px;
         if root.height >= 130px: HorizontalLayout {
@@ -337,7 +345,7 @@ component CardView inherits Rectangle {
                 background: !root.opens || root.card.focused ? Theme.scrim : touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
                 animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
                 watch := Text {
-                    text: root.card.me ? (root.narrow ? @tr("Tu directo") : @tr("Estás compartiendo")) : root.card.focused ? (root.narrow ? @tr("Viendo") : @tr("En su ventana")) : root.narrow ? @tr("Ver") : @tr("Ver transmisión");
+                    text: root.card.me ? @tr("Tu directo") : root.card.focused ? (root.narrow ? @tr("Viendo") : @tr("En su ventana")) : root.narrow ? @tr("Ver") : @tr("Ver transmisión");
                     color: !root.opens || root.card.focused ? Theme.text : Theme.on-accent;
                     font-size: root.small ? Theme.font-size-small : Theme.font-size;
                     font-weight: Theme.weight-title;
@@ -346,11 +354,11 @@ component CardView inherits Rectangle {
         }
     }
 
-    if root.card.stream: LiveBadge {
+    if root.card.stream && !root.inline-stream && !root.own-stream: LiveBadge {
         x: parent.width - self.width - 6px;
         y: 6px;
     }
-    if root.card.stream && root.card.focused && CallUi.label != "" && !root.narrow: Rectangle {
+    if root.card.stream && root.card.focused && CallUi.popped && CallUi.label != "" && !root.narrow: Rectangle {
         x: 6px;
         y: 6px;
         width: quality.preferred-width + 10px;
@@ -375,7 +383,7 @@ component CardView inherits Rectangle {
     }
 
     // Nombre, con el micro o los cascos tachados.
-    Rectangle {
+    if !root.own-stream && !root.inline-stream: Rectangle {
         x: 6px;
         y: parent.height - self.height - 6px;
         width: min(root.width - 12px, tag.preferred-width);
@@ -417,6 +425,7 @@ component CardView inherits Rectangle {
         }
     }
 
+    @children
     // Aro de quien habla (engorda con su volumen) o de lo que se ve.
     Rectangle {
         border-radius: Theme.corner(10px);
@@ -473,7 +482,7 @@ export component CallView inherits Rectangle {
     in property <bool> sharing-camera;
     in property <bool> overlay-enabled;
     in property <image> frame;
-    // Lo que se ve en grande; vacío: nada.
+    // Vídeo seleccionado. Vacío si no hay ninguno.
     in property <string> focus-name;
     in property <bool> focus-stream;
     in property <string> notice;
@@ -502,7 +511,7 @@ export component CallView inherits Rectangle {
     clip: true;
 
     property <bool> watching: root.focus-name != "";
-    property <bool> big: root.watching && !CallUi.popped && !root.folded && !root.full;
+    property <bool> big: root.watching && !root.focus-stream && !CallUi.popped && !root.folded && !root.full;
     property <bool> wide: root.width >= 640px;
     property <length> bar-top: root.height - 58px;
     property <length> top: root.big ? 4px : 38px;
@@ -736,6 +745,43 @@ export component CallView inherits Rectangle {
             width: grid.card-w;
             height: grid.card-h;
             card: card;
+            in-view: !root.full && !root.stats-open && self.y + grid.content-y >= -1px
+                && self.y + grid.content-y + self.height <= grid.height + 1px;
+            if card.stream && card.focused && !CallUi.popped && !root.full: VideoPane {
+                border-radius: Theme.corner(10px);
+                frame: root.frame;
+                name: card.name;
+                stream: true;
+                label: CallUi.label;
+                notice: root.notice;
+                volume: CallUi.stream-volume;
+                silent: CallUi.stream-silent;
+                set-volume(v) => { CallUi.set-stream-volume(v); }
+                toggle-silent => { CallUi.toggle-stream-silent(); }
+                double-clicked => { root.fullscreen(); }
+                panel-resized(w, h) => { root.panel-resized(w, h); }
+                Rectangle {
+                    visible: parent.near;
+                    background: Theme.scrim;
+                    border-radius: 6px;
+                    x: parent.width - 64px;
+                    y: 4px;
+                    width: 60px;
+                    height: 30px;
+                    OverButton {
+                        x: 0px;
+                        glyph: VideoGlyphs.window;
+                        label: @tr("Ver en una ventana aparte");
+                        clicked => { CallUi.action("popout"); }
+                    }
+                    OverButton {
+                        x: 30px;
+                        glyph: VideoGlyphs.full;
+                        label: @tr("Pantalla completa");
+                        clicked => { root.fullscreen(); }
+                    }
+                }
+            }
             menu(x, y) => { root.person-menu(x, y); }
         }
     }
@@ -811,6 +857,7 @@ export component CallView inherits Rectangle {
             x: max(0px, (strip.width - strip.all-w) / 2) + min(i, root.others - 1) * 136px;
             width: 128px;
             height: 72px;
+            in-view: !root.stats-open && self.x + strip.content-x >= 0px && self.x + strip.content-x + self.width <= strip.width;
             card: card;
             menu(x, y) => { root.person-menu(x, y); }
         }

@@ -120,6 +120,67 @@ impl Bucle {
         })
     }
 
+    /// Desenfoque de área por reducción y posterior ampliación bilineal.
+    /// Solo se ejecuta al aplicar el ajuste. El archivo derivado conserva
+    /// los tiempos y se borra al soltar el último handle.
+    #[cfg(windows)]
+    pub fn softened(mut self, level: u8, alive: impl Fn() -> bool) -> io::Result<Self> {
+        use std::io::Write;
+        use std::os::windows::fs::OpenOptionsExt;
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "discol-suave-{}-{}.tmp",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut out = File::options()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .custom_flags(0x0400_0000) // FILE_FLAG_DELETE_ON_CLOSE
+            .open(path)?;
+        let divisor = self
+            .width
+            .max(self.height)
+            .div_ceil(if level == 4 { 192 } else { 80 })
+            .max(2);
+        let (w, h) = (
+            (self.width / divisor).max(2),
+            (self.height / divisor).max(2),
+        );
+        let count = self.frames();
+        out.write_all(MAGIC)?;
+        for n in [w as u16, h as u16, count as u16] {
+            out.write_all(&n.to_le_bytes())?;
+        }
+        out.write_all(&[self.fps, 0])?;
+        let mut offsets = Vec::with_capacity(count + 1);
+        out.seek(SeekFrom::Start((HEAD + 4 * (count + 1)) as u64))?;
+        let mut image = image::RgbImage::new(self.width, self.height);
+        for i in 0..count {
+            if !alive() {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            offsets.push(out.stream_position()? as u32);
+            self.frame(i, image.as_mut())?;
+            let small = image::imageops::thumbnail(&image, w, h);
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 82)
+                .encode_image(&small)
+                .map_err(|_| bad())?;
+            if out.stream_position()? > 32 << 20 {
+                return Err(bad());
+            }
+        }
+        offsets.push(out.stream_position()? as u32);
+        out.seek(SeekFrom::Start(HEAD as u64))?;
+        for n in offsets {
+            out.write_all(&n.to_le_bytes())?;
+        }
+        Bucle::open(Source::File(out))
+    }
+
     pub fn frames(&self) -> usize {
         self.index.len() - 1
     }
@@ -201,6 +262,21 @@ pub mod tests {
 
     fn open(data: Vec<u8>) -> io::Result<Bucle> {
         Bucle::open(Source::Built(data.leak()))
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn softened_loop_preserves_timing_and_cancels() {
+        let data = sample(32, 16, &[10, 100, 220]);
+        assert!(open(data.clone()).unwrap().softened(4, || false).is_err());
+        let mut blurred = open(data).unwrap().softened(12, || true).unwrap();
+        assert_eq!(
+            (blurred.frames(), blurred.fps, blurred.width, blurred.height),
+            (3, 10, 16, 8)
+        );
+        let mut pixels = [0; 16 * 8 * 3];
+        blurred.frame(2, &mut pixels).unwrap();
+        assert!(pixels.iter().all(|v| v.abs_diff(220) < 4));
     }
 
     #[test]

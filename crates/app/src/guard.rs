@@ -46,6 +46,7 @@ pub struct Prefs {
     /// A quién se llama sin preguntar: su id, o el del grupo.
     pub people: Vec<u64>,
     pub ask_link: bool,
+    pub phishing: bool,
     pub domains: Vec<String>,
 }
 
@@ -58,6 +59,7 @@ impl Default for Prefs {
             ask_call: true,
             people: Vec::new(),
             ask_link: true,
+            phishing: true,
             domains: Vec::new(),
         }
     }
@@ -89,6 +91,7 @@ impl Prefs {
                 ("limpiar_fotos", Some(on)) => p.strip = on,
                 ("limpiar_cache", Some(on)) => p.clean_cache = on,
                 ("confirmar_llamada", Some(on)) => p.ask_call = on,
+                ("phishing", Some(on)) => p.phishing = on,
                 ("avisar_enlaces", Some(on)) => p.ask_link = on,
                 ("persona", _) => {
                     if let Ok(id) = v.parse() {
@@ -104,12 +107,13 @@ impl Prefs {
 
     pub fn to_text(&self) -> String {
         let mut s = format!(
-            "difuminar={}\nlimpiar_fotos={}\nlimpiar_cache={}\nconfirmar_llamada={}\navisar_enlaces={}\n",
+            "difuminar={}\nlimpiar_fotos={}\nlimpiar_cache={}\nconfirmar_llamada={}\navisar_enlaces={}\nphishing={}\n",
             self.blur as u8,
             u8::from(self.strip),
             u8::from(self.clean_cache),
             u8::from(self.ask_call),
             u8::from(self.ask_link),
+            u8::from(self.phishing),
         );
         for id in &self.people {
             s.push_str(&format!("persona={id}\n"));
@@ -225,6 +229,7 @@ mod tests {
             clean_cache: true,
             ask_call: false,
             ask_link: false,
+            phishing: false,
             ..Prefs::default()
         };
         p.trust_person(7);

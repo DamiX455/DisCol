@@ -112,7 +112,7 @@ pub struct Silence {
 }
 impl Silence {
     pub fn set(&mut self, ad: bool) {
-        // SAFETY: este objeto nunca sale del hilo MTA de YuTify. Se conserva el control
+        // SAFETY: este objeto nunca sale del hilo MTA de DiscolFy. Se conserva el control
         // concreto hasta restaurar, sin buscar otra vez por PID.
         unsafe {
             if !ad {
@@ -225,7 +225,7 @@ impl Keys {
     pub fn start(send: Sender) -> Option<Self> {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
-            .name("YuTify teclas".into())
+            .name("DiscolFy teclas".into())
             .stack_size(128 * 1024)
             .spawn(move || {
                 use windows_sys::Win32::UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*};

@@ -22,7 +22,13 @@ export global Backdrop {
     // detrás de toda la interfaz (animated_bg/engine.rs).
     // 0 ninguno · 1–6 incluidos · 7 imagen propia · 8 bucle de la carpeta.
     in-out property <int> photo;
+    in-out property <bool> importing;
     in-out property <int> dim: 70;
+    in-out property <int> enlarge: 100;
+    in-out property <int> anchor-x: 1;
+    in-out property <int> anchor-y: 1;
+    in-out property <int> softness;
+    callback preview() -> image;
     // Se mueve aunque Windows tenga apagadas las animaciones.
     in-out property <bool> force-motion;
     // Un perfil de ajustes (modes.slint) lo deja quieto.
@@ -227,6 +233,72 @@ export component AnimatedBackdrop inherits Rectangle {
     if Backdrop.kind == 2: Nebula { glow: root.glow; }
     if Backdrop.kind == 3: Rain { glow: root.glow; }
     if Backdrop.kind == 4: Aurora { glow: root.glow; }
+    if Backdrop.kind >= 5: Rectangle {
+        for m in Backdrop.motes: Rectangle {
+            x: m.x * root.width;
+            y: m.y * root.height;
+            width: m.size * 1px;
+            height: Backdrop.kind == 6 ? self.width * 0.62 : self.width;
+            border-radius: self.height / 2;
+            background: Backdrop.kind == 6 ? #ffb3d4 : Backdrop.kind == 8 ? #ffb577 : Backdrop.kind == 7 ? #ffefac : #effaff;
+            opacity: m.alpha * root.glow;
+        }
+    }
+}
+
+export component WallpaperTools inherits VerticalLayout {
+    spacing: 8px;
+    property <image> sample;
+    HorizontalLayout {
+        spacing: 8px;
+        Hint { text: @tr("Zoom"); vertical-alignment: center; }
+        for level in [100, 125, 150, 200]: Action {
+            label: level + " %";
+            active: Backdrop.enlarge == level;
+            clicked => { Backdrop.wallpaper-action("zoom", level); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Hint { text: @tr("Horizontal"); vertical-alignment: center; }
+        for name[i] in [@tr("Izquierda"), @tr("Centro"), @tr("Derecha")]: Action {
+            label: name;
+            active: Backdrop.anchor-x == i;
+            clicked => { Backdrop.wallpaper-action("x", i); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Hint { text: @tr("Vertical"); vertical-alignment: center; }
+        for name[i] in [@tr("Arriba"), @tr("Centro"), @tr("Abajo")]: Action {
+            label: name;
+            active: Backdrop.anchor-y == i;
+            clicked => { Backdrop.wallpaper-action("y", i); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Hint { text: @tr("Desenfoque"); vertical-alignment: center; }
+        for level[i] in [0, 4, 12]: Action {
+            property <[string]> names: [@tr("Ninguno"), @tr("Suave"), @tr("Intenso")];
+            label: self.names[i];
+            active: Backdrop.softness == level;
+            clicked => { Backdrop.wallpaper-action("blur", level); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Action {
+            label: root.sample.width > 0 ? @tr("Actualizar vista previa") : @tr("Vista previa");
+            clicked => { root.sample = Backdrop.preview(); }
+        }
+        if root.sample.width > 0: Image {
+            source: root.sample;
+            width: 180px;
+            height: 100px;
+            image-fit: contain;
+        }
+    }
 }
 
 // Para Ajustes > Animaciones.

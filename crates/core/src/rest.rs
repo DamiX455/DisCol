@@ -8,7 +8,7 @@ use std::fmt;
 use std::hash::{BuildHasher, RandomState};
 use std::io::Write;
 
-pub const BASE: &str = "https://discord.com/api/v9";
+pub const BASE: &str = "https://discord.com/api/v10";
 /// Tope absoluto (Nitro): el límite de cada cuenta (2000 sin Nitro) lo
 /// comprueba la interfaz con `Store::message_limit`.
 pub const MAX_CONTENT_CHARS: usize = 4000;
@@ -103,11 +103,13 @@ impl Request {
 pub enum RestError {
     Empty,
     TooLong,
+    InvalidPoll,
 }
 
 impl fmt::Display for RestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            RestError::InvalidPoll => f.write_str("invalid poll"),
             RestError::Empty => f.write_str("empty message"),
             RestError::TooLong => f.write_str("message over 4000 characters"),
         }
@@ -235,6 +237,36 @@ pub fn get_messages(channel: u64, before: Option<u64>) -> Request {
     }
 }
 
+/// Comando del editor. El texto del comando nunca acompaña a la encuesta.
+pub fn poll_command(content: &str) -> Result<Option<serde_json::Value>, RestError> {
+    let (cmd, fields) = content
+        .split_once(char::is_whitespace)
+        .unwrap_or((content, ""));
+    if !matches!(cmd, "/encuesta" | "/encuesta+") {
+        return Ok(None);
+    }
+    let mut parts = fields.split('|').map(str::trim);
+    let question = parts.next().unwrap_or_default();
+    let answers: Vec<_> = parts.take(11).collect();
+    if question.is_empty()
+        || question.encode_utf16().count() > 300
+        || !(2..=10).contains(&answers.len())
+        || answers
+            .iter()
+            .any(|a| a.is_empty() || a.encode_utf16().count() > 55)
+    {
+        return Err(RestError::InvalidPoll);
+    }
+    let answers: Vec<_> = answers
+        .iter()
+        .map(|text| json!({"poll_media":{"text":text}}))
+        .collect();
+    Ok(Some(json!({
+        "question":{"text":question}, "answers":answers, "duration":24,
+        "allow_multiselect":cmd == "/encuesta+", "layout_type":1
+    })))
+}
+
 pub fn send_message(
     channel: u64,
     content: &str,
@@ -250,6 +282,10 @@ pub fn send_message(
         "enforce_nonce": true,
         "tts": false,
     });
+    if let Some(poll) = poll_command(content)? {
+        body["content"] = json!("");
+        body["poll"] = poll;
+    }
     if silent {
         body["flags"] = json!(SUPPRESS_NOTIFICATIONS);
     }
@@ -568,6 +604,23 @@ mod tests {
     }
 
     #[test]
+    fn native_poll_command() {
+        let r = send_message(5, "@silent /encuesta+ ¿Cuándo? | Hoy | Mañana", None, 3).unwrap();
+        let v: serde_json::Value = serde_json::from_str(r.body.as_ref().unwrap()).unwrap();
+        assert_eq!(v["content"], "");
+        assert_eq!(v["poll"]["answers"][1]["poll_media"]["text"], "Mañana");
+        assert_eq!(v["poll"]["allow_multiselect"], true);
+        assert_eq!(v["flags"], SUPPRESS_NOTIFICATIONS);
+        assert_eq!(
+            poll_command("/encuesta P | A | "),
+            Err(RestError::InvalidPoll)
+        );
+        assert_eq!(poll_command("/encuesta P | A"), Err(RestError::InvalidPoll));
+        assert!(poll_command(&format!("/encuesta P | A | {}", "x".repeat(56))).is_err());
+        assert!(poll_command("/encuestas son útiles").unwrap().is_none());
+    }
+
+    #[test]
     fn send_message_body() {
         let r = send_message(5, "hola", Some(77), 123).unwrap();
         assert_eq!(r.method, Method::Post);
@@ -613,7 +666,7 @@ mod tests {
         assert_eq!(request.route, send_message(5, "x", None, 1).unwrap().route);
         assert_eq!(
             request.url(),
-            "https://discord.com/api/v9/channels/5/messages"
+            "https://discord.com/api/v10/channels/5/messages"
         );
         let boundary = request
             .content_type
@@ -860,7 +913,7 @@ mod tests {
         assert_eq!(a.path, "/channels/3/messages/8/ack");
         assert_eq!(a.body.as_deref(), Some(r#"{"token":null}"#));
         let d = delete_message(3, 8);
-        assert_eq!(d.url(), "https://discord.com/api/v9/channels/3/messages/8");
+        assert_eq!(d.url(), "https://discord.com/api/v10/channels/3/messages/8");
         let e = edit_message(3, 8, "x").unwrap();
         assert_eq!(e.body.as_deref(), Some(r#"{"content":"x"}"#));
     }

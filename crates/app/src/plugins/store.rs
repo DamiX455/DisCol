@@ -210,6 +210,8 @@ impl Item {
 #[serde(deny_unknown_fields)]
 struct Catalog {
     serie: u64,
+    #[serde(default)]
+    phishing: Option<Vec<String>>,
     items: Vec<Item>,
 }
 fn parse(body: &str) -> Result<Catalog> {
@@ -217,7 +219,11 @@ fn parse(body: &str) -> Result<Catalog> {
     let bad = t!("Catálogo de plugins inválido.");
     let catalog: Catalog = serde_json::from_str(body).map_err(|_| bad)?;
     let items = &catalog.items;
-    if items.is_empty()
+    if catalog
+        .phishing
+        .as_ref()
+        .is_some_and(|list| list.len() > 1024 || !list.iter().all(|d| valid_domain(d)))
+        || items.is_empty()
         || items.len() > 128
         || items
             .iter()
@@ -229,15 +235,22 @@ fn parse(body: &str) -> Result<Catalog> {
     Ok(catalog)
 }
 fn verify(body: &str, sig: &str) -> Result<Catalog> {
+    authenticate(body, sig)?;
+    parse(body)
+}
+fn authenticate(body: &str, sig: &str) -> Result<()> {
+    authenticate_with(body, sig, PUBLIC)
+}
+fn authenticate_with(body: &str, sig: &str, public: &str) -> Result<()> {
     check_size(body.len(), MAX)?;
     check_size(sig.len(), 128)?;
     let err = t!("Firma de catálogo inválida.");
-    let public = B64.decode(PUBLIC.trim()).map_err(|_| err)?;
+    let public = B64.decode(public.trim()).map_err(|_| err)?;
     let raw = B64.decode(sig.trim()).map_err(|_| err)?;
     signature::UnparsedPublicKey::new(&signature::ED25519, public)
         .verify(body.as_bytes(), &raw)
         .map_err(|_| err)?;
-    parse(body)
+    Ok(())
 }
 fn cache() -> Result<PathBuf> {
     Ok(config::path()?.with_file_name("catalogo-firmado.txt"))
@@ -255,6 +268,24 @@ fn current() -> Result<Catalog> {
         });
     Ok(newest(verify(BODY, SIG)?, cached))
 }
+fn valid_domain(domain: &str) -> bool {
+    domain.len() <= 253
+        && domain.contains('.')
+        && domain.split('.').all(|part| {
+            (1..=63).contains(&part.len())
+                && !part.starts_with('-')
+                && !part.ends_with('-')
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        })
+}
+
+/// Solo del catálogo local verificado. Nunca recibe la dirección que se va a abrir.
+pub(crate) fn phishing_domains() -> Option<Vec<String>> {
+    current().ok()?.phishing
+}
+
 fn local() -> Result<Vec<Item>> {
     Ok(current()?.items)
 }
@@ -275,6 +306,10 @@ fn save_catalog(body: &str, sig: &str) -> Result<()> {
         .map_err(|_| t!("No se pudo guardar el catálogo."))
 }
 async fn fetch(client: &reqwest::Client, path: &str, max: usize) -> Result<String> {
+    String::from_utf8(fetch_bytes(client, path, max).await?)
+        .map_err(|_| t!("Texto de catálogo inválido."))
+}
+async fn fetch_bytes(client: &reqwest::Client, path: &str, max: usize) -> Result<Vec<u8>> {
     let error = t!("No se pudo descargar el archivo de GitHub.");
     let mut response = client
         .get(format!("{BASE}{path}"))
@@ -292,8 +327,11 @@ async fn fetch(client: &reqwest::Client, path: &str, max: usize) -> Result<Strin
         check_size(data.len().saturating_add(chunk.len()), max)?;
         data.extend_from_slice(&chunk);
     }
-    String::from_utf8(data).map_err(|_| error)
+    Ok(data)
 }
+
+#[path = "gallery.rs"]
+pub(super) mod gallery;
 
 enum Download {
     Catalog(String, String),
@@ -505,6 +543,28 @@ mod tests {
         later.serie = n + 1;
         assert_eq!(newest(built(), Some(later)).serie, n + 1);
         assert_eq!(newest(built(), verify("broken", SIG).ok()).serie, n);
+    }
+    #[test]
+    fn phishing_list_requires_a_valid_signature_and_bare_domains() {
+        let mut body: serde_json::Value = serde_json::from_str(BODY).unwrap();
+        body["phishing"] = serde_json::json!(["alerta.example"]);
+        let changed = body.to_string();
+        assert_eq!(
+            parse(&changed).unwrap().phishing.unwrap(),
+            ["alerta.example"]
+        );
+        assert!(verify(&changed, SIG).is_err());
+        for bad in [
+            "com",
+            "a..example",
+            "x.example/path",
+            "https://x.example",
+            "*.example",
+            "-a.example",
+        ] {
+            body["phishing"] = serde_json::json!([bad]);
+            assert!(parse(&body.to_string()).is_err());
+        }
     }
     #[test]
     fn bad_catalog() {

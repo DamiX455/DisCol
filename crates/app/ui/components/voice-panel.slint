@@ -26,6 +26,11 @@ export global AudioSettings {
     // La ventana flotante de la llamada está activada.
     in property <bool> overlay-on;
     callback toggle-overlay();
+    in property <bool> game-overlay;
+    callback toggle-game-overlay();
+    in property <bool> testing-mic;
+    in property <string> mic-status;
+    callback test-mic();
     callback opened();
     callback pick-input(int);
     callback pick-output(int);

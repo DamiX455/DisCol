@@ -172,6 +172,10 @@ pub enum UiCommand {
     },
     /// Load the 50 messages before the oldest cached one.
     LoadOlder(u64),
+    JumpUnread {
+        channel: u64,
+        after: u64,
+    },
     /// Load the 50 messages after the newest cached one, when the window
     /// slid back past older pages (`Store::has_newer`).
     LoadNewer(u64),
@@ -295,6 +299,11 @@ pub enum UiCommand {
     /// Save profile changes; answered with `ProfileSaved` or
     /// `ProfileFailed` (never a toast).
     SaveProfile(Box<dl_core::profile::ProfileSave>),
+    /// Vencimiento local. Ignorar si se cambió de cuenta o de estado.
+    ExpirePresence {
+        owner: u64,
+        deadline: u64,
+    },
     /// Our status and custom status: op 3 at once, then saved in the
     /// settings proto. A failure to save comes as an `Error`.
     SetPresence {
@@ -576,11 +585,6 @@ pub enum SocialOp {
     Block(u64),
     /// Eliminar, rechazar, cancelar o desbloquear.
     Remove(u64),
-    /// Apodo de un amigo; vacío lo quita.
-    Nick {
-        user: u64,
-        nick: String,
-    },
     CreateGroup(Vec<u64>),
     AddPeople {
         channel: u64,
@@ -871,6 +875,11 @@ pub enum ServerOp {
 /// peticiones que guardan llegan hechas: `dl_core` ya las comprobó.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminOp {
+    Welcome,
+    Counts,
+    CreateEmoji(dl_core::rest::Request),
+    RenameEmoji(dl_core::rest::Request),
+    DeleteEmoji(u64),
     Info,
     SaveInfo(dl_core::rest::Request),
     /// Página de baneos tras este usuario.
@@ -894,6 +903,10 @@ pub enum AdminOp {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminReply {
+    Welcome(dl_core::guild_settings::Welcome),
+    Counts(Option<u64>, Option<u64>),
+    EmojiCreated(u64, String),
+    EmojiRenamed,
     Info(Box<dl_core::guild_settings::GuildInfo>),
     Bans(Vec<dl_core::guild_settings::Ban>),
     Invites(Vec<dl_core::guild_settings::Invite>),

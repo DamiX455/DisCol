@@ -5,9 +5,8 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
-/// Idiomas de destino: código del servicio y nombre. El primero es el que
-/// viene puesto.
-pub const LANGS: [(&str, &str); 12] = [
+/// Idiomas de destino. «app» se resuelve solo al pulsar Traducir.
+pub const LANGS: [(&str, &str); 13] = [
     ("es", "Español"),
     ("en", "Inglés"),
     ("pt", "Portugués"),
@@ -20,6 +19,7 @@ pub const LANGS: [(&str, &str); 12] = [
     ("ja", "Japonés"),
     ("ko", "Coreano"),
     ("zh-CN", "Chino"),
+    ("app", "Idioma de la aplicación"),
 ];
 
 /// Juegos con los que empieza la lista (el usuario la edita).
@@ -82,7 +82,7 @@ pub struct Extras {
 impl Default for Extras {
     fn default() -> Self {
         Extras {
-            lang: 0,
+            lang: LANGS.len() - 1,
             translate_ok: false,
             game: false,
             spotify: false,
@@ -297,7 +297,8 @@ mod tests {
     #[test]
     fn everything_is_off_by_default() {
         let p = Extras::default();
-        assert_eq!(LANGS[p.lang].0, "es");
+        assert_eq!(LANGS[p.lang].0, "app");
+        assert_eq!(LANGS[Extras::parse("idioma=es").lang].0, "es");
         assert!(!(p.translate_ok || p.game || p.spotify || p.monitor));
         assert!(!(p.streamer || p.streamer_auto));
         assert!(p.games.iter().all(|g| !never(&g.exe) && !never(&g.name)));

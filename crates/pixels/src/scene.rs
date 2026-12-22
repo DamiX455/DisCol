@@ -193,11 +193,21 @@ impl Scene {
 
     /// La imagen ya preparada con `still::build` para esta ventana.
     pub fn set_still(&mut self, (w, h): (usize, usize), dim: u8, planes: Planes) {
+        self.set_framed((w, h), dim, planes, crate::still::Framing::default());
+    }
+
+    pub fn set_framed(
+        &mut self,
+        (w, h): (usize, usize),
+        dim: u8,
+        planes: Planes,
+        framing: crate::still::Framing,
+    ) {
         let data = (*planes).as_ref();
         assert!(w > 1 && h > 1 && data.len() >= planes_len(w, h));
         (self.width, self.height) = (w, h);
         self.cols = w.div_ceil(TW);
-        self.cover = Cover::new(self.image, (w, h));
+        self.cover = Cover::framed(self.image, (w, h), framing);
         self.ceiling = ceiling(dim);
         let rows = h.div_ceil(TH);
         self.across = self.cols * (ACROSS - 1) + 1;

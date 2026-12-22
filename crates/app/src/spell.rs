@@ -23,6 +23,54 @@ const LANGS: [&str; 3] = ["es", "en", "pt"];
 /// [`Prefs::lang`] para dar por buena una palabra de cualquiera de ellos.
 pub const ALL: &str = "todos";
 
+/// Sugerencias sin red ni historial. Se completan palabras enteras al final
+/// del borrador. Se omiten menciones, enlaces y fragmentos entre comillas invertidas.
+pub fn completions(text: &str, lang: &str) -> Option<(usize, Vec<&'static str>)> {
+    let word = text.split_whitespace().next_back()?;
+    if !text.ends_with(word)
+        || !(3..=24).contains(&word.len())
+        || !word.chars().all(char::is_lowercase)
+        || text.matches('`').count() % 2 == 1
+    {
+        return None;
+    }
+    let words = match lang.split('-').next()? {
+        "en" => {
+            "actually afternoon already amazing anyone anything available awesome beautiful because before birthday channel congratulations definitely different everyone everything exactly excellent favorite finally friends goodbye great hello important interesting invitation language later message minutes morning please probably question really remember server something sometimes sorry thanks together tomorrow tonight welcome yesterday"
+        }
+        "pt" => {
+            "agora amanhã aniversário antes depois disponível então excelente obrigado obrigada mensagem minutos muito noite parabéns pessoal pergunta porque português preciso quando resposta servidor também trabalho verdade vocês"
+        }
+        _ => {
+            "ahora alguien alguna algunos antes archivo archivos aunque buenas buenos canal canales claro compañero compañeros compartir completamente conexión conozco contraseña cuando cuenta cualquier después disponible disponibles discord dónde entonces entiendo español estamos estoy excelente favor feliz felicidades felicitaciones finalmente gracias grupo hasta hola horario importante información interesante invitación juego juegos jugar luego mañana muchas veces muchos mensaje mensajes mientras minutos momento necesito noche noches nosotros nunca parece perfecto permiso permisos podemos podría porque pregunta preguntas problema problemas próxima próximo puede puedes quiero realmente recuerdo respuesta reunión saludos siempre siguiente servidor servidores también tarde tardes tenemos tiempo todavía todos trabajo ustedes verdad viernes volver"
+        }
+    };
+    let mut out = Vec::new();
+    for candidate in words.split_ascii_whitespace() {
+        if candidate != word && candidate.starts_with(word) && !out.contains(&candidate) {
+            out.push(candidate);
+            if out.len() == 3 {
+                break;
+            }
+        }
+    }
+    (!out.is_empty()).then_some((text.len() - word.len(), out))
+}
+
+#[cfg(test)]
+#[test]
+fn local_completions() {
+    assert_eq!(completions("¡Sí! mañ", "es-CO"), Some((7, vec!["mañana"])));
+    assert_eq!(completions("tom", "en-US").unwrap().1, ["tomorrow"]);
+    assert_eq!(
+        completions("obr", "pt-BR").unwrap().1,
+        ["obrigado", "obrigada"]
+    );
+    for text in ["ma", "mañana", "@mañ", "https://mañ", "`mañ", "mañ "] {
+        assert!(completions(text, "es").is_none());
+    }
+}
+
 // ------------------------------------------------------------------ ajustes
 
 #[derive(Debug, Clone, PartialEq, Eq)]

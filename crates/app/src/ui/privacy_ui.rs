@@ -64,6 +64,7 @@ fn fill(c: &Controller) {
     g.set_clean_cache(p.clean_cache);
     g.set_ask_call(p.ask_call);
     g.set_ask_link(p.ask_link);
+    g.set_phishing(p.phishing);
     let people: Vec<TrustRow> = {
         let s = lock(&c.store);
         let name = |id: u64| {
@@ -105,6 +106,7 @@ fn set(c: &Controller, what: &str, v: i32) {
         "cache" => p.clean_cache = on,
         "call" => p.ask_call = on,
         "link" => p.ask_link = on,
+        "phishing" => p.phishing = on,
         _ => {}
     });
     fill(c);
@@ -277,24 +279,69 @@ pub(super) fn ask_call(c: &Controller) -> bool {
 
 // ------------------------------------------------------------------ enlaces
 
+// Indicadores históricos de la campaña Nitro analizada por Malwarebytes.
+// https://www.malwarebytes.com/blog/news/2021/11/this-steam-phish-baits-you-with-free-discord-nitro
+const SEED: &[&str] = &[
+    "1nitro.club",
+    "appnitro-discord.com",
+    "asstralissteam.org.ru",
+    "discord-steam-promo.com",
+    "discordgifte.com",
+    "dicsord-ticket.com",
+    "discord-appnitro.com",
+    "ds-nitro.com",
+    "nitro-discordapp.com",
+    "nitrodsgiveways.com",
+    "steam-nitro.online",
+];
+
+fn listed(host: &str, signed: Option<&[String]>) -> bool {
+    let matches = |domain: &str| {
+        host.strip_suffix(domain)
+            .is_some_and(|prefix| prefix.is_empty() || prefix.ends_with('.'))
+    };
+    match signed {
+        Some(domains) => domains.iter().any(|d| matches(d)),
+        None => SEED.iter().any(|d| matches(d)),
+    }
+}
+
+#[test]
+fn phishing_checks_host_boundaries_and_replaces_old_entries() {
+    let host = links::host("https://discord.com@CDN.DiscordGifTe.com./gift").unwrap();
+    assert!(listed(&host, None));
+    assert!(!listed("notdiscordgifte.com", None));
+    assert!(!listed("discordgifte.com.example", None));
+    let update = [String::from("fake.example")];
+    assert!(listed("sub.fake.example", Some(&update)));
+    assert!(!listed(&host, Some(&update)));
+}
+
 /// Abre `url` en el navegador, preguntando si no se conoce a dónde va.
 /// `label`: el texto con el que se ve, si no es la propia dirección.
 pub(super) fn open_link(c: &Controller, url: &str, label: &str) {
     let p = guard::get();
+    let host = links::host(url).unwrap_or_default();
+    let danger = p.phishing
+        && !host.is_empty()
+        && listed(&host, crate::plugins::phishing_domains().as_deref());
     let verdict = if p.ask_link {
         links::check(url, label, &p.domains)
     } else {
         Verdict::Trusted
     };
-    let reason = match verdict {
-        Verdict::Trusted => {
-            crate::system::open_url(url);
-            return;
+    let reason = if danger {
+        t!("Este dominio figura en la lista local de phishing.")
+    } else {
+        match verdict {
+            Verdict::Trusted => {
+                crate::system::open_url(url);
+                return;
+            }
+            Verdict::Unknown => "",
+            Verdict::Suspicious(r) => r.text(),
         }
-        Verdict::Unknown => "",
-        Verdict::Suspicious(r) => r.text(),
     };
-    let host = links::host(url).unwrap_or_default();
     let g = c.window.global::<Privacy>();
     g.set_readable(links::readable(&host).into());
     g.set_name(host.into());

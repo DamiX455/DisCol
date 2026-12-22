@@ -66,6 +66,147 @@ pub(crate) fn user_name(user: &Value) -> String {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Welcome {
+    pub description: String,
+    pub channels: Vec<(u64, String, String)>,
+}
+
+pub fn get_welcome(guild: u64) -> Request {
+    request(Method::Get, format!("/guilds/{guild}/welcome-screen"), None)
+}
+
+pub fn parse_welcome(body: &[u8]) -> Option<Welcome> {
+    let v: Value = serde_json::from_slice(body).ok()?;
+    let mut channels = Vec::new();
+    for item in v["welcome_channels"].as_array()? {
+        if let Some(id) = id_of(&item["channel_id"])
+            && !channels.iter().any(|(c, _, _)| *c == id)
+        {
+            channels.push((
+                id,
+                shown(&item["description"]),
+                cut(&shown(&item["emoji_name"]), 32),
+            ));
+            if channels.len() == 5 {
+                break;
+            }
+        }
+    }
+    Some(Welcome {
+        description: shown(&v["description"]),
+        channels,
+    })
+}
+
+pub fn get_counts(guild: u64) -> Request {
+    request(
+        Method::Get,
+        format!("/guilds/{guild}?with_counts=true"),
+        None,
+    )
+}
+
+pub fn parse_counts(body: &[u8], guild: u64) -> Option<(Option<u64>, Option<u64>)> {
+    let v: Value = serde_json::from_slice(body).ok()?;
+    (id_of(&v["id"])? == guild).then(|| {
+        (
+            v["approximate_member_count"].as_u64(),
+            v["approximate_presence_count"].as_u64(),
+        )
+    })
+}
+
+fn emoji_name(name: &str) -> bool {
+    (2..=32).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+pub fn create_emoji(guild: u64, name: &str, png: &str) -> Option<Request> {
+    let name = name.trim();
+    if !emoji_name(name) || !png.starts_with("data:image/png;base64,") || png.len() > 350_000 {
+        return None;
+    }
+    Some(request(
+        Method::Post,
+        format!("/guilds/{guild}/emojis"),
+        Some(json!({"name":name,"image":png})),
+    ))
+}
+
+pub fn parse_created_emoji(body: &[u8]) -> Option<(u64, String)> {
+    let v: Value = serde_json::from_slice(body).ok()?;
+    let name = v["name"].as_str()?;
+    emoji_name(name).then_some((id_of(&v["id"])?, name.to_owned()))
+}
+
+pub fn delete_emoji(guild: u64, id: u64) -> Request {
+    request(Method::Delete, format!("/guilds/{guild}/emojis/{id}"), None)
+}
+
+pub fn rename_emoji(guild: u64, id: u64, name: &str) -> Option<Request> {
+    let name = name.trim();
+    if id == 0 || !emoji_name(name) {
+        return None;
+    }
+    Some(request(
+        Method::Patch,
+        format!("/guilds/{guild}/emojis/{id}"),
+        Some(json!({"name":name})),
+    ))
+}
+
+#[cfg(test)]
+mod community_tests {
+    use super::*;
+    #[test]
+    fn welcome_bounds_and_deduplicates() {
+        let entries: Vec<_> = [0, 1, 1, 2, 3, 4, 5, 6]
+            .iter()
+            .map(|id| json!({"channel_id":id.to_string(),"description":"Reglas","emoji_name":"⭐"}))
+            .collect();
+        let body = json!({"description":null,"welcome_channels":entries}).to_string();
+        let w = parse_welcome(body.as_bytes()).unwrap();
+        assert_eq!(w.channels.len(), 5);
+        assert_eq!(w.channels[0], (1, "Reglas".into(), "⭐".into()));
+        assert_eq!(w.channels[4].0, 5);
+        assert!(parse_welcome(b"{}").is_none());
+        assert_eq!(get_welcome(10).path, "/guilds/10/welcome-screen");
+    }
+
+    #[test]
+    fn counts_distinguish_unknown_from_zero() {
+        let body = br#"{"id":"7","approximate_presence_count":0}"#;
+        assert_eq!(parse_counts(body, 7), Some((None, Some(0))));
+        assert_eq!(parse_counts(body, 8), None);
+        assert_eq!(get_counts(7).path, "/guilds/7?with_counts=true");
+    }
+
+    #[test]
+    fn emoji_only_changes_name() {
+        assert_eq!(
+            rename_emoji(7, 8, "casa_2").unwrap().body.as_deref(),
+            Some(r#"{"name":"casa_2"}"#)
+        );
+        assert!(rename_emoji(7, 8, "a/b").is_none());
+        assert!(rename_emoji(7, 8, "a").is_none());
+        assert!(create_emoji(7, "casa", "https://example.invalid").is_none());
+        assert_eq!(
+            create_emoji(7, "casa", "data:image/png;base64,AA==")
+                .unwrap()
+                .path,
+            "/guilds/7/emojis"
+        );
+        assert_eq!(
+            parse_created_emoji(br#"{"name":"casa","id":"8"}"#),
+            Some((8, "casa".into()))
+        );
+        let delete = delete_emoji(7, 8);
+        assert_eq!(delete.path, "/guilds/7/emojis/8");
+        assert_eq!(delete.method, Method::Delete);
+        assert!(delete.body.is_none());
+    }
+}
+
 /// Lo que se edita de un servidor (`GET /guilds/{id}`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GuildInfo {

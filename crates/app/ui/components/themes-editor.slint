@@ -2,13 +2,13 @@ import { TextEdit } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Settings, AppPrefs, Action, Field, Card, Heading, Hint } from "settings-controls.slint";
 import { ColorPicker } from "color-picker.slint";
-import { Backdrop } from "backdrop.slint";
+import { Backdrop, WallpaperTools } from "backdrop.slint";
 
 // Efecto detrás del chat: tema, intensidad y velocidad (se guardan al pulsar).
 component BackdropPicker inherits Card {
     Heading { text: @tr("Efecto detrás del chat"); }
     Hint {
-        text: Backdrop.photo > 0 ? @tr("En pausa mientras la ventana tenga un fondo.")
+        text: Backdrop.photo > 0 && Backdrop.kind < 5 ? @tr("En pausa mientras la ventana tenga un fondo.")
             : AppPrefs.reduce-motion ? @tr("Con «Reducir movimiento» (Animaciones) el fondo se queda quieto.")
             : AppPrefs.system-reduce-motion && Backdrop.kind != 0 ? @tr("Windows tiene apagadas las animaciones, pero este fondo se mueve. Para pararlo, usa la velocidad «Quieta».")
             : @tr("Se ve detrás del chat. Se detiene sin foco, minimizado o en la bandeja.");
@@ -19,6 +19,14 @@ component BackdropPicker inherits Card {
             label: name;
             active: Backdrop.kind == i;
             clicked => { Backdrop.choose(i, Backdrop.intensity, Backdrop.speed, Backdrop.scope); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        for name[i] in [@tr("Nieve"), @tr("Sakura"), @tr("Estrellas"), @tr("Ceniza")]: Action {
+            label: name;
+            active: Backdrop.kind == i + 5;
+            clicked => { Backdrop.choose(i + 5, Backdrop.intensity, Backdrop.speed, Backdrop.scope); }
         }
     }
     HorizontalLayout {
@@ -85,23 +93,39 @@ export component Backgrounds inherits VerticalLayout {
         }
         HorizontalLayout {
             spacing: 8px;
-            Action { label: @tr("Elegir archivo…"); active: Backdrop.photo == 7; clicked => { Backdrop.wallpaper-action("pick", 0); } }
+            Action {
+                label: @tr("Elegir archivo…");
+                active: Backdrop.photo == 7;
+                clicked => {
+                    let previous = Backdrop.photo;
+                    Backdrop.wallpaper-action("pick", 0);
+                    if Theme.auto-accent && previous == Backdrop.photo && previous >= 7 { Theme.apply-layers(true); }
+                }
+            }
             Action { label: @tr("Sin fondo"); active: Backdrop.photo == 0; clicked => { Backdrop.wallpaper-action("none", 0); } }
         }
+        Hint { text: Backdrop.importing ? @tr("Preparando el vídeo…") : @tr("MP4 y GIF de hasta 1280 × 720 y 64 MB. Se repiten los primeros 12 segundos a 15 fps, sin sonido."); }
         if Backdrop.photo != 0: HorizontalLayout {
             spacing: 8px;
-            Hint { text: @tr("Oscurecido"); vertical-alignment: center; }
-            for level in [50, 60, 70, 80, 90]: Action {
+            Hint { text: @tr("Brillo"); vertical-alignment: center; }
+            for level in [10, 20, 30, 40, 50]: Action {
                 label: level + " %";
-                active: Backdrop.dim == level;
-                clicked => { Backdrop.wallpaper-action("dim", level); }
+                active: Backdrop.dim == 100 - level;
+                clicked => { Backdrop.wallpaper-action("dim", 100 - level); }
             }
         }
+        if Backdrop.photo != 0: WallpaperTools { }
     }
     BackdropPicker { }
 }
 
 export component ThemesEditor inherits VerticalLayout {
+    HorizontalLayout {
+        spacing: 8px;
+        Action { label: @tr("Exportar tema"); clicked => { Theme.share-theme(false); } }
+        Action { label: @tr("Importar tema"); clicked => { Theme.share-theme(true); } }
+    }
+    Hint { text: @tr("El archivo .discoltema incluye colores y fondos integrados. Las imágenes personales y los bucles locales se excluyen."); }
     spacing: 14px;
     Card {
         Heading { text: @tr("Temas oscuros"); }

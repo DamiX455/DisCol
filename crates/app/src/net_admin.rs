@@ -24,6 +24,11 @@ enum Stop {
 /// Lo que se intentaba, para el texto del error.
 fn what(op: &AdminOp) -> &'static str {
     match op {
+        AdminOp::Welcome => t!("No se pudo leer la bienvenida. Puede estar desactivada"),
+        AdminOp::Counts => t!("No se pudieron leer los recuentos"),
+        AdminOp::CreateEmoji(_) => t!("No se pudo crear el emoji"),
+        AdminOp::DeleteEmoji(_) => t!("No se pudo eliminar el emoji"),
+        AdminOp::RenameEmoji(_) => t!("No se pudo cambiar el nombre del emoji"),
         AdminOp::Info => t!("No se pudieron leer los ajustes"),
         AdminOp::SaveInfo(_) => t!("No se pudo guardar el servidor"),
         AdminOp::Bans(_) => t!("No se pudieron leer los baneos"),
@@ -87,6 +92,28 @@ async fn answer(
     op: AdminOp,
 ) -> Result<AdminReply, Stop> {
     Ok(match op {
+        AdminOp::Welcome => {
+            let body = call.send(&gs::get_welcome(guild)).await?;
+            AdminReply::Welcome(call.read(gs::parse_welcome(&body))?)
+        }
+        AdminOp::Counts => {
+            let body = call.send(&gs::get_counts(guild)).await?;
+            let (total, online) = call.read(gs::parse_counts(&body, guild))?;
+            AdminReply::Counts(total, online)
+        }
+        AdminOp::CreateEmoji(req) => {
+            let body = call.send(&req).await?;
+            let (id, name) = call.read(gs::parse_created_emoji(&body))?;
+            AdminReply::EmojiCreated(id, name)
+        }
+        AdminOp::DeleteEmoji(id) => {
+            call.send(&gs::delete_emoji(guild, id)).await?;
+            AdminReply::Done
+        }
+        AdminOp::RenameEmoji(req) => {
+            call.send(&req).await?;
+            AdminReply::EmojiRenamed
+        }
         AdminOp::Info => {
             let body = call.send(&gs::get_guild(guild)).await?;
             AdminReply::Info(Box::new(call.read(gs::parse_guild(&body))?))

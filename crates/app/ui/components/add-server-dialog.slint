@@ -1,4 +1,5 @@
 import { Theme, FadeIn } from "../theme.slint";
+import { Extras } from "extras.slint";
 import { AccentButton, GhostButton, Glyphs } from "common.slint";
 
 // Estado de los diálogos de servidores. Rust (`ui/servers.rs`) lo rellena
@@ -112,6 +113,7 @@ component OptionCard inherits Rectangle {
 
 // Campo de una línea con su etiqueta encima.
 export component Field inherits VerticalLayout {
+    in property <bool> secret;
     in property <string> label;
     in property <string> placeholder;
     in property <string> prefix;
@@ -154,6 +156,7 @@ export component Field inherits VerticalLayout {
                     overflow: elide;
                 }
                 input := TextInput {
+                    input-type: root.secret ? InputType.password : InputType.text;
                     text <=> root.text;
                     single-line: true;
                     color: Theme.text;
@@ -548,6 +551,7 @@ export component ServerDialog inherits Rectangle {
                     Field {
                         label: @tr("ENLACE DE INVITACIÓN");
                         placeholder: "https://discord.gg/hTKzmak";
+                        secret: Extras.streamer-on;
                         text <=> ServerOps.invite-input;
                         accepted => { root.submit(); }
                         edited => { ServerOps.action("edited", ""); }
@@ -705,7 +709,7 @@ export component ServerDialog inherits Rectangle {
                             spacing: 8px;
                             Text {
                                 horizontal-stretch: 1;
-                                text: ServerOps.link != "" ? ServerOps.link : ServerOps.busy ? @tr("Creando la invitación…") : "";
+                                text: ServerOps.link != "" ? (Extras.streamer-on ? "••••••" : ServerOps.link) : ServerOps.busy ? @tr("Creando la invitación…") : "";
                                 color: ServerOps.link != "" ? Theme.text : Theme.text-faint;
                                 vertical-alignment: center;
                                 overflow: elide;

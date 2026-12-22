@@ -122,6 +122,7 @@ mod nowin {
             )))
         }
         pub fn request_keyframe(&self) {}
+        pub fn set_paused(&self, _: bool) {}
         pub fn set_source(&self, _: &Order) -> bool {
             false
         }
@@ -298,6 +299,9 @@ struct VideoOut {
     /// what it sends, and the change the helper has not answered yet.
     shown: Shown,
     asked: Option<Shown>,
+    paused: bool,
+    wait_for_idr: bool,
+    next_audio_seq: u16,
     audio_on: bool,
     /// Encoder and RTP state of the shared sound, from its first frame.
     audio: Option<ShareAudio>,
@@ -305,6 +309,11 @@ struct VideoOut {
 
 impl Drop for VideoOut {
     fn drop(&mut self) {
+        if self.target == ShareTarget::Screen {
+            crate::video_quality::SENDING.store(false, std::sync::atomic::Ordering::Relaxed);
+            crate::video_quality::NETWORK_REDUCED
+                .store(false, std::sync::atomic::Ordering::Relaxed);
+        }
         call_stats::video_line(self.target == ShareTarget::Screen, None);
     }
 }
@@ -333,7 +342,10 @@ impl VideoOut {
             .map(|(_, l)| l);
         let bad = congested(loss, ping, self.blocked || self.share.queued());
         let open = call_stats::watching_video();
-        self.share.feedback(bad, open);
+        // Volver a pedir el estado durante la reducción por si se pierde el aviso de recuperación.
+        let reduced = self.target == ShareTarget::Screen
+            && crate::video_quality::NETWORK_REDUCED.load(std::sync::atomic::Ordering::Relaxed);
+        self.share.feedback(bad, open || reduced);
         if open && let Some((target, [a, b, c, d, hw])) = self.info {
             let screen = self.target == ShareTarget::Screen;
             let name = if screen {
@@ -341,7 +353,7 @@ impl VideoOut {
             } else {
                 t!("Cámara")
             };
-            let engine = if hw != 0 {
+            let engine = if hw & 1 != 0 {
                 t!("hardware")
             } else {
                 t!("software")
@@ -892,10 +904,14 @@ async fn connection(
                 queue.extend(call.share_note(note, session));
             }
             Wake::Share(ShareNext::Extra(Extra::Stats(target, info))) => {
-                if let Some(out) = &mut call.out
-                    && call_stats::watching_video()
-                {
-                    out.info = Some((target, info));
+                if let Some(out) = &mut call.out {
+                    if out.target == ShareTarget::Screen {
+                        crate::video_quality::NETWORK_REDUCED
+                            .store(info[4] & 2 != 0, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    if call_stats::watching_video() {
+                        out.info = Some((target, info));
+                    }
                 }
             }
             Wake::Share(ShareNext::Extra(Extra::Preview(rgb))) => {
@@ -1730,6 +1746,9 @@ impl Call<'_> {
             minimized: false,
             shown,
             asked: None,
+            paused: false,
+            wait_for_idr: false,
+            next_audio_seq: 0,
             audio_on,
             audio: None,
         });
@@ -1752,6 +1771,22 @@ impl Call<'_> {
         let Some(out) = self.out.as_mut() else {
             return Vec::new();
         };
+        let paused = crate::video_quality::paused();
+        if paused != out.paused {
+            if paused {
+                crate::video_quality::SENDING.store(false, std::sync::atomic::Ordering::Relaxed);
+            }
+            out.paused = paused;
+            out.share.set_paused(paused);
+            if !paused {
+                out.wait_for_idr = true;
+                out.share.request_keyframe();
+                out.meter = crate::video_quality::Meter::new(out.shown.quality.effective().fps);
+            }
+        }
+        if let Some(audio) = &mut out.audio {
+            audio.update_quality();
+        }
         let wanted = Shown::wanted();
         if out.asked.is_none()
             && (wanted.source, wanted.quality) != (out.shown.source, out.shown.quality)
@@ -1760,7 +1795,7 @@ impl Call<'_> {
         {
             out.asked = Some(wanted);
         }
-        let on = crate::video_quality::audio_on();
+        let on = !paused && crate::video_quality::audio_on();
         if on == out.audio_on || !out.share.set_audio(on) {
             return Vec::new();
         }
@@ -1775,15 +1810,20 @@ impl Call<'_> {
 
     /// The shared sound stops: silence frames and op 5 off.
     fn end_audio(&mut self) -> Vec<VoiceAction> {
-        let audio = self.out.as_mut().and_then(|o| o.audio.take());
-        let (Some(mut audio), Some(transport), Some(udp)) = (audio, &mut self.transport, &self.udp)
+        let (Some(out), Some(transport), Some(udp)) =
+            (&mut self.out, &mut self.transport, &self.udp)
         else {
             return Vec::new();
         };
-        audio
-            .finish(transport, &mut self.e2ee, |p| {
-                let _ = udp.try_send(p);
-            })
+        let Some(mut audio) = out.audio.take() else {
+            return Vec::new();
+        };
+        let speaking = audio.finish(transport, &mut self.e2ee, |p| {
+            let _ = udp.try_send(p);
+        });
+        // Conserva la secuencia del mismo SSRC y libera Opus durante la pausa.
+        out.next_audio_seq = audio.next_sequence();
+        speaking
             .map(|on| protocol::sharing_sound(self.ssrc, on))
             .into_iter()
             .collect()
@@ -1796,11 +1836,15 @@ impl Call<'_> {
         else {
             return None;
         };
-        if !out.audio_on || out.target != ShareTarget::Screen {
+        if !out.audio_on
+            || out.target != ShareTarget::Screen
+            || out.paused
+            || crate::video_quality::paused()
+        {
             return None;
         }
         if out.audio.is_none() {
-            out.audio = ShareAudio::new(self.ssrc);
+            out.audio = ShareAudio::new(self.ssrc, out.next_audio_seq);
         }
         out.audio
             .as_mut()?
@@ -1839,6 +1883,7 @@ impl Call<'_> {
                         session.set_video_limits(announced(asked.quality));
                         actions.extend(session.set_video(true));
                     }
+                    vq::NETWORK_REDUCED.store(false, std::sync::atomic::Ordering::Relaxed);
                     out.shown = asked;
                 } else {
                     vlog::line("vídeo: no se pudo cambiar de fuente");
@@ -1925,6 +1970,18 @@ impl Call<'_> {
         else {
             return;
         };
+        // También descarta lo que ya venía por el pipe al pulsar «Pausar».
+        if out.target == ShareTarget::Screen {
+            if out.paused || crate::video_quality::paused() {
+                out.wait_for_idr = true;
+                return;
+            }
+            if out.wait_for_idr && !keyframe {
+                out.share.request_keyframe();
+                return;
+            }
+            out.wait_for_idr = false;
+        }
         #[cfg(windows)]
         if out.target == ShareTarget::Camera && out.meter.asked != out.share.camera_fps() {
             out.meter = crate::video_quality::Meter::new(out.share.camera_fps());
@@ -1954,6 +2011,9 @@ impl Call<'_> {
                     out.blocked = true;
                 }
             });
+        if sent && out.target == ShareTarget::Screen && !out.blocked {
+            crate::video_quality::SENDING.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         if sent && call_stats::watching_video() {
             out.frames += 1;
             out.bytes += data.len() as u64;
@@ -2908,6 +2968,17 @@ mod tests {
                     vq::set_audio(true, 100);
                     until(|| sound() >= 25).await;
                     assert_eq!(Stats::get(&stats.soundshare), 1);
+
+                    // El auxiliar falso también manda audio hasta recibir
+                    // AudioOff, incluso si el vídeo está detenido.
+                    vq::set_paused(true);
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                    let frozen = (video(), sound());
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                    assert_eq!((video(), sound()), frozen);
+                    assert!(vq::audio_on(), "la pausa no cambia la preferencia");
+                    vq::set_paused(false);
+                    until(|| video() >= frozen.0 + 5 && sound() >= frozen.1 + 10).await;
 
                     let window = Source::Window { hwnd: 9, pid: 9 };
                     vq::set_source(Some(window));

@@ -1,0 +1,100 @@
+import { Theme } from "../theme.slint";
+
+export global SongPreview {
+    in-out property <string> id;
+    in-out property <string> title;
+    in-out property <image> art;
+    in-out property <bool> together;
+    callback close();
+    callback external();
+    callback position() -> int;
+}
+
+component SongAction inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    callback hit();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.hit(); }
+    height: 34px;
+    border-radius: 9px;
+    background: root.primary ? (touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill)
+        : (touch.has-hover ? Theme.surface-3-hover : Theme.surface-3);
+    Text {
+        color: root.primary ? Theme.on-accent : Theme.text;
+        text: root.label;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.hit(); } }
+}
+
+export component SongCard inherits Rectangle {
+    callback play(string, int);
+    private property <int> offset;
+    private property <bool> expired;
+    background: #00000060;
+    TouchArea { clicked => { SongPreview.close(); } }
+    Rectangle {
+        width: min(392px, max(0px, root.width - 20px));
+        height: 158px;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.divider;
+        border-radius: 15px;
+        TouchArea {}
+        Rectangle {
+            x: 16px; y: 16px; width: 72px; height: 72px;
+            background: Theme.surface-3;
+            if SongPreview.art.width == 0: Text {
+                text: "♫"; color: Theme.accent; font-size: 28px;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            Image { source: SongPreview.art; image-fit: contain; }
+        }
+        Text {
+            x: 102px; y: 16px; width: max(0px, parent.width - 164px); height: 22px;
+            color: Theme.text-muted; font-size: 12px; overflow: elide;
+            text: root.expired ? @tr("La invitación caducó") : SongPreview.together
+                ? @tr("Escuchar juntos en Spotify") : "Spotify";
+        }
+        Text {
+            x: 102px; y: 40px; width: max(0px, parent.width - 118px); height: 48px;
+            color: Theme.text; font-size: 16px; font-weight: 600;
+            text: SongPreview.title; wrap: word-wrap; overflow: elide;
+        }
+        SongAction {
+            x: parent.width - 46px; y: 10px; width: 34px;
+            label: "×"; accessible-label: @tr("Cerrar");
+            hit => { SongPreview.close(); }
+        }
+        HorizontalLayout {
+            x: 16px; y: 106px; width: max(0px, parent.width - 32px); height: 34px;
+            spacing: 8px;
+            SongAction {
+                label: @tr("Abrir en Spotify");
+                hit => { SongPreview.external(); SongPreview.close(); }
+            }
+            SongAction {
+                primary: true;
+                label: SongPreview.together ? @tr("Sincronizar") : @tr("Reproducir");
+                hit => {
+                    root.offset = SongPreview.together ? SongPreview.position() : 0;
+                    if root.offset >= 0 {
+                        root.play(SongPreview.id, root.offset);
+                        SongPreview.close();
+                    } else {
+                        SongPreview.together = false;
+                        root.expired = true;
+                    }
+                }
+            }
+        }
+    }
+}

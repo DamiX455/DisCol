@@ -27,18 +27,32 @@ pub struct ShareAudio {
 }
 
 impl ShareAudio {
-    pub fn new(ssrc: u32) -> Option<Self> {
+    pub fn new(ssrc: u32, seq: u16) -> Option<Self> {
+        let mut encoder = StereoEncoder::new().ok()?;
+        encoder
+            .set_high_quality(crate::video_quality::hq_audio())
+            .ok()?;
         Some(Self {
             ssrc,
-            seq: 0,
-            encoder: StereoEncoder::new().ok()?,
+            seq,
+            encoder,
             speaking: false,
             quiet: 0,
             last: 0,
-            dave: Vec::with_capacity(512),
-            wire: Vec::with_capacity(512),
+            dave: Vec::with_capacity(768),
+            wire: Vec::with_capacity(768),
             held: false,
         })
+    }
+
+    pub fn update_quality(&mut self) {
+        let _ = self
+            .encoder
+            .set_high_quality(crate::video_quality::hq_audio());
+    }
+
+    pub fn next_sequence(&self) -> u16 {
+        self.seq
     }
 
     /// Una trama del auxiliar (`ts` en muestras). `Some(sonando)` cuando

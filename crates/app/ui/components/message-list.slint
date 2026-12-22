@@ -63,6 +63,7 @@ export global RowProbe {
     in property <int> reaction-tick;
     in property <int> tick;
     callback on-screen(string);
+    callback earlier-unread();
 }
 
 export component MessageList inherits Rectangle {
@@ -134,6 +135,9 @@ export component MessageList inherits Rectangle {
     // cuando llegan mensajes y se recortan filas viejas, y eso no debe
     // cortar un salto en curso ni volver a mostrar el botón.
     property <string> unread-id: root.unread-index >= 0 && root.unread-index < root.messages.length ? root.messages[root.unread-index].id : "";
+    property <bool> earlier: root.active && !root.history-start && root.unread-id != ""
+        && root.messages[root.unread-index].earlier-unread && root.resolved-id != root.unread-id;
+    property <string> resolved-id;
     changed unread-id => {
         root.unread-seen = false;
         root.jumping = false;
@@ -152,6 +156,10 @@ export component MessageList inherits Rectangle {
     // coloca. Con las alturas ya medidas no hay que adivinar nada.
     function jump-unread() {
         if root.unread-index < 0 || root.count == 0 {
+            return;
+        }
+        if root.earlier {
+            RowProbe.earlier-unread();
             return;
         }
         root.jumping = true;
@@ -194,6 +202,9 @@ export component MessageList inherits Rectangle {
     changed find-current-id => { root.seek(root.find-current-id); }
     changed jump-to-message => {
         if root.jump-to-message != "" {
+            if root.jump-to-message == root.unread-id {
+                root.resolved-id = root.unread-id;
+            }
             root.flash-id = root.jump-to-message;
             flash-timer.restart();
             root.seek(root.jump-to-message);
@@ -482,6 +493,29 @@ export component MessageList inherits Rectangle {
                 }
                 // Hueco para la píldora de arriba: no tapa la primera cabecera.
                 if i == 0: Rectangle { height: 40px; }
+                if AppPrefs.day-labels && msg.day-label != "": HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 10px;
+                    padding-bottom: 4px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Rectangle { height: 1px; background: Theme.divider; }
+                    }
+                    Text {
+                        text: msg.day-label;
+                        font-size: Theme.font-size-small;
+                        font-weight: Theme.weight-title;
+                        color: Theme.text-muted;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Rectangle { height: 1px; background: Theme.divider; }
+                    }
+                }
                 MessageRow {
                     clip-top: root.absolute-position.y;
                     clip-bottom: root.absolute-position.y + root.height;
@@ -558,7 +592,7 @@ export component MessageList inherits Rectangle {
     }
 
     // Hay mensajes sin leer por encima de lo visible: saltar a ellos.
-    if root.unread-index >= 0 && !root.unread-seen && root.count > 0: jump := Rectangle {
+    if root.unread-index >= 0 && (!root.unread-seen || root.earlier) && root.count > 0: jump := Rectangle {
         x: (parent.width - self.width) / 2;
         y: 8px;
         width: jump-text.preferred-width + 28px;
@@ -573,7 +607,7 @@ export component MessageList inherits Rectangle {
         accessible-label: jump-text.text;
         accessible-action-default => { root.jump-unread(); }
         jump-text := Text {
-            text: @tr("Mensajes nuevos · Saltar a no leídos");
+            text: @tr("Ir al primer mensaje sin leer");
             color: Theme.on-accent;
             font-size: Theme.font-size-small;
             font-weight: Theme.weight-title;

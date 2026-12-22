@@ -320,6 +320,11 @@ fn slug(s: &str) -> bool {
 /// Una cuenta conectada, con su enlace si tiene página pública. `None`: un
 /// servicio que esta app no enseña.
 fn connection(v: &Value) -> Option<Connection> {
+    // Algunos perfiles omiten la visibilidad. Una cuenta explícitamente
+    // privada o revocada nunca debe acabar en la ficha.
+    if v["visibility"].as_u64() == Some(0) || v["revoked"] == true {
+        return None;
+    }
     let kind = v["type"].as_str()?;
     let name = text(&v["name"], 100);
     let account = text(&v["id"], 100);
@@ -499,6 +504,25 @@ mod tests {
         for bad in ["", "[]", "{}", r#"{"user":null}"#, r#"{"message":"x"}"#] {
             assert_eq!(parse(bad.as_bytes(), None), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn profile_includes_only_visible_connections() {
+        let card = read(
+            &json!({"user":{"id":"1","username":"a"},"connected_accounts":[
+                {"type":"steam","name":"privada","visibility":0},
+                {"type":"xbox","name":"antigua","revoked":true},
+                {"type":"twitch","name":"canal","visibility":1,"verified":true},
+                {"type":"twitch","name":null},
+                {"type":"desconocida","name":"otra"}
+            ]}),
+            None,
+        )
+        .unwrap();
+        assert_eq!(card.connections.len(), 1);
+        let account = &card.connections[0];
+        assert_eq!(account.url, "https://www.twitch.tv/canal");
+        assert!(account.verified);
     }
 
     #[test]

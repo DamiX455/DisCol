@@ -205,6 +205,12 @@ export component ForumView inherits Rectangle {
                 clicked => { ForumUi.action("scope", "2"); }
             }
         }
+        if ForumUi.scope != 1: Text {
+            text: @tr("Se incluyen las 100 publicaciones archivadas más recientes.");
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            wrap: word-wrap;
+        }
         if ForumUi.tags.length > 0: ChipFlow {
             tags: ForumUi.tags;
             toggled(id) => { ForumUi.action("tag", id); }

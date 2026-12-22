@@ -12,6 +12,10 @@ Descarga `DisCol-Instalador.exe` de la sección *Releases* y ábrelo. Necesita W
 
 Puedes entrar con correo y contraseña (en la página oficial de Discord, que se abre en una ventana aparte), con el código QR del móvil o con un token.
 
+## DiscolFy (Spotify)
+
+Spotify solo permite usar el Client ID incluido a 5 cuentas autorizadas. Si Spotify rechaza la tuya, crea tu propia app en [developer.spotify.com](https://developer.spotify.com/dashboard), con la redirección `http://127.0.0.1:8000/callback`, y pega su Client ID en DiscolFy > Avanzado. Spotify pide Premium para crear la app y para controlar la reproducción.
+
 ## Privacidad
 
 - DisCol no recoge datos ni tiene servidor propio: habla directamente con Discord, salvo al abrir enlaces o vídeos de otras webs y en los casos de abajo.
@@ -19,6 +23,8 @@ Puedes entrar con correo y contraseña (en la página oficial de Discord, que se
 - Si un archivo pesa más de lo que Discord permite, DisCol pregunta si lo subes a [Litterbox](https://litterbox.catbox.moe), un servicio ajeno: cualquiera con el enlace puede verlo y se borra a las 72 horas.
 - Para avisar de versiones nuevas, DisCol mira en GitHub al abrirse y cada 6 horas. GitHub ve tu IP, como al visitar cualquier web; no se envía nada de tu cuenta. Se apaga en Ajustes > Actualizador. Solo se aceptan versiones firmadas y nada se instala sin que pulses «Actualizar».
 - Traducir un mensaje lo envía a un servicio externo; DisCol pide permiso antes.
+- DiscolFy es opcional: si conectas Spotify, DisCol habla con Spotify y pide las letras a [LRCLIB](https://lrclib.net). La sesión de Spotify se guarda en el Administrador de credenciales de Windows.
+- La tienda de plugins y la galería de fondos se descargan de este repositorio en GitHub, con catálogo firmado.
 
 ## Compilar
 

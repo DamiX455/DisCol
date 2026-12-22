@@ -157,6 +157,14 @@ impl Escena {
     /// La imagen al tamaño de la ventana y oscurecida. Tarda decenas de
     /// milisegundos: se llama desde otro hilo.
     pub fn still(&self, size: (usize, usize), dim: u8) -> io::Result<Pages> {
+        self.framed(size, dim, still::Framing::default())
+    }
+    pub fn framed(
+        &self,
+        size: (usize, usize),
+        dim: u8,
+        framing: still::Framing,
+    ) -> io::Result<Pages> {
         let mut pages = Pages::new(still::planes_len(size.0, size.1));
         let (mut i, mut packed, mut gray) = (0, Vec::new(), Vec::new());
         let more = |out: &mut Vec<u8>| {
@@ -183,12 +191,59 @@ impl Escena {
             let done: io::Result<()> = read();
             done.is_ok()
         };
-        if still::build(self.size(), size, dim, pages.bytes(), more) {
+        if still::build_framed(self.size(), size, dim, pages.bytes(), more, framing) {
+            if framing.blur > 0 {
+                let (w, h) = size;
+                let (y, uv) = pages.bytes().split_at_mut(w * h);
+                let radius = usize::from(framing.blur);
+                soften(y, w, h, 1, radius);
+                soften(uv, w.div_ceil(2), h.div_ceil(2), 2, radius.div_ceil(2));
+            }
             Ok(pages)
         } else {
             Err(bad())
         }
     }
+}
+
+/// Dos pasadas de media móvil con una sola línea auxiliar. U y V se
+/// tratan por separado. Se ejecuta al preparar los planos, nunca al pintar.
+fn soften(data: &mut [u8], w: usize, h: usize, channels: usize, radius: usize) {
+    let mut scratch = vec![0; w.max(h)];
+    let mut line = |start: usize, step: usize, n: usize| {
+        let mut sum = 0;
+        let mut left = 0;
+        let mut right = 0;
+        for (i, out) in scratch[..n].iter_mut().enumerate() {
+            while right < n.min(i + radius + 1) {
+                sum += usize::from(data[start + right * step]);
+                right += 1;
+            }
+            while left < i.saturating_sub(radius) {
+                sum -= usize::from(data[start + left * step]);
+                left += 1;
+            }
+            *out = (sum / (right - left)) as u8;
+        }
+        for (i, v) in scratch[..n].iter().enumerate() {
+            data[start + i * step] = *v;
+        }
+    };
+    for y in 0..h {
+        for c in 0..channels {
+            line(y * w * channels + c, channels, w);
+        }
+    }
+    for x in 0..w * channels {
+        line(x, w * channels, h);
+    }
+}
+
+#[test]
+fn blur_keeps_chroma_channels_separate() {
+    let mut data = [0, 220, 120, 220, 0, 220];
+    soften(&mut data, 3, 1, 2, 1);
+    assert_eq!(data, [60, 220, 40, 220, 60, 220]);
 }
 
 /// Un fallo del descompresor con un archivo ajeno no cierra la app.

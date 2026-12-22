@@ -3,6 +3,7 @@
 #![warn(unsafe_op_in_unsafe_fn)]
 
 mod audio;
+mod background;
 mod capture;
 mod decode;
 pub mod dipc;
@@ -52,6 +53,7 @@ enum Source {
     Camera,
     /// Sin captura: decodifica lo que manda la app (ver `dipc`).
     Decode,
+    Background,
     Play,
     /// Sin vídeo: la página de inicio de sesión de Discord (ver `login`).
     Login,
@@ -138,6 +140,7 @@ impl Options {
                         "window" => Source::Window,
                         "camera" => Source::Camera,
                         "decode" => Source::Decode,
+                        "background" => Source::Background,
                         "play" => Source::Play,
                         "login" => Source::Login,
                         _ => return Err("origen de vídeo desconocido".into()),
@@ -187,7 +190,12 @@ impl Options {
             | (Some(Source::Window), Some(Picked::Window(..))) => true,
             (
                 Some(
-                    Source::Probe | Source::Camera | Source::Decode | Source::Play | Source::Login,
+                    Source::Probe
+                    | Source::Camera
+                    | Source::Decode
+                    | Source::Background
+                    | Source::Play
+                    | Source::Login,
                 ),
                 None,
             ) => audio != Some(true),
@@ -247,6 +255,11 @@ pub fn run() -> Result<()> {
         let (pipe, parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
         // Ningún error de la pila HTTP o de Media Foundation sale al registro.
         return play::run(pipe, parent).map_err(|_| "No se puede reproducir este formato".into());
+    }
+    if opts.source == Source::Background {
+        let (pipe, parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
+        let _media = mf::Media::start()?;
+        return background::run(pipe, parent).map_err(|_| "No se pudo leer el MP4".into());
     }
     if opts.source == Source::Decode {
         let (pipe, parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
@@ -389,6 +402,7 @@ fn stream(
     let mut last = None::<Instant>;
     let mut mean = opts.bitrate;
     let mut window = rate::Window::default();
+    let mut network_reduced = false;
     let mut adapt = rate::Adapt::default();
     let mut since = Instant::now();
     let mut spent = Duration::ZERO;
@@ -475,6 +489,7 @@ fn stream(
                 ctl.downscale
                     .store(false, std::sync::atomic::Ordering::Relaxed);
                 adapt = rate::Adapt::default();
+                network_reduced = false;
                 since = Instant::now();
                 count = 0;
                 spent = Duration::ZERO;
@@ -577,7 +592,13 @@ fn stream(
                 ipc::Frame {
                     flags: ipc::STATS,
                     ts: bitrate,
-                    data: &[a, b, c, d, u8::from(enc.uses_hardware())],
+                    data: &[
+                        a,
+                        b,
+                        c,
+                        d,
+                        u8::from(enc.uses_hardware()) | (u8::from(network_reduced) << 1),
+                    ],
                 }
                 .encode()?,
             )?;
@@ -590,7 +611,14 @@ fn stream(
             } else {
                 mean
             };
+            let previous = bitrate;
             bitrate = applied_rate(bitrate, next_rate, |n| enc.set_rate(n));
+            // Segundo bit de STATS. Solo avisar si el codificador aceptó el cambio.
+            let reduced = network_limited(network_reduced, feedback == 2, previous, bitrate, mean);
+            if reduced != network_reduced {
+                network_reduced = reduced;
+                ctl.stats.store(true, Ordering::Release);
+            }
             active.bitrate = bitrate;
             let small = ctl.downscale.load(Ordering::Relaxed);
             ctl.downscale.store(
@@ -602,6 +630,19 @@ fn stream(
             spent = Duration::ZERO;
         }
     }
+}
+
+fn network_limited(active: bool, congested: bool, previous: u32, current: u32, goal: u32) -> bool {
+    current < goal && (active || (congested && current < previous))
+}
+
+#[test]
+fn network_warning_tracks_applied_rate() {
+    assert!(!network_limited(false, true, 100, 100, 100));
+    assert!(!network_limited(false, false, 100, 90, 100));
+    assert!(network_limited(false, true, 100, 90, 100));
+    assert!(network_limited(true, false, 90, 95, 100));
+    assert!(!network_limited(true, false, 95, 100, 100));
 }
 
 /// Nuestra cámara en pequeño para la app, sin pasar por el codificador.

@@ -10,7 +10,8 @@
 //! 35 % de la señal original y una puerta suave de -10 dB); media (RNNoise
 //! entero y la puerta de -30 dB) y alta (RNNoise, una puerta que pide más
 //! señal para abrirse y cierra a -46 dB, y un expansor que baja el residuo
-//! que queda cerca del suelo de ruido mientras está abierta).
+//! que queda cerca del suelo de ruido mientras está abierta). En alta, los
+//! impulsos aislados sin voz probable no abren la puerta.
 //!
 //! El estado ([`Denoiser`], unos 30 KB) solo existe mientras hay llamada y la
 //! opción está encendida; se suelta al apagarla o al colgar. Añade 10 ms de
@@ -181,8 +182,8 @@ impl Denoiser {
             for (dst, &src) in self.rnn_in.iter_mut().zip(&pcm[block.clone()]) {
                 *dst = src * SCALE;
             }
-            self.state.process_frame(&mut self.rnn_out, &self.rnn_in);
-            let target = self.gate();
+            let speech = self.state.process_frame(&mut self.rnn_out, &self.rnn_in);
+            let target = self.gate(speech);
             // Rampa lineal de la ganancia a lo largo del bloque: sin clics.
             let step = (target - self.gain) / RNN_FRAME as f32;
             for ((dst, &src), &orig) in self.out[block.clone()]
@@ -201,7 +202,7 @@ impl Denoiser {
     }
 
     /// Ganancia de la puerta para el bloque que acaba de salir de RNNoise.
-    fn gate(&mut self) -> f32 {
+    fn gate(&mut self, speech: f32) -> f32 {
         let power =
             self.rnn_out.iter().map(|x| x * x).sum::<f32>() / (RNN_FRAME as f32 * SCALE * SCALE);
         // Los primeros bloques de RNNoise salen casi mudos (arranque): no
@@ -219,6 +220,19 @@ impl Denoiser {
             .fold(f32::MAX, f32::min)
             .max(FLOOR_MIN);
         let t = self.tuning;
+        // Un golpe breve de tecla puede superar mucho el suelo. Si RNNoise
+        // apenas reconoce voz y la puerta ya estaba cerrada, contrasta el
+        // pico con el RMS del bloque original alineado (10 ms atrás). No
+        // cortes consonantes dentro de una frase ni prolongues el golpe.
+        if t.residual && self.hold == 0 && power > floor * t.open_ratio && speech < 0.3 {
+            let (energy, peak) = self
+                .dry
+                .iter()
+                .fold((0., 0f32), |(sum, max), &x| (sum + x * x, max.max(x.abs())));
+            if peak * peak * RNN_FRAME as f32 > 64. * energy {
+                return t.closed_gain;
+            }
+        }
         if power > floor * t.open_ratio {
             self.hold = t.hold;
         } else {
@@ -547,6 +561,28 @@ mod tests {
         let out = run_at(level, input);
         let settle = 48_000;
         10. * (energy(&input[settle..]) / energy(&out[settle..])).log10()
+    }
+
+    #[test]
+    fn isolated_click_does_not_open_high_gate_or_clip_speech() {
+        let mut d = Denoiser::new(Level::High);
+        d.warm = 0;
+        d.powers.fill(FLOOR_MIN);
+        d.dry[20] = 0.8;
+        d.rnn_out[20] = SCALE * 0.2;
+        let closed = d.tuning.closed_gain;
+        assert_eq!(d.gate(0.05), closed);
+        assert_eq!(d.hold, 0);
+        assert_eq!(d.gate(0.8), 1.);
+        assert_eq!(d.gate(0.05), 1.);
+        d.hold = 0;
+        d.dry.fill(0.1);
+        assert_eq!(d.gate(0.05), 1.);
+        d.hold = 0;
+        d.dry.fill(0.);
+        d.dry[20] = 0.8;
+        d.set_level(Level::Medium);
+        assert_eq!(d.gate(0.05), 1.);
     }
 
     #[test]

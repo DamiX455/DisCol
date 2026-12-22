@@ -659,7 +659,7 @@ export component Composer inherits Rectangle {
                                 root.suggest-index = mod(root.suggest-index - 1 + root.suggestions.length, root.suggestions.length);
                                 return accept;
                             }
-                            if event.text == Key.Tab || (event.text == Key.Return && !event.modifiers.shift) {
+                            if event.text == Key.Tab || (event.text == Key.Return && !event.modifiers.shift && root.suggestions[0].kind != "word") {
                                 root.take-suggestion(root.suggest-index);
                                 return accept;
                             }

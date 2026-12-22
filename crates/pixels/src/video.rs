@@ -30,7 +30,11 @@ impl Video {
     }
 
     pub fn resize(&mut self, width: usize, height: usize) {
-        self.cover = Cover::new(self.size, (width, height));
+        self.resize_framed(width, height, crate::still::Framing::default());
+    }
+
+    pub fn resize_framed(&mut self, width: usize, height: usize, framing: crate::still::Framing) {
+        self.cover = Cover::framed(self.size, (width, height), framing);
         self.xs = (0..width.next_multiple_of(TW))
             .map(|x| {
                 let (i, f) = place(x, self.cover.scale, self.cover.x, self.size.0);

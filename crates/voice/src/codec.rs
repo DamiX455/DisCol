@@ -50,7 +50,7 @@ impl Encoder {
     }
 }
 
-const STEREO_BITRATE: i32 = 128_000;
+const STEREO_BITRATE: i32 = 192_000;
 
 /// El audio de una pantalla compartida: música y películas, en estéreo.
 pub struct StereoEncoder(opus::Encoder);
@@ -64,6 +64,12 @@ impl StereoEncoder {
         inner.set_inband_fec(true)?;
         inner.set_packet_loss_perc(5)?;
         Ok(Self(inner))
+    }
+
+    /// Cambia la tasa sin reiniciar el estado ni la secuencia RTP del directo.
+    pub fn set_high_quality(&mut self, high: bool) -> Result<(), opus::Error> {
+        self.0
+            .set_bitrate(Bitrate::Bits(if high { STEREO_BITRATE } else { 128_000 }))
     }
 
     /// Una trama de 20 ms intercalada; devuelve los bytes escritos.
@@ -114,6 +120,16 @@ impl Decoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_bitrate_can_change_without_recreating_the_encoder() {
+        let mut encoder = StereoEncoder::new().unwrap();
+        assert_eq!(encoder.0.get_bitrate().unwrap(), Bitrate::Bits(192_000));
+        encoder.set_high_quality(false).unwrap();
+        assert_eq!(encoder.0.get_bitrate().unwrap(), Bitrate::Bits(128_000));
+        encoder.set_high_quality(true).unwrap();
+        assert_eq!(encoder.0.get_bitrate().unwrap(), Bitrate::Bits(192_000));
+    }
 
     #[test]
     fn stereo_channels_stay_apart() {

@@ -20,6 +20,34 @@ use crate::profile_image::{self, Kind};
 
 /// Avatar del panel de usuario y del editor (px lógicos).
 const PANEL_AVATAR: u32 = 32;
+
+thread_local! {
+    static EXPIRY: slint::Timer = slint::Timer::default();
+}
+
+fn schedule_expiry(owner: u64, deadline: Option<u64>) {
+    EXPIRY.with(|timer| {
+        timer.stop();
+        let Some(deadline) = deadline else {
+            return;
+        };
+        let wait = deadline.saturating_sub(now_ms()).min(86_400_000);
+        timer.start(
+            slint::TimerMode::SingleShot,
+            std::time::Duration::from_millis(wait),
+            move || {
+                let Some(c) = current() else {
+                    return;
+                };
+                if now_ms() < deadline {
+                    schedule_expiry(owner, Some(deadline));
+                } else {
+                    c.command(UiCommand::ExpirePresence { owner, deadline });
+                }
+            },
+        );
+    });
+}
 pub(super) const CARD_AVATAR: u32 = 80;
 /// Banner de la tarjeta de vista previa (px lógicos).
 const CARD_BANNER: (u32, u32) = (300, 120);
@@ -33,11 +61,12 @@ const PREPARING: &str = "Preparando la imagen…";
 const QUEUE_BUSY: &str = "Demasiadas acciones seguidas, espera un momento.";
 
 /// Caducidad elegida en el menú de estado: 0 nunca, 1 30 min, 2 1 h,
-/// 3 4 h, 4 hasta el final del día local. `offset_min`: zona horaria.
+/// 3 4 h, 4 hasta el final del día local, −1 a −24 horas a medida. `offset_min`: zona horaria.
 pub fn expiry_ms(choice: i32, now_ms: u64, offset_min: i32) -> Option<u64> {
     const MIN: u64 = 60_000;
     const DAY: i64 = 86_400_000;
     match choice {
+        -24..=-1 => now_ms.checked_add(u64::from(choice.unsigned_abs()) * 60 * MIN),
         1 => Some(now_ms + 30 * MIN),
         2 => Some(now_ms + 60 * MIN),
         3 => Some(now_ms + 240 * MIN),
@@ -603,11 +632,12 @@ pub(super) fn refresh_me(c: &Controller) {
         return;
     }
     let w = &c.window;
-    w.set_me_name(name.as_str().into());
+    w.set_me_name(super::extras::masked(c, &name).into());
     w.set_me_initials(initials(&name).into());
     w.set_me_status(status.into());
+    schedule_expiry(id, custom.as_ref().and_then(|v| v.expires_at_ms));
     let (text, emoji) = shown_custom(custom.as_ref(), now_ms());
-    w.set_me_custom_text(text.into());
+    w.set_me_custom_text(super::extras::masked(c, &text).into());
     w.set_me_custom_emoji(emoji.into());
     super::rich::own_changed();
     refresh_images(c);
@@ -668,6 +698,9 @@ mod tests {
     fn expiry_choices() {
         let now = 1_700_000_000_000u64;
         assert_eq!(expiry_ms(0, now, 0), None);
+        assert_eq!(expiry_ms(-7, now, 0), Some(now + 7 * 3_600_000));
+        assert_eq!(expiry_ms(-24, now, -300), Some(now + 86_400_000));
+        assert_eq!(expiry_ms(-25, now, 0), None);
         assert_eq!(expiry_ms(1, now, 0), Some(now + 30 * 60_000));
         assert_eq!(expiry_ms(3, now, 0), Some(now + 4 * 3_600_000));
         // «Hoy»: medianoche local (UTC-5) después de `now`.

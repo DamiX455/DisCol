@@ -49,7 +49,73 @@ pub struct Meter {
     helper: Option<(Instant, u64)>,
 }
 
+pub(crate) fn connect(w: &crate::AppWindow, cache: impl Fn(Option<i32>) -> usize + 'static) {
+    use slint::ComponentHandle;
+    use std::{cell::RefCell, rc::Rc};
+    let r = w.global::<crate::Resources>();
+    let cache = Rc::new(cache);
+    let mb = crate::prefs::read("cache-mb.ini")
+        .and_then(|n| n.parse::<i32>().ok())
+        .unwrap_or(4)
+        .clamp(1, 4);
+    cache(Some(mb));
+    r.set_limit(mb);
+    r.set_battery(crate::prefs::read("bateria.ini").as_deref() == Some("1"));
+    let weak = w.as_weak();
+    r.on_set_battery(move |on| {
+        if let Some(w) = weak.upgrade() {
+            w.global::<crate::Resources>().set_battery(on);
+            crate::prefs::save("bateria.ini", if on { "1" } else { "0" });
+        }
+    });
+    let weak = w.as_weak();
+    let resize = cache.clone();
+    r.on_set_limit(move |n| {
+        if let Some(w) = weak.upgrade() {
+            let r = w.global::<crate::Resources>();
+            let mb = n.clamp(1, 4);
+            if mb != r.get_limit() {
+                resize(Some(mb));
+                r.set_limit(mb);
+                crate::prefs::save("cache-mb.ini", &mb.to_string());
+            }
+        }
+    });
+    let weak = w.as_weak();
+    let meter = RefCell::new(Meter::default());
+    r.on_measure(move |active| {
+        if let Some(w) = weak.upgrade() {
+            let r = w.global::<crate::Resources>();
+            if active {
+                r.set_usage(meter.borrow_mut().panel(cache(None)).into());
+            } else {
+                meter.replace(Meter::default());
+                r.set_usage("".into());
+            }
+        }
+    });
+}
+
 impl Meter {
+    fn panel(&mut self, cache: usize) -> String {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
+        let own = imp::own()
+            .map(|u| line(u, step(&mut self.own, u.cpu), cores))
+            .unwrap_or_else(|| t!("Sin datos").into());
+        let video = if let Some(u) = helpers() {
+            line(u, step(&mut self.helper, u.cpu), cores)
+        } else {
+            self.helper = None;
+            t!("Inactivo").to_owned()
+        };
+        format!(
+            "DisCol   {own}\n{}   {video}\n{}   {}",
+            t!("Auxiliares de vídeo"),
+            t!("Caché incluida en DisCol"),
+            megabytes(cache as u64)
+        )
+    }
+
     /// Texto de la barra: DisCol y, si hay, el auxiliar de vídeo.
     pub fn read(&mut self) -> String {
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);

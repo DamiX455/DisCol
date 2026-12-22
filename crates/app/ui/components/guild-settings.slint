@@ -2,6 +2,7 @@ import { ScrollView, ComboBox, TextEdit, ListView } from "std-widgets.slint";
 import { Theme, FadeIn } from "../theme.slint";
 import { ProfileView } from "../types.slint";
 import { Action, Toggle, Field, Hint, Heading, Card } from "settings-controls.slint";
+import { Extras } from "extras.slint";
 import { ProfileCard } from "profile-editor.slint";
 
 // Fila de baneos, invitaciones o reglas de AutoMod.
@@ -44,6 +45,11 @@ export global GuildAdmin {
     in-out property <bool> menu-profile;
     // Secciones permitidas.
     in-out property <bool> can-manage;
+    in-out property <bool> can-expressions;
+    in-out property <bool> can-create-expressions;
+    in-out property <string> community-hint;
+    in-out property <string> emoji-name;
+    in-out property <string> emoji-id;
     in-out property <bool> can-audit;
     in-out property <bool> can-ban;
     // Leyendo la página, guardando, error y aviso.
@@ -370,13 +376,13 @@ component RowView inherits Rectangle {
                 alignment: center;
                 spacing: 3px;
                 Text {
-                    text: root.entry.title;
+                    text: Extras.streamer-on && Extras.secret(root.entry.title) ? @tr("Contenido oculto por el modo streamer.") : root.entry.title;
                     color: Theme.text;
                     font-weight: Theme.weight-title;
                     overflow: elide;
                 }
                 Text {
-                    text: root.entry.detail;
+                    text: Extras.streamer-on && Extras.secret(root.entry.detail) ? @tr("Contenido oculto por el modo streamer.") : root.entry.detail;
                     color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                     overflow: elide;
@@ -421,6 +427,7 @@ component ListPage inherits VerticalLayout {
     in property <string> button;
     in property <string> what;
     in property <bool> paged;
+    in property <bool> danger: true;
     spacing: 10px;
     Hint { text: root.hint; }
     if GuildAdmin.rows.length == 0 && !GuildAdmin.loading: Empty {
@@ -433,6 +440,7 @@ component ListPage inherits VerticalLayout {
             width: parent.visible-width - 14px;
             entry: row;
             button: root.button;
+            danger: root.danger;
             clicked => { GuildAdmin.action(root.what, row.id); }
         }
     }
@@ -1002,8 +1010,11 @@ export component GuildSettings inherits Rectangle {
                         if GuildAdmin.can-manage: NavItem { text: @tr("Moderación"); index: 1; }
                         if GuildAdmin.can-manage: NavItem { text: "AutoMod"; index: 2; }
                         if GuildAdmin.can-audit: NavItem { text: @tr("Registro de auditoría"); index: 3; }
-                        if GuildAdmin.can-manage: NavItem { text: @tr("Invitaciones"); index: 4; }
+                        if GuildAdmin.can-manage && !Extras.streamer-on: NavItem { text: @tr("Invitaciones"); index: 4; }
                         if GuildAdmin.can-ban: NavItem { text: @tr("Baneos"); index: 5; }
+                        if GuildAdmin.can-expressions || GuildAdmin.can-create-expressions: NavItem { text: @tr("Emojis"); index: 8; }
+                        NavItem { text: @tr("Bienvenida"); index: 6; }
+                        NavItem { text: @tr("Estadísticas"); index: 7; }
                     }
                 }
                 if root.settings: Rectangle { width: 1px; background: Theme.divider; }
@@ -1022,6 +1033,9 @@ export component GuildSettings inherits Rectangle {
                                 : GuildAdmin.section == 2 ? "AutoMod"
                                 : GuildAdmin.section == 3 ? @tr("Registro de auditoría")
                                 : GuildAdmin.section == 4 ? @tr("Invitaciones activas")
+                                : GuildAdmin.section == 6 ? @tr("Bienvenida")
+                                : GuildAdmin.section == 7 ? @tr("Estadísticas")
+                                : GuildAdmin.section == 8 ? @tr("Emojis del servidor")
                                 : @tr("Baneos");
                             color: Theme.text;
                             font-size: 20px;
@@ -1060,7 +1074,11 @@ export component GuildSettings inherits Rectangle {
                             width: content.width;
                             height: content.height;
                         }
-                        if root.settings && GuildAdmin.section == 4: ListPage {
+                        if root.settings && GuildAdmin.section == 4 && Extras.streamer-on: Hint {
+                            width: content.width;
+                            text: @tr("Las invitaciones están ocultas por el modo streamer.");
+                        }
+                        if root.settings && GuildAdmin.section == 4 && !Extras.streamer-on: ListPage {
                             width: content.width;
                             height: content.height;
                             hint: @tr("Revocar una invitación la deja inservible para siempre; quien ya entró se queda.");
@@ -1077,6 +1095,42 @@ export component GuildSettings inherits Rectangle {
                             what: "unban";
                             paged: true;
                         }
+                        if root.settings && (GuildAdmin.section == 6 || GuildAdmin.section == 7): ListPage {
+                            width: content.width;
+                            height: content.height;
+                            hint: Extras.streamer-on && Extras.secret(GuildAdmin.community-hint) ? @tr("Contenido oculto por el modo streamer.") : GuildAdmin.community-hint;
+                            empty: GuildAdmin.section == 6 ? @tr("No hay canales recomendados visibles.") : @tr("No hay mensajes en memoria de este servidor.");
+                            button: @tr("Abrir");
+                            danger: false;
+                            what: "community-channel";
+                        }
+                        if root.settings && GuildAdmin.section == 8: VerticalLayout {
+                            width: content.width;
+                            height: content.height;
+                            spacing: 8px;
+                            if GuildAdmin.can-create-expressions && !GuildAdmin.busy: HorizontalLayout {
+                                spacing: 8px;
+                                Btn { label: @tr("Elegir imagen"); clicked => { GuildAdmin.action("pick-emoji", ""); } }
+                                if GuildAdmin.has-icon: Image { width: 36px; height: 36px; source: GuildAdmin.icon; }
+                                if GuildAdmin.has-icon: Field { hint: @tr("Nombre del emoji"); value <=> GuildAdmin.emoji-name; }
+                                if GuildAdmin.has-icon: Btn { label: @tr("Crear emoji"); primary: true; clicked => { GuildAdmin.action("create-emoji", ""); } }
+                            }
+                            if GuildAdmin.can-create-expressions: Hint { text: @tr("La imagen se recorta al centro y se publica como PNG estático al pulsar «Crear emoji»."); }
+                            if GuildAdmin.emoji-id != "" && !GuildAdmin.busy: HorizontalLayout {
+                                spacing: 8px;
+                                Field { hint: @tr("Nombre del emoji"); value <=> GuildAdmin.emoji-name; }
+                                Btn { label: @tr("Eliminar"); danger: true; clicked => { GuildAdmin.action("delete-emoji", ""); } }
+                                Btn { label: @tr("Guardar nombre"); primary: true; clicked => { GuildAdmin.action("rename-emoji", ""); } }
+                            }
+                            if GuildAdmin.can-expressions: ListPage {
+                                vertical-stretch: 1;
+                                hint: @tr("Elige un emoji para cambiar su nombre en este servidor.");
+                                empty: @tr("No hay emojis disponibles.");
+                                button: @tr("Editar");
+                                danger: false;
+                                what: "choose-emoji";
+                            }
+                        }
                         if GuildAdmin.page == 2 && !GuildAdmin.loading: MemberProfilePage {
                             width: content.width;
                             height: content.height;
@@ -1088,7 +1142,7 @@ export component GuildSettings inherits Rectangle {
                     }
                 }
             }
-            if GuildAdmin.confirm-title != "": ConfirmBox {
+            if GuildAdmin.confirm-title != "" && !(root.settings && GuildAdmin.section == 4 && Extras.streamer-on): ConfirmBox {
                 width: panel.width;
                 height: panel.height;
                 border-radius: Theme.corner(12px);

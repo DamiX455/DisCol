@@ -10,8 +10,8 @@ import { Palette } from "std-widgets.slint";
 import { FadeIn } from "theme.slint";
 import { Backdrop } from "components/backdrop.slint";
 import { Theme } from "theme.slint";
-import { Yutify, YutifyMini, YutifyLayer } from "components/yutify.slint";
-export { Yutify }
+import { SongPreview, DiscolFy, DiscolFyMini, DiscolFyLayer } from "components/discolfy.slint";
+export { DiscolFy, SongPreview }
 import { ServerItem, MiniServer, ChannelItem, SpanItem, ReactionItem, MessageItem, AttachmentItem, EmbedItem, VoiceMember, FileChip, SuggestItem, ProfileView, MemberRow, InviteItem } from "types.slint";
 import { MemberList } from "components/member-list.slint";
 import { EmojiPicker, Selector, PickCell, PickTitle } from "components/selector.slint";
@@ -33,7 +33,7 @@ import { Toast } from "components/toast.slint";
 import { ChatVideo, ClipControls } from "components/chat-video.slint";
 export { ChatVideo }
 import { VideoFullscreen } from "components/video-stage.slint";
-import { ShareDialog, ShareBar, ShareOps, ShareCard } from "components/share-dialog.slint";
+import { ShareDialog, ShareOps, ShareCard } from "components/share-dialog.slint";
 export { ShareOps, ShareCard }
 import { GhostButton, IconButton, Glyphs } from "components/common.slint";
 import { UserPanel } from "components/user-panel.slint";
@@ -49,6 +49,9 @@ import { Activity, MyActivity, RichItem, FriendItem } from "components/activity.
 export { Activity, RichItem, FriendItem }
 import { Person, PersonBadge, PersonLine, PersonRole, PersonLink, PersonRow } from "components/person.slint";
 import { PluginShop, ShopItem, ProfileLink } from "components/plugin-shop.slint";
+import { Gallery, Resources } from "components/gallery.slint";
+export { Gallery, Resources }
+export { GalleryRow } from "components/gallery.slint";
 export { PluginShop, ShopItem }
 import { PersonLayer } from "components/person-card.slint";
 export { Person, PersonBadge, PersonLine, PersonRole, PersonLink, PersonRow }
@@ -110,7 +113,7 @@ export { CallStats } from "components/call-stats.slint";
 export { Backdrop, Mote } from "components/backdrop.slint";
 
 export component AppWindow inherits Window {
-    title: (ShareOps.live ? @tr("● Compartiendo · ") : "") + root.window-title;
+    title: (ShareOps.live ? (ShareOps.paused ? @tr("En pausa · ") : !ShareOps.sending ? @tr("Conectando… · ") : @tr("● Compartiendo · ")) : "") + root.window-title;
     icon: @image-url("assets/discol.png");
     preferred-width: 1100px;
     preferred-height: 700px;
@@ -119,9 +122,12 @@ export component AppWindow inherits Window {
     no-frame: Settings.frameless;
     // Sin el marco de Windows, los bordes los agarra Slint.
     resize-border-width: Settings.frameless ? 5px : 0px;
-    // Barra de título propia y franja de «Compartiendo».
-    property <length> title-height: Settings.frameless ? 34px : 0px;
-    property <length> bar-height: ShareOps.live ? ShareOps.bar-height : 0px;
+    // Barra de título propia.
+    property <bool> custom-title: Settings.frameless;
+    changed custom-title => { Theme.sync-clock(); }
+    out property <bool> idle-visible: Theme.idle-clock && !root.covered && !Settings.shown;
+    property <length> title-height: root.custom-title && (!Theme.hide-title || Theme.title-near) ? 34px : 0px;
+    property <bool> monitor-below: Extras.monitor && !(Settings.frameless && Theme.monitor-top);
     // Hay algo encima del chat: Windows no debe pintar la vista previa ahí.
     out property <bool> covered: Soundboard.shown || root.status-open || root.profile-open || Person.open
         || root.people-open || root.lightbox-open || root.switcher-open || ChatVideo.full || root.video-full
@@ -298,9 +304,14 @@ export component AppWindow inherits Window {
     in property <bool> december;
     in property <string> greeting;
     in property <bool> greeting-open;
+    property <bool> saving: Resources.saving;
+    changed saving => {
+        Theme.reduce-motion = root.reduce-motion || Theme.low-power || root.saving;
+        root.power-changed();
+    }
     property <bool> low-power: Theme.low-power;
     changed low-power => {
-        Theme.reduce-motion = root.reduce-motion || Theme.low-power;
+        Theme.reduce-motion = root.reduce-motion || Theme.low-power || root.saving;
         root.power-changed();
     }
     callback power-changed();
@@ -683,11 +694,11 @@ export component AppWindow inherits Window {
 
     init => {
         Palette.color-scheme = ColorScheme.dark;
-        Theme.reduce-motion = root.reduce-motion || Theme.low-power;
+        Theme.reduce-motion = root.reduce-motion || Theme.low-power || root.saving;
         toast.shown = root.error-text != "";
     }
     changed reduce-motion => {
-        Theme.reduce-motion = root.reduce-motion || Theme.low-power;
+        Theme.reduce-motion = root.reduce-motion || Theme.low-power || root.saving;
         root.power-changed();
     }
     changed error-text => {
@@ -696,16 +707,55 @@ export component AppWindow inherits Window {
 
     // Ctrl+K desde cualquier sitio de la ventana (también desde el editor):
     // se captura antes de que llegue al elemento con el foco.
-    if Settings.frameless: SettingsTitle { y: 0; title: root.title; }
+    if root.title-height > 0px: Rectangle {
+        y: 0;
+        height: root.title-height;
+        background: Theme.surface;
+        border-width: Theme.edge;
+        border-color: Theme.rim;
+        SettingsTitle { y: 0; title: ""; }
+        HorizontalLayout {
+            x: 12px;
+            width: max(0px, root.width / 2 - 146px);
+            spacing: 8px;
+            if Theme.show-clock: Text { text: Theme.clock-text; color: Theme.text; font-size: 14px; font-weight: 800; vertical-alignment: center; }
+            if Theme.show-date && root.width >= 760px: Text { text: Theme.date-text; color: Theme.text-muted; font-size: 12px; vertical-alignment: center; }
+            Text { text: root.title; color: Theme.text-muted; font-size: Theme.font-size-small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        }
+        if Extras.monitor && Theme.monitor-top: Text {
+            x: root.width - self.width - 96px;
+            width: max(0px, root.width / 2 - 244px);
+            text: Extras.monitor-text;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            font-size: 11px;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+    }
+    if root.idle-visible: Rectangle {
+        z: 1000;
+        background: Backdrop.photo > 0 ? Theme.bg.with-alpha(0.8) : Theme.bg;
+        VerticalLayout {
+            alignment: center;
+            Text { text: Theme.clock-text; font-size: min(112px, root.width / 7); font-weight: 800; color: Theme.text; horizontal-alignment: center; }
+            if Theme.show-date: Text { text: Theme.date-text; font-size: 24px; color: Theme.text-muted; horizontal-alignment: center; }
+        }
+        TouchArea { }
+    }
     main-fade := FadeIn { }
     keys := FocusScope {
         opacity: main-fade.progress;
-        y: root.title-height + root.bar-height;
-        height: root.height - self.y - (Extras.monitor ? 22px : 0px);
+        y: root.title-height;
+        height: root.height - self.y - (root.monitor-below ? 22px : 0px);
         enabled: !Settings.shown;
         focus-on-click: false;
         init => { self.focus(); }
         capture-key-pressed(event) => {
+            if root.video-full && !root.share-dialog-open && event.text == Key.Escape {
+                root.video-fullscreen(false);
+                return accept;
+            }
             // Tamaño del texto: Ctrl + (o =), Ctrl − y Ctrl 0.
             if event.modifiers.control && !event.modifiers.alt
                 && (event.text == "+" || event.text == "=" || event.text == "-" || event.text == "0") {
@@ -1030,7 +1080,7 @@ export component AppWindow inherits Window {
                     focus-stream: root.video-focus-stream;
                     notice: root.video-notice;
                     full: root.video-full;
-                    room: root.height - root.title-height - root.bar-height - 48px;
+                    room: root.height - root.title-height - 48px;
                     toggle-mute => { root.toggle-mute(); }
                     toggle-deaf => { root.toggle-deaf(); }
                     toggle-camera => { root.toggle-camera(); }
@@ -1308,15 +1358,20 @@ export component AppWindow inherits Window {
         }
     }
 
-    if ShareOps.live: ShareBar { y: root.title-height; covered: root.covered; }
-    if Extras.monitor: StatusBar { y: root.height - self.height; }
+    if root.monitor-below: StatusBar { y: root.height - self.height; }
 
     // Mini reproductor de la barra de título y su cajón.
-    YutifyMini {
+    DiscolFyMini {
         x: (root.width - self.width) / 2;
-        y: Settings.frameless ? 2px : root.bar-height + 8px;
+        y: Settings.frameless ? 2px : 8px;
     }
-    YutifyLayer {
+    // Aparta el chat y los miembros una sola vez. El fondo permanece fijo.
+    property <length> discolfy-space: music-layer.reserved;
+    changed discolfy-space => {
+        columns.x = -root.discolfy-space;
+        backdrop.x = root.discolfy-space;
+    }
+    music-layer := DiscolFyLayer {
         y: root.title-height;
         width: root.width;
         height: root.height - self.y;
@@ -1411,6 +1466,8 @@ export component AppWindow inherits Window {
         max-quality: root.share-max-quality;
         notice: root.share-notice;
         source: root.share-source;
+        selected-name: root.share-source >= 0 && root.share-source < root.share-sources.length
+            ? root.share-sources[root.share-source] : "";
         screens: root.share-screens;
         fps: root.share-fps;
         pick-source(i) => { root.share-pick-source(i); }
@@ -1579,12 +1636,21 @@ export component AppWindow inherits Window {
         y: root.height - self.height - 84px;
     }
 
+    property <bool> gallery-open: Settings.shown && Settings.page == 5;
+    changed gallery-open => { if !root.gallery-open { Gallery.close(); } }
+    property <bool> measuring: Settings.shown && Settings.page == 9 && root.season-awake;
+    changed measuring => { Resources.measure(root.measuring); }
+    Timer {
+        running: root.measuring;
+        interval: 2s;
+        triggered => { Resources.measure(true); }
+    }
     property <bool> hotkeys-open: Settings.shown && Settings.page == 7;
     out property <bool> greeting-visible: root.greeting-open && root.greeting != "" && !root.covered;
     if root.greeting-visible: Welcome {
         name: root.greeting;
         x: (root.width - self.width) / 2;
-        y: root.title-height + root.bar-height + 54px;
+        y: root.title-height + 54px;
         width: min(root.width - 24px, self.ideal-width);
     }
     changed hotkeys-open => { Hotkeys.edit(root.hotkeys-open ? "open" : "close", 0); }

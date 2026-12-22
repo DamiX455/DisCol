@@ -1,5 +1,5 @@
 import { Slider } from "std-widgets.slint";
-import { Theme, FadeIn } from "../theme.slint";
+import { Theme } from "../theme.slint";
 import { GhostButton, Glyphs } from "common.slint";
 
 // El vídeo que se ve en grande, en la llamada, en su propia ventana y a
@@ -99,7 +99,7 @@ export component StreamVolume inherits Rectangle {
         spacing: 4px;
         OverButton {
             glyph: VideoGlyphs.sound;
-            label: root.silent ? @tr("Activar el sonido de la transmisión") : @tr("Silenciar la transmisión");
+            label: root.silent || root.volume == 0 ? @tr("Activar sonido") : @tr("Silenciar directo");
             slashed: root.silent || root.volume == 0;
             clicked => { root.toggle-silent(); }
         }
@@ -111,6 +111,13 @@ export component StreamVolume inherits Rectangle {
             value: root.silent ? 0 : root.volume;
             accessible-label: @tr("Volumen de la transmisión");
             changed(v) => { root.set-volume(Math.round(v)); }
+        }
+        if root.width >= 148px: Text {
+            width: 40px;
+            color: Theme.text;
+            font-size: 11px;
+            vertical-alignment: center;
+            text: (root.silent ? 0 : root.volume) + " %";
         }
     }
 }
@@ -140,15 +147,18 @@ export component VideoPane inherits Rectangle {
 
     Image {
         width: parent.width;
-        height: parent.height;
+        height: max(0px, parent.height - (root.notice != "" ? 26px : 0px));
+        y: root.notice != "" ? 26px : 0px;
         source: root.frame;
         image-fit: contain;
-        opacity: root.has-frame && root.notice == "" ? 1 : 0;
+        opacity: root.has-frame ? 1 : 0;
         animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
         accessible-role: image;
         accessible-label: @tr("Vídeo de {}", root.name);
     }
     if root.notice != "" || !root.has-frame: Rectangle {
+        height: 26px;
+        y: root.has-frame ? 0px : (root.height - self.height) / 2;
         background: Theme.scrim;
         border-radius: Theme.corner(8px);
         Text {
@@ -173,7 +183,7 @@ export component VideoPane inherits Rectangle {
                 padding-left: 6px;
                 padding-right: 8px;
                 spacing: 6px;
-                if root.stream: VerticalLayout {
+                if root.stream && root.has-frame && root.notice == "": VerticalLayout {
                     alignment: center;
                     LiveBadge { }
                 }
@@ -185,7 +195,7 @@ export component VideoPane inherits Rectangle {
                     vertical-alignment: center;
                     overflow: elide;
                 }
-                if root.label != "": Text {
+                if root.label != "" && root.width >= 220px: Text {
                     text: root.label;
                     color: Theme.text-muted;
                     font-size: Theme.font-size-small;
@@ -193,15 +203,16 @@ export component VideoPane inherits Rectangle {
                 }
             }
         }
-        if root.stream && root.width >= 300px: Rectangle {
+        if root.stream && root.width >= 178px: Rectangle {
             visible: area.has-hover;
             x: 8px;
             y: 8px;
-            width: 176px;
+            width: min(176px, root.width - 80px);
             height: 34px;
             border-radius: Theme.corner(8px);
             background: Theme.scrim;
             StreamVolume {
+                width: parent.width - 8px;
                 volume: root.volume;
                 silent: root.silent;
                 set-volume(v) => { root.set-volume(v); }
@@ -230,11 +241,13 @@ export component VideoFullscreen inherits Rectangle {
     callback panel-resized(float, float);
 
     property <bool> has-frame: root.frame.width > 0;
-    popup-fade := FadeIn { }
+    private property <bool> entered;
 
     background: Theme.bg;
-    opacity: popup-fade.progress;
+    opacity: root.entered || !Theme.open-popups ? 1 : 0;
+    animate opacity { duration: Theme.normal; easing: ease-out; }
     init => {
+        root.entered = true;
         keys.focus();
         root.panel-resized(self.width / 1px, self.height / 1px);
     }
@@ -253,13 +266,15 @@ export component VideoFullscreen inherits Rectangle {
 
     Image {
         width: parent.width;
-        height: parent.height;
+        height: max(0px, parent.height - (root.notice != "" ? 26px : 0px));
         source: root.frame;
         image-fit: contain;
         accessible-role: image;
         accessible-label: @tr("Vídeo de {} a pantalla completa", root.focus-name);
     }
     if root.notice != "" || !root.has-frame: Text {
+        height: 26px;
+        y: root.has-frame ? root.height - self.height : (root.height - self.height) / 2;
         text: root.notice != "" ? root.notice : @tr("Conectando con el vídeo…");
         color: Theme.text-muted;
         horizontal-alignment: center;
@@ -277,7 +292,7 @@ export component VideoFullscreen inherits Rectangle {
                 padding-left: 12px;
                 padding-right: 8px;
                 spacing: 8px;
-                if root.focus-stream: VerticalLayout {
+                if root.focus-stream && root.has-frame && root.notice == "": VerticalLayout {
                     alignment: center;
                     LiveBadge { }
                 }
@@ -307,7 +322,7 @@ export component VideoFullscreen inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     GhostButton {
-                        text: @tr("Salir de pantalla completa (Esc)");
+                        text: @tr("Salir (Esc)");
                         text-color: Theme.text;
                         clicked => { root.exit(); }
                     }

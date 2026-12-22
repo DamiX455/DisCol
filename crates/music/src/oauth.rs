@@ -73,10 +73,39 @@ async fn listen(listener: TcpListener, state: &str, replies: (&str, &str)) -> Re
     }
 }
 const AUTH: &str = "No se pudo autorizar la cuenta. Revisa el Client ID y la redirección.";
+pub const SPOTIFY_CLIENT_ID: &str = "fff63f5a1eea486b8a491c7141933820";
+fn authorization(id: &str, redirect: &str, state: &str, verifier: &str) -> Result<Url> {
+    let mut url = Url::parse("https://accounts.spotify.com/authorize").map_err(|_| AUTH)?;
+    let scopes = concat!(
+        "user-read-private user-read-email streaming user-read-currently-playing ",
+        "user-read-playback-state user-modify-playback-state user-library-read ",
+        "user-library-modify user-read-recently-played user-top-read ",
+        "playlist-read-private playlist-read-collaborative user-follow-read"
+    );
+    url.query_pairs_mut().extend_pairs([
+        ("client_id", id),
+        ("response_type", "code"),
+        ("redirect_uri", redirect),
+        ("state", state),
+        ("code_challenge_method", "S256"),
+        ("code_challenge", &challenge(verifier)),
+        ("scope", scopes),
+    ]);
+    Ok(url)
+}
+#[test]
+fn loopback() {
+    let uri = "http://127.0.0.1:51399/callback";
+    let url = authorization("app", uri, "state", "proof").unwrap();
+    assert_eq!(url.host_str(), Some("accounts.spotify.com"));
+    assert!(
+        url.query_pairs()
+            .any(|(k, v)| k == "redirect_uri" && v == uri)
+    );
+    assert_eq!(url.query_pairs().count(), 7);
+}
 pub struct Account {
-    pub google: bool,
     pub id: String,
-    pub secret: Zeroizing<String>,
     pub refresh: Zeroizing<String>,
     pub access: Zeroizing<String>,
 }
@@ -87,7 +116,7 @@ impl Account {
         open: impl FnOnce(&str),
         replies: (&str, &str),
     ) -> Result<()> {
-        if self.id.is_empty() || (self.google && self.secret.is_empty()) {
+        if self.id.is_empty() {
             return Err("Faltan los datos de la aplicación.");
         }
         let listener = TcpListener::bind(("127.0.0.1", 0))
@@ -99,17 +128,7 @@ impl Account {
         );
         let state = random();
         let verifier = Zeroizing::new(random());
-        let mut url = Url::parse(if self.google {
-            "https://accounts.google.com/o/oauth2/v2/auth"
-        } else {
-            "https://accounts.spotify.com/authorize"
-        })
-        .map_err(|_| AUTH)?;
-        url.query_pairs_mut().extend_pairs([("client_id",self.id.as_str()),("response_type","code"),("redirect_uri",&redirect),("state",&state),("code_challenge_method","S256"),("code_challenge",&challenge(&verifier)),("scope",if self.google{"https://www.googleapis.com/auth/youtube.readonly"}else{"user-read-private user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read"})]);
-        if self.google {
-            url.query_pairs_mut()
-                .extend_pairs([("access_type", "offline"), ("prompt", "consent")]);
-        }
+        let url = authorization(&self.id, &redirect, &state, &verifier)?;
         open(url.as_str());
         let c = tokio::time::timeout(
             std::time::Duration::from_secs(150),
@@ -140,15 +159,8 @@ impl Account {
         let mut form = url::form_urlencoded::Serializer::new(String::new());
         form.extend_pairs(fields.iter().copied())
             .append_pair("client_id", &self.id);
-        if self.google {
-            form.append_pair("client_secret", &self.secret);
-        }
         let req = http
-            .post(if self.google {
-                "https://oauth2.googleapis.com/token"
-            } else {
-                "https://accounts.spotify.com/api/token"
-            })
+            .post("https://accounts.spotify.com/api/token")
             .header("Content-Type", "application/x-www-form-urlencoded")
             .body(form.finish());
         let bytes = Zeroizing::new(read(req, 16384).await.map_err(|_| AUTH)?);

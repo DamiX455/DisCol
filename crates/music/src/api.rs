@@ -1,4 +1,4 @@
-use crate::{Track, spotify, youtube};
+use crate::{Track, spotify};
 use reqwest::{Client, Method, RequestBuilder};
 use serde_json::{Value, json};
 use url::Url;
@@ -52,31 +52,28 @@ async fn read_retry(req: RequestBuilder, max: usize, retry: &mut u64) -> Result<
 pub enum Op {
     Profile,
     Playing,
-    Play(String),
+    Play(String, u64),
     Pause,
     Next,
     Previous,
     Volume(u8),
     Devices,
-    Transfer(String),
+    Transfer(String, bool),
     Queue,
     Enqueue(String),
     Saved,
     Search(String),
     Lists,
-    Likes,
-    Videos(String),
-    Find(String),
-    Duration(String),
+    Albums,
+    Artists,
+    Recent,
+    Top,
+    TopArtists,
+    Like(String, bool),
+    Contains(String),
 }
 impl Op {
-    pub fn google(&self) -> bool {
-        matches!(
-            self,
-            Self::Lists | Self::Likes | Self::Videos(_) | Self::Find(_) | Self::Duration(_)
-        )
-    }
-    pub async fn run(&self, http: &Client, token: &str, retry: &mut u64) -> Result<Value> {
+    fn request(&self) -> Result<(Method, Url, Option<Value>)> {
         use Op::*;
         let mut method = Method::GET;
         let mut body = None;
@@ -85,10 +82,14 @@ impl Op {
             Playing => "me/player/currently-playing",
             Devices => "me/player/devices",
             Queue => "me/player/queue",
-            Play(id) => {
+            Play(id, at) => {
                 method = Method::PUT;
                 if !id.is_empty() {
-                    body = Some(json!({"uris":[format!("spotify:track:{id}")]}));
+                    body = Some(if id.starts_with("spotify:") {
+                        json!({"context_uri":id})
+                    } else {
+                        json!({"position_ms":at,"uris":[format!("spotify:track:{id}")]})
+                    });
                 }
                 "me/player/play"
             }
@@ -108,9 +109,9 @@ impl Op {
                 method = Method::PUT;
                 "me/player/volume"
             }
-            Transfer(id) => {
+            Transfer(id, play) => {
                 method = Method::PUT;
-                body = Some(json!({"device_ids":[id],"play":false}));
+                body = Some(json!({"device_ids":[id],"play":play}));
                 "me/player"
             }
             Enqueue(_) => {
@@ -119,31 +120,31 @@ impl Op {
             }
             Saved => "me/tracks?limit=20",
             Search(_) => "search?type=track&limit=10",
-            Lists => "playlists?part=snippet&mine=true&maxResults=25",
-            Likes => "videos?part=snippet,contentDetails&myRating=like&maxResults=25",
-            Videos(_) => "playlistItems?part=snippet&maxResults=25",
-            Find(_) => "search?part=snippet&type=video&videoCategoryId=10&maxResults=15",
-            Duration(_) => "videos?part=contentDetails",
+            Lists => "me/playlists?limit=20",
+            Albums => "me/albums?limit=20",
+            Artists => "me/following?type=artist&limit=20",
+            Recent => "me/player/recently-played?limit=6",
+            Top => "me/top/tracks?limit=6",
+            TopArtists => "me/top/artists?limit=8",
+            Like(_, on) => {
+                method = if *on { Method::PUT } else { Method::DELETE };
+                "me/library"
+            }
+            Contains(_) => "me/library/contains",
         };
-        let base = if self.google() {
-            "https://www.googleapis.com/youtube/v3/"
-        } else {
-            "https://api.spotify.com/v1/"
-        };
-        let mut url = Url::parse(&format!("{base}{path}")).map_err(|_| NETWORK)?;
+        let mut url =
+            Url::parse(&format!("https://api.spotify.com/v1/{path}")).map_err(|_| NETWORK)?;
         match self {
-            Search(q) | Find(q) => {
+            Like(id, _) | Contains(id) => {
+                url.query_pairs_mut()
+                    .append_pair("uris", &format!("spotify:track:{id}"));
+            }
+            Search(q) => {
                 url.query_pairs_mut().append_pair("q", q);
             }
             Volume(n) => {
                 url.query_pairs_mut()
                     .append_pair("volume_percent", &n.min(&100).to_string());
-            }
-            Videos(id) => {
-                url.query_pairs_mut().append_pair("playlistId", id);
-            }
-            Duration(id) => {
-                url.query_pairs_mut().append_pair("id", id);
             }
             Enqueue(id) => {
                 url.query_pairs_mut()
@@ -151,6 +152,10 @@ impl Op {
             }
             _ => {}
         }
+        Ok((method, url, body))
+    }
+    pub async fn run(&self, http: &Client, token: &str, retry: &mut u64) -> Result<Value> {
+        let (method, url, body) = self.request()?;
         let mut req = http.request(method, url).bearer_auth(token);
         if let Some(b) = body {
             req = req
@@ -167,6 +172,7 @@ impl Op {
     pub fn tracks(&self, v: &Value) -> Vec<Track> {
         let items = match self {
             Self::Search(_) => &v["tracks"]["items"],
+            Self::Artists => &v["artists"]["items"],
             Self::Queue => &v["queue"],
             _ => &v["items"],
         };
@@ -174,15 +180,29 @@ impl Op {
             .as_array()
             .into_iter()
             .flatten()
-            .take(50)
+            .take(40)
             .filter_map(|x| {
-                if self.google() {
-                    youtube(x, matches!(self, Self::Lists))
-                } else if matches!(self, Self::Saved) {
-                    spotify(&x["track"])
-                } else {
-                    spotify(x)
+                let mut track = spotify(match self {
+                    Self::Saved | Self::Recent => &x["track"],
+                    Self::Albums => &x["album"],
+                    _ => x,
+                })?;
+                track.kind = match self {
+                    Self::Lists => "playlist",
+                    Self::Albums => "album",
+                    Self::Artists | Self::TopArtists => "artist",
+                    _ => "track",
                 }
+                .into();
+                if matches!(self, Self::Lists) {
+                    track.artist = x["owner"]["display_name"]
+                        .as_str()
+                        .unwrap_or("")
+                        .chars()
+                        .take(80)
+                        .collect();
+                }
+                Some(track)
             })
             .collect()
     }
@@ -208,7 +228,7 @@ pub async fn cover(http: &Client, t: &Track) -> Result<Vec<u8>> {
     if u.scheme() != "https"
         || !matches!(
             u.host_str(),
-            Some("i.scdn.co" | "i.ytimg.com" | "i1.ytimg.com")
+            Some("i.scdn.co" | "image-cdn-ak.spotifycdn.com")
         )
     {
         return Err(NETWORK);
@@ -223,6 +243,15 @@ mod tests {
     #[test]
     fn spotify_wrappers_and_unavailable_tracks() {
         let item = json!({"id":"abc","name":"Una canción"});
+        assert_eq!(
+            Op::Recent.tracks(&json!({"items":[{"track":item}]})),
+            Op::Top.tracks(&json!({"items":[item]}))
+        );
+        assert_eq!(
+            Op::Lists.tracks(&json!({"items":[{"id":"list","owner":{"display_name":"Ana"}}]}))[0]
+                .artist,
+            "Ana"
+        );
         let saved = Op::Saved.tracks(&json!({"items":[{"track":null},{"track":item}]}));
         assert_eq!(saved.len(), 1);
         assert_eq!(Op::Queue.tracks(&json!({"queue":[item]})), saved);
@@ -233,16 +262,36 @@ mod tests {
     }
 
     #[test]
-    fn playlist_item_id_is_not_the_video_id() {
-        let list = Op::Lists.tracks(&json!({"items":[{"id":"PL1","snippet":{"title":"Lista"}}]}));
-        assert!(list[0].list);
-        let videos = Op::Videos(list[0].id.clone()).tracks(&json!({
-            "items":[{"id":"playlist_item","snippet":{
-                "resourceId":{"videoId":"abcdefghijk"},"videoOwnerChannelTitle":"Artista"
-            }}]
-        }));
-        assert_eq!(videos[0].id, "abcdefghijk");
-        assert_eq!(videos[0].artist, "Artista");
-        assert!(!videos[0].list);
+    fn library_and_playback() {
+        let album = json!({"id":"a","images":[{"url":"cover"}]});
+        assert_eq!(
+            Op::Albums.tracks(&json!({"items":[{"album":album}]}))[0].art,
+            "cover"
+        );
+        assert_eq!(
+            Op::Artists.tracks(&json!({"artists":{"items":[album]}}))[0].kind,
+            "artist"
+        );
+        let (method, url, _) = Op::Like("abc".into(), true).request().unwrap();
+        assert_eq!(method, Method::PUT);
+        assert_eq!(
+            url.as_str(),
+            "https://api.spotify.com/v1/me/library?uris=spotify%3Atrack%3Aabc"
+        );
+        assert_eq!(
+            Op::Play("abc".into(), 4230).request().unwrap().2.unwrap()["position_ms"],
+            4230
+        );
+        assert_eq!(
+            Op::Search("A&B".into())
+                .request()
+                .unwrap()
+                .1
+                .query_pairs()
+                .last()
+                .unwrap()
+                .1,
+            "A&B"
+        );
     }
 }

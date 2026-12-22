@@ -445,13 +445,10 @@ impl ShareManager {
         self.orders.try_send(vec![cmd as u8]).is_ok()
     }
 
-    /// Pausa del auxiliar (orden 3). La app no ofrece pausar el Go Live:
-    /// para dejar de emitir está «Parar». Solo lo usan las pruebas del
-    /// protocolo con el auxiliar.
-    #[cfg(test)]
-    pub fn toggle_pause(&self) {
+    /// El escritor convierte el estado deseado en la orden 3 si cambia.
+    pub fn set_paused(&self, on: bool) {
         if let Some(paused) = &self.paused {
-            paused.send_modify(|p| *p = !*p);
+            paused.send_replace(on);
         }
     }
 
@@ -630,6 +627,12 @@ impl Sharing {
 
     pub fn set_audio(&self, on: bool) -> bool {
         self.manager.as_ref().is_some_and(|m| m.set_audio(on))
+    }
+
+    pub fn set_paused(&self, on: bool) {
+        if let Some(manager) = &self.manager {
+            manager.set_paused(on);
+        }
     }
 
     /// La próxima trama o el fin. Tras `Stopped` no vuelve a resolverse.
@@ -1600,9 +1603,9 @@ mod tests {
         for _ in 0..1000 {
             manager.request_keyframe();
         }
-        manager.toggle_pause();
+        manager.set_paused(true);
         assert_eq!(receive(&mut frames).await.ts, 3);
-        manager.toggle_pause();
+        manager.set_paused(false);
         assert_eq!(receive(&mut frames).await.ts, 3);
         assert_eq!(receive(&mut frames).await.ts, 1);
         assert!(start.elapsed() >= Duration::from_millis(500));

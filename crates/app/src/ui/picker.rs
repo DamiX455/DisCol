@@ -34,6 +34,7 @@ pub enum Pick {
         id: u64,
         name: String,
     },
+    Text(&'static str),
     Unicode(&'static str),
     /// Custom emoji of the open guild.
     Custom {
@@ -60,7 +61,7 @@ impl Pick {
             Pick::Role { id, name } => (format!("@{name}"), Some(format!("<@&{id}>"))),
             Pick::Everyone(what) => (format!("@{what}"), None),
             Pick::Channel { id, name } => (format!("#{name}"), Some(format!("<#{id}>"))),
-            Pick::Unicode(e) => ((*e).to_owned(), None),
+            Pick::Text(e) | Pick::Unicode(e) => ((*e).to_owned(), None),
             Pick::Custom { id, name, animated } => (
                 format!(":{name}:"),
                 Some(format!(
@@ -205,6 +206,17 @@ impl Controller {
         img: &mut dyn FnMut(&ImageKey) -> Option<slint::Image>,
     ) -> SuggestItem {
         match p {
+            Pick::Text(word) => SuggestItem {
+                kind: "word".into(),
+                label: (*word).into(),
+                insert: match *word {
+                    "/encuesta" => t!("Pregunta | Sí | No · 24 h"),
+                    "/encuesta+" => t!("Varias respuestas · 24 h"),
+                    _ => t!("Completar con Tab"),
+                }
+                .into(),
+                ..Default::default()
+            },
             Pick::Role { name, .. } => SuggestItem {
                 kind: "role".into(),
                 label: name.as_str().into(),
@@ -317,6 +329,7 @@ impl Controller {
     pub(super) fn composer_query(&self, text: &str, cursor: usize) {
         let open = self.state.borrow().open;
         let word = open.and_then(|_| compose::word_at(text, cursor));
+        let mut start = word.as_ref().map(|w| w.start);
         let picks = match (&word, open) {
             (Some(w), Some(ch)) => {
                 let s = lock(&self.store);
@@ -326,11 +339,35 @@ impl Controller {
                     Trigger::Colon => emoji_suggestions(&s, Some(ch), &w.query, MAX_SUGGESTIONS),
                 }
             }
+            (None, Some(_))
+                if cursor == text.len()
+                    && text.starts_with('/')
+                    && "/encuesta".starts_with(text) =>
+            {
+                start = Some(0);
+                vec![Pick::Text("/encuesta"), Pick::Text("/encuesta+")]
+            }
+            (None, Some(_)) if cursor == text.len() && text.len() >= 3 => {
+                let prefs = crate::spell::get();
+                let lang = if prefs.lang.is_empty() || prefs.lang == crate::spell::ALL {
+                    dl_core::idioma::actual().carpeta()
+                } else {
+                    prefs.lang.as_str()
+                };
+                if prefs.on
+                    && let Some((pos, list)) = crate::spell::completions(text, lang)
+                {
+                    start = Some(pos);
+                    list.into_iter().map(Pick::Text).collect()
+                } else {
+                    Vec::new()
+                }
+            }
             _ => Vec::new(),
         };
         let unchanged = {
             let st = self.state.borrow();
-            st.suggest.picks == picks && st.suggest.start == word.as_ref().map(|w| w.start)
+            st.suggest.picks == picks && st.suggest.start == start
         };
         if unchanged {
             return;
@@ -348,7 +385,7 @@ impl Controller {
         {
             let mut st = self.state.borrow_mut();
             st.suggest.picks = picks;
-            st.suggest.start = word.map(|w| w.start);
+            st.suggest.start = start;
         }
         self.window.set_suggest_index(0);
         sync_model(&self.suggest_model, items);
@@ -361,7 +398,8 @@ impl Controller {
     pub(super) fn add_mention_results(&self, found: Vec<Pick>) {
         let picks = {
             let mut st = self.state.borrow_mut();
-            if st.suggest.start.is_none() {
+            if st.suggest.start.is_none() || matches!(st.suggest.picks.first(), Some(Pick::Text(_)))
+            {
                 return;
             }
             let before = st.suggest.picks.len();
@@ -407,6 +445,9 @@ impl Controller {
         let (Some(pick), Some(start)) = (pick, start) else {
             return cursor;
         };
+        if matches!(pick, Pick::Custom { .. } | Pick::Unicode(_)) {
+            super::selector::remember(&pick);
+        }
         let (shown, token) = pick.editor_text();
         if let Some(token) = token {
             self.state.borrow_mut().mentions.add(&shown, &token);

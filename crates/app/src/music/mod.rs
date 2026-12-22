@@ -1,4 +1,4 @@
-//! Una sola tarea local mientras YuTify está activo. Al apagar se cancela
+//! Una sola tarea local mientras DiscolFy está activo. Al apagar se cancela
 //! incluso una autorización pendiente y se sueltan los recursos nativos.
 #[cfg(windows)]
 mod native;
@@ -7,18 +7,18 @@ pub use native::recover;
 mod session;
 #[cfg(windows)]
 mod web;
-use crate::{AppWindow, Yutify};
+use crate::{AppWindow, DiscolFy};
 use dl_music::{api::Result, oauth::Account};
-use slint::{ComponentHandle, Weak};
+use slint::{ComponentHandle, Model, Weak};
 use std::{cell::RefCell, sync::Mutex, time::Duration};
 use tokio::sync::{mpsc, oneshot};
 use zeroize::Zeroizing;
 
 type Sender = mpsc::Sender<Command>;
-struct Command(String, usize, String, Zeroizing<String>);
+struct Command(String, usize, String);
 impl Command {
     fn new(name: &str) -> Self {
-        Self(name.into(), 0, String::new(), Default::default())
+        Self(name.into(), 0, String::new())
     }
 }
 struct Worker {
@@ -50,13 +50,13 @@ fn dir() -> Result<std::path::PathBuf> {
         std::env::var_os("LOCALAPPDATA").ok_or(t!("Falta la carpeta de datos."))?,
     )
     .join("DiscordLigero")
-    .join("YuTify"))
+    .join("DiscolFy"))
 }
-fn update(w: &Weak<AppWindow>, send: &Sender, f: impl FnOnce(Yutify<'_>) + Send + 'static) {
+fn update(w: &Weak<AppWindow>, send: &Sender, f: impl FnOnce(DiscolFy<'_>) + Send + 'static) {
     let sender = send.clone();
     let _ = w.upgrade_in_event_loop(move |window| {
         if WORKER.with_borrow(|s| s.as_ref().is_some_and(|s| s.send.same_channel(&sender))) {
-            f(window.global::<Yutify>());
+            f(window.global::<DiscolFy>());
         }
     });
 }
@@ -65,7 +65,7 @@ fn start(w: Weak<AppWindow>) -> Option<Worker> {
     let (stop, mut cancel) = oneshot::channel();
     let tx = send.clone();
     let thread = std::thread::Builder::new()
-        .name("YuTify".into())
+        .name("DiscolFy".into())
         .stack_size(1024 * 1024)
         .spawn(move || {
             let Ok(rt) = tokio::runtime::Builder::new_current_thread()
@@ -73,7 +73,7 @@ fn start(w: Weak<AppWindow>) -> Option<Worker> {
                 .build()
             else {
                 update(&w, &tx, |y| {
-                    y.set_note(t!("No se pudo iniciar YuTify.").into())
+                    y.set_note(t!("No se pudo iniciar DiscolFy.").into())
                 });
                 return;
             };
@@ -95,78 +95,129 @@ fn start(w: Weak<AppWindow>) -> Option<Worker> {
 }
 pub fn bind(w: &AppWindow) {
     let weak = w.as_weak();
-    w.global::<Yutify>()
-        .on_action(move |name, index, text, secret| {
-            let Some(window) = weak.upgrade() else { return };
-            let y = window.global::<Yutify>();
-            if name == "off" {
-                shutdown();
-                y.set_active(false);
-                y.set_title(Default::default());
-                y.set_artist(Default::default());
-                y.set_art(Default::default());
-                y.set_playing(false);
-                y.set_rows(Default::default());
-                y.set_note(Default::default());
-                y.set_lyrics(Default::default());
-                y.set_ad(false);
+    w.global::<DiscolFy>().on_command(move |name, index, text| {
+        let Some(window) = weak.upgrade() else { return };
+        let y = window.global::<DiscolFy>();
+        if name == "post" || name == "together" {
+            let id = y.get_track_id();
+            if !dl_music::valid(&id) || y.get_ad() {
                 return;
             }
-            WORKER.with_borrow_mut(|slot| {
-                if slot.is_none() {
-                    if name != "open" {
-                        return;
-                    }
-                    *slot = start(weak.clone());
-                    y.set_active(slot.is_some());
-                }
-                if let Some(worker) = slot {
-                    if worker
-                        .send
-                        .try_send(Command(
-                            name.to_string(),
-                            index.max(0) as usize,
-                            text.chars().take(512).collect(),
-                            // Slint entrega un SharedString compartido que no podemos
-                            // borrar. La UI vacía el campo tras esta única lectura.
-                            Zeroizing::new(secret.to_string()),
-                        ))
-                        .is_err()
-                    {
-                        y.set_note(t!("YuTify está ocupado.").into());
-                    }
+            if name == "together"
+                && (!window.get_voice_connected() || !window.get_call_here() || !y.get_playing())
+            {
+                y.set_note(t!("Abre el chat de la llamada mientras escuchas una canción.").into());
+                return;
+            }
+            if window.get_files().row_count() != 0 {
+                y.set_note(t!("Retira los archivos pendientes antes de compartir música.").into());
+                return;
+            }
+            let mut msg = format!("https://open.spotify.com/track/{id}");
+            if name == "together" {
+                let now = session::now();
+                let pos = now.saturating_sub(y.get_started().as_str().parse().unwrap_or(now));
+                msg.push_str(&format!(" [DiscolFy {pos} {now}]"));
+            }
+            let sent = window.invoke_send(
+                msg.into(),
+                Default::default(),
+                window.get_composer_channel(),
+            );
+            y.set_note(
+                if sent {
+                    t!("Canción enviada.")
                 } else {
-                    y.set_note(t!("No se pudo iniciar YuTify.").into());
+                    t!("No se pudo enviar al canal actual.")
                 }
-            });
+                .into(),
+            );
+            return;
+        }
+        if name == "off" {
+            shutdown();
+            y.set_active(false);
+            y.set_spotify(false);
+            y.set_local(false);
+            y.set_tint(Default::default());
+            y.set_track_id(Default::default());
+            y.set_profile(Default::default());
+            y.set_verses(Default::default());
+            y.set_can_add(Default::default());
+            y.set_covers(Default::default());
+            y.set_title(Default::default());
+            y.set_artist(Default::default());
+            y.set_art(Default::default());
+            y.set_playing(false);
+            y.set_rows(Default::default());
+            y.set_note(Default::default());
+            y.set_lyrics(Default::default());
+            y.set_ad(false);
+            return;
+        }
+        WORKER.with_borrow_mut(|slot| {
+            if slot.is_none() {
+                if name != "open" && name != "link" {
+                    return;
+                }
+                *slot = start(weak.clone());
+                y.set_active(slot.is_some());
+            }
+            if let Some(worker) = slot {
+                if worker
+                    .send
+                    .try_send(Command(
+                        name.to_string(),
+                        index.max(0) as usize,
+                        text.chars().take(512).collect(),
+                    ))
+                    .is_err()
+                {
+                    y.set_note(t!("DiscolFy está ocupado.").into());
+                }
+            } else {
+                y.set_note(t!("No se pudo iniciar DiscolFy.").into());
+            }
         });
+    });
 }
 
 const STORE: &str = "No se pudo acceder al Administrador de credenciales.";
-fn entry(google: bool) -> Result<keyring::Entry> {
-    keyring::Entry::new("DisCol.YuTify", if google { "Google" } else { "Spotify" })
-        .map_err(|_| t!(STORE))
+fn entry(service: &str) -> Result<keyring::Entry> {
+    keyring::Entry::new(service, "Spotify").map_err(|_| t!(STORE))
 }
-// Una entrada por proveedor. El perfil solo contiene opciones y los servicios vinculados.
+const SERVICE: &str = "DisCol.DiscolFy";
+const OLD: &str = "DisCol.YuTify";
 fn save(a: &Account) -> Result<()> {
     let data = Zeroizing::new(
-        serde_json::to_string(&[a.id.as_str(), a.secret.as_str(), a.refresh.as_str()])
-            .map_err(|_| t!(STORE))?,
+        serde_json::to_string(&[a.id.as_str(), a.refresh.as_str()]).map_err(|_| t!(STORE))?,
     );
-    entry(a.google)?.set_password(&data).map_err(|_| t!(STORE))
+    entry(SERVICE)?.set_password(&data).map_err(|_| t!(STORE))
 }
-fn load(google: bool) -> Result<Option<Account>> {
-    let data = match entry(google)?.get_password() {
-        Ok(s) => Zeroizing::new(s),
-        Err(keyring::Error::NoEntry) => return Ok(None),
-        Err(_) => return Err(t!(STORE)),
-    };
-    let [id, secret, refresh]: [String; 3] = serde_json::from_str(&data).map_err(|_| t!(STORE))?;
-    Ok(Some(Account {
-        google,
-        id,
-        secret: Zeroizing::new(secret),
-        refresh: Zeroizing::new(refresh),
-        access: Default::default(),
-    }))
+fn load() -> Result<Option<Account>> {
+    for service in [SERVICE, OLD] {
+        let data = match entry(service)?.get_password() {
+            Ok(s) => Zeroizing::new(s),
+            Err(keyring::Error::NoEntry) => continue,
+            Err(_) => return Err(t!(STORE)),
+        };
+        let (id, refresh) = if service == OLD {
+            let [id, _, refresh]: [String; 3] =
+                serde_json::from_str(&data).map_err(|_| t!(STORE))?;
+            (id, refresh)
+        } else {
+            serde_json::from_str::<(String, String)>(&data).map_err(|_| t!(STORE))?
+        };
+        let account = Account {
+            id,
+            refresh: Zeroizing::new(refresh),
+            access: Default::default(),
+        };
+        if service == OLD {
+            save(&account)?;
+            entry(OLD)?.delete_credential().map_err(|_| t!(STORE))?;
+        }
+        return Ok(Some(account));
+    }
+    Ok(None)
 }

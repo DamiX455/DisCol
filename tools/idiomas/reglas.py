@@ -29,7 +29,7 @@ FUNCIONES_VISIBLES = {"root.label.ends-with"}
 
 # Cadenas que se escriben igual en los tres idiomas: no entran en el catálogo.
 IGUALES = {
-    "Google", "Google Lens", "Unindent", "Lottie", "YuTify", "YouTube Music", "Spotify Connect", "Ⅱ",
+    "Google", "Google Lens", "Unindent", "Lottie", "DiscolFy", "MyMemory (api.mymemory.translated.net)", "YouTube Music", "Spotify Connect", "Ⅱ",
     "PC", "Hz", "kHz", "h", "min", "Ctrl", "Alt", "K", "F", "ms", "MB", "GB", "CPU", "RAM", "DisCol", "Discord", "Spotify", "GIF", "Stickers", "Emojis", "QuickCSS", "OK", "URL", "ID",
     "Nitro", "AutoMod", "Windows", "Eclipse", "Void", "Horizon", "Ashes", "Storm", "Blade",
     "Static", "Phantom", "Aa", "Esc", "px", "dB", "Token", "Consolas", "Segoe UI",
@@ -87,6 +87,9 @@ FUNCIONES_OCULTAS = {
 }
 # Cadenas sueltas que parecen texto y no lo son, por archivo.
 CADENAS_OCULTAS = {
+    "app/src/music/session.rs": {"spotify:{}:{}"},
+    "app/src/plugins/gallery.rs": {"fondo-{id}-{}.bucle", "galeria-{id}-{}-{}.bucle"},
+    "app/src/ui/social.rs": {"apodos-{owner}.json"},
     "music/src/api.rs": {"spotify:track:{id}"},
     "music/src/oauth.rs": {"200 OK", "400 Bad Request", "user-read-private user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read"},
     "core/src/search.rs": {"sticker"},
@@ -145,7 +148,7 @@ TABLAS = {
 }
 # Tablas sin textos que traducir.
 TABLAS_OCULTAS = {"app/src/compose.rs:EMOJIS", "app/src/extras.rs:GAMES", "core/src/automod.rs:PRESETS",
-    "app/src/links.rs:TWINS", "app/src/ui/modes_ui.rs:THEMES",
+    "app/src/ui/visual.rs:FONTS", "app/src/links.rs:TWINS", "app/src/ui/modes_ui.rs:THEMES",
 }
 CONSTANTES = set()
 # Macros propias que envuelven textos de una tabla.
@@ -181,6 +184,9 @@ class Rust:
     @staticmethod
     def rust_visible(v, archivo):
         """'si', 'no' (clave, ruta) o 'duda'."""
+        # Diccionarios de autocompletado por idioma.
+        if archivo == "app/src/spell.rs" and v.startswith(("actually afternoon ", "agora amanhã ", "ahora alguien ")):
+            return "no"
         if RUTA.search(v) or REGISTROS.match(v):
             return "no"
         # «{} y {}», «{} de {}»: solo una palabra corta entre huecos.

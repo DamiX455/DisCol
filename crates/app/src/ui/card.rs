@@ -473,7 +473,14 @@ fn fill(c: &Controller) {
     let private = extras::streamer_on(c);
     let text = |f: fn(&UserCard) -> &str| p.map(|p| display_line(f(p))).unwrap_or_default();
     let first = |list: [String; 3]| list.into_iter().find(|s| !s.is_empty()).unwrap_or_default();
-    let name = if p.is_some() {
+    let alias = if private {
+        None
+    } else {
+        super::social::alias(&lock(&c.store), e.id)
+    };
+    let name = if let Some(alias) = alias {
+        alias
+    } else if p.is_some() {
         // El apodo, el nombre visible y, si no hay, el de usuario.
         let nick = text(|p| &p.nick);
         first([nick, text(|p| &p.global_name), text(|p| &p.username)])
@@ -533,13 +540,13 @@ fn fill(c: &Controller) {
     g.set_bot(e.bot || p.is_some_and(|p| p.bot));
     g.set_can_call(can_call);
     g.set_initials(initials(&name).into());
-    g.set_name(name.into());
+    g.set_name(extras::masked(c, &name).into());
     g.set_name_style(super::names::look(e.id));
-    g.set_username(username.into());
+    g.set_username(extras::masked(c, &username).into());
     g.set_pronouns(text(|p| &p.pronouns).into());
     g.set_status(e.status.into());
     let line = custom_line(&e.detail, e.rich.as_deref().unwrap_or(&[]));
-    g.set_custom(line.into());
+    g.set_custom(extras::masked(c, line).into());
     g.set_loading(loading);
     g.set_private(private);
     g.set_since(day(since, c.offset_min).into());
@@ -1062,6 +1069,24 @@ mod tests {
         assert_eq!(common(0, 0), "");
         assert_eq!(common(1, 0), "1 servidor en común");
         assert_eq!(common(2, 1), "2 servidores y 1 amigo en común");
+    }
+
+    #[test]
+    fn bio_uses_chat_markdown_emoji_and_links() {
+        let mut ids = Vec::new();
+        let spans = messages::rich_spans(
+            "**Hola** 😀 <:onda:123456789012345678> https://example.org/",
+            &|_| None,
+            &|_| None,
+            &mut ids,
+        );
+        assert!(spans.iter().any(|(k, t)| *k == "bold" && t == "Hola"));
+        assert!(
+            spans
+                .iter()
+                .any(|(k, t)| *k == "link" && t == "https://example.org/")
+        );
+        assert_eq!(ids, [123456789012345678]);
     }
 
     #[test]

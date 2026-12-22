@@ -189,6 +189,8 @@ pub(super) fn streamer_changed(c: &Controller) {
         g.set_streamer_on(on);
         Timer::single_shot(Duration::ZERO, || {
             if let Some(c) = current() {
+                super::profile::refresh_me(&c);
+                super::social::refresh_friends(&c);
                 // Los fijados abiertos se escribieron con el modo anterior.
                 if c.window.get_pins_open() {
                     menu::close_pins(&c);
@@ -434,7 +436,14 @@ fn start(c: &Controller, id: u64) {
         c.show_error(translate::Error::Empty.text());
         return;
     }
-    let to = LANGS[extras::with(|e| e.lang)].0;
+    let to = match LANGS[extras::with(|e| e.lang)].0 {
+        "app" => match dl_core::idioma::actual() {
+            dl_core::idioma::Idioma::Es => "es",
+            dl_core::idioma::Idioma::En => "en",
+            dl_core::idioma::Idioma::Pt => "pt",
+        },
+        explicit => explicit,
+    };
     let generation = c.generation;
     let sent = translate::spawn(text, to, move |r| {
         let _ = slint::invoke_from_event_loop(move || {
@@ -609,6 +618,15 @@ mod tests {
                 ("text", " ya"),
                 ("bold", "nada")
             ]
+        );
+    }
+
+    #[test]
+    fn streamer_handles_tags_across_markdown() {
+        let s = hidden_spans(&[("text", "Nombre#12"), ("bold", "34")]);
+        assert_eq!(
+            pairs(&s),
+            [("text", "Nombre"), ("secret", "#12"), ("secret", "34")]
         );
     }
 

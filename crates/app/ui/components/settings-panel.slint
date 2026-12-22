@@ -1,3 +1,4 @@
+import { GalleryCard, ResourceCard, BatteryMode } from "gallery.slint";
 import { ScrollView, ComboBox, Slider } from "std-widgets.slint";
 import { Backdrop, BackdropFluency } from "backdrop.slint";
 import { Theme } from "../theme.slint";
@@ -46,6 +47,13 @@ component AppSection inherits Card {
             }
         }
         if AudioSettings.in-call: Hint { text: @tr("Los cambios se aplicarán en la próxima llamada."); }
+        if !AudioSettings.in-call: Action {
+            label: AudioSettings.testing-mic ? @tr("Detener la prueba") : @tr("Probar el micrófono");
+            clicked => { AudioSettings.test-mic(); }
+        }
+        if !AudioSettings.in-call: Hint {
+            text: AudioSettings.mic-status == "" ? @tr("Habla durante tres segundos. Escucharás la grabación solo en este equipo.") : AudioSettings.mic-status;
+        }
         Rectangle { height: 1px; background: Theme.divider; }
         CallVideoSettings { }
         Heading { text: @tr("Supresión de ruido"); }
@@ -163,6 +171,12 @@ component AppSection inherits Card {
             toggled => { AudioSettings.toggle-overlay(); }
         }
         Hint { text: @tr("Durante una llamada queda encima de las demás ventanas: quién habla, la duración y los botones de silenciar, colgar y volver. Arrástrala a donde quieras."); }
+        Toggle {
+            label: @tr("Superposición para juegos");
+            checked: AudioSettings.game-overlay;
+            toggled => { AudioSettings.toggle-game-overlay(); }
+        }
+        Hint { text: @tr("Sustituye la ventana flotante por los nombres de quienes hablan. Los clics pasan al juego. Usa el modo ventana o sin bordes."); }
     }
     if root.page == 9: VerticalLayout {
         spacing: 8px;
@@ -191,6 +205,11 @@ component AppSection inherits Card {
             toggled => { AppPrefs.toggle("compact"); }
         }
         Hint { text: @tr("Hora a la izquierda, sin avatares y menos espacio entre mensajes."); }
+        Toggle {
+            label: @tr("Separadores de día");
+            checked: AppPrefs.day-labels;
+            toggled => { AppPrefs.toggle("days"); }
+        }
         Toggle {
             label: @tr("Burbujas de mensaje");
             checked: AppPrefs.bubbles;
@@ -224,6 +243,7 @@ component AppSection inherits Card {
             toggled => { AppPrefs.toggle("animate"); }
         }
         Motion { }
+        BatteryMode { }
         BackdropFluency { }
         Toggle { label: @tr("Reproducir GIF en el chat"); checked: Extras.gifs; toggled => { Extras.toggle("gifs"); } }
         Toggle { label: @tr("Animar avatares y banners del perfil"); checked: Extras.avatars; toggled => { Extras.toggle("avatars"); } }
@@ -391,20 +411,20 @@ export component SettingsPanel inherits Rectangle {
     in property <string> initials;
     callback profile();
     callback closed();
-    property <[string]> sections: [@tr("Mi cuenta"), @tr("Perfiles"), @tr("Privacidad"), @tr("Voz y vídeo"), @tr("Apariencia"), @tr("Animaciones"), @tr("Notificaciones"), @tr("Atajos"), @tr("Idioma"), @tr("Distribución y DisCol"), @tr("Plugins"), @tr("Temas"), @tr("Actualizador"), @tr("Copia y restauración")];
+    property <[string]> sections: [@tr("Mi cuenta"), @tr("Perfiles"), @tr("Privacidad"), @tr("Voz y vídeo"), @tr("Apariencia"), @tr("Fondos y animaciones"), @tr("Notificaciones"), @tr("Atajos"), @tr("Idioma"), @tr("Distribución y DisCol"), @tr("Plugins"), @tr("Temas"), @tr("Actualizador"), @tr("Copia y restauración")];
     // Orden visual independiente de los identificadores usados por Rust y los plugins.
     property <[string]> icons: ["\u{E77B}", "\u{E8D4}", "\u{E72E}", "\u{E720}", "\u{E790}", "\u{E768}", "\u{EA8F}", "\u{E765}", "\u{E774}", "\u{E8A1}", "\u{E74C}", "\u{E771}", "\u{E895}", "\u{E896}"];
     property <[string]> keywords: [
         @tr("Configuración usuario correo cuenta"),
         @tr("Configuración actividad juego Spotify perfil perfiles de ajustes modo trabajo noche"),
         @tr("Streamer traductor privacidad local analíticas datos difuminar imágenes foto GPS lugar EXIF limpiar caché confirmar antes de llamar enlace desconocido dominios confianza"),
-        @tr("Configuración audio entrada salida micrófono microfono altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones"),
+        @tr("Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones"),
         @tr("Diseño visual letras tipografía fuentes estilo nombre fondos OLED transparencia paneles servidores canales chat miembros cabecera editor llamada avatares forma tamaño redondeo esquinas grosor roles gris daltonismo protanopia deuteranopia tritanopia"),
-        @tr("Accesibilidad reducir movimiento fondo en movimiento fondo vivo efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre"),
+        @tr("Accesibilidad reducir movimiento fondo en movimiento fondo vivo galería descargar fondos efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre"),
         @tr("Configuración avisos escritorio sonido propio por servidor por amigo entrada a la llamada archivo wav ogg mp3 menciones silenciar"),
         @tr("Configuración teclas teclado combinaciones globales grabar quitar restablecer ratón pulsar para hablar pulsar para silenciar activar micrófono microfono ensordecer colgar contestar cámara camara compartir pantalla mostrar ocultar DisCol ventana flotante volumen llamada supresión de ruido retardo perfil juego trabajo noche"),
         @tr("Configuración español idiomas corrector ortográfico ortografía diccionario faltas"),
-        @tr("Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor optimización carpeta reiniciar adjuntos pegar imagen OCR spoiler"),
+        @tr("Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor consumo caché MB optimización carpeta reiniciar adjuntos pegar imagen OCR spoiler"),
         @tr("Diseño de la app extensiones complementos"),
         @tr("Diseño visual colores paleta acento QuickCSS"),
         @tr("Configuración actualizaciones versión"),
@@ -550,10 +570,12 @@ export component SettingsPanel inherits Rectangle {
                         if Settings.page == 3: DuckCard { }
                         if Settings.page == 6: SoundsCard { }
                         if Settings.page == 5: Backgrounds {}
+                        if Settings.page == 5: GalleryCard {}
                         if Settings.page == 4: FontCard { }
                         if Settings.page == 4: MyNameCard { name: root.name; }
                         if Settings.page == 9: DisColPage {}
                         if Settings.page == 9: MonitorCard { }
+                        if Settings.page == 9: ResourceCard { }
                         if Settings.page == 9: AttachmentSettings { }
                         if Settings.page == 10: PluginsList {}
                         if Settings.page == 11: ThemesEditor {}

@@ -72,18 +72,6 @@ pub(super) async fn run(
             )),
             SocialReply::Done,
         ),
-        SocialOp::Nick { user, nick } => {
-            let nick = nick.trim().to_owned();
-            (
-                ops::friend_nick(user, &nick),
-                t!("No se pudo cambiar el apodo"),
-                Some((
-                    "RELATIONSHIP_UPDATE",
-                    json!({ "id": user.to_string(), "nickname": nick }),
-                )),
-                SocialReply::Done,
-            )
-        }
         SocialOp::CreateGroup(people) => {
             let r = match rest.call_detailed(&ops::create_group(&people)).await {
                 Ok(body) => {

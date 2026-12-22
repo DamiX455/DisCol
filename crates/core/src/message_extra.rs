@@ -902,6 +902,11 @@ mod tests {
         assert_eq!(p.answers[0].text, "🔥 A");
         assert_eq!((p.answers[0].votes, p.answers[0].me), (710, false));
         assert_eq!((p.answers[1].votes, p.answers[1].me), (398, true));
+        // Sin resultados no se puede anunciar que nadie votó.
+        let pending: W = serde_json::from_str(r#"{"p":{"question":{"text":"A"},"answers":[{"answer_id":1,"poll_media":{"text":"B"}}],"allow_multiselect":true}}"#).unwrap();
+        let pending = pending.p.unwrap();
+        assert!(pending.multiselect && !pending.counted && !pending.finalized);
+        assert_eq!(pending.answers[0].text, "B");
         let bad: W = serde_json::from_str(r#"{ "p": 5 }"#).unwrap();
         assert!(bad.p.is_none());
     }

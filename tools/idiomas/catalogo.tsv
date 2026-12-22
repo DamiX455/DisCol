@@ -34,7 +34,6 @@
 , conectado	, connected	, conectado
 , cámara encendida	, camera on	, câmera ligada
 , en directo	, live	, ao vivo
-, en grande	, enlarged	, em destaque
 , ensordecido	, deafened	, ensurdecido
 , hablando	, speaking	, falando
 , llamada en curso	, call in progress	, chamada em andamento
@@ -102,7 +101,6 @@ Aceptar solicitud de amistad	Accept friend request	Aceitar pedido de amizade
 Aceptar y traducir	Accept and translate	Aceitar e traduzir
 Activada	On	Ativada
 Activados	On	Ativados
-Activar el sonido de la transmisión	Unmute stream audio	Ativar o som da transmissão
 Activar micrófono	Unmute microphone	Ativar microfone
 Activar micrófono (Ctrl+Mayús+M)	Unmute (Ctrl+Shift+M)	Ativar microfone (Ctrl+Shift+M)
 Activar o desactivar la supresión de ruido	Toggle noise suppression	Ativar ou desativar a supressão de ruído
@@ -112,7 +110,6 @@ Activas	Active	Ativas
 Actividad en tu perfil	Activity on your profile	Atividade no seu perfil
 Activo ahora.	Active now.	Ativo agora.
 Activos	Active	Ativos
-Activos ahora	Active Now	Ativos agora
 Actualizador	Updater	Atualizador
 Actualizar	Update	Atualizar
 Actualizar a {}	Update to {}	Atualizar para {}
@@ -121,7 +118,6 @@ Administrador	Administrator	Administrador
 Administrador (todos los permisos)	Administrator (all permissions)	Administrador (todas as permissões)
 Agua nocturna	Night water	Água noturna
 Agujero negro	Black hole	Buraco negro
-Ahora mismo nadie juega ni escucha nada.	Nobody is playing or listening to anything right now.	Ninguém está jogando nem ouvindo nada agora.
 Ahora: {}	Now: {}	Agora: {}
 Ahorro de batería	Battery saver	Economia de bateria
 Aislado hasta	Timed out until	De castigo até
@@ -172,7 +168,6 @@ Apodo de {}	{}'s nickname	Apelido de {}
 Apodo: {}	Nickname: {}	Apelido: {}
 Apoyo inicial de Discord	Early Supporter	Apoiador inicial
 App de Windows	Windows app	App do Windows
-Aquí ves lo que compartes	This is what you're sharing	Aqui você vê o que compartilha
 Archivada	Archived	Arquivada
 Archivadas	Archived	Arquivadas
 Archivado	Archived	Arquivado
@@ -449,7 +444,6 @@ Ctrl + y Ctrl − cambian el tamaño; Ctrl 0 lo restablece.	Ctrl + and Ctrl − 
 Cuadrado	Square	Quadrado
 Cuadrado redondeado	Rounded square	Quadrado arredondado
 Cuenta los detalles	Give more details	Conte os detalhes
-Cuéntale algo a la gente sobre ti	Tell people a little about yourself	Conte um pouco sobre você
 Cámara	Camera	Câmera
 Cámara {}	Camera {}	Câmera {}
 Círculo	Circle	Círculo
@@ -751,7 +745,6 @@ Estilo de tu nombre	Your name style	Estilo do seu nome
 Estilo del nombre	Name style	Estilo do nome
 Estilo del nombre de {}	{}'s name style	Estilo do nome de {}
 Estás al día: no hay mensajes sin leer.	You're all caught up: no unread messages.	Tudo em dia: não há mensagens não lidas.
-Estás compartiendo	You're sharing	Você está compartilhando
 Estás compartiendo {}	You're sharing {}	Você está compartilhando {}
 Estás en una llamada. Cuelga y vuelve a pulsar Actualizar.	You're in a call. Disconnect and click Update again.	Você está em uma chamada. Desconecte e clique em Atualizar de novo.
 Etiqueta «{}» si el texto contiene «{}».	Tags “{}” if the text contains “{}”.	Marca “{}” se o texto contiver “{}”.
@@ -859,7 +852,6 @@ Impedir que participe hasta que cambie el perfil	Block participation until the p
 Importa colores de Vencord o BetterDiscord. Solo se leen variables de color HEX, RGB y HSL. Se ignoran reglas, imágenes, fuentes e importaciones.	Import colors from Vencord or BetterDiscord. Only HEX, RGB and HSL color variables are read. Rules, images, fonts and imports are ignored.	Importe cores do Vencord ou BetterDiscord. Só são lidas variáveis de cor HEX, RGB e HSL. Regras, imagens, fontes e importações são ignoradas.
 Importar JSON de DisCol o Vencord	Import DisCol or Vencord JSON	Importar JSON do DisCol ou Vencord
 Imágenes	Images	Imagens
-Imágenes y bucles	Images and loops	Imagens e loops
 Incluir @everyone y @here	Include @everyone and @here	Incluir @everyone e @here
 Incluir fecha si es de otro día	Include the date if it's from another day	Incluir data se for de outro dia
 Incluir roles	Include roles	Incluir cargos
@@ -1015,7 +1007,6 @@ Mensajes directos	Direct Messages	Mensagens diretas
 Mensajes fijados	Pinned messages	Mensagens fixadas
 Mensajes fijados ({})	Pinned messages ({})	Mensagens fixadas ({})
 Mensajes nuevos desde aquí	New messages from here	Novas mensagens a partir daqui
-Mensajes nuevos · Saltar a no leídos	New messages · Jump to unread	Novas mensagens · Ver não lidas
 Mensajes sin leer	Unread messages	Mensagens não lidas
 Mensajes, imágenes, GIF, emojis y opiniones	Messages, images, GIFs, emojis and opinions	Mensagens, imagens, GIFs, emojis e opiniões
 Mi cuenta	My Account	Minha conta
@@ -1066,7 +1057,6 @@ Movimiento en pausa	Motion paused	Movimento em pausa
 Muestra el nombre de las imágenes debajo del texto del mensaje.	Shows image names below the message text.	Mostra o nome das imagens abaixo do texto da mensagem.
 Muestra el usuario junto al nombre visible en el chat.	Shows the username next to the display name in chat.	Mostra o usuário ao lado do nome exibido no chat.
 Mueve aquí a quien lleve un rato sin hablar en una llamada.	Moves here anyone who has been silent in a call for a while.	Move para cá quem passar um tempo sem falar em uma chamada.
-MyMemory (api.mymemory.translated.net)	MyMemory (api.mymemory.translated.net)	MyMemory (api.mymemory.translated.net)
 Más nuevas	Newest	Mais novas
 Más opciones	More options	Mais opções
 Más opciones de {}	More options for {}	Mais opções de {}
@@ -1124,7 +1114,6 @@ No hay ninguno.	There are none.	Não há nenhum.
 No hay solicitudes pendientes.	No pending requests.	Não há pedidos pendentes.
 No hay stickers.	No stickers.	Não há figurinhas.
 No hay una cuenta de Spotify vinculada. Vincúlala en Discord (Ajustes › Conexiones) y vuelve a activar esto.	No Spotify account is linked. Link it in Discord (Settings › Connections) and turn this on again.	Não há conta do Spotify vinculada. Vincule no Discord (Configurações › Conexões) e ative isto de novo.
-No hay ventanas abiertas para compartir. Si la tuya está minimizada, restáurala y vuelve a abrir esto.	There are no open windows to share. If yours is minimized, restore it and open this again.	Não há janelas abertas para compartilhar. Se a sua está minimizada, restaure-a e abra isto de novo.
 No leídos	Unreads	Não lidos
 No molestar	Do Not Disturb	Não perturbar
 No podrá escribirte ni llamarte, dejaréis de ser amigos y sus mensajes quedarán ocultos en los servidores que compartáis.	They won't be able to message or call you, you'll stop being friends and their messages will be hidden in servers you share.	Não poderá escrever nem ligar para você, vocês deixarão de ser amigos e as mensagens ficarão ocultas nos servidores em comum.
@@ -1177,7 +1166,6 @@ No se pudo borrar el mensaje	Couldn't delete the message	Não foi possível excl
 No se pudo borrar el rol	Couldn't delete the role	Não foi possível excluir o cargo
 No se pudo borrar la regla	Couldn't delete the rule	Não foi possível excluir a regra
 No se pudo buscar	Couldn't search	Não foi possível buscar
-No se pudo cambiar el apodo	Couldn't change the nickname	Não foi possível mudar o apelido
 No se pudo cambiar el hilo	Couldn't change the thread	Não foi possível mudar o tópico
 No se pudo cambiar el inicio con Windows ({}).	Couldn't change startup with Windows ({}).	Não foi possível mudar o início com o Windows ({}).
 No se pudo cambiar el rol	Couldn't change the role	Não foi possível mudar o cargo
@@ -1304,7 +1292,6 @@ Ocultar la lista de miembros	Hide member list	Ocultar a lista de membros
 Ocultar los mensajes fijados	Hide pinned messages	Ocultar as mensagens fixadas
 Ocultar personas sin vídeo	Hide people without video	Ocultar pessoas sem vídeo
 Ocultar traducción	Hide translation	Ocultar tradução
-Ocultar vista	Hide preview	Ocultar prévia
 Ocultar{}{}{}	Hide{}{}{}	Ocultar{}{}{}
 Ocultas por el modo streamer.	Hidden by Streamer Mode.	Ocultas pelo Modo Streamer.
 Oculto por el modo streamer: mostrar	Hidden by Streamer Mode: show	Oculto pelo Modo Streamer: mostrar
@@ -1317,7 +1304,6 @@ Opción desconocida.	Unknown option.	Opção desconhecida.
 Orden de nombres	Name order	Ordem dos nomes
 Origen de los sonidos	Sound source	Origem dos sons
 Original	Original	Original
-Oscurecido	Darkening	Escurecimento
 Oír	Listen	Ouvir
 Oír los sonidos del soundboard	Hear soundboard sounds	Ouvir os sons do soundboard
 PALABRAS BLOQUEADAS	BLOCKED WORDS	PALAVRAS BLOQUEADAS
@@ -1450,7 +1436,6 @@ Reaccionar con {}	React with {}	Reagir com {}
 Rechazar	Decline	Recusar
 Rechazar la solicitud de 	Decline the request from 	Recusar o pedido de 
 Rechazar solicitud	Decline request	Recusar pedido
-Reciente	Recent	Recente
 Recientes	Recent	Recentes
 Reconectando…	Reconnecting…	Reconectando…
 Reddit	Reddit	Reddit
@@ -1512,7 +1497,6 @@ SUBIR	UPLOAD	ENVIAR
 Sala de voz	Voice room	Sala de voz
 Saliendo…	Leaving…	Saindo…
 Salir	Leave	Sair
-Salir de pantalla completa (Esc)	Exit Full Screen (Esc)	Sair da tela cheia (Esc)
 Salir de «{}»	Leave “{}”	Sair de “{}”
 Salir del grupo	Leave group	Sair do grupo
 Salir del hilo	Leave thread	Sair do tópico
@@ -1562,11 +1546,9 @@ Silenciado · 	Muted · 	Silenciado ·
 Silenciar	Mute	Silenciar
 Silenciar (Ctrl+Mayús+M)	Mute (Ctrl+Shift+M)	Silenciar (Ctrl+Shift+M)
 Silenciar a {} para ti	Mute {} for you	Silenciar {} para você
-Silenciar la transmisión	Mute the stream	Silenciar a transmissão
 Silenciar miembros	Mute members	Silenciar membros
 Silenciar o activar el micrófono	Mute or unmute the microphone	Silenciar ou ativar o microfone
 Silenciar para ti	Mute for you	Silenciar para você
-Silenciar {}	Mute {}	Silenciar {}
 Sin Nitro, Discord limita Go Live a 720p y 30 fps	Without Nitro, Discord limits Go Live to 720p and 30 fps	Sem Nitro, o Discord limita o Go Live a 720p e 30 fps
 Sin asignar	Not set	Sem atalho
 Sin audio: no se captura ningún sonido.	No audio: no sound is captured.	Sem áudio: nenhum som é capturado.
@@ -1597,7 +1579,6 @@ Solo el sonido de {}.	Only the sound of {}.	Só o som de {}.
 Solo el sonido del programa que elijas.	Only the sound of the program you choose.	Só o som do programa que você escolher.
 Solo en Windows.	Windows only.	Só no Windows.
 Solo lo ves tú, en DisCol. En Discord no cambia nada.	Only you see it, in DisCol. Nothing changes in Discord.	Só você vê, no DisCol. No Discord nada muda.
-Solo lo ves tú. Vacío, vuelve a su nombre.	Only you see it. Leave empty to restore their name.	Só você vê. Vazio, volta ao nome da pessoa.
 Solo nombre	Name only	Só o nome
 Solo puedes cambiar los permisos de miembros que estén por debajo de ti.	You can only change permissions of members below you.	Você só pode mudar as permissões de membros abaixo de você.
 Solo se admiten manifiestos JSON de DisCol. Los plugins externos no pueden acceder a archivos ni a la red.	Only DisCol JSON manifests are allowed. External plugins can't access files or the network.	Só são aceitos manifestos JSON do DisCol. Plugins externos não podem acessar arquivos nem a rede.
@@ -2106,7 +2087,6 @@ ya sois amigos.	you're already friends.	vocês já são amigos.
 {}{} · última actividad {}{}{}	{}{} · last active {}{}{}	{}{} · última atividade {}{}{}
 {}{}aún se indexan mensajes antiguos	{}{}old messages are still being indexed	{}{}mensagens antigas ainda sendo indexadas
 ¡Copiado!	Copied!	Copiado!
-¡Hola, {}!	Hi, {}!	Olá, {}!
 ¡{} se unió al servidor!	{} joined the server!	{} entrou no servidor!
 «Traducir» en el menú de un mensaje (clic derecho) pone la traducción debajo. Idioma de destino:	“Translate” in a message's menu (right-click) puts the translation below it. Target language:	“Traduzir” no menu de uma mensagem (botão direito) põe a tradução abaixo. Idioma de destino:
 ¿Adónde quieres ir?	Where would you like to go?	Aonde você quer ir?
@@ -2145,7 +2125,6 @@ Se perdió el micrófono. Puedes seguir escuchando la llamada.	The microphone wa
  y 	 and 	 e 
 Abrir al lado	Open side by side	Abrir ao lado
 Abrir de todas formas	Open anyway	Abrir mesmo assim
-Accesibilidad reducir movimiento fondo en movimiento fondo vivo efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre	Accessibility reduce motion moving background live background effects smoothness fps speed GIF animated avatars banner mouse hover smooth fast elastic messages transition channels windows menus dialogs reactions scrolling snow december battery welcome greeting name	Acessibilidade reduzir movimento fundo em movimento fundo vivo efeitos fluidez fps velocidade GIF avatares animados banner mouse hover suave rápido elástico mensagens transição canais janelas menus diálogos reações rolagem neve dezembro bateria boas-vindas saudação nome
 Ahorro (15)	Saver (15)	Economia (15)
 Ajustar	Adjust	Ajustar
 Al entrar en la llamada: {}	On joining the call: {}	Ao entrar na chamada: {}
@@ -2177,7 +2156,6 @@ Clic derecho en un canal, un hilo o un mensaje directo y «Abrir al lado», o Ct
 Como siempre	Default	Padrão
 Confiar en este dominio	Trust this domain	Confiar neste domínio
 Configuración actividad juego Spotify perfil perfiles de ajustes modo trabajo noche	General activity game Spotify profile settings profiles mode work night	Configuração atividade jogo Spotify perfil perfis de configurações modo trabalho noite
-Configuración audio entrada salida micrófono microfono altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones	General audio input output microphone mic speakers volume noise suppression threshold devices camera call floating window sound equalizer bass clear voice lower the game when someone talks other apps volume	Configuração áudio entrada saída microfone alto-falantes volume supressão de ruído limite dispositivos câmera chamada janela flutuante som equalizador graves voz clara baixar o jogo quando alguém fala volume de outros apps
 Configuración avisos escritorio sonido propio por servidor por amigo entrada a la llamada archivo wav ogg mp3 menciones silenciar	General desktop notifications custom sound per server per friend join call file wav ogg mp3 mentions mute	Configuração notificações área de trabalho som próprio por servidor por amigo entrada na chamada arquivo wav ogg mp3 menções silenciar
 Configuración español idiomas corrector ortográfico ortografía diccionario faltas	General language idioma English Spanish Portuguese español português spell checker spelling dictionary typos	Configuração idioma língua language português espanhol inglês español English corretor ortográfico ortografia dicionário erros
 Configuración teclas teclado combinaciones globales grabar quitar restablecer ratón pulsar para hablar pulsar para silenciar activar micrófono microfono ensordecer colgar contestar cámara camara compartir pantalla mostrar ocultar DisCol ventana flotante volumen llamada supresión de ruido retardo perfil juego trabajo noche	General keys keyboard global combinations record remove reset mouse push to talk push to mute unmute microphone mic deafen disconnect hang up answer camera share screen show hide DisCol floating window call volume noise suppression delay profile game work night	Configuração teclas teclado combinações globais gravar remover redefinir mouse pressionar para falar pressionar para silenciar ativar microfone ensurdecer desconectar desligar atender câmera compartilhar tela mostrar ocultar DisCol janela flutuante volume chamada supressão de ruído atraso perfil jogo trabalho noite
@@ -2313,17 +2291,14 @@ Toque grave	Low tone	Toque grave
 4 Mb/s	4 Mb/s	4 Mb/s
 6 Mb/s	6 Mb/s	6 Mb/s
 AV1	AV1	AV1
-Abre Ajustes para conectar una cuenta.	Open Settings to connect an account.	Abra as configurações para conectar uma conta.
 Acción de tienda inválida.	Invalid store action.	Ação inválida na loja.
 Actualiza DisCol para instalar este elemento.	Update DisCol to install this item.	Atualize o DisCol para instalar este item.
-Actualizar Spotify	Refresh Spotify	Atualizar Spotify
 Actualizar catálogo	Update catalog	Atualizar catálogo
 Ajustar la tasa de vídeo a la conexión	Adjust video bitrate to the connection	Ajustar a taxa de bits do vídeo à conexão
 Ajustes	Settings	Configurações
 Amigos desde el {}	Friends since {}	Amigos desde {}
 Anuncio	Ad	Anúncio
 Automático	Automatic	Automático
-Autoriza la cuenta en el navegador. Apagar YuTify cancela la espera.	Authorize the account in your browser. Turning off YuTify cancels the request.	Autorize a conta no navegador. Desligar o YuTify cancela a solicitação.
 Avisa cuando cambia el número de amigos o llegan solicitudes.	Notifies you when your friend count changes or you get a friend request.	Avisa quando o número de amigos muda ou chegam pedidos de amizade.
 Avisar de nuevas solicitudes	Notify me of new requests	Avisar sobre novos pedidos
 Biblioteca	Library	Biblioteca
@@ -2334,30 +2309,21 @@ Catálogo de plugins inválido.	Invalid plugin catalog.	Catálogo de plugins inv
 Catálogo firmado. Solo se conecta a GitHub cuando lo pides.	Signed catalog. Connects to GitHub only when you ask.	Catálogo assinado. Só se conecta ao GitHub quando você pede.
 Cerrar ficha	Close details	Fechar detalhes
 Cerrar texto	Close text	Fechar texto
-Client ID de Google	Google Client ID	Client ID do Google
 Client ID de Spotify	Spotify Client ID	Client ID do Spotify
-Client secret de Google	Google client secret	Client secret do Google
 Cola	Queue	Fila
-Conecta la cuenta en los ajustes de YuTify.	Connect your account in YuTify settings.	Conecte sua conta nas configurações do YuTify.
-Conectar Google	Connect Google	Conectar Google
-Conectar Spotify	Connect Spotify	Conectar Spotify
-Connect	Connect	Connect
 Conservar el aviso de mensajes que me mencionan	Keep notifications for messages that mention me	Manter avisos de mensagens que me mencionam
 Copia el enlace de un perfil desde su ficha.	Copy a profile link from the profile card.	Copie o link do perfil pelo cartão do usuário.
 Copiar enlace	Copy link	Copiar link
 Copiar enlace del perfil	Copy profile link	Copiar link do perfil
 Copiar imagen	Copy image	Copiar imagem
 Copiar todo	Copy all	Copiar tudo
-Crea una aplicación Web API en developer.spotify.com/dashboard. Registra http://127.0.0.1/callback sin puerto y copia el Client ID.	Create a Web API app at developer.spotify.com/dashboard. Register http://127.0.0.1/callback without a port and copy the Client ID.	Crie um app Web API em developer.spotify.com/dashboard. Cadastre http://127.0.0.1/callback sem porta e copie o Client ID.
 Cuenta conectada.	Account connected.	Conta conectada.
 Códec de pantalla compartida	Screen sharing codec	Codec de compartilhamento de tela
 Declarativos	Declarative	Declarativos
 Descarga cancelada.	Download canceled.	Download cancelado.
 Descargando desde GitHub…	Downloading from GitHub…	Baixando do GitHub…
-Desconectar Google	Disconnect Google	Desconectar Google
 Desconectar Spotify	Disconnect Spotify	Desconectar Spotify
 Discord eligió un códec que no se puede enviar con DAVE.	Discord chose a codec that DAVE can't transmit.	O Discord escolheu um codec que o DAVE não consegue transmitir.
-Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor optimización carpeta reiniciar adjuntos pegar imagen OCR spoiler	App layout title bar system density text size zoom compact message bubbles columns channels members width drag hide sidebar edge delay two chats parallel side by side split tray startup Windows RAM CPU monitor optimization folder restart attachments paste image OCR spoiler	Layout do app barra de título sistema densidade tamanho texto zoom compacto balões mensagens colunas canais membros largura arrastar esconder barra lateral borda atraso dois chats paralelo ao lado dividir bandeja início Windows RAM CPU monitor otimização pasta reiniciar anexos colar imagem OCR spoiler
 Dispositivo seleccionado.	Device selected.	Dispositivo selecionado.
 Dispositivos	Devices	Dispositivos
 Diámetro del punto en píxeles (8–14)	Dot diameter in pixels (8–14)	Diâmetro do ponto em pixels (8–14)
@@ -2365,23 +2331,16 @@ Editar mis mensajes	Edit my messages	Editar minhas mensagens
 El archivo no coincide con el hash firmado.	The file doesn't match the signed hash.	O arquivo não corresponde ao hash assinado.
 El archivo no coincide con la ficha firmada.	The file doesn't match the signed listing.	O arquivo não corresponde à ficha assinada.
 El auxiliar sigue cerrándose.	The helper keeps closing.	O processo auxiliar continua fechando.
-El navegador controla esta pista. Pausa la pestaña antes de cambiar de fuente.	Your browser controls this track. Pause playback in the tab before switching sources.	O navegador controla esta faixa. Pause a reprodução na aba antes de mudar de fonte.
 Elemento desconocido.	Unknown item.	Item desconhecido.
-Elige tus canciones guardadas, la cola de Connect o tus listas y vídeos de YouTube.	Choose your saved songs, Connect queue or YouTube playlists and videos.	Escolha suas músicas salvas, a fila do Connect ou suas playlists e vídeos do YouTube.
 Elige una canción para ver la letra.	Choose a song to see its lyrics.	Escolha uma música para ver a letra.
-Elige una pista.	Choose a track.	Escolha uma faixa.
-En Google Cloud activa YouTube Data API v3. Crea un cliente OAuth de escritorio y añade tu correo como usuario de prueba. Una aplicación sin verificar en pruebas admite hasta 100 usuarios.	Enable YouTube Data API v3 in Google Cloud. Create a desktop OAuth client and add your email as a test user. An unverified app in testing supports up to 100 users.	Ative a YouTube Data API v3 no Google Cloud. Crie um cliente OAuth para computador e adicione seu e-mail como usuário de teste. Um app não verificado em teste aceita até 100 usuários.
-En el navegador debes pausar la pestaña tú mismo. Usa WebView2 para controlar la cola desde DisCol.	In the browser, you need to pause playback in the tab yourself. Use WebView2 to control the queue from DisCol.	No navegador, você precisa pausar a reprodução na aba. Use o WebView2 para controlar a fila pelo DisCol.
 Enlace copiado	Link copied	Link copiado
 Escribe un nombre de archivo válido sin rutas.	Enter a valid file name without a path.	Digite um nome de arquivo válido sem caminho.
-Espera a que termine el anuncio.	Wait for the ad to end.	Aguarde o fim do anúncio.
 Etiquetar mensajes visibles	Label visible messages	Marcar mensagens visíveis
 Falta la carpeta de datos.	Data folder missing.	Pasta de dados ausente.
 Faltan los datos de la aplicación.	App details missing.	Faltam os dados do app.
 Fijar {} %	Set {} %	Definir {} %
 Firma de catálogo inválida.	Invalid catalog signature.	Assinatura do catálogo inválida.
 Google Lens	Google Lens	Google Lens
-Google denegó el acceso. Revisa los permisos y la cuota.	Google denied access. Check permissions and quota.	O Google negou o acesso. Confira as permissões e a cota.
 Guardar como…	Save as…	Salvar como…
 H.264	H.264	H.264
 HEVC	HEVC	HEVC
@@ -2398,20 +2357,15 @@ Instalado	Installed	Instalado
 Instalar	Install	Instalar
 Juego mantiene 60 fps y puede bajar de 720p a 540p si la conexión empeora.	Game keeps 60 fps and may drop from 720p to 540p if the connection gets worse.	Jogo mantém 60 fps e pode baixar de 720p para 540p se a conexão piorar.
 Juego usa 720p a 30 fps. Los 60 fps requieren Nitro.	Game uses 720p at 30 fps. 60 fps requires Nitro.	Jogo usa 720p a 30 fps. Para usar 60 fps, é preciso ter Nitro.
-La cola admite 100 pistas.	The queue holds up to 100 tracks.	A fila comporta até 100 faixas.
 La descarga supera el tamaño permitido.	Download exceeds the size limit.	O download excede o tamanho permitido.
-Letra	Lyrics	Letra
-Letras de LRCLIB	Lyrics from LRCLIB	Letras do LRCLIB
 Lista	Playlist	Playlist
 Listas	Playlists	Playlists
 Los anuncios de Spotify no se saltan.	Spotify ads can't be skipped.	Não é possível pular anúncios do Spotify.
 Límite de consultas alcanzado. Inténtalo más tarde.	Request limit reached. Try again later.	Limite de consultas atingido. Tente de novo mais tarde.
-Me gusta	Liked songs	Curtidas
 Modo	Mode	Modo
 Mostrar el nombre del autor	Show author name	Mostrar nome do autor
 Mostrar la fecha en UTC	Show date in UTC	Mostrar data em UTC
 Mostrar solo móviles	Show mobile only	Mostrar só celulares
-Mostrar «Escuchando» en Discord	Show «Listening» on Discord	Mostrar «Ouvindo» no Discord
 Muestra el identificador en las menciones de usuarios sin nombre conocido.	Shows the ID in mentions when the user's name is unknown.	Mostra o ID nas menções quando o nome do usuário é desconhecido.
 Muestra el total de miembros bajo los canales cuando hay lista disponible.	Shows the member count below the channels when the list is available.	Mostra o total de membros abaixo dos canais quando a lista está disponível.
 Muestra la fecha de creación del servidor bajo los canales.	Shows the server creation date below the channels.	Mostra a data de criação do servidor abaixo dos canais.
@@ -2425,7 +2379,6 @@ No hay letra disponible.	No lyrics available.	Letra indisponível.
 No hay resultados.	No results.	Nenhum resultado.
 No se encontró el recurso o dispositivo.	Resource or device not found.	Recurso ou dispositivo não encontrado.
 No se encontró texto en la imagen.	No text found in the image.	Nenhum texto encontrado na imagem.
-No se pudo abrir YouTube Music.	Couldn't open YouTube Music.	Não foi possível abrir o YouTube Music.
 No se pudo acceder al Administrador de credenciales.	Couldn't access Credential Manager.	Não foi possível acessar o Gerenciador de Credenciais.
 No se pudo autorizar la cuenta. Revisa el Client ID y la redirección.	Couldn't authorize the account. Check the Client ID and redirect URI.	Não foi possível autorizar a conta. Confira o Client ID e o URI de redirecionamento.
 No se pudo consultar el servicio.	Couldn't reach the service.	Não foi possível acessar o serviço.
@@ -2436,7 +2389,6 @@ No se pudo descargar el archivo de GitHub.	Couldn't download the file from GitHu
 No se pudo guardar el adjunto. Elige un archivo nuevo.	Couldn't save the attachment. Choose a new file.	Não foi possível salvar o anexo. Escolha um novo arquivo.
 No se pudo guardar el catálogo.	Couldn't save the catalog.	Não foi possível salvar o catálogo.
 No se pudo guardar el perfil.	Couldn't save the profile.	Não foi possível salvar o perfil.
-No se pudo iniciar YuTify.	Couldn't start YuTify.	Não foi possível iniciar o YuTify.
 No se pudo iniciar la conexión segura.	Couldn't establish a secure connection.	Não foi possível iniciar uma conexão segura.
 No se pudo leer la imagen. Comprueba el idioma de OCR instalado en Windows.	Couldn't read the image. Check the OCR language installed in Windows.	Não foi possível ler a imagem. Confira o idioma de OCR instalado no Windows.
 No se pudo leer la lista de reacciones.	Couldn't load the reaction list.	Não foi possível carregar a lista de reações.
@@ -2450,8 +2402,6 @@ Otra aplicación usa las teclas multimedia.	Another app is using the media keys.
 Permiso denegado. Spotify Connect requiere Premium y un dispositivo activo.	Permission denied. Spotify Connect requires Premium and an active device.	Permissão negada. O Spotify Connect exige Premium e um dispositivo ativo.
 Permisos: {}	Permissions: {}	Permissões: {}
 Permite editar el nombre, marcar spoilers, usar el menú de adjuntos, ampliar imágenes y reconocer texto con el OCR local de Windows.	Rename files, mark spoilers, use the attachment menu, zoom in on images and recognize text with local Windows OCR.	Permite renomear arquivos, marcar spoilers, usar o menu de anexos, ampliar imagens e reconhecer texto com o OCR local do Windows.
-Pista añadida a la cola.	Track added to the queue.	Faixa adicionada à fila.
-Pista enviada a Spotify Connect.	Track sent to Spotify Connect.	Faixa enviada ao Spotify Connect.
 Portado de Vencord · GPL-3.0 · Vendicated y colaboradores. Se activa sin descargar código. Ajustes en Todos.	Ported from Vencord · GPL-3.0 · Vendicated and contributors. Enables without downloading code. Settings under All.	Adaptado do Vencord · GPL-3.0 · Vendicated e colaboradores. A ativação dispensa o download de código. Configurações em Todos.
 Previsualiza enlaces a mensajes ya cargados del mismo canal.	Previews links to messages already loaded in the same channel.	Mostra uma prévia dos links para mensagens já carregadas no mesmo canal.
 Puedes cerrar esta ventana y volver a DisCol.	You can close this window and return to DisCol.	Você pode fechar esta janela e voltar ao DisCol.
@@ -2468,11 +2418,8 @@ AV1 y HEVC (experimental, sin probar con Discord real). Se aplica al próximo di
 Se instala desactivado. Revisa su acción en Todos antes de activarlo.	Installed disabled by default. Check what it does under All before enabling it.	Instalado desativado por padrão. Confira o que ele faz em Todos antes de ativá-lo.
 Servicio de búsqueda	Search service	Serviço de busca
 Solicitud no válida.	Invalid request.	Solicitação inválida.
-Solo las pistas de Spotify se pueden enviar a Connect.	Only Spotify tracks can be sent to Connect.	Só é possível enviar faixas do Spotify ao Connect.
 Solo lectura	Read only	Somente leitura
-Spotify en modo de lectura. El control requiere Premium.	Spotify is in read-only mode. Playback controls require Premium.	Spotify em modo de leitura. O controle exige Premium.
 Spotify gratis permite consultar lo que suena. El control requiere Premium.	Spotify Free shows what's playing. Playback controls require Premium.	O Spotify grátis mostra o que está tocando. O controle exige Premium.
-Spotify gratis solo permite ver lo que suena. Para controlar la reproducción necesitas Premium. Si Spotify no indica tu plan, confírmalo aquí.	Spotify Free only shows what's playing. You need Premium to control playback. If Spotify doesn't show your plan, confirm it here.	O Spotify grátis só mostra o que está tocando. Para controlar a reprodução, você precisa do Premium. Se o Spotify não informar seu plano, confirme aqui.
 Sustituir un comando al enviar	Replace a command on send	Substituir um comando ao enviar
 Teclas multimedia	Media keys	Teclas de mídia
 Tema aplicado.	Theme applied.	Tema aplicado.
@@ -2485,7 +2432,6 @@ Teñir las etiquetas de roles del perfil	Color profile role tags	Colorir etiquet
 Tienda	Store	Loja
 Tienes nuevas solicitudes de amistad. Pendientes: {}	You have new friend requests. Pending: {}	Você recebeu novos pedidos de amizade. Pendentes: {}
 Todo	All	Tudo
-Tu cola está vacía. Añade canciones con + desde Biblioteca o Buscar.	Your queue is empty. Add songs with + from Library or Search.	Sua fila está vazia. Adicione músicas com + na Biblioteca ou na Busca.
 Tu lista de amigos cambió de {} a {}.	Your friend count changed from {} to {}.	Seu número de amigos passou de {} para {}.
 Usar enlaces discord://	Use discord:// links	Usar links discord://
 Usuario {}	User {}	Usuário {}
@@ -2493,9 +2439,6 @@ Ver ficha	View details	Ver detalhes
 Vuelve a conectar la cuenta.	Reconnect your account.	Reconecte sua conta.
 Web	Web	Web
 Ya no hay reacciones.	No reactions left.	Não há mais reações.
-YouTube en el navegador	YouTube in browser	YouTube no navegador
-YouTube en la app · WebView2	YouTube in app · WebView2	YouTube no app · WebView2
-YuTify está ocupado.	YuTify is busy.	O YuTify está ocupado.
 enlace, imagen, vídeo, archivo, embed o sticker	link, image, video, file, embed or sticker	link, imagem, vídeo, arquivo, conteúdo incorporado ou figurinha
 hardware	hardware	hardware
 no está WebView2	WebView2 is missing	WebView2 ausente
@@ -2507,4 +2450,243 @@ software	software	software
 {} · {}×{} · {} fps · {} · {}\n{} kb/s · objetivo {} kb/s · pérdida {}	{} · {}×{} · {} fps · {} · {}\n{} kb/s · target {} kb/s · loss {}	{} · {}×{} · {} fps · {} · {}\n{} kb/s · meta {} kb/s · perda {}
 {}. El perfil {} no está disponible. Se emitirá hasta {}p a {} fps.	{}. Profile {} is unavailable. Streaming at up to {}p at {} fps.	{}. O perfil {} está indisponível. A transmissão será de até {}p a {} fps.
 ✓ Spoiler	✓ Spoiler	✓ Spoiler
-✓ Tengo Premium	✓ I have Premium	✓ Tenho Premium
+ min	 min	 min
+, en reproducción	, now playing	, em reprodução
+12 horas con AM/PM	12-hour with AM/PM	12 horas com AM/PM
+12 horas sin AM/PM	12-hour without AM/PM	12 horas sem AM/PM
+24 horas	24-hour	24 horas
+Abajo	Bottom	Embaixo
+Abre el chat de la llamada mientras escuchas una canción.	Open the call chat while listening to a song.	Abra o chat da chamada enquanto ouve uma música.
+Abrir en Spotify	Open in Spotify	Abrir no Spotify
+Accesibilidad reducir movimiento fondo en movimiento fondo vivo galería descargar fondos efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre	Accessibility reduce motion animated background live wallpaper gallery download backgrounds effects smoothness fps speed GIF animated avatars banner mouse hover smooth fast elastic messages transitions channels windows menus dialogs reactions scrolling snow December battery welcome greeting name	Acessibilidade reduzir movimento fundo animado plano de fundo dinâmico galeria baixar fundos efeitos fluidez fps velocidade GIF avatares animados banner mouse passar o cursor suave rápido elástico mensagens transição canais janelas menus diálogos reações rolagem neve dezembro bateria boas-vindas saudação nome
+Activar vista previa	Enable preview	Ativar prévia
+Actualizar vista previa	Refresh preview	Atualizar prévia
+Ahorrar al desconectar el cargador	Save power when unplugged	Economizar energia ao desconectar o carregador
+Al alcanzar el límite se descartan primero las imágenes que llevan más tiempo sin usarse. Cambiarlo vacía la caché de píxeles.	When the cache is full, the least recently used images are removed first. Changing the limit clears the pixel cache.	Quando o cache atinge o limite, as imagens que estão há mais tempo sem uso são removidas primeiro. Alterar o limite limpa o cache de pixels.
+Alto contraste	High contrast	Alto contraste
+Amigos en línea	Friends online	Amigos online
+Anillo al cambiar de estado	Show a ring when status changes	Mostrar um anel ao mudar de status
+Animado	Animated	Animado
+Animar la bienvenida	Animate the welcome message	Animar a mensagem de boas-vindas
+Apagar vista previa	Turn off preview	Desativar prévia
+Arriba	Top	Em cima
+Artista	Artist	Artista
+Artistas	Artists	Artistas
+Atenuar el banner al desplazar los canales	Dim the banner when scrolling through channels	Escurecer o banner ao rolar a lista de canais
+Auxiliares de vídeo	Video helper processes	Processos auxiliares de vídeo
+Avisar si el dominio figura en la lista de phishing	Warn me if the domain is on the phishing list	Avisar se o domínio estiver na lista de phishing
+Ayer	Yesterday	Ontem
+Barra de título de DisCol	DisCol title bar	Barra de título do DisCol
+Bienvenida	Welcome	Boas-vindas
+Bienvenida y estadísticas	Welcome and stats	Boas-vindas e estatísticas
+Brillo	Brightness	Brilho
+Buenas noches	Good evening	Boa noite
+Buenas tardes	Good afternoon	Boa tarde
+Buenos días	Good morning	Bom dia
+Caché de imágenes	Image cache	Cache de imagens
+Caché incluida en DisCol	Cache included in DisCol	Cache incluído no DisCol
+Calidad reducida por la red	Lower quality due to network conditions	Qualidade reduzida devido à conexão
+Canción añadida a la cola de Spotify.	Song added to your Spotify queue.	Música adicionada à fila do Spotify.
+Canción de Spotify	Spotify song	Música do Spotify
+Canción enviada.	Song sent.	Música enviada.
+Catálogo de fondos inválido.	Invalid background catalog.	Catálogo de planos de fundo inválido.
+Ceniza	Ash	Cinza
+Centro	Center	Centro
+Completar con Tab	Complete with Tab	Completar com Tab
+Conecta la cuenta en los ajustes de DiscolFy.	Connect your account in DiscolFy settings.	Conecte sua conta nas configurações do DiscolFy.
+Conectando el reproductor de Spotify…	Connecting to the Spotify player…	Conectando ao player do Spotify…
+Conectando… · 	Connecting… · 	Conectando… · 
+Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones	Settings audio input output microphone mic test playback monitoring speakers volume noise suppression threshold devices camera call floating window game overlay sound equalizer bass clear voice lower game volume when someone speaks other apps volume	Configurações áudio entrada saída microfone testar teste retorno alto-falantes volume supressão de ruído limite dispositivos câmera chamada janela flutuante sobreposição jogos som equalizador graves voz clara baixar volume do jogo quando alguém fala volume de outros aplicativos
+Confirma tu plan si Spotify no lo indica. El control de la reproducción requiere Premium.	Confirm your plan if Spotify doesn't show it. Playback controls require Premium.	Confirme seu plano se o Spotify não o mostrar. É preciso ter Premium para controlar a reprodução.
+Consultando Spotify…	Checking Spotify…	Consultando o Spotify…
+Consumo	Resource usage	Uso de recursos
+Contenido oculto por el modo streamer.	Content hidden by Streamer Mode.	Conteúdo oculto pelo modo streamer.
+Copiar para pegar en «Sobre mí»	Copy to paste into “About Me”	Copiar para colar em “Sobre mim”
+Crear emoji	Create emoji	Criar emoji
+Derecha	Right	Direita
+Descargando y verificando…	Downloading and verifying…	Baixando e verificando…
+Descargar y aplicar	Download and apply	Baixar e aplicar
+Desenfoque	Blur	Desfoque
+Deslizar al cambiar de servidor	Slide when switching servers	Usar transição deslizante ao trocar de servidor
+Desmarca la fuente para volver a la elegida en Estilo de nombres.	Deselect the font to go back to the one you chose under Name Style.	Desmarque a fonte para voltar à que você escolheu em Estilo do nome.
+Detener la prueba	Stop test	Parar teste
+Dirección completa oculta por el modo streamer.	Full address hidden by Streamer Mode.	Endereço completo oculto pelo modo streamer.
+DiscolFy es el dispositivo activo.	DiscolFy is the active device.	O DiscolFy é o dispositivo ativo.
+DiscolFy está ocupado.	DiscolFy is busy.	O DiscolFy está ocupado.
+DiscolFy · Cajón	DiscolFy · Drawer	DiscolFy · Gaveta
+DiscolFy · Reproductor	DiscolFy · Player	DiscolFy · Player
+Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor consumo caché MB optimización carpeta reiniciar adjuntos pegar imagen OCR spoiler	App layout title bar system density text size zoom compact bubbles messages columns channels members width drag hide sidebar edge delay two chats parallel side by side split tray startup Windows RAM CPU monitor usage cache MB optimization folder restart attachments paste image OCR spoiler	Layout do aplicativo barra de título sistema densidade tamanho do texto zoom compacto balões mensagens colunas canais membros largura arrastar ocultar barra lateral borda atraso dois chats paralelos lado a lado dividir bandeja inicialização Windows RAM CPU monitor consumo cache MB otimização pasta reiniciar anexos colar imagem OCR spoiler
+Dom	Sun	Dom
+Duración en esta sesión	Duration this session	Duração nesta sessão
+Ecualizador no disponible. Spotify no expone el audio protegido al procesamiento de Web Audio.	Equalizer unavailable. Spotify doesn't allow Web Audio to process protected audio.	Equalizador indisponível. O Spotify não permite que a API Web Audio processe áudio protegido.
+El 0 desactiva el reloj grande. Mueve el ratón o pulsa una tecla para volver.	Set to 0 to disable the large clock. Move the mouse or press any key to return.	Use 0 para desativar o relógio grande. Mova o mouse ou pressione uma tecla para voltar.
+El archivo .discoltema incluye colores y fondos integrados. Las imágenes personales y los bucles locales se excluyen.	The .discoltema file includes colors and built-in backgrounds. Personal images and local loops are excluded.	O arquivo .discoltema inclui cores e planos de fundo integrados. Imagens pessoais e loops locais ficam de fora.
+El tamaño o la huella del fondo no coincide.	The background's file size or checksum doesn't match.	O tamanho ou a soma de verificação do arquivo de fundo não confere.
+Elegir imagen	Choose image	Escolher imagem
+Elegir imagen para un emoji estático	Choose an image for a static emoji	Escolher uma imagem para um emoji estático
+Elige la fluidez antes de descargar. Los fondos se guardan en tu carpeta de fondos.	Choose a frame rate before downloading. Backgrounds are saved in your backgrounds folder.	Escolha a taxa de quadros antes de baixar. Os planos de fundo são salvos na sua pasta de planos de fundo.
+Elige un emoji para cambiar su nombre en este servidor.	Choose an emoji to rename it on this server.	Escolha um emoji para renomeá-lo neste servidor.
+Elige una canción.	Choose a song.	Escolha uma música.
+Elige una imagen y usa de 2 a 32 letras sin tildes, números o guiones bajos.	Choose an image and enter 2 to 32 characters using only unaccented letters, numbers or underscores.	Escolha uma imagem e digite de 2 a 32 caracteres usando apenas letras sem acento, números ou sublinhados.
+Elige una ventana o pantalla	Choose a window or screen	Escolha uma janela ou tela
+Eliminar	Delete	Excluir
+Eliminar emoji	Delete emoji	Excluir emoji
+Emoji eliminado.	Emoji deleted.	Emoji excluído.
+Emojis	Emojis	Emojis
+Emojis del servidor	Server emojis	Emojis do servidor
+En Avanzado, introduce el Client ID de tu aplicación de Spotify.	Under Advanced, enter your Spotify app's Client ID.	Em Avançado, insira o Client ID do seu aplicativo do Spotify.
+En Spotify, elige «Continuar con Google» en el navegador.	On Spotify's website, choose “Continue with Google”.	No navegador, escolha “Continuar com o Google” no Spotify.
+En el cajón usa Ctrl + Espacio para pausar, Ctrl + ← o → para cambiar, Ctrl + ↑ o ↓ para el volumen y Ctrl + M para guardar.	In the drawer, use Ctrl + Space to pause, Ctrl + ← or → to switch tracks, Ctrl + ↑ or ↓ to adjust the volume and Ctrl + M to save.	Na gaveta, use Ctrl + Espaço para pausar, Ctrl + ← ou → para trocar de música, Ctrl + ↑ ou ↓ para ajustar o volume e Ctrl + M para salvar.
+En el navegador, elige «Continuar con Google» en la página de Spotify.	In your browser, choose “Continue with Google” on the Spotify page.	No navegador, escolha “Continuar com o Google” na página do Spotify.
+En pausa	Paused	Em pausa
+En pausa · 	Paused · 	Em pausa · 
+Envía los archivos por separado de la encuesta.	Send files separately from the poll.	Envie os arquivos separadamente da enquete.
+Escucha tu voz. El micrófono ya está cerrado.	Listen to your voice. The microphone is already off.	Ouça sua voz. O microfone já está desligado.
+Escuchar juntos	Listen along	Ouvir juntos
+Escuchar juntos en Spotify	Listen along on Spotify	Ouvir juntos no Spotify
+Este dominio figura en la lista local de phishing.	This domain is on the local phishing list.	Este domínio está na lista local de phishing.
+Estrellas	Stars	Estrelas
+Estático	Static	Estático
+Estéreo · 128 kb/s	Stereo · 128 kb/s	Estéreo · 128 kb/s
+Estéreo · 192 kb/s	Stereo · 192 kb/s	Estéreo · 192 kb/s
+Exportar tema	Export theme	Exportar tema
+Filtrar GIF cargados	Filter loaded GIFs	Filtrar GIFs carregados
+Firma y miniaturas verificadas.	Signature and thumbnails verified.	Assinatura e miniaturas verificadas.
+Fondo verificado y aplicado.	Background verified and applied.	Plano de fundo verificado e aplicado.
+Fondo {} · {}	Background {} · {}	Plano de fundo {} · {}
+Fondos y animaciones	Backgrounds and animations	Planos de fundo e animações
+Formato de hora	Time format	Formato de hora
+Frase propia en lugar del saludo (hasta 48 caracteres)	Custom message instead of the greeting (up to 48 characters)	Mensagem personalizada no lugar da saudação (até 48 caracteres)
+Frecuentes y recientes	Frequently and recently used	Frequentes e recentes
+Fuentes instaladas	Installed fonts	Fontes instaladas
+Galería de fondos	Background gallery	Galeria de planos de fundo
+Guardar nombre	Save name	Salvar nome
+Habla ahora. Te escucharás en tres segundos.	Speak now. You'll hear yourself in three seconds.	Fale agora. Você vai ouvir sua voz em três segundos.
+Habla durante tres segundos. Escucharás la grabación solo en este equipo.	Speak for three seconds. The recording will only play on this computer.	Fale por três segundos. A gravação só será reproduzida neste computador.
+Hola	Hello	Olá
+Horizontal	Horizontal	Horizontal
+Idioma de la aplicación	App language	Idioma do aplicativo
+Importar tema	Import theme	Importar tema
+Imágenes, vídeos y bucles	Images, videos and loops	Imagens, vídeos e loops
+Inactivo	Idle	Ausente
+Inicia sesión en Spotify y vuelve a pulsar la canción.	Sign in to Spotify and select the song again.	Entre no Spotify e selecione a música de novo.
+Iniciar sesión con Google	Sign in with Google	Entrar com o Google
+Intenso	Intense	Intenso
+Ir al primer mensaje sin leer	Go to first unread message	Ir para a primeira mensagem não lida
+Izquierda	Left	Esquerda
+Jue	Thu	Qui
+Jugando a {} · Desde {}	Playing {} · Since {}	Jogando {} · Desde {}
+La imagen se recorta al centro y se publica como PNG estático al pulsar «Crear emoji».	When you select “Create emoji”, the image is cropped around the center and uploaded as a static PNG.	Ao clicar em “Criar emoji”, a imagem é recortada a partir do centro e publicada como PNG estático.
+La invitación caducó	Invite expired	O convite expirou
+La reproducción local necesita WebView2 en Windows.	Local playback requires WebView2 on Windows.	A reprodução local requer o WebView2 no Windows.
+La versión de la galería es anterior a la instalada.	The gallery version is older than the installed version.	A versão da galeria é anterior à versão instalada.
+Las invitaciones están ocultas por el modo streamer.	Invites are hidden by Streamer Mode.	O modo streamer oculta os convites.
+Letras	Lyrics	Letras
+Lun	Mon	Seg
+MP4 y GIF de hasta 1280 × 720 y 64 MB. Se repiten los primeros 12 segundos a 15 fps, sin sonido.	MP4 and GIF files up to 1280 × 720 and 64 MB. The first 12 seconds loop at 15 fps without sound.	Arquivos MP4 e GIF de até 1280 × 720 e 64 MB. Os primeiros 12 segundos se repetem a 15 fps, sem som.
+Mar	Tue	Ter
+Medir de nuevo	Measure again	Medir novamente
+Memoria privada y porcentaje de CPU del equipo. La segunda lectura muestra la CPU.	Private memory and percentage of total CPU usage. CPU usage appears on the second reading.	Memória privada e porcentagem de uso da CPU do computador. O uso da CPU aparece na segunda medição.
+Mensajes en memoria · {}	Messages in memory · {}	Mensagens na memória · {}
+Miembros ≈ {} · En línea ≈ {}. Discord no proporcionó los valores marcados con —. La actividad refleja solo los mensajes en memoria.	Members ≈ {} · Online ≈ {}. Discord didn't provide the values marked with —. Activity only reflects messages in memory.	Membros ≈ {} · Online ≈ {}. O Discord não forneceu os valores marcados com —. A atividade considera apenas as mensagens na memória.
+Miniatura dañada.	Corrupted thumbnail.	Miniatura corrompida.
+Mié	Wed	Qua
+Modo ultraligero	Ultralight mode	Modo ultraleve
+Mostrar el monitor de RAM y CPU arriba	Show the RAM and CPU monitor at the top	Mostrar o monitor de RAM e CPU no topo
+Mostrar el reloj	Show clock	Mostrar relógio
+Mostrar la fecha	Show date	Mostrar data
+Mostrar lo que escucho en mi actividad	Show what I'm listening to in my activity	Mostrar o que estou ouvindo na minha atividade
+Más escuchadas	Top tracks	Mais ouvidas
+No hay canales recomendados visibles.	No recommended channels are visible.	Nenhum canal recomendado está visível.
+No hay elementos disponibles.	No items available.	Nenhum item disponível.
+No hay emojis disponibles.	No emojis available.	Nenhum emoji disponível.
+No hay mensajes en memoria de este servidor.	No messages from this server are in memory.	Não há mensagens deste servidor na memória.
+No hay ventanas disponibles. Restaura la ventana y vuelve a intentarlo.	No windows available. Restore the window and try again.	Nenhuma janela disponível. Restaure a janela e tente novamente.
+No se encontró un mensaje sin leer en esa página.	No unread messages found on that page.	Nenhuma mensagem não lida foi encontrada nessa página.
+No se pudieron leer los recuentos	Couldn't retrieve the counts	Não foi possível obter as contagens
+No se pudo abrir o guardar el tema de DisCol. Comprueba el archivo y sus permisos.	Couldn't open or save the DisCol theme. Check the file and its permissions.	Não foi possível abrir ou salvar o tema do DisCol. Verifique o arquivo e as permissões.
+No se pudo aplicar el fondo.	Couldn't apply the background.	Não foi possível aplicar o plano de fundo.
+No se pudo aplicar el silencio local.	Couldn't mute locally.	Não foi possível silenciar localmente.
+No se pudo cambiar el nombre del emoji	Couldn't rename the emoji	Não foi possível renomear o emoji
+No se pudo cargar el primer mensaje sin leer	Couldn't load the first unread message	Não foi possível carregar a primeira mensagem não lida
+No se pudo crear el emoji	Couldn't create the emoji	Não foi possível criar o emoji
+No se pudo descargar el fondo.	Couldn't download the background.	Não foi possível baixar o plano de fundo.
+No se pudo eliminar el emoji	Couldn't delete the emoji	Não foi possível excluir o emoji
+No se pudo enviar al canal actual.	Couldn't send to the current channel.	Não foi possível enviar para o canal atual.
+No se pudo guardar el apodo en este equipo.	Couldn't save the nickname on this computer.	Não foi possível salvar o apelido neste computador.
+No se pudo guardar el fondo.	Couldn't save the background.	Não foi possível salvar o plano de fundo.
+No se pudo importar el vídeo. Usa un MP4 o GIF de hasta 1280 × 720 y 64 MB.	Couldn't import the video. Use an MP4 or GIF up to 1280 × 720 and 64 MB.	Não foi possível importar o vídeo. Use um MP4 ou GIF de até 1280 × 720 e 64 MB.
+No se pudo iniciar DiscolFy.	Couldn't start DiscolFy.	Não foi possível iniciar o DiscolFy.
+No se pudo leer la bienvenida. Puede estar desactivada	Couldn't load the welcome screen. It may be disabled	Não foi possível carregar a tela de boas-vindas. Ela pode estar desativada
+No se pudo mantener el reproductor local. Selecciona otro dispositivo en Connect.	Couldn't keep the local player running. Choose another device in Connect.	Não foi possível manter o player local em execução. Selecione outro dispositivo no Connect.
+No se pudo preparar el desenfoque. Se conserva el vídeo original.	Couldn't set up blur. The original video will be used.	Não foi possível configurar o desfoque. O vídeo original será mantido.
+No se pudo reproducir la prueba.	Couldn't play the test recording.	Não foi possível reproduzir a gravação de teste.
+Nombre del emoji	Emoji name	Nome do emoji
+Ocultar la barra al dejar de desplazar	Hide the scrollbar when scrolling stops	Ocultar a barra de rolagem ao parar de rolar
+Ocultar la barra hasta acercar el puntero	Hide the bar until the pointer is nearby	Ocultar a barra até aproximar o cursor
+Origen incorrecto	Invalid origin	Origem incorreta
+Paneles de cristal	Glass panels	Painéis de vidro
+Pantalla completa · LRCLIB	Full screen · LRCLIB	Tela cheia · LRCLIB
+Para usar tu aplicación, registra http://127.0.0.1:8000/callback en Spotify. PKCE usa un puerto libre al iniciar sesión.	To use your own app, register http://127.0.0.1:8000/callback with Spotify. PKCE uses an available port at sign-in.	Para usar seu aplicativo, registre http://127.0.0.1:8000/callback no Spotify. O PKCE usa uma porta livre ao fazer login.
+Parar aquí	Stop here	Parar aqui
+Pausa las animaciones y limita el fondo a 15 fps. Al alcanzar el umbral de batería también se detiene el fondo.	Pauses animations and limits the background to 15 fps. The background also pauses when the battery reaches the threshold.	Pausa as animações e limita o plano de fundo a 15 fps. O plano de fundo também para quando a bateria atinge o limite.
+Perfil	Profile	Perfil
+Pregunta | Sí | No · 24 h	Question | Yes | No · 24 h	Pergunta | Sim | Não · 24 h
+Preparando el vídeo…	Preparing video…	Preparando o vídeo…
+Probar el micrófono	Test microphone	Testar microfone
+Prueba terminada. La grabación se ha descartado.	Test complete. The recording was discarded.	Teste concluído. A gravação foi descartada.
+Puedes usar **negrita**, emojis y enlaces.	You can use **bold**, emojis and links.	Você pode usar **negrito**, emojis e links.
+Reacciones	Reactions	Reações
+Reanudar	Resume	Retomar
+Recuentos de Discord no disponibles. La actividad refleja solo los mensajes en memoria.	Discord counts unavailable. Activity only reflects messages in memory.	Contagens do Discord indisponíveis. A atividade considera apenas as mensagens na memória.
+Reloj en reposo	Idle clock	Relógio em repouso
+Reproducir aquí	Play here	Reproduzir aqui
+Retira los archivos pendientes antes de compartir música.	Remove pending files before sharing music.	Remova os arquivos pendentes antes de compartilhar músicas.
+Sakura	Sakura	Sakura
+Salir (Esc)	Exit (Esc)	Sair (Esc)
+Se comprueba en este equipo, incluso para dominios de confianza. La lista se actualiza con el catálogo firmado de la tienda.	Checks run locally, even for trusted domains. The list is updated with the store's signed catalog.	A verificação é feita neste computador, mesmo para domínios confiáveis. A lista é atualizada junto com o catálogo assinado da loja.
+Se eliminará del servidor de forma permanente.	It will be permanently deleted from the server.	O emoji será excluído permanentemente do servidor.
+Se guarda solo en este equipo. Déjalo vacío para quitarlo.	Only saved on this computer. Leave blank to remove it.	Salvo apenas neste computador. Deixe em branco para remover.
+Se incluyen las 100 publicaciones archivadas más recientes.	Includes the 100 most recently archived posts.	Inclui as 100 publicações arquivadas mais recentemente.
+Separadores de día	Day dividers	Separadores de dias
+Silenciar directo	Mute stream	Silenciar transmissão
+Silenciar {} en esta sesión	Mute {} for this session	Silenciar {} nesta sessão
+Sin coincidencias en los GIF cargados. Abre Favoritos o Tendencias antes de filtrar.	No matches in the loaded GIFs. Open Favorites or Trending before filtering.	Nenhum resultado nos GIFs carregados. Abra Favoritos ou Em alta antes de filtrar.
+Sin datos	No data	Sem dados
+Sincronizar	Sync	Sincronizar
+Solo puedes asignar apodos a tus amigos.	You can only give nicknames to friends.	Você só pode dar apelidos aos seus amigos.
+Spotify denegó el acceso. Si migraste tu cuenta, vuelve a autorizar los permisos desde Ajustes.	Spotify denied access. If you migrated your account, grant permissions again in Settings.	O Spotify negou o acesso. Se você migrou sua conta, conceda as permissões novamente em Configurações.
+Spotify exige Premium para sonar aquí. Se mantiene Connect.	Spotify requires Premium for playback here. Connect is still active.	É preciso ter Spotify Premium para ouvir aqui. O Connect continua ativo.
+Superposición para juegos	Game overlay	Sobreposição em jogos
+Sustituye la ventana flotante por los nombres de quienes hablan. Los clics pasan al juego. Usa el modo ventana o sin bordes.	Replaces the floating window with the names of people speaking. Clicks go through to the game. Use windowed or borderless mode.	Substitui a janela flutuante pelos nomes de quem está falando. Os cliques vão direto para o jogo. Use o modo janela ou sem bordas.
+Sáb	Sat	Sáb
+Tema de DisCol	DisCol theme	Tema do DisCol
+Texto de catálogo inválido.	Invalid catalog text.	Texto do catálogo inválido.
+Tomar el acento del fondo	Use accent color from background	Usar a cor de destaque do plano de fundo
+Tu música en DisCol	Your music in DisCol	Sua música no DisCol
+Tus canciones favoritas	Your favorite songs	Suas músicas favoritas
+Tus listas	Your playlists	Suas playlists
+Usa /encuesta Pregunta | Opción 1 | Opción 2. Admite de 2 a 10 opciones de hasta 55 caracteres y una pregunta de hasta 300.	Use /encuesta Question | Option 1 | Option 2. Enter 2 to 10 options of up to 55 characters each and a question of up to 300 characters.	Use /encuesta Pergunta | Opção 1 | Opção 2. Insira de 2 a 10 opções de até 55 caracteres cada e uma pergunta de até 300 caracteres.
+Usa de 2 a 32 letras sin tildes, números o guiones bajos.	Use 2 to 32 characters consisting of unaccented letters, numbers or underscores.	Use de 2 a 32 caracteres, apenas letras sem acento, números ou sublinhados.
+Usa la barra propia de DisCol. Para ver RAM y CPU, activa también el monitor en Distribución y DisCol.	Use DisCol's own title bar. To see RAM and CPU usage, also enable the monitor under Layout and DisCol.	Use a barra de título do DisCol. Para ver o uso de RAM e CPU, ative também o monitor em Layout e DisCol.
+Usar el color de la carátula	Use album art color	Usar a cor da capa
+Varias respuestas · 24 h	Multiple answers · 24 h	Várias respostas · 24 h
+Ver galería	View gallery	Ver galeria
+Vertical	Vertical	Vertical
+Vie	Fri	Sex
+Vista previa · Ágil, pingüino 0123456789	Preview · Quick, nimble penguin 0123456789	Prévia · Ágil, pinguim 0123456789
+Volver	Back	Voltar
+Vuelve a abrir la galería.	Reopen the gallery.	Abra a galeria novamente.
+WebView2 no está disponible. Usa Spotify Connect.	WebView2 is unavailable. Use Spotify Connect.	O WebView2 não está disponível. Use o Spotify Connect.
+WebView2 no pudo iniciar el audio protegido (EME/Widevine). Usa Spotify Connect.	WebView2 couldn't start protected audio playback (EME/Widevine). Use Spotify Connect.	O WebView2 não conseguiu iniciar a reprodução de áudio protegido (EME/Widevine). Use o Spotify Connect.
+Ya no puedes crear emojis en este servidor.	You can no longer create emojis on this server.	Você não pode mais criar emojis neste servidor.
+Ya no puedes editar ese emoji.	You can no longer edit that emoji.	Você não pode mais editar esse emoji.
+Ya tienes 256 apodos. Quita uno para añadir otro.	You already have 256 nicknames. Remove one to add another.	Você já tem 256 apelidos. Remova um para adicionar outro.
+Zoom	Zoom	Zoom
+la encuesta no es válida.	the poll is invalid.	a enquete é inválida.
+sep	Sep	set
+{} fps	{} fps	{} fps
+{} horas	{} hours	{} horas
+¡{}, {}!	{}, {}!	{}, {}!
+¿Eliminar el emoji «{}»?	Delete the emoji “{}”?	Excluir o emoji “{}”?
+Álbumes	Albums	Álbuns

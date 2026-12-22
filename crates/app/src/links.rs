@@ -4,6 +4,48 @@
 
 use reqwest::Url;
 
+/// Descarta parámetros de seguimiento antes de consultar oEmbed o reproducir.
+pub fn spotify_track(raw: &str) -> Option<String> {
+    let url = Url::parse(raw).ok()?;
+    if url.scheme() != "https"
+        || url.host_str()? != "open.spotify.com"
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    let path = url.path().trim_end_matches('/');
+    let path = if let Some(localized) = path.strip_prefix("/intl-") {
+        let (lang, rest) = localized.split_once('/')?;
+        if lang.len() != 2 || !lang.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return None;
+        }
+        rest
+    } else {
+        path.strip_prefix('/')?
+    };
+    let id = path.strip_prefix("track/")?;
+    (id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric())).then(|| id.to_owned())
+}
+
+/// Solo se ofrece la invitación para el enlace exacto del mensaje.
+pub fn listening_at(message: &str, url: &str, now: u64) -> Option<i32> {
+    let (at, sent) = message
+        .trim()
+        .strip_prefix(url)?
+        .strip_prefix(" [DiscolFy ")?
+        .strip_suffix(']')?
+        .split_once(' ')?;
+    let at = at.parse::<u64>().ok()?;
+    let sent = sent.parse::<u64>().ok()?;
+    let elapsed = now.saturating_sub(sent);
+    if sent.saturating_sub(now) > 5000 || elapsed > 120_000 || at > 86_400_000 {
+        return None;
+    }
+    Some((at + elapsed) as i32)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     /// Se parece a una web conocida.
@@ -375,6 +417,38 @@ fn punycode(s: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn spotify_links_are_canonical() {
+        let id = "6rqhFgbbKwnb9MLmUQDhG6";
+        for prefix in ["", "intl-es/"] {
+            let raw = format!("https://open.spotify.com/{prefix}track/{id}?si=abc");
+            assert_eq!(super::spotify_track(&raw).as_deref(), Some(id));
+        }
+        for invalid in [
+            "http://open.spotify.com/track/",
+            "https://open.spotify.com.ejemplo.org/track/",
+            "https://a@open.spotify.com/track/",
+            "https://open.spotify.com:8443/track/",
+            "https://open.spotify.com/album/",
+            "https://open.spotify.com/track/x",
+        ] {
+            assert_eq!(super::spotify_track(&format!("{invalid}{id}")), None);
+        }
+    }
+
+    #[test]
+    fn listening_compensates_delay_only_for_recent_matching_messages() {
+        let msg = "url [DiscolFy 2000 300000]";
+        assert_eq!(super::listening_at(msg, "url", 303500), Some(5500));
+        assert_eq!(super::listening_at(msg, "url", 299999), Some(2000));
+        assert_eq!(super::listening_at(msg, "otro", 303500), None);
+        assert_eq!(super::listening_at(msg, "url", 420001), None);
+        assert_eq!(super::listening_at(msg, "url", 200000), None);
+        assert_eq!(
+            super::listening_at("url [DiscolFy 18446744073709551615 300000]", "url", 300001),
+            None
+        );
+    }
     use super::*;
 
     fn go(url: &str) -> Verdict {

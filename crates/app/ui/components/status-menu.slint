@@ -136,6 +136,7 @@ component CustomForm inherits VerticalLayout {
     callback clear-custom();
     callback closed();
     property <int> expiry: 0;
+    property <int> hours: 8;
     property <[string]> quick: ["😀", "🎮", "💻", "🎧", "💤", "🔥"];
     property <[string]> expiries: [@tr("Nunca"), @tr("30 min"), @tr("1 hora"), @tr("4 horas"), @tr("Hoy")];
     init => {
@@ -226,7 +227,7 @@ component CustomForm inherits VerticalLayout {
         }
 
         Text {
-            text: @tr("Borrar después de");
+            text: root.expiry == 0 ? @tr("Borrar después de") : @tr("Duración en esta sesión");
             color: Theme.text-faint;
             font-size: Theme.font-size-small;
         }
@@ -237,6 +238,24 @@ component CustomForm inherits VerticalLayout {
                 text: label;
                 chosen: root.expiry == i;
                 clicked => { root.expiry = i; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: center;
+            Chip {
+                text: "−";
+                clicked => { root.hours = max(1, root.hours - 1); root.expiry = -root.hours; }
+            }
+            Chip {
+                text: root.hours == 1 ? @tr("1 hora") : @tr("{} horas", root.hours);
+                chosen: root.expiry < 0;
+                clicked => { root.expiry = -root.hours; }
+            }
+            Chip {
+                text: "+";
+                clicked => { root.hours = min(24, root.hours + 1); root.expiry = -root.hours; }
             }
         }
 

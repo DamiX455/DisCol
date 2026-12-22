@@ -38,7 +38,7 @@ export global Selector {
     in-out property <string> status;
     in-out property <[PickTitle]> titles;
     in-out property <length> grid-height;
-    // GIF sin buscar: 0 favoritos, 1 tendencias, 2 categorías.
+    // GIF: 0 favoritos, 1 tendencias, 2 categorías, 3 reacciones locales.
     in-out property <int> gif-view;
     // Cambia cuando la lista es otra: la rejilla vuelve arriba.
     in-out property <int> epoch;
@@ -270,7 +270,7 @@ export component EmojiPicker inherits Rectangle {
                 background: Theme.bg;
                 border-width: 1px;
                 border-color: query.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
-                property <string> hint: Selector.tab == 0 ? @tr("Buscar GIF") : Selector.tab == 1 ? @tr("Buscar sticker") : @tr("Buscar emoji");
+                property <string> hint: Selector.tab == 0 && Selector.gif-view == 3 ? @tr("Filtrar GIF cargados") : Selector.tab == 0 ? @tr("Buscar GIF") : Selector.tab == 1 ? @tr("Buscar sticker") : @tr("Buscar emoji");
                 if query.text == "": Text {
                     x: 10px;
                     text: parent.hint;
@@ -321,9 +321,9 @@ export component EmojiPicker inherits Rectangle {
             }
         }
 
-        if Selector.tab == 0 && !Selector.reacting && query.text == "": HorizontalLayout {
+        if Selector.tab == 0 && !Selector.reacting && (query.text == "" || Selector.gif-view == 3): HorizontalLayout {
             spacing: 4px;
-            for name[i] in [@tr("★ Favoritos"), @tr("Tendencias"), @tr("Categorías")]: Tab {
+            for name[i] in [@tr("★ Favoritos"), @tr("Tendencias"), @tr("Categorías"), @tr("Reacciones")]: Tab {
                 horizontal-stretch: 1;
                 text: name;
                 active: Selector.gif-view == i;

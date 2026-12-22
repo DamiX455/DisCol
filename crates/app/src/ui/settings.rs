@@ -92,6 +92,7 @@ fn fill(c: &Controller) {
     g.set_compact(p.compact);
     g.set_reduce_motion(p.reduce_motion);
     g.set_bubbles(p.bubbles);
+    g.set_day_labels(p.day_labels);
     g.set_system_reduce_motion(crate::system::reduce_motion());
     g.set_windows_still(crate::system::windows_still());
     g.set_always_animate(p.always_animate);
@@ -127,6 +128,7 @@ fn toggle(c: &Controller, key: &str) {
         "compact" => p.compact = !p.compact,
         "motion" => p.reduce_motion = !p.reduce_motion,
         "animate" => p.always_animate = !p.always_animate,
+        "days" => p.day_labels = !p.day_labels,
         "bubbles" => p.bubbles = !p.bubbles,
         "desktop" | "sound" => {
             let mut n = crate::notify::prefs();

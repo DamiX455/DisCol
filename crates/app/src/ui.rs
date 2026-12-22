@@ -1498,6 +1498,8 @@ pub struct RowData {
     pub time_full: String,
     /// First unread message when the channel was opened: «Nuevos» above.
     pub new_marker: bool,
+    pub day_label: String,
+    pub earlier_unread: bool,
     /// Bot buttons and menus, under the attachments and embeds.
     pub controls: Vec<(&'static str, String)>,
     /// Invitaciones de su texto, con su tarjeta (`invites::dress`).
@@ -1784,6 +1786,8 @@ impl RowData {
             more_embeds: i32::try_from(self.more_embeds).unwrap_or(i32::MAX),
             time_full: self.time_full.as_str().into(),
             new_marker: self.new_marker,
+            day_label: self.day_label.as_str().into(),
+            earlier_unread: self.earlier_unread,
             controls: if self.controls.is_empty() {
                 ModelRc::default()
             } else {
@@ -2133,7 +2137,9 @@ pub fn build_rows(
             continue;
         }
         let ms = snowflake_ms(m.id);
-        let start = group_start(prev, m.author.id, ms, m.referenced_id.is_some());
+        let day_label = messages::day_label(prev, ms, now, offset_min);
+        let start =
+            !day_label.is_empty() || group_start(prev, m.author.id, ms, m.referenced_id.is_some());
         prev = Some((m.author.id, ms));
         let extra = m.extra.as_deref();
         // Discord manda el nombre de cada mencionado con el mensaje; un id
@@ -2206,6 +2212,7 @@ pub fn build_rows(
             time: format_time(ms, now, offset_min, !start),
             time_full: messages::full_time(ms, offset_min),
             new_marker: false,
+            earlier_unread: false,
             controls,
             invites: Vec::new(),
             spans,
@@ -2217,6 +2224,7 @@ pub fn build_rows(
                 .map(|r| reaction_data(&r.emoji, r.count, r.me, scale))
                 .collect(),
             group_start: start,
+            day_label,
             mentions_me: m.mentions_me(),
             pending: false,
             failed: false,
@@ -2231,7 +2239,9 @@ pub fn build_rows(
         crate::plugins::decorate(store, m, rows.last_mut().unwrap());
     }
     for p in pending.iter().filter(|p| p.channel == channel) {
-        let start = group_start(prev, me.id, p.sent_ms, p.reply_to.is_some());
+        let day_label = messages::day_label(prev, p.sent_ms, now, offset_min);
+        let start =
+            !day_label.is_empty() || group_start(prev, me.id, p.sent_ms, p.reply_to.is_some());
         prev = Some((me.id, p.sent_ms));
         let key = format!("p{}", p.seq);
         let (author, avatar) = store.user_look(guild, me);
@@ -2257,6 +2267,7 @@ pub fn build_rows(
             time: format_time(p.sent_ms, now, offset_min, !start),
             time_full: messages::full_time(p.sent_ms, offset_min),
             new_marker: false,
+            earlier_unread: false,
             controls: Vec::new(),
             invites: Vec::new(),
             spans,
@@ -2267,6 +2278,7 @@ pub fn build_rows(
             },
             reactions: Vec::new(),
             group_start: start,
+            day_label,
             mentions_me: false,
             pending: !p.failed,
             failed: p.failed,
@@ -3758,6 +3770,17 @@ pub fn open_app(spawner: Spawner, token: Token) -> Result<(), slint::PlatformErr
     });
     ctrl.connect_callbacks();
     crate::animated_bg::connect(&ctrl.window);
+    {
+        let weak = Rc::downgrade(&ctrl);
+        crate::perfmon::connect(&ctrl.window, move |limit| {
+            let Some(c) = weak.upgrade() else { return 0 };
+            let mut images = c.images.borrow_mut();
+            if let Some(mb) = limit {
+                images.set_limit(mb);
+            }
+            images.retained_bytes()
+        });
+    }
     crate::updater::connect(&ctrl.window);
     crate::plugins::connect(&ctrl.window, {
         let weak = Rc::downgrade(&ctrl);
@@ -6338,6 +6361,18 @@ impl Controller {
             }
         };
         let text = transformed.as_deref().unwrap_or(text);
+        let (_, command) = dl_core::rest::split_silent(text);
+        match dl_core::rest::poll_command(command) {
+            Err(_) => {
+                self.show_error(t!("Usa /encuesta Pregunta | Opción 1 | Opción 2. Admite de 2 a 10 opciones de hasta 55 caracteres y una pregunta de hasta 300."));
+                return false;
+            }
+            Ok(Some(_)) if !self.attach.borrow().files.is_empty() => {
+                self.show_error(t!("Envía los archivos por separado de la encuesta."));
+                return false;
+            }
+            _ => {}
+        }
         if !self.attach.borrow().files.is_empty() {
             return self.send_files(ch, text, reply);
         }
@@ -7072,6 +7107,7 @@ mod tests {
             reply_to: String::new(),
             reactions: Vec::new(),
             group_start: true,
+            day_label: String::new(),
             mentions_me: false,
             pending: false,
             failed: false,
@@ -7085,6 +7121,7 @@ mod tests {
             loaded: 0,
             time_full: String::new(),
             new_marker: false,
+            earlier_unread: false,
             controls: Vec::new(),
             invites: Vec::new(),
         }

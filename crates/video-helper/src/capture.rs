@@ -235,8 +235,14 @@ pub fn start(source: Source, picked: Option<Picked>, mut feed: Feed, live: Live)
         if !on {
             return None;
         }
-        audio::Capture::start(Heard::of(picked, parent_pid), pipe.clone())
-            .inspect_err(|e| eprintln!("audio: {e}"))
+        // El audio puede reactivarse mucho después de elegir la ventana.
+        // Si Windows reutilizó el HWND, jamás abrimos el PID anterior.
+        find(picked)
+            .and_then(|_| audio::Capture::start(Heard::of(picked, parent_pid), pipe.clone()))
+            .inspect_err(|e| {
+                eprintln!("audio: {e}");
+                let _ = pipe.note(ipc::Note::AudioFailed);
+            })
             .ok()
     };
     let begin = |item, target: &Target, feed: &Feed| -> Result<Session> {
@@ -282,6 +288,9 @@ pub fn start(source: Source, picked: Option<Picked>, mut feed: Feed, live: Live)
                     }
                 };
                 // La anterior termina antes: nunca dos publican a la vez.
+                if next != picked {
+                    drop(sound.take());
+                }
                 drop(session);
                 feed.fps = order.fps;
                 feed.max = order.size;
@@ -293,7 +302,6 @@ pub fn start(source: Source, picked: Option<Picked>, mut feed: Feed, live: Live)
                 session = begin(item, &target, &feed)?;
                 if next != picked {
                     picked = next;
-                    drop(sound.take());
                     sound = listen(wanted, picked);
                 }
                 let _ = pipe.note(ipc::Note::Switched);

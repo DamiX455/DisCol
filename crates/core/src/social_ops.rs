@@ -88,19 +88,6 @@ pub fn remove_relation(user: u64) -> Request {
     request(Method::Delete, path, RELATION, None)
 }
 
-/// Apodo de un amigo; vacío lo quita.
-pub fn friend_nick(user: u64, nick: &str) -> Request {
-    let nick: String = nick.trim().chars().take(MAX_NICK).collect();
-    let nick = (!nick.is_empty()).then_some(nick);
-    let path = format!("/users/@me/relationships/{user}");
-    request(
-        Method::Patch,
-        path,
-        RELATION,
-        Some(json!({ "nickname": nick })),
-    )
-}
-
 /// Por qué Discord no aceptó la solicitud, en español.
 pub fn friend_reason(text: &str) -> Option<&'static str> {
     let t = text.to_ascii_lowercase();
@@ -340,10 +327,6 @@ mod tests {
         );
         // Todas las personas comparten el cubo del limitador.
         assert_eq!(block(5).route, befriend(6).route);
-        assert_eq!(body(&friend_nick(5, " Ani ")), json!({"nickname": "Ani"}));
-        assert_eq!(body(&friend_nick(5, "  ")), json!({"nickname": null}));
-        let long = body(&friend_nick(5, &"x".repeat(80)));
-        assert_eq!(long["nickname"].as_str().unwrap().len(), MAX_NICK);
     }
 
     #[test]

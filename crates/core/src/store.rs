@@ -246,6 +246,8 @@ pub struct Store {
     dms: Arc<Vec<Channel>>,
     dm_index: HashMap<u64, usize>,
     settings: Settings,
+    // Silencios temporales de esta sesión, independientes de los ajustes remotos.
+    local_mutes: Vec<(Option<u64>, Option<u64>, u64)>,
     /// Least recently used first.
     cache: Vec<CachedChannel>,
     /// Los dos chats a la vista, cuando hay dos en paralelo: ninguno se
@@ -372,6 +374,46 @@ fn entries<T: serde::de::DeserializeOwned, const N: usize>(raw: &RawValue) -> Op
         .or_else(|_| serde_json::from_str::<Entries<T, N>>(raw.get()).map(|e| e.entries))
         .ok()
         .map(|b| b.0)
+}
+
+fn mute_slot(
+    settings: &mut Settings,
+    guild: Option<u64>,
+    channel: Option<u64>,
+) -> Option<&mut crate::model::Mute> {
+    let list = &mut settings.guilds;
+    let i = list
+        .iter()
+        .position(|g| g.guild_id == guild)
+        .unwrap_or(list.len());
+    if i == list.len() {
+        if i >= MAX_SETTINGS {
+            return None;
+        }
+        list.push(GuildSettings {
+            guild_id: guild,
+            ..Default::default()
+        });
+    }
+    let g = &mut list[i];
+    let Some(id) = channel else {
+        return Some(&mut g.mute);
+    };
+    let list = &mut g.channel_overrides;
+    let i = list
+        .iter()
+        .position(|c| c.channel_id == id)
+        .unwrap_or(list.len());
+    if i == list.len() {
+        if i >= crate::model::MAX_CHANNEL_OVERRIDES {
+            return None;
+        }
+        list.push(crate::model::ChannelOverride {
+            channel_id: id,
+            ..Default::default()
+        });
+    }
+    Some(&mut list[i].mute)
 }
 
 fn parse_settings(raw: Option<&RawValue>) -> Settings {
@@ -942,6 +984,10 @@ impl Store {
             && !self.settings.guilds.is_empty()
         {
             std::mem::swap(&mut prepared.settings.guilds, &mut self.settings.guilds);
+        }
+        if self.me.id == prepared.me.id {
+            prepared.local_mutes = std::mem::take(&mut self.local_mutes);
+            prepared.restore_mutes();
         }
         // La suscripción se repite tras cada READY: la lista sigue, vacía
         // hasta su SYNC.
@@ -1523,6 +1569,8 @@ impl Store {
                 if !gone.unavailable {
                     // Left or removed: its settings would only pile up.
                     self.settings.guilds.retain(|s| s.guild_id != Some(gone.id));
+                    self.local_mutes
+                        .retain(|(guild, _, _)| *guild != Some(gone.id));
                 }
                 Some(Change::Guilds)
             }
@@ -1686,6 +1734,7 @@ impl Store {
                     None if list.len() < MAX_SETTINGS => list.push(raw.into()),
                     None => self.settings.unreadable = true,
                 }
+                self.restore_mutes();
                 Some(Change::Guilds)
             }
             _ => self.social_dispatch(kind, data)?,
@@ -2398,6 +2447,91 @@ impl Store {
         Ok(Some(id))
     }
 
+    fn restore_mutes(&mut self) {
+        for &(guild, channel, end) in &self.local_mutes {
+            if let Some(slot) = mute_slot(&mut self.settings, guild, channel)
+                && (!slot.muted || slot.end_ms.is_some_and(|old| old < end))
+            {
+                *slot = crate::model::Mute {
+                    muted: true,
+                    end_ms: Some(end),
+                };
+            }
+        }
+    }
+
+    /// Devuelve None si la acción corresponde a un ajuste anterior de Discord.
+    pub fn local_mute(
+        &mut self,
+        guild: Option<u64>,
+        channel: Option<u64>,
+        duration: crate::channel_ops::MuteFor,
+        now: u64,
+    ) -> Option<bool> {
+        use crate::channel_ops::MuteFor;
+        let settings = &mut self.settings;
+        self.local_mutes.retain(|&(guild, channel, end)| {
+            if end > now {
+                return true;
+            }
+            if let Some(g) = settings.guilds.iter_mut().find(|g| g.guild_id == guild) {
+                g.channel_overrides.retain(|o| {
+                    Some(o.channel_id) != channel || o.level.is_some() || o.mute.end_ms != Some(end)
+                });
+            }
+            false
+        });
+        let at = self
+            .local_mutes
+            .iter()
+            .position(|&(g, c, _)| (g, c) == (guild, channel));
+        match duration {
+            MuteFor::Minutes(minutes) => {
+                if at.is_none() && self.local_mutes.len() >= 256 {
+                    return Some(false);
+                }
+                let end = now.saturating_add(u64::from(minutes) * 60_000);
+                let Some(slot) = mute_slot(&mut self.settings, guild, channel) else {
+                    return Some(false);
+                };
+                if slot.active(now) && at.is_none_or(|i| slot.end_ms != Some(self.local_mutes[i].2))
+                {
+                    return Some(false);
+                }
+                *slot = crate::model::Mute {
+                    muted: true,
+                    end_ms: Some(end),
+                };
+                if let Some(i) = at {
+                    self.local_mutes[i].2 = end;
+                } else {
+                    self.local_mutes.push((guild, channel, end));
+                }
+                Some(true)
+            }
+            MuteFor::Off => {
+                let end = self.local_mutes.swap_remove(at?).2;
+                let slot = mute_slot(&mut self.settings, guild, channel)?;
+                if slot.end_ms == Some(end) {
+                    *slot = Default::default();
+                    if let Some(g) = self
+                        .settings
+                        .guilds
+                        .iter_mut()
+                        .find(|g| g.guild_id == guild)
+                    {
+                        g.channel_overrides
+                            .retain(|o| Some(o.channel_id) != channel || o.level.is_some());
+                    }
+                    Some(true)
+                } else {
+                    None
+                }
+            }
+            MuteFor::Forever => None,
+        }
+    }
+
     pub fn settings(&self) -> &Settings {
         &self.settings
     }
@@ -2770,6 +2904,31 @@ mod tests {
         let mut s = Store::new();
         s.apply_ready(&raw(READY)).unwrap();
         s
+    }
+
+    #[test]
+    fn local_mutes_expire_and_can_be_cancelled_without_network() {
+        use crate::channel_ops::MuteFor;
+        let mut s = Store::new();
+        for n in [15, 60, 480, 1440] {
+            let end = 100 + n * 60_000;
+            assert_eq!(
+                s.local_mute(Some(G1), None, MuteFor::Minutes(n as u32), 100),
+                Some(true)
+            );
+            let mute = s.settings().guild(Some(G1)).unwrap().mute;
+            assert!(mute.active(end - 1));
+            assert!(!mute.active(end));
+            assert_eq!(s.local_mute(Some(G1), None, MuteFor::Off, 101), Some(true));
+        }
+        assert_eq!(
+            s.local_mute(Some(G1), Some(GENERAL), MuteFor::Minutes(60), 0),
+            Some(true)
+        );
+        s.replace_ready(Store::new());
+        let settings = s.settings().guild(Some(G1)).unwrap();
+        assert!(settings.channel(GENERAL).unwrap().mute.active(1));
+        assert!(!settings.mute.active(1));
     }
 
     #[test]

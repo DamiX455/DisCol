@@ -1,6 +1,6 @@
 //! Vídeo de la llamada en la ventana: el diálogo de «Compartir pantalla»
 //! (una ventana o una pantalla en tarjetas, la calidad y el audio), la
-//! franja de «compartiendo» y el vídeo enfocado a pantalla completa.
+//! tarjeta del directo y el vídeo enfocado a pantalla completa.
 //!
 //! La calidad y el audio viven en `video_quality` (guardados en
 //! `video.ini`). Lo que se toca en el diálogo queda en [`Open`] hasta
@@ -35,7 +35,10 @@ thread_local! {
     #[cfg(windows)]
     static SELF_VIEW: RefCell<Option<(Source, video_quality::previews::Previews)>> =
         const { RefCell::new(None) };
-    /// Lo que muestra la franja: nombre y calidad.
+    // Una tarjeta puede desaparecer al plegar la llamada o cambiar de canal.
+    #[cfg(windows)]
+    static VIEW_EXPIRY: Timer = Timer::default();
+    /// Lo que muestra la tarjeta: nombre y calidad.
     static BAR: RefCell<Option<(String, Quality, Idioma)>> = const { RefCell::new(None) };
 }
 
@@ -92,7 +95,7 @@ fn audio_note(source: Source, name: &str) -> String {
     }
 }
 
-/// Lo que se lee en la franja: el título de la ventana o la pantalla.
+/// Lo que se lee en la tarjeta: el título de la ventana o la pantalla.
 fn live_title(source: Option<Source>, name: &str) -> String {
     match source {
         Some(Source::Window { .. }) => {
@@ -147,12 +150,15 @@ fn picture_of(_: &video_quality::Screen) -> Image {
 
 pub(super) fn connect(ctrl: &Rc<Controller>) {
     BAR.set(None);
+    #[cfg(windows)]
+    ctrl.drop_self_view();
     let g = ctrl.window.global::<ShareOps>();
     g.set_adaptive(video_quality::adaptive());
     g.on_set_adaptive(video_quality::set_adaptive);
     g.set_codec(i32::from(video_quality::codec()));
     g.on_pick_codec(video_quality::set_codec);
     g.set_audio(video_quality::audio_on());
+    g.set_hq_audio(video_quality::hq_audio());
     g.set_volume(i32::from(video_quality::volume()));
     let weak = Rc::downgrade(ctrl);
     let with = move |f: &dyn Fn(&Controller)| {
@@ -160,6 +166,28 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
             f(&c);
         }
     };
+    let cb = with.clone();
+    g.on_toggle_hq(move || {
+        cb(&|c| {
+            let on = !video_quality::hq_audio();
+            video_quality::set_hq_audio(on);
+            c.window.global::<ShareOps>().set_hq_audio(on);
+        });
+    });
+    let cb = with.clone();
+    g.on_toggle_pause(move || {
+        cb(&|c| {
+            if c.video.borrow().screen {
+                let paused = !video_quality::paused();
+                video_quality::set_paused(paused);
+                c.window.global::<ShareOps>().set_paused(paused);
+                if paused {
+                    c.window.global::<ShareOps>().set_sending(false);
+                    c.drop_self_view();
+                }
+            }
+        });
+    });
     let cb = with.clone();
     g.on_set_tab(move |tab| cb(&|c| c.share_tab(tab)));
     let cb = with.clone();
@@ -378,11 +406,13 @@ impl Controller {
         let Some((source, name, quality)) = chosen else {
             return;
         };
+        self.drop_self_view();
         video_quality::set_source(Some(source));
         video_quality::set_name(name);
         video_quality::choose(quality);
         if self.video.borrow().screen {
             video_quality::apply_live();
+            self.refresh_share_bar();
         } else {
             self.start_share(ShareTarget::Screen);
         }
@@ -399,14 +429,42 @@ impl Controller {
         OPEN.set(None);
     }
 
-    /// Lo que se emite, en la franja (cinco veces por segundo mientras está
+    /// Lo que se emite, en la tarjeta (cuatro veces por segundo mientras está
     /// abierta). Una ventana la dibuja Windows y no ocupa memoria nuestra;
     /// de una pantalla se guarda solo la última foto pequeña.
     #[cfg(windows)]
     fn place_self_view(&self, at: [f32; 4], free: bool) {
         use video_quality::previews;
         let g = self.window.global::<ShareOps>();
-        let seen = self.visible.get() && !self.window.window().is_minimized();
+        if !free
+            || !self.visible.get()
+            || self.window.window().is_minimized()
+            || self.window.get_covered()
+        {
+            self.drop_self_view();
+            return;
+        }
+        // DWM no pertenece al árbol de Slint. Si dejan de llegar posiciones,
+        // retirar también la miniatura nativa y la última foto de pantalla.
+        let generation = self.generation;
+        VIEW_EXPIRY.with(|timer| {
+            if timer.running() {
+                timer.restart();
+                return;
+            }
+            timer.start(
+                TimerMode::SingleShot,
+                Duration::from_millis(550),
+                move || {
+                    SELF_VIEW.set(None);
+                    if let Some(c) = current().filter(|c| c.generation == generation) {
+                        c.window
+                            .global::<ShareOps>()
+                            .set_live_picture(Image::default());
+                    }
+                },
+            );
+        });
         match video_quality::source() {
             Some(source @ Source::Window { hwnd, .. }) => {
                 let [x, y, width, height] = at.map(|l| (l * self.scale()).round() as i32);
@@ -431,11 +489,11 @@ impl Controller {
                         ));
                     }
                     if let Some((_, p)) = v {
-                        p.show((free && seen).then_some(grid));
+                        p.show(Some(grid));
                     }
                 });
             }
-            Some(Source::Screen(x, y)) if seen && free => {
+            Some(Source::Screen(x, y)) => {
                 SELF_VIEW.set(None);
                 g.set_live_window(false);
                 let screens = video_quality::screens();
@@ -450,13 +508,16 @@ impl Controller {
     /// Plegada o sin emisión: nada en memoria.
     fn drop_self_view(&self) {
         #[cfg(windows)]
-        SELF_VIEW.set(None);
+        {
+            VIEW_EXPIRY.with(Timer::stop);
+            SELF_VIEW.set(None);
+        }
         self.window
             .global::<ShareOps>()
             .set_live_picture(Image::default());
     }
 
-    /// La franja de «compartiendo», al día con lo que se emite.
+    /// La tarjeta del directo, al día con lo que se emite.
     pub(super) fn refresh_share_bar(&self) {
         let live = self.video.borrow().screen;
         let shown = live.then(|| {
@@ -481,6 +542,10 @@ impl Controller {
         }
         g.set_live(live);
         if !live {
+            video_quality::set_paused(false);
+            g.set_paused(false);
+            g.set_sending(false);
+            g.set_network_reduced(false);
             self.drop_self_view();
         }
         BAR.set(shown);

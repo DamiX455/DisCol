@@ -5,6 +5,7 @@ mod panel;
 pub(crate) mod ports;
 mod registry;
 mod store;
+pub(crate) use store::phishing_domains;
 mod themes;
 pub(crate) use ports::{decorate, hide_message, relationships, server_title, unknown_user};
 pub(crate) use themes::inherit;

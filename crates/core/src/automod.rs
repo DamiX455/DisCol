@@ -505,6 +505,24 @@ mod tests {
     }
 
     #[test]
+    fn parse_multiple_rules_and_exemptions() {
+        let rules = parse_rules(
+            br#"[{"id":"0"},{"id":"4","trigger_type":5,"enabled":true,
+            "trigger_metadata":{"mention_total_limit":8},"exempt_roles":["7","bad"],
+            "exempt_channels":["91"],"actions":[{"type":2,"metadata":{"channel_id":"8"}}]}]"#,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 1);
+        let d = rules[0].draft();
+        assert_eq!(d.kind, 5);
+        assert_eq!(d.exempt_roles, [7]);
+        assert_eq!(d.exempt_channels, [91]);
+        assert_eq!(d.alert, Some(8));
+        assert!(rules[0].enabled());
+        assert!(parse_rules(b"{}").is_none());
+    }
+
+    #[test]
     fn unchanged_rule_sends_nothing() {
         let r = keyword_rule();
         assert_eq!(save_rule(1, Some(&r), &r.draft()), Ok(None));

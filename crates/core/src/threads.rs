@@ -250,6 +250,73 @@ pub struct Query {
     pub page: u32,
 }
 
+/// Discord solo lista los hilos activos por servidor, no por foro.
+pub fn active_threads(guild: u64) -> Request {
+    request(Method::Get, format!("/guilds/{guild}/threads/active"), None)
+}
+
+pub fn archived_posts(channel: u64) -> Request {
+    request(
+        Method::Get,
+        format!("/channels/{channel}/threads/archived/public?limit=100"),
+        None,
+    )
+}
+
+/// Mantiene únicamente las publicaciones del foro solicitado antes de ordenar
+/// y paginar. El segundo listado puede solaparse si se archiva mientras llega.
+pub fn forum_page(
+    q: &Query,
+    active: Option<&[u8]>,
+    archived: Option<&[u8]>,
+) -> Option<Answer<Page>> {
+    let mut cards = Vec::new();
+    let name = q.name.to_lowercase();
+    let mut seen = std::collections::HashSet::new();
+    for body in [active, archived].into_iter().flatten() {
+        let raw: RawPage = serde_json::from_slice(body).ok()?;
+        let joined: std::collections::HashSet<_> =
+            raw.members.into_iter().filter_map(|m| m.0?.id).collect();
+        for thread in raw
+            .threads
+            .into_iter()
+            .filter_map(|t| t.0)
+            .filter(|t| t.parent_id == Some(q.channel))
+        {
+            let Some(mut c) = thread.card() else { continue };
+            if q.archived.is_some_and(|a| a != c.archived)
+                || (!name.is_empty() && !c.name.to_lowercase().contains(&name))
+                || (!q.tags.is_empty() && !q.tags.iter().any(|id| c.tags.contains(id)))
+                || !seen.insert(c.id)
+            {
+                continue;
+            }
+            c.joined |= joined.contains(&c.id);
+            cards.push(c);
+        }
+    }
+    cards.sort_unstable_by_key(|c| {
+        let key = if q.by_creation {
+            c.id
+        } else {
+            c.last_message_id.unwrap_or(c.id).max(c.id)
+        };
+        (!c.pinned, std::cmp::Reverse((key, c.id)))
+    });
+    let total = u32::try_from(cards.len()).ok()?;
+    let offset = q.page.saturating_mul(PAGE).min(MAX_OFFSET);
+    let cards = cards
+        .into_iter()
+        .skip(offset as usize)
+        .take(PAGE as usize)
+        .collect();
+    Some(Answer::Ready(Page {
+        cards,
+        more: offset + PAGE < total,
+        total,
+    }))
+}
+
 pub fn search(q: &Query) -> Request {
     let offset = (q.page.saturating_mul(PAGE)).min(MAX_OFFSET);
     let sort = if q.by_creation {
@@ -767,6 +834,38 @@ mod tests {
             parse_page(br#"{"code":110000,"retry_after":1.5}"#),
             Some(Answer::NotReady(1500))
         );
+    }
+
+    #[test]
+    fn official_forum_lists_filter_before_pagination() {
+        let active = br#"{"threads":[
+            {"id":"8","parent_id":"1","name":"Duda","applied_tags":["4"],"last_message_id":"20"},
+            {"id":"7","parent_id":"9","name":"Duda","applied_tags":["4"]},
+            {"id":"6","parent_id":"1","name":"Otro","applied_tags":["4"]},
+            {"id":"5","parent_id":"1","name":"Duda","applied_tags":["3"]}],
+            "members":[{"id":"8"}]}"#;
+        let archived = br#"{"threads":[{"id":"10","parent_id":"1","name":"DUDAS","applied_tags":["4"],"thread_metadata":{"archived":true}}]}"#;
+        let mut q = Query {
+            channel: 1,
+            name: "duda".into(),
+            tags: vec![4],
+            ..Default::default()
+        };
+        let load = |q: &Query| {
+            let Some(Answer::Ready(p)) = forum_page(q, Some(active), Some(archived)) else {
+                panic!()
+            };
+            p
+        };
+        let page = load(&q);
+        assert_eq!(page.total, 2);
+        assert!(page.cards[0].joined);
+        assert_eq!(page.cards[0].id, 8);
+        q.by_creation = true;
+        assert_eq!(load(&q).cards[0].id, 10);
+        q.archived = Some(false);
+        assert_eq!(load(&q).total, 1);
+        assert!(forum_page(&q, Some(b"{}"), None).is_none());
     }
 
     #[test]

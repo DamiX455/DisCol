@@ -216,6 +216,8 @@ export struct MessageItem {
     time-full: string,
     // Primer mensaje sin leer al abrir el canal: separador «Nuevos».
     new-marker: bool,
+    day-label: string,
+    earlier-unread: bool,
     // Botones y menús de un bot, debajo de adjuntos y embeds.
     controls: [SpanItem],
     // Dos imágenes o más: en mosaico, aparte de `attachments`.

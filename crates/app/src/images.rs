@@ -709,6 +709,15 @@ impl Default for ImageCache {
 }
 
 impl ImageCache {
+    pub(crate) fn set_limit(&mut self, mb: i32) {
+        let total = (mb.clamp(1, 4) as usize) << 20;
+        self.0 = ByteLru::new(total - FILES_BYTES);
+    }
+
+    pub(crate) fn retained_bytes(&self) -> usize {
+        self.0.used_bytes() + FILES.lock().as_ref().map_or(0, ByteLru::used_bytes)
+    }
+
     // Las claves de red mantienen su ámbito (global o por canal). En la LRU
     // basta un búfer por usuario, hash y tamaño, incluso con dos peticiones en vuelo.
     fn equivalent(&self, key: &ImageKey) -> Option<ImageKey> {
@@ -1195,6 +1204,20 @@ mod tests {
         }
         assert!(!c.contains(&ImageKey::Avatar(42, "ab12".into(), 40)));
         assert!(!c.contains(&ImageKey::ListAvatar(42, "ab13".into(), 32)));
+    }
+
+    #[test]
+    fn megabyte_limit_includes_downloads_and_evicts_least_recent() {
+        let mut c = ImageCache::default();
+        c.set_limit(1);
+        let px = Pixels::Rgba(SharedPixelBuffer::new(256, 256));
+        let key = |id| ImageKey::Attachment(id, 256, 256);
+        assert!(c.insert(key(1), px.clone()));
+        assert!(c.insert(key(2), px.clone()));
+        assert!(c.get(&key(1)).is_some());
+        assert!(c.insert(key(3), px));
+        assert!(c.contains(&key(1)) && !c.contains(&key(2)));
+        assert!(c.used_bytes() + FILES_BYTES <= 1 << 20);
     }
 
     #[test]

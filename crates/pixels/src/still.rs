@@ -16,14 +16,38 @@ pub struct Cover {
     pub y: f32,
 }
 
+/// Ampliación adicional y ancla del recorte (0 inicio, 1 centro, 2 final).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Framing {
+    pub zoom: u8,
+    pub x: u8,
+    pub y: u8,
+    pub blur: u8,
+}
+
+impl Default for Framing {
+    fn default() -> Self {
+        Self {
+            zoom: 100,
+            x: 1,
+            y: 1,
+            blur: 0,
+        }
+    }
+}
+
 impl Cover {
     pub fn new((iw, ih): (usize, usize), (w, h): (usize, usize)) -> Cover {
+        Self::framed((iw, ih), (w, h), Framing::default())
+    }
+
+    pub fn framed((iw, ih): (usize, usize), (w, h): (usize, usize), framing: Framing) -> Cover {
         let (iw, ih, w, h) = (iw as f32, ih as f32, w as f32, h as f32);
-        let scale = (w / iw).max(h / ih);
+        let scale = (w / iw).max(h / ih) * (f32::from(framing.zoom.clamp(100, 200)) / 100.);
         Cover {
             scale,
-            x: (w - iw * scale) / 2.,
-            y: (h - ih * scale) / 2.,
+            x: (w - iw * scale) * f32::from(framing.x.min(2)) / 2.,
+            y: (h - ih * scale) * f32::from(framing.y.min(2)) / 2.,
         }
     }
 }
@@ -95,12 +119,23 @@ pub fn build(
     (w, h): (usize, usize),
     dim: u8,
     out: &mut [u8],
+    more: impl FnMut(&mut Vec<u8>) -> bool,
+) -> bool {
+    build_framed((iw, ih), (w, h), dim, out, more, Framing::default())
+}
+
+pub fn build_framed(
+    (iw, ih): (usize, usize),
+    (w, h): (usize, usize),
+    dim: u8,
+    out: &mut [u8],
     mut more: impl FnMut(&mut Vec<u8>) -> bool,
+    framing: Framing,
 ) -> bool {
     if iw == 0 || ih == 0 || w == 0 || h == 0 || out.len() < planes_len(w, h) {
         return false;
     }
-    let cover = Cover::new((iw, ih), (w, h));
+    let cover = Cover::framed((iw, ih), (w, h), framing);
     let (ax, ay) = (
         Axis::new(w, cover.scale, cover.x),
         Axis::new(h, cover.scale, cover.y),
@@ -210,6 +245,27 @@ mod tests {
             true
         }));
         out
+    }
+
+    #[test]
+    fn framing_covers_zoom_and_both_anchors() {
+        let full = Cover::new((200, 100), (100, 100));
+        assert_eq!(
+            full,
+            Cover::framed((200, 100), (100, 100), Framing::default())
+        );
+        let mut edit = Framing {
+            zoom: 150,
+            x: 0,
+            y: 2,
+            blur: 0,
+        };
+        let left = Cover::framed((200, 100), (100, 100), edit);
+        assert_eq!((left.scale, left.x, left.y), (1.5, 0., -50.));
+        edit.x = 2;
+        edit.y = 0;
+        let right = Cover::framed((200, 100), (100, 100), edit);
+        assert_eq!((right.x, right.y), (-200., 0.));
     }
 
     #[test]

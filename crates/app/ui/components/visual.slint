@@ -54,15 +54,42 @@ export component Choice inherits HorizontalLayout {
 
 export component Visual inherits VerticalLayout {
     spacing: 8px;
+    Toggle { label: @tr("Paneles de cristal"); checked: Theme.glass; toggled => { Theme.glass = !Theme.glass; Theme.save-visual(); } }
+    Toggle { label: @tr("Alto contraste"); checked: Theme.contrast; toggled => { Theme.contrast = !Theme.contrast; Theme.save-visual(); } }
+    Toggle { label: @tr("Tomar el acento del fondo"); checked: Theme.auto-accent; toggled => { Theme.auto-accent = !Theme.auto-accent; Theme.save-visual(); } }
+    Toggle { label: @tr("Modo ultraligero"); checked: Theme.ultra; toggled => { Theme.ultra = !Theme.ultra; Theme.save-visual(); } }
+    Toggle { label: @tr("Anillo al cambiar de estado"); checked: Theme.rings; toggled => { Theme.rings = !Theme.rings; Theme.save-visual(); } }
+    Toggle { label: @tr("Ocultar la barra al dejar de desplazar"); checked: Theme.thin-scroll; toggled => { Theme.thin-scroll = !Theme.thin-scroll; Theme.save-visual(); } }
+    Toggle { label: @tr("Atenuar el banner al desplazar los canales"); checked: Theme.fade-banner; toggled => { Theme.fade-banner = !Theme.fade-banner; Theme.save-visual(); } }
+    Toggle { label: @tr("Deslizar al cambiar de servidor"); checked: Theme.slide-server; toggled => { Theme.slide-server = !Theme.slide-server; Theme.save-visual(); } }
+    Heading { text: @tr("Barra de título de DisCol"); }
+    Hint { text: @tr("Usa la barra propia de DisCol. Para ver RAM y CPU, activa también el monitor en Distribución y DisCol."); }
+    Toggle { label: @tr("Mostrar el reloj"); checked: Theme.show-clock; toggled => { Theme.show-clock = !Theme.show-clock; Theme.save-visual(); } }
+    Toggle { label: @tr("Mostrar la fecha"); checked: Theme.show-date; toggled => { Theme.show-date = !Theme.show-date; Theme.save-visual(); } }
+    Toggle { label: @tr("Mostrar el monitor de RAM y CPU arriba"); checked: Theme.monitor-top; toggled => { Theme.monitor-top = !Theme.monitor-top; Theme.save-visual(); } }
+    Toggle { label: @tr("Ocultar la barra hasta acercar el puntero"); checked: Theme.hide-title; toggled => { Theme.hide-title = !Theme.hide-title; Theme.save-visual(); } }
+    Choice { label: @tr("Formato de hora"); options: [@tr("24 horas"), @tr("12 horas con AM/PM"), @tr("12 horas sin AM/PM")]; current: Theme.clock-format; picked(n) => { Theme.clock-format = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Reloj en reposo"); unit: @tr(" min"); low: 0; high: 60; current: Theme.idle-minutes; picked(n) => { Theme.idle-minutes = n; Theme.save-visual(); } }
+    Hint { text: @tr("El 0 desactiva el reloj grande. Mueve el ratón o pulsa una tecla para volver."); }
+    Heading { text: @tr("Fuentes instaladas"); }
+    for family[i] in Theme.local-fonts: Toggle {
+        label: family;
+        checked: Theme.local-font == family;
+        toggled => { Theme.pick-local-font(i); }
+    }
+    Text { text: @tr("Vista previa · Ágil, pingüino 0123456789"); font-family: Theme.font-family; color: Theme.text; font-weight: Theme.weight; overflow: elide; }
+    Hint { text: @tr("Desmarca la fuente para volver a la elegida en Estilo de nombres."); }
     Heading { text: @tr("Transparencia de los paneles"); }
     Hint { text: @tr("A la izquierda se conserva el tema. El 0 % es opaco y el 100 % deja ver todo el fondo."); }
-    Adjust { label: @tr("Servidores"); low: -1; high: 100; unit: " %"; current: Theme.servers-alpha; picked(n) => { Theme.servers-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Canales"); low: -1; high: 100; unit: " %"; current: Theme.channels-alpha; picked(n) => { Theme.channels-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Chat"); low: -1; high: 100; unit: " %"; current: Theme.chat-alpha; picked(n) => { Theme.chat-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Miembros"); low: -1; high: 100; unit: " %"; current: Theme.members-alpha; picked(n) => { Theme.members-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Cabecera"); low: -1; high: 100; unit: " %"; current: Theme.header-alpha; picked(n) => { Theme.header-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Editor"); low: -1; high: 100; unit: " %"; current: Theme.editor-alpha; picked(n) => { Theme.editor-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Llamada"); low: -1; high: 100; unit: " %"; current: Theme.call-alpha; picked(n) => { Theme.call-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Servidores"); low: -1; high: 100; unit: " %"; current: Theme.custom-servers-alpha; picked(n) => { Theme.custom-servers-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Canales"); low: -1; high: 100; unit: " %"; current: Theme.custom-channels-alpha; picked(n) => { Theme.custom-channels-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Chat"); low: -1; high: 100; unit: " %"; current: Theme.custom-chat-alpha; picked(n) => { Theme.custom-chat-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Miembros"); low: -1; high: 100; unit: " %"; current: Theme.custom-members-alpha; picked(n) => { Theme.custom-members-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Cabecera"); low: -1; high: 100; unit: " %"; current: Theme.custom-header-alpha; picked(n) => { Theme.custom-header-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Editor"); low: -1; high: 100; unit: " %"; current: Theme.custom-editor-alpha; picked(n) => { Theme.custom-editor-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("Llamada"); low: -1; high: 100; unit: " %"; current: Theme.custom-call-alpha; picked(n) => { Theme.custom-call-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("DiscolFy · Cajón"); low: 0; high: 100; unit: " %"; current: Theme.discolfy-alpha; picked(n) => { Theme.discolfy-alpha = n; Theme.save-visual(); } }
+    Adjust { label: @tr("DiscolFy · Reproductor"); low: 0; high: 100; unit: " %"; current: Theme.discolfy-player-alpha; picked(n) => { Theme.discolfy-player-alpha = n; Theme.save-visual(); } }
     Heading { text: @tr("Avatares"); }
     HorizontalLayout {
         spacing: 10px;

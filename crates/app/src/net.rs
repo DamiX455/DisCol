@@ -1724,6 +1724,7 @@ impl NetError {
             NetError::Timeout => t!("Discord tardó demasiado en responder.").into(),
             NetError::BadResponse => t!("la respuesta de Discord no se pudo leer.").into(),
             NetError::BadRequest => t!("la petición no es válida.").into(),
+            NetError::Invalid(RestError::InvalidPoll) => t!("la encuesta no es válida.").into(),
             NetError::Invalid(RestError::Empty) => t!("el mensaje está vacío.").into(),
             NetError::Invalid(RestError::TooLong) => {
                 t!("el mensaje supera los 2000 caracteres.").into()
@@ -2081,6 +2082,7 @@ fn sent_id(body: &[u8]) -> Option<u64> {
 fn failure_label(cmd: &UiCommand) -> &'static str {
     match cmd {
         UiCommand::OpenChannel { .. } => t!("No se pudo abrir el canal"),
+        UiCommand::JumpUnread { .. } => t!("No se pudo cargar el primer mensaje sin leer"),
         UiCommand::LoadOlder(_) => t!("No se pudieron cargar mensajes anteriores"),
         UiCommand::LoadNewer(_) => t!("No se pudieron cargar mensajes recientes"),
         UiCommand::OpenDm(_) => t!("No se pudo abrir el mensaje directo"),
@@ -2102,6 +2104,7 @@ fn failure_label(cmd: &UiCommand) -> &'static str {
         UiCommand::Threads(_) | UiCommand::Search(_) => "",
         UiCommand::JumpTo { .. } => t!("No se pudo ir al mensaje"),
         UiCommand::RingCall { .. } => t!("No se pudo llamar"),
+        UiCommand::ExpirePresence { .. } => "",
         UiCommand::SetPresence { .. } => t!("No se pudo guardar el estado"),
         UiCommand::LoadProfile | UiCommand::SaveProfile(_) => "",
         UiCommand::WatchMembers { .. }
@@ -2347,6 +2350,26 @@ async fn command_loop(
                     .await
                     .map(|_| ()),
                 UiCommand::SaveProfile(save) => save_profile(rest, store, emit, &save).await,
+                UiCommand::ExpirePresence { owner, deadline } => {
+                    use dl_core::presence as p;
+                    let mut s = lock(store);
+                    if s.me().id == owner
+                        && s.my_custom_status().and_then(|v| v.expires_at_ms) == Some(deadline)
+                        && deadline <= now_unix_ms()
+                    {
+                        let status = p::Status::parse(s.my_status()).unwrap_or_default();
+                        s.set_my_presence(status, None);
+                        drop(s);
+                        search.presence.set(p::presence_update_with(
+                            status,
+                            None,
+                            now_unix_ms(),
+                            &crate::activity::current(),
+                        ));
+                        emit(UiUpdate::Me);
+                    }
+                    Ok(())
+                }
                 UiCommand::SetPresence { status, custom } => {
                     set_presence(rest, store, emit, &search.presence, status, custom).await
                 }
@@ -2366,6 +2389,9 @@ async fn command_loop(
                     let r = load_newer(rest, store, emit, ch).await;
                     emit(UiUpdate::NewerLoaded { channel: ch });
                     r
+                }
+                UiCommand::JumpUnread { channel, after } => {
+                    threads::jump_unread(rest, store, emit, channel, after).await
                 }
                 UiCommand::LoadOlder(ch) => {
                     let r = load_older(rest, store, emit, ch).await;
@@ -2480,8 +2506,21 @@ async fn command_loop(
                     let now = SystemTime::now()
                         .duration_since(UNIX_EPOCH)
                         .map_or(0, |d| d.as_millis() as u64);
-                    let req = dl_core::channel_ops::mute_settings(guild, channel, mute, now);
-                    guild_settings(rest, store, emit, guild, &req).await
+                    let local = lock(store).local_mute(guild, channel, mute, now);
+                    if let Some(ok) = local {
+                        if ok {
+                            emit(UiUpdate::Guilds);
+                            emit(UiUpdate::Channels(guild.unwrap_or(0)));
+                        } else {
+                            emit(UiUpdate::Error(
+                                t!("No se pudo aplicar el silencio local.").into(),
+                            ));
+                        }
+                        Ok(())
+                    } else {
+                        let req = dl_core::channel_ops::mute_settings(guild, channel, mute, now);
+                        guild_settings(rest, store, emit, guild, &req).await
+                    }
                 }
                 UiCommand::NotifyLevel { guild, level } => {
                     let req = dl_core::channel_ops::level_settings(guild, level);
@@ -2629,8 +2668,17 @@ async fn set_presence(
         now,
         &crate::activity::current(),
     ));
+    // Los temporales pertenecen a esta sesión y solo usan el gateway.
+    let timed = custom.as_ref().is_some_and(|v| v.expires_at_ms.is_some())
+        || (custom.is_none()
+            && lock(store)
+                .my_custom_status()
+                .is_some_and(|v| v.expires_at_ms.is_some()));
     lock(store).set_my_presence(status, custom.clone());
     emit(UiUpdate::Me);
+    if timed {
+        return Ok(());
+    }
     let body = rest.call_detailed(&p::get_settings()).await?;
     let blob = p::settings_blob(&body).ok_or(NetError::BadResponse)?;
     let new = p::with_status(&blob, status, custom.as_ref()).ok_or(NetError::BadResponse)?;
@@ -2773,6 +2821,7 @@ async fn beside<T>(
                             // A1 review N9: explicit actions with no retry.
                             | UiCommand::OpenChannel { .. }
                             | UiCommand::JumpTo { .. }
+                            | UiCommand::JumpUnread { .. }
                             | UiCommand::LoadOlder(_)
                             | UiCommand::RingCall { .. }
                             | UiCommand::StopRinging { .. }

@@ -1,4 +1,5 @@
-import { Theme, FadeIn } from "../theme.slint";
+import { LiveBadge, OverButton, VideoGlyphs } from "video-stage.slint";
+import { Theme } from "../theme.slint";
 import { AccentButton, GhostButton, IconButton, Glyphs } from "common.slint";
 
 // «Compartir pantalla»: una ventana o una pantalla, elegida en tarjetas con
@@ -33,11 +34,17 @@ export global ShareOps {
     in property <bool> changing;
     // Audio de lo compartido: encendido, volumen (0–200 %) y qué se oirá.
     in property <bool> audio;
+    in property <bool> hq-audio;
+    callback toggle-hq();
     in property <int> volume: 100;
     in property <string> audio-note;
 
-    // La franja de «estás compartiendo».
+    // El directo propio en la cuadrícula.
     in property <bool> live;
+    in property <bool> paused;
+    in property <bool> sending;
+    in property <bool> network-reduced;
+    callback toggle-pause();
     in property <string> live-title;
     in property <string> live-quality;
     in property <image> live-icon;
@@ -47,7 +54,6 @@ export global ShareOps {
     in-out property <bool> self-view: true;
     in property <image> live-picture;
     in property <bool> live-window;
-    out property <length> bar-height: self.self-view ? 216px : 36px;
     // Hueco de la vista previa, y si se puede ver ahora.
     callback self-view-closed();
     callback place-self(length, length, length, length, bool);
@@ -325,7 +331,7 @@ component SourceCard inherits Rectangle {
         y: root.picture-height + 6px;
         height: parent.height - self.y;
         padding-left: 10px;
-        padding-right: 10px;
+        padding-right: root.width >= 176px ? 86px : 10px;
         spacing: 8px;
         VerticalLayout {
             alignment: center;
@@ -367,6 +373,13 @@ component SourceCard inherits Rectangle {
         clicked => { root.clicked(); }
         double-clicked => { root.accepted(); }
     }
+    if root.width >= 176px: GhostButton {
+        x: root.width - self.width - 6px;
+        y: root.picture-height + 6px + (root.height - root.picture-height - 6px - self.height) / 2;
+        text: ShareOps.changing ? @tr("Cambiar") : @tr("Compartir");
+        text-color: Theme.accent;
+        clicked => { root.accepted(); }
+    }
 }
 
 // Nombre de cada fila de opciones.
@@ -381,6 +394,7 @@ export component ShareDialog inherits Rectangle {
     // Índice de lo elegido: primero las pantallas (`screens` líneas), luego
     // las ventanas.
     in property <int> source;
+    in property <string> selected-name;
     in property <int> screens;
     // 0: 720p · 1: 1080p · 2: 2K (1440p).
     in property <int> quality;
@@ -396,12 +410,12 @@ export component ShareDialog inherits Rectangle {
     callback confirm();
     callback closed();
 
-    popup-fade := FadeIn { }
+    private property <bool> entered;
     property <bool> on-screens: ShareOps.tab == 1;
     property <int> count: root.on-screens ? ShareOps.screens.length : ShareOps.windows.length;
     // Índice global de la primera tarjeta de la pestaña.
     property <int> first: root.on-screens ? 0 : root.screens;
-    property <bool> ready: root.source >= 0;
+    property <bool> ready: root.source >= root.first && root.source < root.first + root.count;
 
     function step(by: int) {
         if root.count > 0 {
@@ -411,8 +425,10 @@ export component ShareDialog inherits Rectangle {
     }
 
     background: Theme.scrim;
-    opacity: popup-fade.progress;
+    opacity: root.entered || !Theme.open-popups ? 1 : 0;
+    animate opacity { duration: Theme.normal; easing: ease-out; }
     init => {
+        root.entered = true;
         keys.focus();
     }
 
@@ -514,7 +530,7 @@ export component ShareDialog inherits Rectangle {
                             screen: root.on-screens;
                             selected: root.source == root.first + i;
                             clicked => { root.pick-source(root.first + i); }
-                            accepted => { root.confirm(); }
+                            accepted => { root.pick-source(root.first + i); root.confirm(); }
                         }
                     }
                     // Barra de desplazamiento fina, solo si no cabe todo.
@@ -529,7 +545,7 @@ export component ShareDialog inherits Rectangle {
                     if root.count == 0: Text {
                         width: parent.width;
                         height: parent.height;
-                        text: root.on-screens ? @tr("No se encontró ninguna pantalla.") : @tr("No hay ventanas abiertas para compartir. Si la tuya está minimizada, restáurala y vuelve a abrir esto.");
+                        text: root.on-screens ? @tr("No se encontró ninguna pantalla.") : @tr("No hay ventanas disponibles. Restaura la ventana y vuelve a intentarlo.");
                         color: Theme.text-muted;
                         wrap: word-wrap;
                         horizontal-alignment: center;
@@ -666,6 +682,11 @@ export component ShareDialog inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         width: 190px;
+                        if ShareOps.audio: GhostButton {
+                            text: ShareOps.hq-audio ? @tr("Estéreo · 192 kb/s") : @tr("Estéreo · 128 kb/s");
+                            text-color: Theme.text;
+                            clicked => { ShareOps.toggle-hq(); }
+                        }
                         VolumeSlider { height: 28px; }
                     }
                 }
@@ -674,10 +695,11 @@ export component ShareDialog inherits Rectangle {
                     spacing: 8px;
                     Text {
                         horizontal-stretch: 1;
-                        text: root.notice;
-                        color: Theme.warning;
+                        text: root.notice != "" ? root.notice : root.ready ? root.selected-name : @tr("Elige una ventana o pantalla");
+                        color: root.notice != "" ? Theme.warning : Theme.text-muted;
+                        overflow: elide;
                         font-size: Theme.font-size-small;
-                        wrap: word-wrap;
+                        wrap: root.notice != "" ? word-wrap : no-wrap;
                         vertical-alignment: center;
                     }
                     VerticalLayout {
@@ -701,134 +723,166 @@ export component ShareDialog inherits Rectangle {
     }
 }
 
-// Franja de arriba mientras se comparte: la señal de que los demás ven algo
-// nuestro (Windows ya no pinta su borde), con el audio y los controles.
-export component ShareBar inherits Rectangle {
-    // Un diálogo o un menú tapa la ventana.
-    in property <bool> covered;
-    height: ShareOps.bar-height;
+// Windows pinta las ventanas encima de Slint. Dejar libres los rótulos
+// y los controles, y retirar la miniatura si la tarjeta sale de la vista.
+export component SharePreview inherits Rectangle {
+    in property <bool> in-view;
+    in property <string> name;
+    property <bool> on-air: ShareOps.sending && !ShareOps.paused;
+    property <bool> show-badge: root.on-air && (!hover.has-hover || root.height >= 88px);
+    property <bool> showing: ShareOps.self-view && !ShareOps.paused;
+    property <bool> compact: root.height < 96px;
+    property <length> footer: hover.has-hover ? 60px : root.compact ? 0px : 28px;
     clip: true;
-    background: Theme.surface;
-    Rectangle { background: Theme.danger.with-alpha(0.16); }
-    Rectangle {
-        y: parent.height - 1px;
-        height: 1px;
-        background: Theme.danger.with-alpha(0.5);
-    }
+    background: Theme.bg;
     accessible-role: groupbox;
     accessible-label: @tr("Estás compartiendo {}", ShareOps.live-title);
 
-    if ShareOps.self-view: view := Rectangle {
-        y: 36px;
-        width: 300px;
-        height: 170px;
-        border-radius: Theme.corner(8px);
-        background: Theme.bg;
-        Text {
-            text: root.covered ? "" : @tr("Aquí ves lo que compartes");
-            color: Theme.text-faint;
-            font-size: Theme.font-size-small;
-        }
-        if !ShareOps.live-window: Image {
-            width: parent.width;
-            height: parent.height;
-            source: ShareOps.live-picture;
-            image-fit: contain;
-            accessible-role: image;
-            accessible-label: @tr("Vista previa de lo que compartes");
-        }
-        Timer {
-            interval: 200ms;
-            running: true;
-            triggered => {
-                ShareOps.place-self(view.absolute-position.x, view.absolute-position.y, view.width, view.height, !root.covered);
-            }
+    if root.showing && !ShareOps.live-window: Image {
+        width: root.width;
+        y: 24px;
+        height: max(0px, root.height - 24px - root.footer);
+        source: ShareOps.live-picture;
+        image-fit: contain;
+        accessible-role: image;
+        accessible-label: @tr("Vista previa de lo que compartes");
+    }
+    if !root.showing && ShareOps.live-has-icon: Image {
+        width: 28px;
+        height: 28px;
+        source: ShareOps.live-icon;
+    }
+    if !root.showing && !ShareOps.live-has-icon: Path {
+        width: 28px;
+        height: 28px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: Theme.text;
+        commands: Glyphs.screen;
+    }
+    function place() {
+        if root.showing {
+            ShareOps.place-self(root.absolute-position.x, root.absolute-position.y + 24px,
+                root.width, max(0px, root.height - 24px - root.footer), root.in-view);
         }
     }
-
-    HorizontalLayout {
-        y: 0;
-        height: 36px;
-        padding-left: 14px;
-        padding-right: 8px;
-        spacing: 8px;
-        VerticalLayout {
-            alignment: center;
-            Rectangle {
-                width: 8px;
-                height: 8px;
-                border-radius: 4px;
-                background: Theme.danger;
-            }
-        }
-        Text {
-            text: @tr("Compartiendo");
-            color: Theme.danger;
-            font-weight: Theme.weight-title;
-            vertical-alignment: center;
-        }
-        if ShareOps.live-has-icon: VerticalLayout {
-            alignment: center;
-            Image {
-                width: 18px;
-                height: 18px;
-                source: ShareOps.live-icon;
-            }
-        }
-        Text {
-            horizontal-stretch: 1;
-            min-width: 60px;
-            text: ShareOps.live-title;
+    changed footer => { if ShareOps.live-window { root.place(); } }
+    changed in-view => { if !root.in-view { ShareOps.self-view-closed(); } }
+    Timer {
+        interval: 250ms;
+        running: root.showing && root.in-view;
+        triggered => { root.place(); }
+    }
+    if root.width >= 195px || !root.on-air || ShareOps.network-reduced: Rectangle {
+        x: 4px;
+        y: 5px;
+        width: min(max(0px, root.width - (root.show-badge ? 84px : 8px)), quality.preferred-width + 8px);
+        height: 17px;
+        background: Theme.scrim;
+        border-radius: 4px;
+        quality := Text {
+            text: ShareOps.paused ? @tr("En pausa") : !ShareOps.sending ? @tr("Conectando…")
+                : ShareOps.network-reduced ? @tr("Calidad reducida por la red") : ShareOps.live-quality;
             color: Theme.text;
+            font-size: 10px;
             overflow: elide;
-            vertical-alignment: center;
+            horizontal-alignment: center;
         }
-        Text {
-            text: ShareOps.live-quality;
-            color: Theme.text-muted;
+    }
+    if root.show-badge: LiveBadge {
+        x: root.width - self.width - 6px;
+        y: 6px;
+    }
+    if !hover.has-hover && (!root.compact || !ShareOps.live-window || !root.showing): Rectangle {
+        x: 6px;
+        y: root.height - 26px;
+        height: 20px;
+        width: min(root.width - 12px, who.preferred-width + 12px);
+        border-radius: 5px;
+        background: Theme.scrim;
+        who := Text {
+            text: root.name;
+            color: Theme.text;
             font-size: Theme.font-size-small;
-            vertical-alignment: center;
+            horizontal-alignment: center;
+            overflow: elide;
         }
-        VerticalLayout {
-            alignment: center;
-            IconButton {
-                width: 28px;
-                height: 28px;
-                glyph: ShareOps.speaker;
-                label: ShareOps.audio ? @tr("Quitar el audio de lo que compartes") : @tr("Compartir también el audio");
-                active: !ShareOps.audio;
-                clicked => {
-                    ShareOps.set-audio(!ShareOps.audio, ShareOps.volume);
-                    ShareOps.audio-done();
+    }
+    hover := TouchArea {
+        if hover.has-hover: Rectangle {
+            width: min(root.width, 280px);
+            height: 60px;
+            y: root.height - self.height;
+            background: Theme.scrim;
+            border-radius: 6px;
+            VerticalLayout {
+                HorizontalLayout {
+                    alignment: center;
+                    OverButton {
+                        glyph: ShareOps.speaker;
+                        label: ShareOps.audio ? @tr("Quitar el audio de lo que compartes") : @tr("Compartir también el audio");
+                        slashed: !ShareOps.audio;
+                        clicked => {
+                            ShareOps.set-audio(!ShareOps.audio, ShareOps.volume);
+                            ShareOps.audio-done();
+                        }
+                    }
+                    Level {
+                        width: min(110px, root.width - 38px);
+                        value: ShareOps.volume;
+                        enabled: ShareOps.audio;
+                        moved(v) => { ShareOps.set-audio(ShareOps.audio, v); }
+                        released => { ShareOps.audio-done(); }
+                    }
+                    if root.width >= 200px: Text {
+                        width: 46px;
+                        text: ShareOps.volume + " %";
+                        color: Theme.text;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
-            }
-        }
-        VolumeSlider { width: 150px; }
-        VerticalLayout {
-            alignment: center;
-            GhostButton {
-                text: ShareOps.self-view ? @tr("Ocultar vista") : @tr("Ver");
-                text-color: Theme.text;
-                clicked => {
-                    ShareOps.self-view = !ShareOps.self-view;
-                    if !ShareOps.self-view { ShareOps.self-view-closed(); }
+                HorizontalLayout {
+                    alignment: center;
+                    if !ShareOps.paused: OverButton {
+                        width: 26px;
+                        glyph: Glyphs.screen;
+                        slashed: !ShareOps.self-view;
+                        label: ShareOps.self-view ? @tr("Apagar vista previa") : @tr("Activar vista previa");
+                        clicked => {
+                            ShareOps.self-view = !ShareOps.self-view;
+                            if !ShareOps.self-view { ShareOps.self-view-closed(); }
+                        }
+                    }
+                    OverButton {
+                        width: 26px;
+                        glyph: ShareOps.paused ? "M7 4v16l14-8z" : "M6 4h4v16H6zM14 4h4v16h-4z";
+                        label: ShareOps.paused ? @tr("Reanudar") : @tr("Pausar");
+                        clicked => { ShareOps.toggle-pause(); }
+                    }
+                    if root.width >= 210px: GhostButton {
+                        text: @tr("Cambiar");
+                        clicked => { ShareOps.change(); }
+                    }
+                    if root.width >= 210px: GhostButton {
+                        text: @tr("Parar");
+                        text-color: Theme.danger;
+                        clicked => { ShareOps.stop(); }
+                    }
+                    if root.width < 210px: OverButton {
+                        width: 26px;
+                        glyph: "M3 7l5-5v4h13v2H8v4zM21 17l-5 5v-4H3v-2h13v-4z";
+                        label: @tr("Cambiar");
+                        clicked => { ShareOps.change(); }
+                    }
+                    if root.width < 210px: OverButton {
+                        width: 26px;
+                        glyph: VideoGlyphs.stop;
+                        label: @tr("Parar");
+                        clicked => { ShareOps.stop(); }
+                    }
                 }
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            GhostButton {
-                text: @tr("Cambiar");
-                text-color: Theme.text;
-                clicked => { ShareOps.change(); }
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            GhostButton {
-                text: @tr("Parar");
-                text-color: Theme.danger;
-                clicked => { ShareOps.stop(); }
             }
         }
     }

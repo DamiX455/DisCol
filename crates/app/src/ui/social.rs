@@ -191,6 +191,8 @@ pub(super) fn group_icon_req(channel: u64, hash: &str, scale: f32) -> Option<Ima
 // --------------------------------------------------------------- conexión
 
 pub(super) fn connect(ctrl: &Rc<Controller>) {
+    let owner = lock(&ctrl.store).me().id;
+    load_aliases(owner);
     STATE.with(|s| *s.borrow_mut() = State::default());
     FRIENDS.with(|f| *f.borrow_mut() = None);
     PEOPLE.with(|p| *p.borrow_mut() = None);
@@ -279,6 +281,72 @@ fn online(s: &Store, user: u64) -> bool {
     s.peer(user).is_some_and(|p| p.status != "offline")
 }
 
+// Apodos privados. Solo los consulta la presentación, nunca el Store ni la red.
+type Names = std::collections::BTreeMap<u64, String>;
+const MAX_ALIASES: usize = 256;
+thread_local! {
+    static ALIASES: RefCell<(u64, Names)> = const { RefCell::new((0, Names::new())) };
+}
+
+fn alias_file(owner: u64) -> String {
+    format!("apodos-{owner}.json")
+}
+
+fn read_aliases(text: &str) -> Names {
+    let mut names: Names = serde_json::from_str(text).unwrap_or_default();
+    names.retain(|id, name| {
+        *id > 0
+            && !name.trim().is_empty()
+            && name.chars().count() <= ops::MAX_NICK
+            && !name.contains(char::is_control)
+    });
+    names.into_iter().take(MAX_ALIASES).collect()
+}
+
+fn load_aliases(owner: u64) {
+    if owner != 0 && ALIASES.with_borrow(|(old, _)| *old != owner) {
+        let names = crate::prefs::read(&alias_file(owner))
+            .map_or_else(Names::new, |text| read_aliases(&text));
+        ALIASES.with_borrow_mut(|slot| *slot = (owner, names));
+    }
+}
+
+pub(super) fn alias(s: &Store, id: u64) -> Option<String> {
+    ALIASES.with_borrow(|(owner, names)| {
+        if *owner != s.me().id
+            || names.is_empty()
+            || s.relations().kind(id) != Some(RelKind::Friend)
+        {
+            return None;
+        }
+        names.get(&id).cloned()
+    })
+}
+
+fn save_alias(owner: u64, id: u64, text: String) -> Result<(), &'static str> {
+    load_aliases(owner);
+    ALIASES.with_borrow_mut(|(_, names)| {
+        let mut next = names.clone();
+        if text.is_empty() {
+            next.remove(&id);
+        } else {
+            next.insert(id, text);
+        }
+        if next.len() > MAX_ALIASES {
+            return Err(t!("Ya tienes 256 apodos. Quita uno para añadir otro."));
+        }
+        let file = alias_file(owner);
+        let error = t!("No se pudo guardar el apodo en este equipo.");
+        let json = serde_json::to_string(&next).map_err(|_| error)?;
+        crate::prefs::save(&file, &json);
+        if !crate::prefs::is_volatile() && crate::prefs::read(&file).as_ref() != Some(&json) {
+            return Err(error);
+        }
+        *names = next;
+        Ok(())
+    })
+}
+
 fn matches_query(r: &Relation, query: &str) -> bool {
     query.is_empty()
         || r.name().to_lowercase().contains(query)
@@ -300,8 +368,16 @@ pub fn friend_ids(s: &Store, tab: i32, query: &str) -> Vec<u64> {
             TAB_BLOCKED => r.kind == RelKind::Blocked,
             _ => false,
         })
-        .filter(|r| matches_query(r, &query))
-        .map(|r| (r.kind == RelKind::Outgoing, r.name().to_lowercase(), r.id))
+        .filter_map(|r| {
+            let name = alias(s, r.id)
+                .unwrap_or_else(|| r.name().to_owned())
+                .to_lowercase();
+            (name.contains(&query) || matches_query(r, &query)).then_some((
+                r.kind == RelKind::Outgoing,
+                name,
+                r.id,
+            ))
+        })
         .collect();
     found.sort_unstable();
     found.into_iter().map(|f| f.2).collect()
@@ -334,7 +410,7 @@ pub(super) fn refresh_friends(c: &Controller) {
     model.set(ids);
 }
 
-fn status_label(status: &str) -> &'static str {
+pub(super) fn status_label(status: &str) -> &'static str {
     match status {
         "online" | "streaming" => t!("En línea"),
         "idle" => t!("Ausente"),
@@ -343,12 +419,28 @@ fn status_label(status: &str) -> &'static str {
     }
 }
 
+fn activity_line(p: &dl_core::rich::Presence, now: u64, offset: i32) -> String {
+    let game = p
+        .rich
+        .as_deref()
+        .and_then(|list| list.iter().find(|r| r.kind == 0));
+    let Some(game) = game.filter(|_| p.status != "offline") else {
+        return display_line(&p.line);
+    };
+    let name = display_line(&game.name);
+    if game.start_ms == 0 || game.start_ms > now {
+        return tf!("Jugando a {}", name);
+    }
+    let start = super::format_time(game.start_ms, now, offset, false);
+    tf!("Jugando a {} · Desde {}", name, start)
+}
+
 fn friend_row(c: &Controller, id: u64) -> FriendRow {
     let s = lock(&c.store);
     let Some(r) = s.relations().get(id) else {
         return FriendRow::default();
     };
-    let name = display_line(r.name());
+    let name = alias(&s, id).unwrap_or_else(|| display_line(r.name()));
     let seen = s.peer(id).filter(|_| r.kind == RelKind::Friend);
     let status = seen.map_or("offline", |p| p.status);
     let detail = match r.kind {
@@ -356,14 +448,15 @@ fn friend_row(c: &Controller, id: u64) -> FriendRow {
         RelKind::Outgoing => t!("Solicitud de amistad enviada").to_owned(),
         RelKind::Blocked => t!("Bloqueado").to_owned(),
         RelKind::Friend => seen
-            .map(|p| display_line(&p.line))
+            .map(|p| activity_line(p, super::now_ms(), c.offset_min))
             .filter(|t| !t.is_empty())
             .unwrap_or_else(|| status_label(status).to_owned()),
     };
+    let name = super::extras::masked(c, &name);
     let row = FriendRow {
         id: id.to_string().into(),
-        username: display_line(&r.username).into(),
-        detail: detail.into(),
+        username: super::extras::masked(c, &display_line(&r.username)).into(),
+        detail: super::extras::masked(c, &detail).into(),
         status: if r.kind == RelKind::Friend {
             status
         } else {
@@ -519,7 +612,7 @@ pub(super) fn user_menu(c: &Controller, kind: &str, id: &str, name: &str) {
             .map(|user| {
                 let guild = open.and_then(|ch| s.channel_ref(ch)?.guild);
                 let name = match s.relations().get(user) {
-                    Some(r) => display_line(r.name()),
+                    Some(r) => alias(&s, user).unwrap_or_else(|| display_line(r.name())),
                     None if name.is_empty() => {
                         user_name(&s, guild, open, user).unwrap_or_else(|| t!("Alguien").into())
                     }
@@ -564,16 +657,20 @@ fn user_action(c: &Controller, what: &str) {
             },
         ),
         "nick" => {
-            let nick = lock(&c.store)
-                .relations()
-                .get(user)
-                .map(|r| {
-                    (
-                        r.nick().unwrap_or_default().to_owned(),
-                        display_line(&r.username),
-                    )
-                })
-                .unwrap_or_default();
+            let nick = {
+                let s = lock(&c.store);
+                let Some(r) = s
+                    .relations()
+                    .get(user)
+                    .filter(|r| r.kind == RelKind::Friend)
+                else {
+                    return;
+                };
+                (
+                    alias(&s, user).unwrap_or_default(),
+                    display_line(&r.username),
+                )
+            };
             open_dialog(c, PAGE_NICK, user, 0, &nick.1);
             ops_of(c).set_text(nick.0.into());
         }
@@ -762,7 +859,11 @@ fn pick_row(c: &Controller, id: u64) -> PickPerson {
         let dm = s.dm(channel);
         let owner = dm.and_then(|d| d.group_owner()) == Some(id);
         let (name, username, hash) = if let Some(r) = s.relations().get(id) {
-            (display_line(r.name()), r.username.clone(), r.avatar())
+            (
+                alias(&s, id).unwrap_or_else(|| display_line(r.name())),
+                r.username.clone(),
+                r.avatar(),
+            )
         } else {
             let user = if id == s.me().id {
                 Some(s.me())
@@ -891,7 +992,24 @@ fn confirm(c: &Controller) {
                 fail(t!("El apodo admite 32 caracteres como máximo."));
                 return;
             }
-            SocialOp::Nick { user, nick: text }
+            let owner = {
+                let s = lock(&c.store);
+                if s.relations().kind(user) != Some(RelKind::Friend) || s.me().id == 0 {
+                    fail(t!("Solo puedes asignar apodos a tus amigos."));
+                    return;
+                }
+                s.me().id
+            };
+            if let Err(error) = save_alias(owner, user, display_line(&text)) {
+                fail(error);
+                return;
+            }
+            close_dialog(c);
+            refresh_friends(c);
+            rich::own_changed();
+            c.refresh_channels();
+            super::card::sync(c);
+            return;
         }
         PAGE_CREATE if !picked.is_empty() => {
             STATE.with(|s| s.borrow_mut().new_name = text);
@@ -966,6 +1084,10 @@ fn pick_icon(c: &Controller) {
 
 /// `true` si la actualización era de este módulo.
 pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
+    if matches!(u, UiUpdate::Ready) {
+        let owner = lock(&c.store).me().id;
+        load_aliases(owner);
+    }
     inbox::on_update(c, u);
     match u {
         UiUpdate::Social(r) => {
@@ -1275,6 +1397,43 @@ mod tests {
     fn event(s: &mut Store, kind: &str, data: serde_json::Value) {
         s.apply_dispatch(kind, &serde_json::value::to_raw_value(&data).unwrap())
             .unwrap();
+    }
+
+    #[test]
+    fn game_before_other_activity_and_no_guessed_start() {
+        let now = 1_797_501_900_000;
+        let mut s = store();
+        for (start, expected) in [
+            (now, "Jugando a Juego · Desde 10:05"),
+            (0, "Jugando a Juego"),
+        ] {
+            event(
+                &mut s,
+                "PRESENCE_UPDATE",
+                json!({
+                    "user": {"id": "2"}, "status": "online", "activities": [
+                        {"type": 2, "name": "Radio"},
+                        {"type": 0, "name": "Juego", "timestamps": {"start": start}}
+                    ]
+                }),
+            );
+            assert_eq!(activity_line(s.peer(2).unwrap(), now, 0), expected);
+        }
+    }
+
+    #[test]
+    fn private_aliases_are_scoped_and_searchable() {
+        let s = store();
+        let names = read_aliases(r#"{"2":"Ágata","3":"  ","4":"oculto","5":"a\nb"}"#);
+        assert_eq!(names.len(), 2);
+        ALIASES.with_borrow_mut(|slot| *slot = (9, names));
+        assert_eq!(alias(&s, 2), None);
+        ALIASES.with_borrow_mut(|slot| slot.0 = 1);
+        assert_eq!(friend_ids(&s, TAB_ALL, "ágat"), [2]);
+        assert_eq!(friend_ids(&s, TAB_ALL, "ana"), [2]);
+        assert_eq!(alias(&s, 4), None);
+        assert_eq!(s.relations().get(2).unwrap().name(), "Zoe");
+        ALIASES.with_borrow_mut(|slot| *slot = (0, Names::new()));
     }
 
     #[test]

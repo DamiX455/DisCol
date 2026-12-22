@@ -47,6 +47,7 @@ const EMOJIS: i32 = 2;
 // Lo que enseña la pestaña de GIF sin buscar nada.
 const FAVORITES: i32 = 0;
 const TRENDING: i32 = 1;
+const REACTIONS: i32 = 3;
 
 /// Alto del título de una sección.
 const TITLE_H: f32 = 28.;
@@ -92,6 +93,8 @@ struct State {
     /// Qué GIF se ven sin buscar.
     view: i32,
     favorites: Option<Vec<Gif>>,
+    /// Últimos resultados visibles para filtrarlos sin otra consulta.
+    last_gifs: Vec<Gif>,
     /// De dónde salen los stickers (0: los de Discord), en orden.
     sources: Vec<(u64, SharedString)>,
     stickers: Vec<(u64, Vec<StickerInfo>)>,
@@ -304,7 +307,10 @@ fn parse_recent(text: &str) -> Vec<Pick> {
 }
 
 fn recents() -> Vec<Pick> {
-    uses().into_iter().map(|u| u.0).collect()
+    let mut list = uses();
+    // Orden estable: a igual frecuencia gana el más reciente.
+    list.sort_by_key(|u| std::cmp::Reverse(u.1));
+    list.into_iter().map(|u| u.0).collect()
 }
 
 /// Los recordados, el último primero, con sus veces.
@@ -316,7 +322,7 @@ fn uses() -> Vec<(Pick, u32)> {
     parse_uses(&text)
 }
 
-fn remember(pick: &Pick) {
+pub(super) fn remember(pick: &Pick) {
     let Some(line) = recent_line(pick) else {
         return;
     };
@@ -492,7 +498,7 @@ fn emoji_entries(c: &Controller, query: &str) -> Vec<Entry> {
     drop(store);
     let mut out = Vec::new();
     if query.is_empty() {
-        let detail: Rc<str> = t!("Reciente").into();
+        let detail: Rc<str> = t!("Frecuentes y recientes").into();
         for pick in recents() {
             let blocked = match &pick {
                 Pick::Custom { id, .. } => match custom.iter().find(|e| e.1 == *id) {
@@ -594,12 +600,55 @@ fn sticker_entries(c: &Controller, query: &str) -> (Vec<Entry>, Sections) {
     (out, sections)
 }
 
+/// Filtra por título los resultados ya cargados. No transmite la consulta.
+fn reactions<'a>(gifs: impl Iterator<Item = &'a Gif>, query: &str) -> Vec<Gif> {
+    let query = query.to_lowercase();
+    let mut matches = Vec::new();
+    for gif in gifs.filter(|g| !g.url.is_empty()) {
+        let title = gif.title.to_lowercase();
+        let hit = if query.is_empty() {
+            [
+                "react", "laugh", "cry", "angry", "thanks", "applause", "lol", "happy", "wow",
+                "risa", "llor", "gracias", "aplauso", "sorpresa", "feliz", "enojo",
+            ]
+            .iter()
+            .any(|word| title.contains(*word))
+        } else {
+            title.contains(&query)
+        };
+        if hit && !matches.iter().any(|g: &Gif| g.url == gif.url) {
+            matches.push(gif.clone());
+            if matches.len() == 60 {
+                break;
+            }
+        }
+    }
+    matches
+}
+
 /// Rehace la lista de la pestaña; la que falte se pide.
 fn fill(c: &Controller) {
     let (tab, view, query) = state(|s| (s.tab, s.view, s.query.trim().to_owned()));
     match tab {
         STICKERS => fill_stickers(c, &query, false),
         GIF => {
+            if view == REACTIONS {
+                let gifs = state(|s| {
+                    reactions(
+                        s.last_gifs.iter().chain(s.favorites.iter().flatten()),
+                        &query,
+                    )
+                });
+                set_entries(
+                    c,
+                    gifs.into_iter().map(Entry::Gif).collect(),
+                    Sections::new(),
+                    t!(
+                        "Sin coincidencias en los GIF cargados. Abre Favoritos o Tendencias antes de filtrar."
+                    ),
+                );
+                return;
+            }
             if query.is_empty()
                 && view == FAVORITES
                 && let Some(list) = state(|s| s.favorites.clone())
@@ -1060,7 +1109,7 @@ fn search(c: &Controller, query: &str) {
         s.query = query.to_owned();
         s.tab
     });
-    if tab != GIF {
+    if tab != GIF || state(|s| s.view == REACTIONS) {
         fill(c);
         return;
     }
@@ -1205,7 +1254,12 @@ fn listed(c: &Controller, body: &Result<Vec<u8>, String>) {
         return;
     }
     match media::parse_gifs(body) {
-        Some(gifs) => show_gifs(c, gifs),
+        Some(gifs) => {
+            if gifs.iter().any(|g| !g.url.is_empty()) {
+                state(|s| s.last_gifs = gifs.clone());
+            }
+            show_gifs(c, gifs);
+        }
         None => failed(t!(UNREADABLE)),
     }
 }
@@ -1222,6 +1276,7 @@ impl Controller {
         let model = Rc::new(VecModel::default());
         let g = self.window.global::<Ui>();
         g.set_reacting(!target.is_empty());
+        g.set_gif_view(FAVORITES);
         g.set_cells(ModelRc::from(Rc::clone(&model)));
         state(|s| {
             *s = State {
@@ -1406,6 +1461,8 @@ mod tests {
         remember(&smile);
         remember(&custom);
         remember(&smile);
+        remember(&smile);
+        remember(&custom);
         assert_eq!(recents(), vec![smile, custom]);
         assert!(parse_recent("basura\n:x\nb:x:1\n::1").is_empty());
         assert_eq!(uses()[0].1, 2);
@@ -1413,6 +1470,17 @@ mod tests {
             remember(&Pick::Unicode(e.0));
         }
         assert_eq!(recents().len(), MAX_RECENT);
+    }
+
+    #[test]
+    fn reactions_are_local_and_unique() {
+        let gifs = ["Wow", "Gato", "Gracias"].map(|title| Gif {
+            title: title.into(),
+            src: String::new(),
+            url: title.into(),
+        });
+        assert_eq!(reactions(gifs.iter().chain(gifs.iter()), "").len(), 2);
+        assert_eq!(reactions(gifs.iter(), "GAT"), vec![gifs[1].clone()]);
     }
 
     #[test]

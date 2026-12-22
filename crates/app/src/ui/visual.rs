@@ -1,8 +1,188 @@
-//! Ajustes locales. Solo se persiste el alias escrito, nunca el nombre de Windows.
+//! Ajustes locales. Solo se guardan el alias y la frase escritos, nunca el nombre de Windows.
 use super::{Controller, Duration, ImageKey, Rc, Timer, TimerMode, scaled};
 use crate::{Backdrop, Theme};
 use slint::{Color, ComponentHandle, Image};
 use std::{cell::Cell, fmt::Write, path::PathBuf};
+
+#[path = "accent.rs"]
+mod accent;
+#[path = "theme_share.rs"]
+mod theme_share;
+
+const FONTS: &[&str] = &[
+    "Inter",
+    "Segoe UI",
+    "Bahnschrift",
+    "Cascadia Code",
+    "Cascadia Mono",
+    "JetBrains Mono",
+];
+
+fn fonts(c: &Rc<Controller>) {
+    let t = c.window.global::<Theme>();
+    let mut fonts = slint::fontique_012::shared_collection();
+    let list: Vec<slint::SharedString> = FONTS
+        .iter()
+        .copied()
+        .filter(|name| fonts.family_id(name).is_some())
+        .map(Into::into)
+        .collect();
+    drop(fonts);
+    if list.contains(&t.get_local_font()) {
+        t.set_font_family(t.get_local_font());
+    } else {
+        t.set_local_font(Default::default());
+    }
+    t.set_local_fonts(slint::ModelRc::new(slint::VecModel::from(list.clone())));
+    let weak = Rc::downgrade(c);
+    t.on_pick_local_font(move |index| {
+        let Some(c) = weak.upgrade() else { return };
+        let Some(name) = list.get(index as usize) else {
+            return;
+        };
+        let t = c.window.global::<Theme>();
+        if *name == t.get_local_font() {
+            t.set_local_font(Default::default());
+            super::names::apply_font(&t);
+        } else {
+            t.set_local_font(name.clone());
+            t.set_font_family(name.clone());
+        }
+        t.invoke_save_visual();
+    });
+}
+
+// Conservar los colores de QuickCSS y restaurarlos al apagar cada capa.
+// Si cambia el tema mientras tanto, la nueva paleta pasa a ser la base.
+#[derive(Default)]
+struct Layers {
+    colors: Vec<(Color, Color)>,
+    accent: Option<Color>,
+    ultra: bool,
+}
+impl Layers {
+    fn update(&mut self, c: &Controller) {
+        let t = c.window.global::<Theme>();
+        let b = c.window.global::<Backdrop>();
+        if t.get_ultra() {
+            if !self.ultra {
+                c.images.borrow_mut().remove_sizes(|_| true);
+                super::chat_gif::stop(c);
+            }
+            if b.get_photo() != 0 || b.get_active() {
+                crate::animated_bg::hidden();
+            }
+        } else if self.ultra {
+            b.invoke_wake();
+            c.refresh_servers();
+            c.refresh_channels();
+            c.refresh_messages();
+        }
+        self.ultra = t.get_ultra();
+        let contrast = t.get_contrast();
+        let black = Color::from_rgb_u8(0, 0, 0);
+        let white = Color::from_rgb_u8(255, 255, 255);
+        let fill = if contrast {
+            Some(Color::from_rgb_u8(100, 225, 255))
+        } else {
+            self.accent.filter(|_| t.get_auto_accent())
+        };
+        let ink = fill.map(|c| if luminance(c) >= 0.179 { black } else { white });
+        let mut i = 0;
+        macro_rules! layer {
+            ($get:ident,$set:ident,$value:expr) => {{
+                let now = t.$get();
+                if self.colors.len() == i {
+                    self.colors.push((now, now));
+                }
+                let (base, last) = &mut self.colors[i];
+                if now != *last {
+                    *base = now;
+                }
+                *last = $value.unwrap_or(*base);
+                if *last != now {
+                    t.$set(*last);
+                }
+                i += 1;
+            }};
+        }
+        layer!(get_bg, set_bg, contrast.then_some(black));
+        layer!(get_surface, set_surface, contrast.then_some(black));
+        layer!(get_surface_2, set_surface_2, contrast.then_some(black));
+        layer!(get_surface_3, set_surface_3, contrast.then_some(black));
+        layer!(get_card, set_card, contrast.then_some(black));
+        layer!(get_text, set_text, contrast.then_some(white));
+        layer!(get_text_muted, set_text_muted, contrast.then_some(white));
+        layer!(get_text_faint, set_text_faint, contrast.then_some(white));
+        layer!(get_divider, set_divider, contrast.then_some(white));
+        layer!(get_accent_fill, set_accent_fill, fill);
+        let link = fill.map(|mut color| {
+            while luminance(color) < 0.30 {
+                color = color.mix(&white, 0.85);
+            }
+            color
+        });
+        layer!(get_accent, set_accent, link);
+        layer!(
+            get_accent_hover,
+            set_accent_hover,
+            link.map(|c| c.brighter(0.15))
+        );
+        layer!(
+            get_accent_fill_hover,
+            set_accent_fill_hover,
+            fill.map(|c| if ink == Some(black) {
+                c.brighter(0.12)
+            } else {
+                c.darker(0.12)
+            })
+        );
+        layer!(get_accent_fill_pressed, set_accent_fill_pressed, fill);
+        layer!(get_on_accent, set_on_accent, ink);
+        layer!(
+            get_scroll_thumb,
+            set_scroll_thumb,
+            (t.get_thin_scroll() && !t.get_scrolling() && !contrast).then_some(Color::default())
+        );
+        debug_assert_eq!(i, self.colors.len());
+    }
+}
+
+fn layers(c: &Rc<Controller>) {
+    let t = c.window.global::<Theme>();
+    let weak = Rc::downgrade(c);
+    let state = std::cell::RefCell::new(Layers::default());
+    t.on_apply_layers(move |sample| {
+        let Some(c) = weak.upgrade() else { return };
+        let t = c.window.global::<Theme>();
+        let mut layers = state.borrow_mut();
+        if sample {
+            layers.accent = if t.get_auto_accent() && !t.get_ultra() {
+                accent::background(c.window.global::<Backdrop>().get_photo())
+            } else {
+                None
+            };
+        }
+        layers.update(&c);
+    });
+    let w = c.window.as_weak();
+    Timer::single_shot(Duration::ZERO, move || {
+        if let Some(w) = w.upgrade() {
+            w.global::<Theme>().invoke_apply_layers(false);
+        }
+    });
+    #[cfg(windows)]
+    {
+        let weak = Rc::downgrade(c);
+        t.on_share_theme(move |import| {
+            if let Some(c) = weak.upgrade()
+                && theme_share::dialog(&c.window, import).is_err()
+            {
+                c.show_error(t!("No se pudo abrir o guardar el tema de DisCol. Comprueba el archivo y sus permisos."));
+            }
+        });
+    }
+}
 
 fn path() -> Option<PathBuf> {
     if crate::prefs::is_volatile() {
@@ -21,10 +201,17 @@ macro_rules! settings {
             for line in input.lines() {
                 let Some((k,v))=line.split_once('=') else {continue};
                 let v=v.trim();
-                match k.trim() {
+                let k=match k.trim() {
+                    "yutify_alpha"=>"discolfy_alpha",
+                    "yutify_player_alpha"=>"discolfy_player_alpha",
+                    key=>key,
+                };
+                match k {
                     $(stringify!($key) => if let Ok(n) = v.parse::<$ty>() {
                         if ($range).contains(&n) {t.$set(n);}
                     },)*
+                    "phrase" => t.set_phrase(alias(v).into()),
+                    "font" if FONTS.contains(&v) => t.set_local_font(v.into()),
                     "alias" => t.set_welcome_name(alias(v).into()),
                     _ => {}
                 }
@@ -34,18 +221,37 @@ macro_rules! settings {
             let mut out=String::with_capacity(512);
             $(let _=writeln!(out,"{}={}",stringify!($key),t.$get());)*
             let _=writeln!(out,"alias={}",alias(t.get_welcome_name().as_str()));
+            let _=writeln!(out,"phrase={}",alias(t.get_phrase().as_str()));
+            let _=writeln!(out,"font={}",t.get_local_font());
             out
         }
     }
 }
 settings! {
-    servers_alpha, get_servers_alpha, set_servers_alpha, i32, -1..=100;
-    channels_alpha, get_channels_alpha, set_channels_alpha, i32, -1..=100;
-    chat_alpha, get_chat_alpha, set_chat_alpha, i32, -1..=100;
-    members_alpha, get_members_alpha, set_members_alpha, i32, -1..=100;
-    header_alpha, get_header_alpha, set_header_alpha, i32, -1..=100;
-    editor_alpha, get_editor_alpha, set_editor_alpha, i32, -1..=100;
-    call_alpha, get_call_alpha, set_call_alpha, i32, -1..=100;
+    glass, get_glass, set_glass, bool, false..=true;
+    contrast, get_contrast, set_contrast, bool, false..=true;
+    auto_accent, get_auto_accent, set_auto_accent, bool, false..=true;
+    ultra, get_ultra, set_ultra, bool, false..=true;
+    rings, get_rings, set_rings, bool, false..=true;
+    thin_scroll, get_thin_scroll, set_thin_scroll, bool, false..=true;
+    slide_server, get_slide_server, set_slide_server, bool, false..=true;
+    fade_banner, get_fade_banner, set_fade_banner, bool, false..=true;
+    show_clock, get_show_clock, set_show_clock, bool, false..=true;
+    show_date, get_show_date, set_show_date, bool, false..=true;
+    monitor_top, get_monitor_top, set_monitor_top, bool, false..=true;
+    hide_title, get_hide_title, set_hide_title, bool, false..=true;
+    static_welcome, get_static_welcome, set_static_welcome, bool, false..=true;
+    clock_format, get_clock_format, set_clock_format, i32, 0..=2;
+    idle_minutes, get_idle_minutes, set_idle_minutes, i32, 0..=60;
+    servers_alpha, get_custom_servers_alpha, set_custom_servers_alpha, i32, -1..=100;
+    channels_alpha, get_custom_channels_alpha, set_custom_channels_alpha, i32, -1..=100;
+    chat_alpha, get_custom_chat_alpha, set_custom_chat_alpha, i32, -1..=100;
+    members_alpha, get_custom_members_alpha, set_custom_members_alpha, i32, -1..=100;
+    header_alpha, get_custom_header_alpha, set_custom_header_alpha, i32, -1..=100;
+    editor_alpha, get_custom_editor_alpha, set_custom_editor_alpha, i32, -1..=100;
+    call_alpha, get_custom_call_alpha, set_custom_call_alpha, i32, -1..=100;
+    discolfy_alpha, get_discolfy_alpha, set_discolfy_alpha, i32, 0..=100;
+    discolfy_player_alpha, get_discolfy_player_alpha, set_discolfy_player_alpha, i32, 0..=100;
     avatar_shape, get_avatar_shape, set_avatar_shape, i32, 0..=2;
     avatar_round, get_avatar_round, set_avatar_round, i32, 0..=50;
     chat_size, get_chat_size, set_chat_size, i32, 24..=64;
@@ -215,7 +421,7 @@ pub(super) fn power_changed(c: &Controller) {
 
 pub(super) fn login(t: &Theme<'_>) {
     read(t);
-    t.set_reduce_motion(super::settings::reduce_motion());
+    t.set_reduce_motion(t.get_ultra() || super::settings::reduce_motion());
 }
 
 fn read(t: &Theme<'_>) {
@@ -245,6 +451,8 @@ pub(super) fn connect(c: &Rc<Controller>) {
     t.on_outline(outline);
     t.on_accessible_role_color(role);
     read(&t);
+    fonts(c);
+    layers(c);
     SIZES.set(Sizes::read(&t));
     let save = Timer::default();
     let weak = Rc::downgrade(c);
@@ -257,6 +465,8 @@ pub(super) fn connect(c: &Rc<Controller>) {
             move || {
                 let Some(c) = weak.upgrade() else { return };
                 let t = c.window.global::<Theme>();
+                crate::season::titlebar::configure(&c.window);
+                t.invoke_apply_layers(false);
                 resize(&c, Sizes::read(&t));
                 super::refresh_call_colors();
                 if let Some(p) = path()
@@ -290,6 +500,24 @@ mod tests {
     }
 
     #[test]
+    fn discolfy_transparency_defaults_and_round_trip() {
+        i_slint_backend_testing::init_no_event_loop();
+        let w = AppWindow::new().unwrap();
+        let t = w.global::<Theme>();
+        let y = w.global::<crate::DiscolFy>();
+        let opacity = || (y.get_drawer_bg().alpha(), y.get_player_bg().alpha());
+        assert_eq!(opacity(), (0, 204));
+        load(&t, "yutify_alpha=0\nyutify_player_alpha=100");
+        assert_eq!(opacity(), (255, 0));
+        let saved = encode(&t);
+        t.set_discolfy_alpha(35);
+        t.set_discolfy_player_alpha(42);
+        load(&t, &saved);
+        load(&t, "discolfy_alpha=-1\ndiscolfy_player_alpha=101");
+        assert_eq!(opacity(), (255, 0));
+    }
+
+    #[test]
     fn ini_ignores_bad_lines_and_preserves_only_the_alias() {
         i_slint_backend_testing::init_no_event_loop();
         let w = AppWindow::new().unwrap();
@@ -310,6 +538,15 @@ mod tests {
         assert_eq!(alias("a\n\rb"), "ab");
         assert_eq!(alias(&"é".repeat(60)).chars().count(), 48);
         assert!(!text.contains("battery_percent"));
+        load(
+            &t,
+            "idle_minutes=12\nidle_minutes=61\nclock_format=1\nclock_format=3\nphrase=Hola=sol\nfont=Inter\nfont=C:/ajena.ttf\n",
+        );
+        assert_eq!(t.get_idle_minutes(), 12);
+        assert_eq!(t.get_clock_format(), 1);
+        assert_eq!(t.get_phrase().as_str(), "Hola=sol");
+        assert_eq!(t.get_local_font().as_str(), "Inter");
+        assert!(!encode(&t).contains("ajena"));
     }
 
     #[test]

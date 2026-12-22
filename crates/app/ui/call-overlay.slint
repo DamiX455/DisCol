@@ -2,8 +2,8 @@
 // Sale cuando estamos en una llamada y DisCol está minimizado, en la bandeja
 // o sin foco. Rust la crea al mostrarla y la destruye al ocultarla, así que
 // solo ocupa memoria mientras se ve. Windows redondea las esquinas y pinta
-// el borde (verde cuando alguien habla): aquí no hay transparencias ni
-// animaciones que repinten sin motivo. La lista de personas es la misma de
+// el borde (verde cuando alguien habla). En juegos, Windows aplica el alfa
+// y deja pasar los clics. La lista de personas es la misma de
 // la pantalla de llamada, sin copia.
 
 import { Theme, FadeIn } from "theme.slint";
@@ -56,7 +56,7 @@ component MiniButton inherits Rectangle {
 export component CallOverlay inherits Window {
     title: @tr("DisCol · llamada");
     width: 272px;
-    height: 56px;
+    height: root.game ? 34px : 56px;
     no-frame: true;
     always-on-top: true;
     background: Theme.surface;
@@ -67,6 +67,16 @@ export component CallOverlay inherits Window {
     // Quién habla (o el nombre de la llamada si nadie) y, debajo, la
     // duración o el estado.
     in property <string> line;
+    in property <bool> game;
+    if root.game: Text {
+        text: root.line;
+        color: Theme.text;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        width: root.width - 16px;
+    }
     in property <string> detail;
     in property <[CallTile]> people;
     in property <bool> speaking;
@@ -83,6 +93,7 @@ export component CallOverlay inherits Window {
 
     // Arrastre: debajo de todo, los botones lo tapan.
     area := TouchArea {
+        enabled: !root.game;
         mouse-cursor: move;
         pointer-event(event) => {
             if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
@@ -129,6 +140,7 @@ export component CallOverlay inherits Window {
     }
 
     VerticalLayout {
+        visible: !root.game;
         opacity: window-fade.progress;
         x: 18px + (root.people.length > 3 ? 88px : max(1, root.faces) * 26px + 10px);
         width: root.width - self.x - (root.near ? 122px : 12px);
@@ -152,7 +164,7 @@ export component CallOverlay inherits Window {
     // Los botones, solo con el ratón encima.
     HorizontalLayout {
         opacity: window-fade.progress;
-        visible: root.near;
+        visible: !root.game && root.near;
         x: root.width - self.width - 10px;
         y: 12px;
         width: 108px;

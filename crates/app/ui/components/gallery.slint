@@ -1,0 +1,82 @@
+import { Action, Hint, Heading, Card, Toggle } from "settings-controls.slint";
+import { Theme } from "../theme.slint";
+
+export struct GalleryRow { number: int, preview: image, sizes: [string] }
+
+export global Gallery {
+    in-out property <[GalleryRow]> rows;
+    in-out property <string> status;
+    in-out property <bool> busy;
+    in-out property <int> choice;
+    callback request(int, int);
+    callback close();
+}
+
+export component GalleryCard inherits Card {
+    Heading { text: @tr("Galería de fondos"); }
+    Hint { text: @tr("Elige la fluidez antes de descargar. Los fondos se guardan en tu carpeta de fondos."); }
+    HorizontalLayout {
+        spacing: 6px;
+        Action {
+            label: Gallery.busy ? @tr("Cancelar") : Gallery.rows.length == 0 ? @tr("Ver galería") : @tr("Actualizar");
+            clicked => {
+                if Gallery.busy { Gallery.close(); } else { Gallery.request(0, 0); }
+            }
+        }
+        for rate[i] in [15, 30, 60]: Action {
+            label: @tr("{} fps", rate);
+            active: Gallery.choice == i;
+            clicked => { if !Gallery.busy { Gallery.choice = i; } }
+        }
+    }
+    if Gallery.status != "": Hint { text: Gallery.status; }
+    for row in Gallery.rows: HorizontalLayout {
+        spacing: 10px;
+        Image { source: row.preview; width: 144px; height: 81px; image-fit: cover; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            Hint { text: @tr("Fondo {} · {}", row.number, row.sizes[Gallery.choice]); }
+            Action {
+                label: @tr("Descargar y aplicar");
+                clicked => { if !Gallery.busy { Gallery.request(row.number, Gallery.choice); } }
+            }
+        }
+    }
+}
+
+export global Resources {
+    in-out property <bool> battery;
+    out property <bool> saving: root.battery && Theme.battery-percent >= 0;
+    in-out property <int> limit;
+    in-out property <string> usage;
+    callback set-battery(bool);
+    callback set-limit(int);
+    callback measure(bool);
+}
+
+export component BatteryMode inherits VerticalLayout {
+    Toggle {
+        label: @tr("Ahorrar al desconectar el cargador");
+        checked: Resources.battery;
+        toggled => { Resources.set-battery(!Resources.battery); }
+    }
+    Hint { text: @tr("Pausa las animaciones y limita el fondo a 15 fps. Al alcanzar el umbral de batería también se detiene el fondo."); }
+}
+
+export component ResourceCard inherits Card {
+    Heading { text: @tr("Consumo"); }
+    Hint { text: @tr("Memoria privada y porcentaje de CPU del equipo. La segunda lectura muestra la CPU."); }
+    Hint { text: Resources.usage; }
+    Action { label: @tr("Medir de nuevo"); clicked => { Resources.measure(true); } }
+    Heading { text: @tr("Caché de imágenes"); }
+    Hint { text: @tr("Al alcanzar el límite se descartan primero las imágenes que llevan más tiempo sin usarse. Cambiarlo vacía la caché de píxeles."); }
+    HorizontalLayout {
+        spacing: 6px;
+        for mb in [1, 2, 3, 4]: Action {
+            label: mb + " MB";
+            active: Resources.limit == mb;
+            clicked => { Resources.set-limit(mb); }
+        }
+    }
+}

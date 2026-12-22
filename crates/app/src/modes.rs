@@ -290,6 +290,18 @@ fn unescape(s: &str) -> String {
     out
 }
 
+/// El umbral de pausa total de Theme sigue teniendo prioridad sobre este límite.
+pub(crate) fn background_fps(requested: u32, saving: bool) -> u32 {
+    if saving { requested.min(15) } else { requested }
+}
+
+#[test]
+fn battery_never_increases_the_rate() {
+    assert_eq!(background_fps(60, true), 15);
+    assert_eq!(background_fps(12, true), 12);
+    assert_eq!(background_fps(60, false), 60);
+}
+
 pub fn load() -> Modes {
     crate::prefs::read(FILE).map_or_else(Modes::default, |s| Modes::parse(&s))
 }
@@ -301,6 +313,24 @@ pub fn save(m: &Modes) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saver_only_when_enabled_and_off_mains() {
+        use slint::ComponentHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let w = crate::AppWindow::new().unwrap();
+        let t = w.global::<crate::Theme>();
+        let r = w.global::<crate::Resources>();
+        t.set_battery_percent(80);
+        assert!(!r.get_saving());
+        r.set_battery(true);
+        for (charge, saving) in [(80, true), (0, true), (-1, false), (100, true)] {
+            t.set_battery_percent(charge);
+            assert_eq!(r.get_saving(), saving);
+        }
+        r.set_battery(false);
+        assert!(!r.get_saving());
+    }
 
     fn now() -> Now {
         Now {

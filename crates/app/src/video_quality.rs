@@ -381,6 +381,7 @@ pub fn chosen() -> Quality {
         CODEC.store(pref, Ordering::Relaxed);
         CHOSEN.store(Quality::parse(&text).pack(), Ordering::Relaxed);
         AUDIO.store(on, Ordering::Relaxed);
+        HQ_AUDIO.store(!text.lines().any(|l| l == "audio_hq=no"), Ordering::Relaxed);
         VOLUME.store(volume, Ordering::Relaxed);
     });
     Quality::unpack(CHOSEN.load(Ordering::Relaxed))
@@ -456,12 +457,39 @@ pub fn may_be_protected(source: Option<Source>, name: &str) -> bool {
 /// El audio de lo compartido: encendido y volumen (0–[`MAX_VOLUME`] %).
 pub const MAX_VOLUME: u8 = 200;
 static AUDIO: AtomicBool = AtomicBool::new(true);
+static HQ_AUDIO: AtomicBool = AtomicBool::new(true);
+// La pausa pertenece a esta emisión. Nunca forma parte de video.ini.
+pub(crate) static SENDING: AtomicBool = AtomicBool::new(false);
+pub(crate) static NETWORK_REDUCED: AtomicBool = AtomicBool::new(false);
+static PAUSED: AtomicBool = AtomicBool::new(false);
 static VOLUME: AtomicU8 = AtomicU8::new(100);
 static LIVE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
 pub fn audio_on() -> bool {
     chosen();
     AUDIO.load(Ordering::Relaxed)
+}
+
+pub fn hq_audio() -> bool {
+    chosen();
+    HQ_AUDIO.load(Ordering::Relaxed)
+}
+
+pub fn set_hq_audio(on: bool) {
+    let q = chosen();
+    HQ_AUDIO.store(on, Ordering::Relaxed);
+    save(q);
+    apply_live();
+}
+
+pub fn paused() -> bool {
+    PAUSED.load(Ordering::Acquire)
+}
+
+pub fn set_paused(on: bool) {
+    if PAUSED.swap(on, Ordering::AcqRel) != on {
+        apply_live();
+    }
 }
 
 pub fn volume() -> u8 {
@@ -541,7 +569,12 @@ fn save(q: Quality) {
             q.to_text()
                 + &audio
                 + &format!(
-                    "codec={}\nadaptativo={}\n",
+                    "audio_hq={}\ncodec={}\nadaptativo={}\n",
+                    if HQ_AUDIO.load(Ordering::Relaxed) {
+                        "si"
+                    } else {
+                        "no"
+                    },
                     CODEC.load(Ordering::Relaxed),
                     if ADAPTIVE.load(Ordering::Relaxed) {
                         "si"

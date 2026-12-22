@@ -53,7 +53,7 @@ fn card(t: &CallTile, stream: bool, focused: bool) -> CallCard {
 }
 
 /// Las tarjetas de la llamada: primero los directos, cada uno en la suya;
-/// luego las personas. La enfocada (`(id, directo)`) va la última. Con
+/// luego las personas. Solo la cámara ampliada va al final para la tira. Con
 /// `hide_idle`, sin quien no tiene vídeo, salvo que no quedara nadie.
 pub fn cards(tiles: &[CallTile], focus: Option<(u64, bool)>, hide_idle: bool) -> Vec<CallCard> {
     let on = |t: &CallTile, stream: bool| {
@@ -75,7 +75,7 @@ pub fn cards(tiles: &[CallTile], focus: Option<(u64, bool)>, hide_idle: bool) ->
     } else {
         out.extend(people);
     }
-    if let Some(at) = out.iter().position(|c| c.focused) {
+    if let Some(at) = out.iter().position(|c| c.focused && !c.stream) {
         let focused = out.remove(at);
         out.push(focused);
     }
@@ -124,6 +124,7 @@ pub const BIG: u16 = 1000;
 pub struct Prefs {
     /// Ventana flotante al salir de DisCol.
     pub overlay: bool,
+    pub game_overlay: bool,
     /// Alto por [`Mode`], en milésimas; 0 plegada, `None` el de siempre.
     pub heights: [Option<u16>; 3],
     /// El último alto sin plegar, para desplegarla como estaba.
@@ -143,6 +144,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             overlay: true,
+            game_overlay: false,
             heights: [None; 3],
             last: [None; 3],
             strip: true,
@@ -170,6 +172,7 @@ impl Prefs {
             match k {
                 // Como siempre: solo un «0» la apaga.
                 "flotante" => p.overlay = v != "0",
+                "solo_voces" => p.game_overlay = on(false),
                 "tira" => p.strip = on(true),
                 "ocultar_sin_video" => p.hide_idle = on(false),
                 "directo_silenciado" => p.stream_silent = on(false),
@@ -198,9 +201,10 @@ impl Prefs {
     /// son nuestras.
     pub fn text(&self, old: &str) -> String {
         let mut out = format!(
-            "flotante={}\ntira={}\nocultar_sin_video={}\ndirecto_volumen={}\n\
+            "flotante={}\nsolo_voces={}\ntira={}\nocultar_sin_video={}\ndirecto_volumen={}\n\
              directo_silenciado={}\nventana_encima={}\ncamara={:x}\n",
             u8::from(self.overlay),
+            u8::from(self.game_overlay),
             u8::from(self.strip),
             u8::from(self.hide_idle),
             self.stream_volume,
@@ -335,16 +339,18 @@ mod tests {
     }
 
     #[test]
-    fn the_focused_card_goes_last() {
+    fn watching_keeps_the_stream_in_place_but_moves_an_expanded_camera_last() {
         let tiles = [tile(1, true, false), tile(2, true, true)];
         let all = cards(&tiles, Some((2, true)), false);
         assert_eq!(all.len(), 3);
-        assert!(all[2].stream && all[2].focused);
+        assert_eq!(keys(&all), keys(&cards(&tiles, None, false)));
+        assert!(all[0].stream && all[0].focused);
         assert_eq!(all.iter().filter(|c| c.focused).count(), 1);
         // Ya se ve: no se ofrece otra vez.
         assert_eq!(unwatched(&all), "");
-        // Su cámara, no su directo.
-        let all = cards(&tiles, Some((2, false)), false);
+        // Una cámara ampliada deja libre su hueco en la tira.
+        let all = cards(&tiles, Some((1, false)), false);
+        assert_eq!(all[2].id.as_str(), "1");
         assert!(!all[2].stream && all[2].focused);
         assert_eq!(unwatched(&all), "2");
     }
@@ -396,8 +402,10 @@ mod tests {
 
     #[test]
     fn prefs_survive_the_file() {
+        assert!(!Prefs::parse("flotante=1").game_overlay);
         let mut p = Prefs {
             overlay: false,
+            game_overlay: true,
             strip: false,
             hide_idle: true,
             stream_volume: 140,

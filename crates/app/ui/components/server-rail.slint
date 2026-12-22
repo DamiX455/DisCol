@@ -1,3 +1,5 @@
+import { Backdrop } from "backdrop.slint";
+import { Settings } from "settings-controls.slint";
 import { Theme } from "../theme.slint";
 import { ServerItem, MiniServer } from "../types.slint";
 import { FadeImage } from "common.slint";
@@ -126,7 +128,7 @@ component ServerIcon inherits Rectangle {
             width: parent.width;
             height: parent.height;
             radius: parent.border-radius;
-            property <image> gray: Theme.gray-servers && root.in-view && root.item.icon.width > 0 ? Theme.grayscale(root.item.icon) : root.item.icon;
+            property <image> gray: !Theme.ultra && Theme.gray-servers && root.in-view && root.item.icon.width > 0 ? Theme.grayscale(root.item.icon) : root.item.icon;
             source: touch.has-hover ? root.item.icon : self.gray;
         }
 
@@ -172,7 +174,7 @@ component MiniIcon inherits Rectangle {
         width: parent.width;
         height: parent.height;
         radius: 9px;
-        property <image> mini-gray: Theme.gray-servers && root.in-view && root.item.icon.width > 0 ? Theme.grayscale(root.item.icon) : root.item.icon;
+        property <image> mini-gray: !Theme.ultra && Theme.gray-servers && root.in-view && root.item.icon.width > 0 ? Theme.grayscale(root.item.icon) : root.item.icon;
         source: root.hot ? root.item.icon : self.mini-gray;
     }
 }
@@ -259,9 +261,29 @@ export component ServerRail inherits Rectangle {
     // Ids de servidores silenciados (";a;b;").
     in property <string> muted-ids: ";";
 
-    width: 72px;
+    // El límite del carril desplaza la columna de canales y el chat juntos.
+    property <int> change-id: Theme.server-change;
+    property <length> offset;
+    property <bool> sliding;
+    changed change-id => {
+        self.sliding = false;
+        self.offset = 8px;
+        self.sliding = true;
+        self.offset = 0px;
+    }
+    animate offset { duration: root.sliding ? Theme.normal : 0ms; easing: ease-out; }
+    width: 72px + root.offset;
     background: Theme.bg;
 
+    border-width: Theme.edge;
+    border-color: Theme.rim;
+    // Un cambio de elección, nunca el avance del fotograma, renueva el acento.
+    property <int> photo-id: Theme.ultra ? -1 : Theme.auto-accent ? Backdrop.photo * 100 + (Backdrop.photo == 8 ? Backdrop.loop-index : 0) : 0;
+    changed photo-id => { Theme.apply-layers(true); }
+    property <bool> release-wall: Theme.ultra && (Backdrop.photo != 0 || Backdrop.active);
+    changed release-wall => { if self.release-wall { Theme.apply-layers(false); } }
+    property <string> css: Settings.css;
+    changed css => { Theme.apply-layers(false); }
     rail := Flickable {
         content-height: column.preferred-height;
         column := VerticalLayout {
@@ -313,5 +335,13 @@ export component ServerRail inherits Rectangle {
             }
             AddServerButton { }
         }
+    }
+    if Theme.thin-scroll && Theme.scrolling && rail.content-height > rail.height: Rectangle {
+        x: root.width - 4px;
+        y: clamp(-rail.content-y / (rail.content-height - rail.height), 0, 1) * (rail.height - self.height);
+        width: 3px;
+        height: max(18px, rail.height * (rail.height / rail.content-height));
+        border-radius: 1.5px;
+        background: Theme.scroll-thumb-active;
     }
 }

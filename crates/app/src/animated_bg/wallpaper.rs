@@ -11,6 +11,9 @@
 //! La elección vive en `ventana.ini`, junto a `fondo.ini`.
 #[path = "bucle.rs"]
 mod bucle;
+#[cfg(any(windows, test))]
+#[path = "clip.rs"]
+mod clip;
 #[path = "engine.rs"]
 mod engine;
 #[path = "escena.rs"]
@@ -22,6 +25,7 @@ mod pages;
 
 use super::{AppPrefs, AppWindow, Backdrop, ComponentHandle};
 use bucle::Source;
+use dl_pixels::still::Framing;
 use engine::Engine;
 use i_slint_backend_winit::live;
 use pace::{Governor, Pace, STEPS};
@@ -52,7 +56,7 @@ const DIM: u8 = 70;
 /// Intentos, cada 100 ms, de encontrar la ventana recién creada.
 const RETRIES: u32 = 30;
 /// Bucles de la carpeta que se listan.
-const MAX_LISTED: usize = 30;
+const MAX_LISTED: usize = 64;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 enum What {
@@ -60,6 +64,7 @@ enum What {
     None,
     Built(usize),
     Image,
+    Clip,
     /// Nombre del archivo en la carpeta `fondos`.
     Folder(String),
     /// Solo app_mock.
@@ -70,6 +75,7 @@ enum What {
 struct Choice {
     what: What,
     dim: u8,
+    framing: Framing,
     /// Se mueve aunque Windows tenga apagadas las animaciones.
     force: bool,
     /// «Fluidez del fondo»: 15, 30 o 60 pasos por segundo como mucho.
@@ -81,6 +87,7 @@ impl Default for Choice {
         Choice {
             what: What::None,
             dim: DIM,
+            framing: Framing::default(),
             force: false,
             fps: 60,
         }
@@ -107,6 +114,7 @@ impl Choice {
                     c.what = match v.strip_prefix("bucle:") {
                         Some(name) if safe_name(name) => What::Folder(name.into()),
                         None if v == "imagen" => What::Image,
+                        None if v == "clip" => What::Clip,
                         _ => BUILT
                             .iter()
                             .position(|(key, _)| *key == v)
@@ -117,6 +125,22 @@ impl Choice {
                     if let Some(n) = v.parse().ok().filter(|n| (40..=95).contains(n)) {
                         c.dim = n;
                     }
+                }
+                "zoom" => {
+                    c.framing.zoom = v
+                        .parse()
+                        .ok()
+                        .filter(|z| (100..=200).contains(z))
+                        .unwrap_or(100)
+                }
+                "horizontal" => c.framing.x = v.parse().ok().filter(|x| *x <= 2).unwrap_or(1),
+                "vertical" => c.framing.y = v.parse().ok().filter(|y| *y <= 2).unwrap_or(1),
+                "desenfoque" => {
+                    c.framing.blur = v
+                        .parse()
+                        .ok()
+                        .filter(|d| matches!(d, 0 | 4 | 12))
+                        .unwrap_or(0)
                 }
                 "mover" => c.force = v == "1",
                 "fps" => {
@@ -134,14 +158,19 @@ impl Choice {
         let what = match &self.what {
             What::Built(i) => BUILT[*i].0.to_string(),
             What::Image => "imagen".into(),
+            What::Clip => "clip".into(),
             What::Folder(name) => format!("bucle:{name}"),
             What::None | What::Path(_) => "ninguno".into(),
         };
         format!(
-            "fondo={what}\noscurecido={}\nmover={}\nfps={}\n",
+            "fondo={what}\noscurecido={}\nmover={}\nfps={}\nzoom={}\nhorizontal={}\nvertical={}\ndesenfoque={}\n",
             self.dim,
             u8::from(self.force),
-            self.fps
+            self.fps,
+            self.framing.zoom,
+            self.framing.x,
+            self.framing.y,
+            self.framing.blur
         )
     }
 
@@ -149,7 +178,7 @@ impl Choice {
         match self.what {
             What::None => 0,
             What::Built(i) => i as i32 + 1,
-            What::Image => IMAGE,
+            What::Image | What::Clip => IMAGE,
             What::Folder(_) | What::Path(_) => FOLDER,
         }
     }
@@ -160,10 +189,33 @@ impl Choice {
             What::None => return Err(io::ErrorKind::NotFound.into()),
             What::Built(i) => return Ok(Source::Built(BUILT[*i].1)),
             What::Image => dir()?.with_file_name("propia.bucle"),
+            What::Clip => dir()?.with_file_name("clip.bucle"),
             What::Folder(name) => dir()?.join(name),
             What::Path(path) => path.clone(),
         })?))
     }
+}
+
+pub(crate) fn download_dir() -> Option<PathBuf> {
+    folder()
+}
+
+pub(crate) fn apply_download(w: &AppWindow, name: &str, fps: u8) -> io::Result<()> {
+    if !safe_name(name) {
+        return Err(bucle::bad());
+    }
+    let dir = folder().ok_or(io::ErrorKind::NotFound)?;
+    engine::check(Source::File(File::open(dir.join(name))?))?;
+    STATE.with(|s| {
+        let mut next = s.choice.borrow().clone();
+        next.what = What::Folder(name.into());
+        next.fps = u32::from(fps);
+        release(w);
+        set(w, s, next)?;
+        show_list(w, s, list(&dir));
+        w.global::<Backdrop>().invoke_wake();
+        Ok(())
+    })
 }
 
 /// `%LOCALAPPDATA%\DiscordLigero\fondos`; puede no existir.
@@ -345,6 +397,11 @@ fn start(w: &AppWindow, s: &State) -> io::Result<()> {
     let engine = Engine::open(choice.open()?, choice.dim, move || {
         let _ = weak.upgrade_in_event_loop(|w| STATE.with(|s| arrived(&w, s)));
     })?;
+    engine.adjust(choice.dim, choice.framing)?;
+    #[cfg(windows)]
+    if engine.is_video() && choice.framing.blur > 0 {
+        engine.soften(choice.open()?, choice.framing.blur)?;
+    }
     s.engine.replace(Some(Rc::new(engine)));
     s.tries.set(0);
     w.global::<Backdrop>().set_photo(choice.photo());
@@ -354,8 +411,20 @@ fn start(w: &AppWindow, s: &State) -> io::Result<()> {
 /// La imagen de la escena está lista (o el archivo no servía).
 fn arrived(w: &AppWindow, s: &State) {
     let engine = s.engine.borrow().clone();
-    match engine.map(|e| e.arrived()) {
+    match engine.as_ref().map(|e| e.arrived()) {
         Some(Ok(true)) => install(w, s, true),
+        Some(Err(_)) if engine.as_ref().is_some_and(|e| e.is_video()) => {
+            // Si falta espacio, conservar el vídeo original y no repetir
+            // un trabajo fallido al restaurar la ventana.
+            s.choice.borrow_mut().framing.blur = 0;
+            let _ = save(&s.choice.borrow());
+            publish(w, s);
+            let settings = w.global::<crate::Settings>();
+            settings.set_error(true);
+            settings.set_status(
+                t!("No se pudo preparar el desenfoque. Se conserva el vídeo original.").into(),
+            );
+        }
         Some(Err(_)) => release(w),
         _ => {}
     }
@@ -432,8 +501,15 @@ fn refresh(w: &AppWindow, s: &State) -> io::Result<()> {
     // para moverse detrás de ella.
     let again = engine.set_moving(true);
     install(w, s, again);
-    if s.governor.borrow().is_none() {
-        let top = s.choice.borrow().fps.min(engine.top_fps());
+    let top = crate::modes::background_fps(
+        s.choice.borrow().fps.min(engine.top_fps()),
+        w.global::<crate::Resources>().get_saving(),
+    );
+    if s.governor.borrow().as_ref().is_none_or(|g| g.top != top) {
+        s.timer.stop();
+        if let Some(p) = &*s.pace.borrow() {
+            p.set_fps(top);
+        }
         engine.fps.set(top);
         s.governor.replace(Some(Governor::new(top)));
     }
@@ -554,6 +630,10 @@ fn publish(w: &AppWindow, s: &State) {
     let g = w.global::<Backdrop>();
     let c = s.choice.borrow();
     g.set_dim(c.dim.into());
+    g.set_enlarge(c.framing.zoom.into());
+    g.set_anchor_x(c.framing.x.into());
+    g.set_anchor_y(c.framing.y.into());
+    g.set_softness(c.framing.blur.into());
     g.set_force_motion(c.force);
     g.set_fluency(c.fps as i32);
     let name = match &c.what {
@@ -577,13 +657,19 @@ fn set(w: &AppWindow, s: &State, next: Choice) -> io::Result<()> {
     let engine = s.engine.borrow().clone();
     let done = match engine {
         // Solo el oscurecido, el movimiento o la fluidez: sin parpadeo.
-        Some(engine) if same => {
+        Some(engine)
+            if same
+                && (!engine.is_video() || old.framing.blur == s.choice.borrow().framing.blur) =>
+        {
             pause(s);
-            let dim = s.choice.borrow().dim;
-            let redraw = if dim == old.dim {
+            let (dim, framing) = {
+                let c = s.choice.borrow();
+                (c.dim, c.framing)
+            };
+            let redraw = if dim == old.dim && framing == old.framing {
                 Ok(())
             } else {
-                engine.set_dim(dim).map(|()| install(w, s, true))
+                engine.adjust(dim, framing).map(|()| install(w, s, true))
             };
             redraw.and_then(|()| refresh(w, s))
         }
@@ -612,6 +698,46 @@ fn show_list(w: &AppWindow, s: &State, names: Vec<String>) {
     publish(w, s);
 }
 
+#[cfg(windows)]
+fn convert_clip(w: &AppWindow, source: PathBuf, dir: PathBuf) -> io::Result<()> {
+    let weak = w.as_weak();
+    let before = STATE.with(|s| s.choice.borrow().what.clone());
+    let work = move || {
+        let result = clip::import(&source, &dir);
+        let _ = weak.upgrade_in_event_loop(move |w| clip_ready(&w, before, result));
+    };
+    std::thread::Builder::new()
+        .name("importar-fondo".into())
+        .spawn(work)?;
+    w.global::<Backdrop>().set_importing(true);
+    Ok(())
+}
+
+#[cfg(windows)]
+fn clip_ready(w: &AppWindow, before: What, result: io::Result<()>) {
+    w.global::<Backdrop>().set_importing(false);
+    let result = result.and_then(|()| {
+        STATE.with(|s| {
+            let mut next = s.choice.borrow().clone();
+            if next.what != before {
+                return Ok(());
+            }
+            next.what = What::Clip;
+            release(w);
+            set(w, s, next)
+        })
+    });
+    w.global::<Backdrop>().invoke_wake();
+    let settings = w.global::<crate::Settings>();
+    settings.set_error(result.is_err());
+    let message = if result.is_err() {
+        t!("No se pudo importar el vídeo. Usa un MP4 o GIF de hasta 1280 × 720 y 64 MB.")
+    } else {
+        ""
+    };
+    settings.set_status(message.into());
+}
+
 /// Las acciones de Ajustes > Temas. El diálogo de archivos atiende eventos
 /// mientras está abierto: ningún préstamo puede seguir vivo entonces.
 fn act(w: &AppWindow, s: &State, action: &str, n: i32) -> io::Result<()> {
@@ -625,6 +751,10 @@ fn act(w: &AppWindow, s: &State, action: &str, n: i32) -> io::Result<()> {
             };
             next.what = What::Folder(name);
         }
+        ("zoom", _) => next.framing.zoom = n.clamp(100, 200) as u8,
+        ("x", _) => next.framing.x = n.clamp(0, 2) as u8,
+        ("y", _) => next.framing.y = n.clamp(0, 2) as u8,
+        ("blur", 0 | 4 | 12) => next.framing.blur = n as u8,
         ("dim", _) => next.dim = n.clamp(40, 95) as u8,
         ("force", _) => next.force = n == 1,
         ("fps", n) if STEPS.contains(&(n as u32)) => next.fps = n as u32,
@@ -643,13 +773,21 @@ fn act(w: &AppWindow, s: &State, action: &str, n: i32) -> io::Result<()> {
             };
             let Some(source) = rfd::FileDialog::new()
                 .add_filter(
-                    t!("Imágenes y bucles"),
-                    &["jpg", "jpeg", "png", "webp", "bucle"],
+                    t!("Imágenes, vídeos y bucles"),
+                    &["jpg", "jpeg", "png", "webp", "bucle", "gif", "mp4"],
                 )
                 .pick_file()
             else {
                 return Ok(());
             };
+            if source.extension().is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("mp4") || ext.eq_ignore_ascii_case("gif")
+            }) {
+                if w.global::<Backdrop>().get_importing() {
+                    return Ok(());
+                }
+                return convert_clip(w, source, dir.to_path_buf());
+            }
             // No retener dos fondos mientras se lee el nuevo.
             release(w);
             next.what = import(&source, dir).inspect_err(|_| {
@@ -668,6 +806,14 @@ pub(super) fn connect(w: &AppWindow) {
         publish(w, s);
     });
     let weak = w.as_weak();
+    w.global::<Backdrop>().on_preview(|| {
+        STATE.with(|s| {
+            s.engine
+                .borrow()
+                .as_ref()
+                .map_or_else(slint::Image::default, |e| e.preview())
+        })
+    });
     w.global::<Backdrop>().on_wallpaper_action(move |action, n| {
         let Some(w) = weak.upgrade() else { return };
         let error = STATE.with(|s| act(&w, s, &action, n)).is_err();
@@ -706,6 +852,7 @@ pub(super) fn mock(w: &AppWindow, what: &str, dim: u8, force: bool) {
             what,
             dim,
             force,
+            framing: Framing::default(),
             fps: fps.and_then(|v| v.parse().ok()).unwrap_or(60),
         };
         if let Err(e) = set(w, s, next) {
@@ -808,11 +955,18 @@ mod tests {
             What::None,
             What::Built(3),
             What::Image,
+            What::Clip,
             What::Folder("mar de noche.bucle".into()),
         ] {
             let c = Choice {
                 what,
                 dim: 80,
+                framing: Framing {
+                    zoom: 150,
+                    x: 0,
+                    y: 2,
+                    blur: 4,
+                },
                 force: true,
                 fps: 30,
             };

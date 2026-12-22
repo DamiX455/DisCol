@@ -491,6 +491,36 @@ fn member_list_subscribes_and_unsubscribes() {
 }
 
 #[test]
+fn timed_presence_expires_locally_without_settings_requests() {
+    use dl_core::presence::{CustomStatus, Status};
+    let (gw, _frames) = recording_gateway();
+    let (api, _heads) = fake_http(Vec::new());
+    let c = start(gw, api);
+    assert_eq!(c.next(), UiUpdate::Ready);
+    let owner = c.store.lock().unwrap().me().id;
+    c.commands
+        .try_send(UiCommand::SetPresence {
+            status: Status::Idle,
+            custom: Some(CustomStatus {
+                text: "Temporal".into(),
+                expires_at_ms: Some(2),
+                ..Default::default()
+            }),
+        })
+        .unwrap();
+    assert_eq!(c.next(), UiUpdate::Me);
+    for deadline in [1, 2] {
+        c.commands
+            .try_send(UiCommand::ExpirePresence { owner, deadline })
+            .unwrap();
+    }
+    assert_eq!(c.next(), UiUpdate::Me);
+    assert!(c.store.lock().unwrap().my_custom_status().is_none());
+    c.stop.shutdown();
+    c.thread.join().unwrap();
+}
+
+#[test]
 fn set_presence_sends_op3_and_saves_settings() {
     use dl_core::presence::{CustomStatus, Status};
     let (gw, frames) = recording_gateway();
@@ -1469,6 +1499,38 @@ fn threads_are_listed_created_joined_and_archived() {
     ] {
         assert!(heads[i].starts_with(start), "{}", heads[i]);
     }
+    c.stop.shutdown();
+    c.thread.join().unwrap();
+}
+
+#[test]
+fn unread_jump_uses_the_original_mark_and_sorts_the_page() {
+    const PAGE: &str = r#"[{"id":"502","channel_id":"78","content":"b","author":{"id":"8","username":"test"},"timestamp":"2026-01-01T00:00:00+00:00"},
+        {"id":"501","channel_id":"78","content":"a","author":{"id":"8","username":"test"},"timestamp":"2026-01-01T00:00:00+00:00"}]"#;
+    let (api, heads) = fake_http(vec![http("201 Created", HOUSE), http("200 OK", PAGE)]);
+    let c = start(NO_GATEWAY.into(), api);
+    own_house(&c);
+    c.store.lock().unwrap().open_channel(78);
+    c.commands
+        .try_send(UiCommand::JumpUnread {
+            channel: 78,
+            after: 500,
+        })
+        .unwrap();
+    loop {
+        if let UiUpdate::Jumped {
+            channel,
+            message,
+            found,
+        } = c.next()
+        {
+            assert_eq!((channel, message, found), (78, 501, true));
+            break;
+        }
+    }
+    let _ = heads.recv_timeout(WAIT).unwrap();
+    assert!(heads.recv_timeout(WAIT).unwrap().contains("after=500"));
+    assert!(c.store.lock().unwrap().has_newer(78));
     c.stop.shutdown();
     c.thread.join().unwrap();
 }

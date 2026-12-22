@@ -34,13 +34,13 @@ export component Welcome inherits Rectangle {
     in property <string> name;
     out property <length> ideal-width: label.preferred-width + 72px;
     property <float> phase: 0;
-    property <float> progress: Theme.reduce-motion ? 1 : Theme.curve(root.phase);
+    property <float> progress: Theme.reduce-motion || Theme.static-welcome ? 1 : Theme.curve(root.phase);
     property <bool> exiting;
     height: 84px;
     init => { root.phase = 1; }
-    animate phase { duration: Theme.motion-duration; easing: linear; }
+    animate phase { duration: Theme.static-welcome ? 0ms : Theme.motion-duration; easing: linear; }
     Timer {
-        running: !Theme.reduce-motion && !root.exiting;
+        running: !Theme.static-welcome && !Theme.reduce-motion && !root.exiting;
         interval: 2350ms;
         triggered => { root.exiting = true; root.phase = 0; }
     }
@@ -57,7 +57,7 @@ export component Welcome inherits Rectangle {
             x: 16px;
             width: parent.width - 32px;
             height: parent.height - 6px;
-            text: @tr("¡Hola, {}!", root.name);
+            text: Theme.phrase != "" ? Theme.phrase : @tr("¡{}, {}!", Theme.greeting-text, root.name);
             horizontal-alignment: center;
             vertical-alignment: center;
             overflow: elide;

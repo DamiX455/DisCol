@@ -69,6 +69,16 @@ class Herramienta(unittest.TestCase):
             s = "fn g() { " + s + " }"
             self.assertEqual(marca_rust.marca(s, "app/src/a.rs", reglas.Rust, set()), (s, []))
 
+    def test_no_traduce_fuentes_diccionarios_ni_identificadores(self):
+        for archivo, s in [
+            ("ui/visual.rs", 'const FONTS: &[&str] = &["Inter", "Cascadia Code"];'),
+            ("spell.rs", 'fn f() { let words = "agora amanhã aniversário"; }'),
+            ("ui/social.rs", 'fn f() { format!("apodos-{owner}.json") }'),
+            ("music/session.rs", 'fn f() { format!("spotify:{}:{}", a, b) }'),
+            ("plugins/gallery.rs", 'fn f() { format!("fondo-{id}-{}.bucle", n) }'),
+        ]:
+            self.assertEqual(marca_rust.marca(s, "app/src/" + archivo, reglas.Rust, set()), (s, []))
+
     def test_palabra_corta_entre_huecos(self):
         self.assertEqual(
             marca_rust.marca('fn f() { x(format!("{a} y {b}")); }', "app/src/a.rs", reglas.Rust, set()),

@@ -39,6 +39,12 @@ export component Motion inherits VerticalLayout {
     Adjust { label: @tr("Pausar al llegar al"); low: 0; high: 100; unit: " %"; current: Theme.battery-limit; picked(n) => { Theme.battery-limit = n; Theme.save-visual(); } }
     Hint { text: Theme.low-power ? @tr("Animaciones en pausa por batería baja.") : @tr("El 0 % desactiva la pausa. Solo se aplica al usar la batería."); }
     Toggle { label: @tr("Saludar al iniciar DisCol"); checked: Theme.welcome-enabled; toggled => { Theme.welcome-enabled = !Theme.welcome-enabled; Theme.save-visual(); } }
+    if Theme.welcome-enabled: Toggle { label: @tr("Animar la bienvenida"); checked: !Theme.static-welcome; toggled => { Theme.static-welcome = !Theme.static-welcome; Theme.save-visual(); } }
+    if Theme.welcome-enabled: Field {
+        hint: @tr("Frase propia en lugar del saludo (hasta 48 caracteres)");
+        value: Theme.phrase;
+        edited => { Theme.phrase = self.value; Theme.save-visual(); }
+    }
     if Theme.welcome-enabled: Field {
         hint: @tr("Nombre para el saludo (vacío para usar Windows)");
         value: Theme.welcome-name;

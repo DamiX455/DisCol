@@ -151,6 +151,9 @@ struct CallView {
     waiting: Rc<VecModel<CallCard>>,
     /// La situación actual: qué alto se está usando.
     mode: Option<(Mode, bool)>,
+    streams: (bool, Option<u64>),
+    sound_user: Option<u64>,
+    sounds: std::collections::BTreeMap<u64, (u16, bool)>,
     save_timer: Timer,
     /// La llamada en la que estamos y desde cuándo (primer «Conectado»).
     since: Option<(u64, Instant)>,
@@ -180,6 +183,9 @@ impl Default for CallView {
             cards: Rc::new(VecModel::default()),
             waiting: Rc::new(VecModel::default()),
             mode: None,
+            streams: (false, None),
+            sound_user: None,
+            sounds: Default::default(),
             save_timer: Timer::default(),
             since: None,
             clock: Timer::default(),
@@ -203,7 +209,7 @@ thread_local! {
 }
 
 fn enabled() -> bool {
-    prefs(|p| p.overlay)
+    prefs(|p| p.overlay || p.game_overlay)
 }
 
 /// Gancho de atributos de winit: la ventana flotante no sale en la barra
@@ -244,7 +250,8 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
     let toggle = move || {
         if let Some(c) = current().filter(|c| c.generation == generation) {
             let on = change(|p| {
-                p.overlay = !p.overlay;
+                p.overlay = !(p.overlay || p.game_overlay);
+                p.game_overlay = false;
                 p.overlay
             });
             show_enabled(&c, on);
@@ -253,6 +260,14 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
     };
     w.on_toggle_call_overlay(toggle);
     w.global::<AudioSettings>().on_toggle_overlay(toggle);
+    w.global::<AudioSettings>().on_toggle_game_overlay(move || {
+        if let Some(c) = current().filter(|c| c.generation == generation) {
+            change(|p| p.game_overlay = !p.game_overlay);
+            close_overlay();
+            show_enabled(&c, enabled());
+            check_overlay(&c);
+        }
+    });
 }
 
 /// La vista de llamada (`CallUi`): altos, tarjetas, sonido del directo,
@@ -349,14 +364,20 @@ fn show_height(ctrl: &Controller) {
     }
 }
 
+fn unfold_if_needed(mode: Mode, any_video: bool) {
+    prefs(|p| {
+        if p.height(mode, any_video) <= 0.0 {
+            p.unfold(mode, any_video);
+        }
+    });
+}
+
 /// El usuario pidió ver algo: lo que elige se ve, aunque la última vez
 /// plegara la llamada.
 fn open_video(ctrl: &Controller, user: u64, stream: bool) {
-    prefs(|p| {
-        if p.height(Mode::Video, true) <= 0.0 {
-            p.unfold(Mode::Video, true);
-        }
-    });
+    if !stream {
+        unfold_if_needed(Mode::Video, true);
+    }
     let focus = Focus { user, stream };
     if call_popout::open() && ctrl.video.borrow().focus == Some(focus) {
         attach(ctrl);
@@ -400,7 +421,9 @@ pub(super) fn set_topmost(on: bool) {
 // ------------------------------------------------------- sonido del directo
 
 fn show_sound(ctrl: &Controller) {
-    let (volume, silent) = prefs(|p| (p.stream_volume, p.stream_silent));
+    let (volume, silent) = VIEW
+        .with_borrow(|v| v.sound_user.and_then(|id| v.sounds.get(&id).copied()))
+        .unwrap_or_else(|| prefs(|p| (p.stream_volume, p.stream_silent)));
     crate::audio::set_stream_volume(if silent { 0 } else { volume });
     let g = ctrl.window.global::<CallUi>();
     g.set_stream_volume(i32::from(volume));
@@ -409,16 +432,28 @@ fn show_sound(ctrl: &Controller) {
 }
 
 pub(super) fn set_stream_volume(ctrl: &Controller, percent: i32) {
-    change(|p| {
-        p.stream_volume = percent.clamp(0, 200) as u16;
-        // Moverlo es querer oírlo.
-        p.stream_silent = false;
-    });
-    show_sound(ctrl);
+    update_sound(ctrl, (percent.clamp(0, 200) as u16, false));
 }
 
 pub(super) fn toggle_stream_silent(ctrl: &Controller) {
-    change(|p| p.stream_silent = !p.stream_silent);
+    let g = ctrl.window.global::<CallUi>();
+    let volume = g.get_stream_volume() as u16;
+    update_sound(
+        ctrl,
+        if volume == 0 {
+            (100, false)
+        } else {
+            (volume, !g.get_stream_silent())
+        },
+    );
+}
+
+fn update_sound(ctrl: &Controller, sound: (u16, bool)) {
+    VIEW.with_borrow_mut(|v| {
+        if let Some(id) = v.sound_user {
+            v.sounds.insert(id, sound);
+        }
+    });
     show_sound(ctrl);
 }
 
@@ -481,6 +516,9 @@ pub(super) fn camera_preview(ctrl: &Controller, rgb: &[u8]) {
 fn show_enabled(ctrl: &Controller, on: bool) {
     ctrl.window.set_call_overlay_enabled(on);
     ctrl.window.global::<AudioSettings>().set_overlay_on(on);
+    ctrl.window
+        .global::<AudioSettings>()
+        .set_game_overlay(prefs(|p| p.game_overlay));
 }
 
 /// Marca las filas de MD con una llamada en curso (teléfono verde).
@@ -587,7 +625,11 @@ pub(super) fn refresh(ctrl: &Controller) {
     let open = ctrl.state.borrow().open;
     let shown = fill_stage(ctrl, channel, connected);
     let tiles = match channel {
-        Some(ch) if shown || VIEW.with_borrow(|v| v.overlay.is_some()) => build_tiles(ctrl, ch),
+        Some(ch)
+            if shown || VIEW.with_borrow(|v| v.overlay.as_ref().is_some_and(|o| !o.get_game())) =>
+        {
+            build_tiles(ctrl, ch)
+        }
         _ => Vec::new(),
     };
     fill_cards(ctrl, &tiles);
@@ -615,14 +657,19 @@ pub(super) fn refresh(ctrl: &Controller) {
     arm_levels(ctrl);
 }
 
-/// Lo que se ve en grande, dónde está el vídeo y qué alto toca. `true`: la
+/// Solo una emisión nueva o cambiar de emisor debe desplegar la cuadrícula.
+fn stream_started(old: (bool, Option<u64>), new: (bool, Option<u64>)) -> bool {
+    (new.0 && !old.0) || (new.1.is_some() && old.1 != new.1)
+}
+
+/// Dónde está el vídeo y qué alto toca. `true`: la
 /// llamada se enseña en la conversación abierta.
 fn fill_stage(ctrl: &Controller, channel: Option<u64>, connected: bool) -> bool {
     let w = &ctrl.window;
     let g = w.global::<CallUi>();
-    let (focus, unsupported, camera) = {
+    let (focus, unsupported, camera, sharing) = {
         let v = ctrl.video.borrow();
-        (v.focus, v.unsupported, v.camera)
+        (v.focus, v.unsupported, v.camera, v.screen)
     };
     if focus.is_none() {
         ctrl.set_video_full(false);
@@ -635,8 +682,8 @@ fn fill_stage(ctrl: &Controller, channel: Option<u64>, connected: bool) -> bool 
     let (guild, any_video, name) = {
         let s = lock(&ctrl.store);
         let guild = channel.and_then(|ch| s.channel_ref(ch)?.guild);
-        let any_video =
-            channel.is_some_and(|ch| s.voice().in_channel(ch).any(|v| v.video || v.stream));
+        let any_video = sharing
+            || channel.is_some_and(|ch| s.voice().in_channel(ch).any(|v| v.video || v.stream));
         let name = focus.map_or_else(String::new, |f| {
             user_info(&s, f.user, guild).map_or_else(|| t!("Alguien").into(), |(name, _)| name)
         });
@@ -648,6 +695,17 @@ fn fill_stage(ctrl: &Controller, channel: Option<u64>, connected: bool) -> bool 
         ""
     };
     let stream = focus.is_some_and(|f| f.stream);
+    let user = focus.filter(|f| f.stream).map(|f| f.user);
+    let changed = VIEW.with_borrow_mut(|v| {
+        if channel.is_none() {
+            v.sounds.clear();
+        }
+        std::mem::replace(&mut v.sound_user, user) != user
+    });
+    if changed {
+        show_sound(ctrl);
+        g.set_label(SharedString::default());
+    }
     let popped = call_popout::open();
     call_popout::fill(&name, stream, notice, &g.get_label());
     w.set_video_focus_name(name.into());
@@ -655,7 +713,7 @@ fn fill_stage(ctrl: &Controller, channel: Option<u64>, connected: bool) -> bool 
     w.set_video_notice(notice.into());
     g.set_popped(popped);
 
-    let big = focus.is_some() && !popped;
+    let watching = focus.is_some() && !popped;
     let (selection, open) = {
         let s = ctrl.state.borrow();
         (s.selection, s.open)
@@ -669,15 +727,24 @@ fn fill_stage(ctrl: &Controller, channel: Option<u64>, connected: bool) -> bool 
                 || (channel.is_some() && panes::idle_open(ctrl) == channel)
         }
     };
-    let shown = channel.is_some() && (here || big);
-    let mode = if big {
+    let shown = channel.is_some() && (here || watching);
+    let mode = if watching && !stream {
         Mode::Video
     } else if guild.is_some() {
         Mode::Guild
     } else {
         Mode::Plain
     };
-    VIEW.with_borrow_mut(|v| v.mode = Some((mode, any_video)));
+    // Abrir una vez al entrar al directo, sin deshacer un plegado posterior.
+    let inline = focus.filter(|f| f.stream && !popped).map(|f| f.user);
+    let started = VIEW.with_borrow_mut(|v| {
+        v.mode = Some((mode, any_video));
+        let next = (sharing, inline);
+        stream_started(std::mem::replace(&mut v.streams, next), next)
+    });
+    if started {
+        unfold_if_needed(mode, any_video);
+    }
     show_height(ctrl);
     if g.get_shown() != shown {
         g.set_hint(SharedString::default());
@@ -800,7 +867,10 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
     let scale = ctrl.scale();
     let mut cache = ctrl.images.borrow_mut();
     let mut names = ctrl.names.borrow_mut();
-    let my_camera = ctrl.video.borrow().camera;
+    let (my_camera, my_screen) = {
+        let video = ctrl.video.borrow();
+        (video.camera, video.screen)
+    };
     let mut wanted = Vec::new();
     let mut tile = |user: u64, [mute, deaf, pending, camera, stream]: [bool; 5]| {
         let info = match guild {
@@ -836,7 +906,7 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
             pending,
             me: user == me,
             camera: camera || user == me && my_camera,
-            stream,
+            stream: stream || user == me && my_screen,
         }
     };
     let mut out = Vec::new();
@@ -899,6 +969,12 @@ fn tick(ctrl: &Controller) {
         .into();
     ctrl.window.set_call_duration(text.clone());
     fill_stats(ctrl, text.clone());
+    if ctrl.video.borrow().screen {
+        use std::sync::atomic::Ordering;
+        let g = ctrl.window.global::<crate::ShareOps>();
+        g.set_sending(crate::video_quality::SENDING.load(Ordering::Relaxed));
+        g.set_network_reduced(crate::video_quality::NETWORK_REDUCED.load(Ordering::Relaxed));
+    }
     let generation = ctrl.generation;
     VIEW.with_borrow(|v| {
         if let Some(o) = &v.overlay {
@@ -991,7 +1067,11 @@ fn open_overlay(ctrl: &Controller) {
         }
     };
     crate::plugins::inherit(&ctrl.window, &o.global::<crate::Theme>());
-    o.set_people(VIEW.with_borrow(|v| ModelRc::from(Rc::clone(&v.tiles))));
+    let game = prefs(|p| p.game_overlay);
+    o.set_game(game);
+    if !game {
+        o.set_people(VIEW.with_borrow(|v| ModelRc::from(Rc::clone(&v.tiles))));
+    }
     let generation = ctrl.generation;
     let with = move |f: &dyn Fn(&Controller)| {
         if let Some(c) = current().filter(|c| c.generation == generation) {
@@ -1021,7 +1101,7 @@ fn open_overlay(ctrl: &Controller) {
     // Cerrar con Alt+F4: solo la oculta (vuelve con el próximo cambio).
     o.window()
         .on_close_requested(|| slint::CloseRequestResponse::HideWindow);
-    let saved = VIEW.with_borrow(|v| v.overlay_pos);
+    let saved = VIEW.with_borrow(|v| v.overlay_pos.filter(|_| !game));
     let pos = saved.or_else(|| {
         // Arriba a la derecha del monitor de la ventana principal.
         ctrl.window
@@ -1048,6 +1128,20 @@ fn open_overlay(ctrl: &Controller) {
         eprintln!("ui: no se pudo mostrar la ventana flotante: {e}");
         return;
     }
+    if game {
+        // winit activa WS_EX_TRANSPARENT y WS_EX_LAYERED en nuestra propia ventana.
+        if !o
+            .window()
+            .with_winit_window(|w| w.set_cursor_hittest(false).is_ok())
+            .unwrap_or(false)
+            || !game_alpha(&o, false)
+        {
+            let _ = o.hide();
+            return;
+        }
+        VIEW.with_borrow_mut(|v| v.overlay = Some(o));
+        return;
+    }
     paint_border(&o, false);
     VIEW.with_borrow_mut(|v| v.overlay = Some(o));
     // Las fichas (quién habla) se construyen ahora que hay quien las vea.
@@ -1059,12 +1153,71 @@ fn open_overlay(ctrl: &Controller) {
     tick(ctrl);
 }
 
+fn game_alpha(o: &CallOverlay, speaking: bool) -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{LWA_ALPHA, SetLayeredWindowAttributes};
+        crate::system::native_hwnd(o.window()).is_some_and(|h| {
+            // SAFETY: HWND propio, vivo mientras exista el componente en este hilo.
+            unsafe {
+                SetLayeredWindowAttributes(h as _, 0, if speaking { 210 } else { 0 }, LWA_ALPHA)
+                    != 0
+            }
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (o, speaking);
+        false
+    }
+}
+
+fn game_speakers(
+    users: &[(u64, bool, bool, bool)],
+    me: u64,
+    muted: bool,
+) -> impl Iterator<Item = u64> + '_ {
+    users
+        .iter()
+        .filter_map(move |&(id, talking, mic_off, deaf)| {
+            (talking && !mic_off && !deaf && !(id == me && muted)).then_some(id)
+        })
+}
+
+fn game_line(ctrl: &Controller, muted: bool) -> Option<String> {
+    let ch = ctrl.panel.borrow().channel?;
+    let speaking = ctrl.speaking.borrow();
+    let users = speaking.0.get(&ch)?;
+    let s = lock(&ctrl.store);
+    let guild = s.channel_ref(ch).and_then(|c| c.guild);
+    let mut names = ctrl.names.borrow_mut();
+    let active = game_speakers(users, s.me().id, muted)
+        .map(|user| {
+            let info = match guild {
+                Some(g) => names.get(&s, g, user),
+                None => user_info(&s, user, None),
+            };
+            info.map_or_else(|| t!("Alguien").to_string(), |(name, _)| name)
+        })
+        .collect::<Vec<_>>();
+    speaker_line(&active)
+}
+
 fn fill_overlay(ctrl: &Controller) {
     let muted = ctrl.panel.borrow().mic_off();
     VIEW.with_borrow(|v| {
         let Some(o) = &v.overlay else {
             return;
         };
+        if o.get_game() {
+            let line = game_line(ctrl, muted);
+            let speaking = line.is_some();
+            o.set_line(line.unwrap_or_default().into());
+            if speaking != o.get_speaking() && game_alpha(o, speaking) {
+                o.set_speaking(speaking);
+            }
+            return;
+        }
         let tiles: Vec<CallTile> = (0..v.tiles.row_count())
             .filter_map(|i| v.tiles.row_data(i))
             .collect();
@@ -1088,6 +1241,9 @@ fn fill_overlay(ctrl: &Controller) {
 /// Esquinas redondas y borde de Windows 11 (antes no existen: se ignora).
 /// Los pinta el sistema: ni transparencia ni memoria nuestra.
 fn paint_border(o: &CallOverlay, speaking: bool) {
+    if o.get_game() {
+        return;
+    }
     let theme = o.global::<crate::Theme>();
     let color = if speaking {
         theme.get_voice()
@@ -1103,7 +1259,9 @@ fn paint_border(o: &CallOverlay, speaking: bool) {
 fn close_overlay() {
     let gone = VIEW.with_borrow_mut(|v| {
         let o = v.overlay.take()?;
-        v.overlay_pos = Some(o.window().position());
+        if !o.get_game() {
+            v.overlay_pos = Some(o.window().position());
+        }
         Some(o)
     });
     if let Some(o) = gone {
@@ -1147,6 +1305,29 @@ pub(super) fn ring_subtitle(s: &Store, channel: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn streams_unfold_once_and_respect_a_later_fold() {
+        assert!(stream_started((false, None), (true, None)));
+        assert!(stream_started((true, None), (true, Some(7))));
+        assert!(!stream_started((true, Some(7)), (true, Some(7))));
+        assert!(stream_started((true, Some(7)), (true, Some(8))));
+        assert!(!stream_started((true, Some(8)), (false, None)));
+    }
+
+    #[test]
+    fn game_ignores_silence_and_stale_mute_rings() {
+        let users = [
+            (1, true, false, false),
+            (2, false, false, false),
+            (3, true, true, false),
+            (4, true, false, true),
+            (5, true, false, false),
+        ];
+        assert_eq!(game_speakers(&users, 1, false).collect::<Vec<_>>(), [1, 5]);
+        assert_eq!(game_speakers(&users, 1, true).collect::<Vec<_>>(), [5]);
+        assert_eq!(game_speakers(&[], 1, false).next(), None);
+    }
 
     #[test]
     fn duration_text() {

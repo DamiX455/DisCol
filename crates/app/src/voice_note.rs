@@ -73,12 +73,27 @@ impl Drop for Recorder {
 
 /// Empieza a grabar. `event` se llama desde el hilo de la grabación.
 pub fn record(event: impl Fn(Event) + Send + 'static) -> Option<Recorder> {
+    record_limit(MAX_FRAMES, event)
+}
+
+/// Tres segundos como máximo, incluso si se bloquea la interfaz.
+pub fn mic_test() -> Option<(Recorder, std::sync::mpsc::Receiver<Event>)> {
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let recorder = record_limit(150, move |event| {
+        if !matches!(event, Event::Level(_)) {
+            let _ = tx.try_send(event);
+        }
+    })?;
+    Some((recorder, rx))
+}
+
+fn record_limit(limit: usize, event: impl Fn(Event) + Send + 'static) -> Option<Recorder> {
     let stop = Arc::new(AtomicU8::new(RUN));
     let theirs = Arc::clone(&stop);
     std::thread::Builder::new()
         .name("nota-voz".into())
         .spawn(move || {
-            if let Some(last) = recording(&theirs, &event) {
+            if let Some(last) = recording(&theirs, &event, limit) {
                 event(last);
             }
         })
@@ -191,7 +206,7 @@ impl Tape {
 }
 
 /// El hilo de la grabación. `None`: se canceló.
-fn recording(stop: &AtomicU8, event: &impl Fn(Event)) -> Option<Event> {
+fn recording(stop: &AtomicU8, event: &impl Fn(Event), limit: usize) -> Option<Event> {
     const NO_MIC: &str = "No se pudo abrir el micrófono.";
     // Mientras tanto, la llamada en curso no oye esta grabación.
     let _hold = MicHold::new();
@@ -204,6 +219,7 @@ fn recording(stop: &AtomicU8, event: &impl Fn(Event)) -> Option<Event> {
     };
     let mut stage = Stage::new();
     let mut pending: Vec<f32> = Vec::new();
+    let started = Instant::now();
     loop {
         std::thread::sleep(TICK);
         let state = stop.load(Ordering::Relaxed);
@@ -222,13 +238,19 @@ fn recording(stop: &AtomicU8, event: &impl Fn(Event)) -> Option<Event> {
                 if let Some(point) = tape.push(stage.apply(frame)) {
                     event(Event::Level(point));
                 }
+                if tape.frames == limit {
+                    return Some(Event::Done(tape.finish()));
+                }
             }
             if n == 0 && !popped {
                 break;
             }
         }
         pending.drain(..used);
-        if state == FINISH || !alive || tape.frames >= MAX_FRAMES {
+        if state == FINISH
+            || !alive
+            || (limit < MAX_FRAMES && started.elapsed() >= Duration::from_secs(3))
+        {
             return Some(if tape.frames < MIN_FRAMES {
                 Event::Failed(if alive {
                     t!("El mensaje de voz es demasiado corto.")
@@ -458,6 +480,14 @@ mod tests {
     fn levels_follow_the_ear() {
         assert_eq!((level(0.), level(1.), level(2.)), (0, 255, 255));
         assert!(level(0.1) > 120 && level(0.1) < 180);
+    }
+
+    #[test]
+    fn test_recording_is_bounded_without_ui() {
+        let (tx, rx) = mpsc::channel();
+        let _rec = record_limit(25, move |e| drop(tx.send(e))).unwrap();
+        let events: Vec<_> = rx.iter().collect();
+        assert!(matches!(events.last(), Some(Event::Done(note)) if note.ms == 500));
     }
 
     #[test]

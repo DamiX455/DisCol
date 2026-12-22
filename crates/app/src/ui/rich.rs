@@ -17,6 +17,9 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, Vec
 use super::*;
 use crate::{Activity as Ui, FriendItem, FriendsOps, RichItem};
 
+#[path = "../music/card.rs"]
+mod song;
+
 /// Lado de la carátula en la ficha, en «Activos ahora» y en la tira propia.
 pub(super) const CARD_SIDE: u32 = 56;
 const PAGE_SIDE: u32 = 48;
@@ -46,6 +49,7 @@ thread_local! {
 }
 
 pub(super) fn connect(ctrl: &Rc<Controller>) {
+    song::connect(ctrl);
     BASE.set(now_ms());
     let g = ctrl.window.global::<Ui>();
     STATE.with_borrow(|s| {
@@ -174,9 +178,9 @@ fn item(c: &Controller, r: &Rich, side: u32, wanted: &mut Vec<ImageReq>) -> Rich
     RichItem {
         kind: i32::from(r.kind),
         head: head.into(),
-        title: display_line(title).into(),
-        sub: display_line(&sub).into(),
-        note: display_line(note).into(),
+        title: super::extras::masked(c, &display_line(title)).into(),
+        sub: super::extras::masked(c, &display_line(&sub)).into(),
+        note: super::extras::masked(c, &display_line(note)).into(),
         timed: r.start_ms != 0,
         start: rel(r.start_ms),
         ends: r.start_ms != 0 && r.end_ms > r.start_ms,
@@ -281,6 +285,13 @@ fn dress(s: &Store, row: &mut ChannelItem) {
         row.detail = tf!("{} miembros", dm.recipients().len() + 1).into();
         return;
     }
+    if let Some(name) = dm
+        .recipients()
+        .first()
+        .and_then(|u| super::social::alias(s, u.id))
+    {
+        row.name = name.into();
+    }
     let peer = dm.dm_avatar().and_then(|(user, _)| s.peer(*user));
     let Some(p) = peer.or_else(|| s.peer(dm.recipients().first()?.id)) else {
         return;
@@ -361,17 +372,21 @@ fn page_open(c: &Controller) -> bool {
     c.window.global::<FriendsOps>().get_open()
 }
 
-/// Amigos que hacen algo ahora mismo, por nombre.
+/// Todos los conectados, con las actividades antes de los estados simples.
 fn active(s: &Store) -> Vec<&Relation> {
-    let busy = |r: &Relation| {
+    let online = |r: &Relation| {
         let p = s.peer(r.id).filter(|p| p.status != "offline");
-        p.is_some_and(|p| p.rich.is_some())
+        p.is_some()
     };
     let all = s.relations().all().iter();
     let mut out: Vec<_> = all
-        .filter(|r| r.kind == RelKind::Friend && busy(r))
+        .filter(|r| r.kind == RelKind::Friend && online(r))
         .collect();
-    out.sort_by_cached_key(|r| r.name().to_lowercase());
+    out.sort_by_cached_key(|r| {
+        let quiet = s.peer(r.id).is_none_or(|p| p.rich.is_none());
+        let name = super::social::alias(s, r.id).unwrap_or_else(|| r.name().to_owned());
+        (quiet, name.to_lowercase())
+    });
     out
 }
 
@@ -399,8 +414,18 @@ fn refresh_active(c: &Controller) {
         rows.filter_map(|(i, f)| {
             let seen = in_view(i, view);
             let p = s.peer(f.id)?;
-            let rich = p.rich.as_ref()?.first()?;
-            let name = display_line(f.name());
+            let activities = p.rich.as_deref().unwrap_or_default();
+            let game = activities.iter().find(|r| r.kind == 0);
+            let rich = match game.or_else(|| activities.first()) {
+                Some(r) => item(c, r, if seen { PAGE_SIDE } else { 0 }, &mut wanted),
+                None => RichItem {
+                    head: super::social::status_label(p.status).into(),
+                    sub: super::extras::masked(c, &display_line(&p.line)).into(),
+                    ..Default::default()
+                },
+            };
+            let name = super::social::alias(&s, f.id).unwrap_or_else(|| display_line(f.name()));
+            let name = super::extras::masked(c, &name);
             let hash = f.avatar().filter(|_| seen);
             let avatar =
                 hash.and_then(|h| voice_avatar_req(f.id, &h, super::visual::list(AVATAR), scale));
@@ -411,7 +436,7 @@ fn refresh_active(c: &Controller) {
                 avatar: picture(c, avatar, &mut wanted),
                 initials: initials(&name).into(),
                 name: name.into(),
-                rich: item(c, rich, if seen { PAGE_SIDE } else { 0 }, &mut wanted),
+                rich,
             })
         })
         .collect()
@@ -503,10 +528,10 @@ mod tests {
     }
 
     #[test]
-    fn only_busy_friends_are_active_now() {
+    fn active_friends_then_other_online_friends() {
         let mut s = store();
         let ids = |s: &Store| active(s).iter().map(|r| r.id).collect::<Vec<_>>();
-        assert_eq!(ids(&s), [2]);
+        assert_eq!(ids(&s), [2, 3]);
         let raw = |v: serde_json::Value| serde_json::value::to_raw_value(&v).unwrap();
         let on = json!({"user": {"id": "3"}, "status": "online",
             "activities": [{"type": 2, "name": "Spotify"}]});
