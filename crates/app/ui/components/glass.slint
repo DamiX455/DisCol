@@ -1,26 +1,140 @@
 import { Theme } from "../theme.slint";
 
-// Cada curva llega a la recta con curvatura cero. Slint conserva la geometría
-// mientras no cambien las dimensiones ni el radio.
+// El cristal. Rust (`crates/home`, `ui/liquid.rs`) pinta cada panel una vez,
+// pequeño y opaco, con una copia desenfocada de lo que hay detrás; aquí se
+// recorta a su forma y se le pone el canto. Nada se desenfoca al dibujar.
+export global Liquid {
+    // 0 sutil · 1 normal · 2 intenso.
+    in-out property <int> level: 1;
+    // Sin fondo de pantalla, reflejar luz del color de acento.
+    in-out property <bool> ambient: true;
+    // La luz sigue la hora; si no, viene de la izquierda.
+    in-out property <bool> sun: true;
+    // Dónde está la luz, de izquierda (0) a derecha (1) de la ventana.
+    in-out property <float> lamp: 0.2;
+    in-out property <length> window-width: 1100px;
+    // Cambia cuando hay que volver a pintar: otro fondo, otro tema u otra luz.
+    in-out property <int> tick;
+    // Con contraste alto o ahorro de batería, superficies lisas.
+    out property <bool> on: Theme.glass && !Theme.contrast && !Theme.low-power;
+    // (x, y, ancho, alto, radio, tinte, tick)
+    pure callback pane(length, length, length, length, length, color, int) -> image;
+    // Cambió algo en Ajustes: enabled · level <n> · ambient · sun · floating.
+    callback act(string, string);
+    // Lo que se pinta dentro de un cristal: un velo, nunca otro cristal.
+    out property <color> veil: Theme.text.with-alpha(Theme.light ? 0.05 : 0.07);
+    out property <color> rim: Theme.light ? #ffffffd0 : #ffffff24;
+    out property <color> outer: Theme.light ? #23304a2e : #00000066;
+    out property <color> glint: Theme.light ? #ffffff : #ffffffb8;
+}
+
+// Raya de luz de 1 px que se apaga hacia los extremos, más viva bajo la luz.
+component Glint inherits Rectangle {
+    in property <float> peak;
+    in property <color> tone: Liquid.glint;
+    height: 1px;
+    background: @linear-gradient(90deg, root.tone.with-alpha(0) 0%, root.tone root.peak * 100%, root.tone.with-alpha(0) 100%);
+}
+
 export component Glass inherits Rectangle {
     in property <color> tint: Theme.surface;
     in property <length> radius: Theme.corner(12px);
-    private property <float> w: self.width / 1px;
-    private property <float> h: self.height / 1px;
-    private property <float> r: min(self.radius / 1px * 1.6, min(self.w, self.h) / 2);
-    Path {
-        width: parent.width;
-        height: parent.height;
-        fill: root.tint;
-        stroke: Theme.rim;
-        stroke-width: Theme.edge;
-        commands: "M \{root.r} 0 H \{root.w - root.r} C \{root.w} 0 \{root.w} 0 \{root.w} \{root.r} V \{root.h - root.r} C \{root.w} \{root.h} \{root.w} \{root.h} \{root.w - root.r} \{root.h} H \{root.r} C 0 \{root.h} 0 \{root.h} 0 \{root.h - root.r} V \{root.r} C 0 0 0 0 \{root.r} 0 Z";
+    // Aro oscuro por fuera: separa el panel de lo que tiene detrás.
+    in property <bool> shade: true;
+    property <length> r: min(root.radius, root.width / 2, root.height / 2);
+    // Un panel oscuro lleva cantos de noche también con el tema claro.
+    property <bool> night: !Theme.light || root.tint.to-hsv().value < 0.4;
+    // De 4 en 4 px: una entrada de 150 ms no pinta el panel en cada píxel.
+    property <length> px: round(root.absolute-position.x / 4px) * 4px;
+    property <length> py: round(root.absolute-position.y / 4px) * 4px;
+    // La lámina ya pintada, para que `GlassFade` no pida otra.
+    property <image> none;
+    out property <image> sheet: Liquid.on ? Liquid.pane(root.px, root.py, root.width, root.height, root.r, root.tint, Liquid.tick) : root.none;
+    property <float> peak: clamp((Liquid.lamp * Liquid.window-width - root.px) / max(1px, root.width), 0.12, 0.88);
+
+    if root.shade && Liquid.on: Rectangle {
+        x: -1px;
+        y: -1px;
+        width: parent.width + 2px;
+        height: parent.height + 2px;
+        border-radius: root.r + 1px;
+        border-width: 1px;
+        border-color: root.night ? #00000066 : Liquid.outer;
     }
-    if Theme.edge > 0px: Rectangle {
-        x: root.r * 1px;
+    if Liquid.on: Rectangle {
+        border-radius: root.r;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            image-fit: fill;
+            source: root.sheet;
+        }
+    }
+    Rectangle {
+        border-radius: root.r;
+        background: Liquid.on ? transparent : root.tint;
+        border-width: Liquid.on ? 1px : Theme.border-size < 0 ? 1px : Theme.edge;
+        border-color: !Liquid.on ? Theme.raised-rim : root.night ? #ffffff24 : Liquid.rim;
+    }
+    if Liquid.on && root.width > root.r * 2: Glint {
+        tone: root.night ? #ffffffb8 : Liquid.glint;
+        x: root.r * 0.7;
         y: 0px;
-        height: 1px;
-        width: max(0px, parent.width - 2 * self.x);
-        background: @linear-gradient(90deg, #ffffff00 0%, #ffffffad 32%, #ffffff45 77%, #ffffff00 100%);
+        width: parent.width - 2 * self.x;
+        peak: root.peak;
+    }
+    if Liquid.on && root.width > root.r * 2 && root.height > 60px: Glint {
+        x: root.r;
+        y: parent.height - 1px;
+        width: parent.width - 2 * self.x;
+        peak: 1 - root.peak;
+        tone: root.night ? #ffffffb8 : Liquid.glint;
+        opacity: 0.35;
+    }
+}
+
+// Una lista que se deshace en el panel que tiene debajo antes de llegar a su
+// borde: la misma lámina, en tiras cada vez más opacas. Sin cristal, el color
+// liso del panel.
+export component GlassFade inherits Rectangle {
+    in property <image> sheet;
+    in property <color> solid: Theme.surface;
+    // La esquina del panel en la ventana, y su tamaño.
+    in property <length> pane-x;
+    in property <length> pane-y;
+    in property <length> pane-width;
+    in property <length> pane-height;
+    height: 32px;
+    if !Liquid.on: Rectangle { background: @linear-gradient(180deg, root.solid.with-alpha(0) 0%, root.solid 90%); }
+    if Liquid.on: Rectangle {
+        for i in 8: Rectangle {
+            y: i * 4px;
+            height: 4px;
+            clip: true;
+            Image {
+                x: root.pane-x - parent.absolute-position.x;
+                y: root.pane-y - parent.absolute-position.y;
+                width: root.pane-width;
+                height: root.pane-height;
+                image-fit: fill;
+                source: root.sheet;
+                opacity: (i + 1) / 8;
+            }
+        }
+    }
+}
+
+// Panel que flota: de cristal o, con el interruptor apagado, liso con borde.
+export component Slab inherits Rectangle {
+    in property <color> tint: Theme.surface;
+    in property <color> solid: Theme.surface;
+    in property <length> radius: Theme.corner(20px);
+    if Theme.glass: Glass { tint: root.tint; radius: root.radius; }
+    if !Theme.glass: Rectangle {
+        border-radius: root.radius;
+        background: root.solid;
+        border-width: Theme.border-size < 0 ? 1px : Theme.edge;
+        border-color: Theme.raised-rim;
     }
 }

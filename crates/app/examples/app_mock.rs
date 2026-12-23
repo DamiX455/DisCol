@@ -64,7 +64,10 @@
 //! «Traducir» on the newest one and `DL_MOCK_TRADUCIR_SI=<s>` accepts the
 //! notice (the translator is this local server; `DL_MOCK_TRADUCIR_FALLO`
 //! answers «quota»). `DL_MOCK_JUEGO` lists this very program as a game and
-//! `DL_MOCK_MUSICA=isla|sonando|letra|ajustes|karaoke` shows a sample song.
+//! `DL_MOCK_MUSICA=<pantalla>` shows LilyMusic with sample songs: `isla`,
+//! `visita`, `asomo`, `inicio`, `buscar`, `verso`, `biblioteca`, `lista`,
+//! `importar`, `cola`, `sonando`, `letra`, `sonido`, `resumen`, `amigos`, `cine`,
+//! `karaoke`, `pausa`, `conectando`, `falta`, `mini` or `ajustes0`…`ajustes5`.
 //! Friends, DM groups and the inbox: `DL_MOCK_AMIGOS=<n>` (support/social.rs).
 //! `DL_MOCK_MI_FICHA=<s>` opens our own card and `DL_MOCK_ESCRIBE` makes Rocky
 //! type in the DM. `DL_MOCK_EMOJI_SERVIDOR` starts with a server emoji.
@@ -2340,13 +2343,11 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         slint::Timer::single_shot(Duration::from_secs(3), move || plugins::open_page(page));
     }
-    // `DL_MOCK_FONDO=agujero|nebulosa|lluvia|aurora`: fondo animado de
-    // Temas; con `DL_MOCK_FONDO_SIN_FOCO=1` también anima sin el foco.
+    // `DL_MOCK_FONDO=dragon`: un fondo de `res/fondos` o la ruta de un vídeo.
     if let Ok(key) = std::env::var("DL_MOCK_FONDO") {
-        let no_focus = std::env::var_os("DL_MOCK_FONDO_SIN_FOCO").is_some();
         // Con la ventana ya en pantalla: antes no hay nada que animar.
         slint::Timer::single_shot(Duration::from_secs(1), move || {
-            animated_bg::mock(&key, no_focus);
+            animated_bg::mock(&key);
         });
     }
     if std::env::var_os("DL_MOCK_GUION").is_some() {
@@ -2677,7 +2678,8 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     }
     // `DL_MOCK_A="3|privacy|blur|1|;5|page||2|"`: segundo, módulo, qué,
-    // número y con qué.
+    // número y con qué. Inicio, bloqueo, vista previa, clima y cristal: las
+    // órdenes de `ui::space_script`.
     #[cfg(feature = "mock")]
     for step in std::env::var("DL_MOCK_A").unwrap_or_default().split(';') {
         let p: Vec<String> = step.splitn(5, '|').map(str::to_owned).collect();
@@ -2696,6 +2698,9 @@ fn main() -> Result<(), slint::PlatformError> {
                 n.unsigned_abs() as usize,
             ),
             "page" => ui::settings_script(n),
+            "home" | "lock" | "peek" | "weather" | "glass" | "settings" => {
+                ui::space_script(&module, &what, &arg, n)
+            }
             "scroll" => ui::text_script(ui::TextScript::ScrollUp(n as _)),
             "channel" => ui::show_channel(arg.parse().unwrap_or(GENERAL)),
             _ => {}

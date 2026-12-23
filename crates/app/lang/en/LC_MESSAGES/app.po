@@ -95,14 +95,32 @@ msgstr ". Open in browser"
 msgid ". Paquetes perdidos al recibir: {}"
 msgstr ". Packets lost while receiving: {}"
 
+msgid "1 aviso"
+msgstr "1 notice"
+
+msgid "1 canción"
+msgstr "1 song"
+
+msgid "1 canción en la cola"
+msgstr "1 song in the queue"
+
+msgid "1 conectado"
+msgstr "1 online"
+
 msgid "1 día"
 msgstr "1 day"
 
 msgid "1 hora"
 msgstr "1 hour"
 
+msgid "1 min"
+msgstr "1 min"
+
 msgid "1 respuesta"
 msgstr "1 reply"
+
+msgid "10 min"
+msgstr "10 min"
 
 msgid "1080p"
 msgstr "1080p"
@@ -143,6 +161,9 @@ msgstr "4 Mb/s"
 msgid "4 horas"
 msgstr "4 hours"
 
+msgid "5 min"
+msgstr "5 min"
+
 msgid "6 Mb/s"
 msgstr "6 Mb/s"
 
@@ -158,6 +179,9 @@ msgstr "720p"
 msgid "90 fotogramas por segundo"
 msgstr "90 frames per second"
 
+msgid "A la cola"
+msgstr "Add to queue"
+
 msgid "A la izquierda se conserva el tema. El 0 % es opaco y el 100 % deja ver todo el fondo."
 msgstr "The theme is kept on the left. 0% is opaque and 100% shows the whole background."
 
@@ -170,14 +194,32 @@ msgstr "AV1 and HEVC (experimental, untested on live Discord). Applies to the ne
 msgid "Abajo"
 msgstr "Bottom"
 
-msgid "Abriendo YouTube Music…"
-msgstr "Opening YouTube Music…"
+msgid "Abre el reproductor y pon una canción"
+msgstr "Open the player and play a song"
+
+msgid "Abre un chat para enviarla"
+msgstr "Open a chat to send it"
 
 msgid "Abrir"
 msgstr "Open"
 
 msgid "Abrir .css"
 msgstr "Open .css"
+
+msgid "Abrir Amigos"
+msgstr "Open Friends"
+
+msgid "Abrir DisCol en el inicio"
+msgstr "Open DisCol on the home screen"
+
+msgid "Abrir Distribución"
+msgstr "Open Layout"
+
+msgid "Abrir LilyMusic"
+msgstr "Open LilyMusic"
+
+msgid "Abrir Sonido"
+msgstr "Open Sound"
 
 msgid "Abrir Temas"
 msgstr "Open Themes"
@@ -197,9 +239,6 @@ msgstr "Open the active chat in a floating window"
 msgid "Abrir el mensaje directo"
 msgstr "Open direct message"
 
-msgid "Abrir en YouTube Music"
-msgstr "Open in YouTube Music"
-
 msgid "Abrir en el navegador"
 msgstr "Open in browser"
 
@@ -209,8 +248,17 @@ msgstr "Open link {}"
 msgid "Abrir incidencia"
 msgstr "Open an issue"
 
-msgid "Abrir o cerrar DiscolFy. {} de {}"
-msgstr "Open or close DiscolFy. {} by {}"
+msgid "Abrir la lista"
+msgstr "Open the playlist"
+
+msgid "Abrir lo que suena. {} de {}"
+msgstr "Open what's playing. {} by {}"
+
+msgid "Abrir música"
+msgstr "Open music"
+
+msgid "Abrir o cerrar LilyMusic. {} de {}"
+msgstr "Open or close LilyMusic. {} by {}"
 
 msgid "Abrir o cerrar ajustes"
 msgstr "Open or close settings"
@@ -221,14 +269,17 @@ msgstr "Open or download"
 msgid "Abrir original"
 msgstr "Open original"
 
+msgid "Abrir un archivo"
+msgstr "Open a file"
+
 msgid "Abrir vídeo en el navegador"
 msgstr "Open video in browser"
 
 msgid "Accesibilidad"
 msgstr "Accessibility"
 
-msgid "Accesibilidad reducir movimiento fondo en movimiento fondo vivo galería descargar fondos efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre"
-msgstr "Accessibility reduce motion animated background live wallpaper gallery download backgrounds effects smoothness fps speed GIF animated avatars banner mouse hover smooth fast elastic messages transitions channels windows menus dialogs reactions scrolling snow December battery welcome greeting name"
+msgid "Accesibilidad reducir movimiento fondos de pantalla galería vídeo en bucle imagen propia intensidad oscurecer desenfoque zoom fondo en movimiento fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre"
+msgstr "Accessibility reduce motion wallpapers gallery looping video own image intensity darken blur zoom moving background fps speed GIF animated avatars banner mouse hover smooth fast elastic messages transitions channels windows menus dialogs reactions scrolling snow December battery welcome greeting name"
 
 msgid "Acción"
 msgstr "Action"
@@ -247,6 +298,9 @@ msgstr "Accept friend request"
 
 msgid "Aceptar y traducir"
 msgstr "Accept and translate"
+
+msgid "Aclarar tras el texto"
+msgstr "Lighten behind text"
 
 msgid "Activada"
 msgstr "On"
@@ -308,8 +362,8 @@ msgstr "Update catalog"
 msgid "Actualizar lista"
 msgstr "Refresh list"
 
-msgid "Actualizar vista previa"
-msgstr "Refresh preview"
+msgid "Actívalo y escribe tu ciudad en Ajustes."
+msgstr "Turn it on and type your city in Settings."
 
 msgid "Adelantar la letra"
 msgstr "Move the lyrics forward"
@@ -317,23 +371,23 @@ msgstr "Move the lyrics forward"
 msgid "Adelantar {}"
 msgstr "Skip forward {}"
 
+msgid "Adivina la canción"
+msgstr "Guess the song"
+
 msgid "Adjuntar archivos"
 msgstr "Attach files"
 
-msgid "Agua nocturna"
-msgstr "Night water"
+msgid "Ahora mismo ningún amigo comparte su música. Aquí salen los que usan DisCol y lo tienen encendido, y también quien escucha en otro sitio."
+msgstr "No friend is sharing their music right now. Friends who use DisCol with sharing on show up here, and so does anyone listening elsewhere."
 
-msgid "Agujero negro"
-msgstr "Black hole"
+msgid "Ahora se usan paneles lisos: están activos el contraste alto o el ahorro de batería."
+msgstr "Solid panels are in use right now: high contrast or battery saver is on."
 
 msgid "Ahora: {}"
 msgstr "Now: {}"
 
 msgid "Ahorrar al desconectar el cargador"
 msgstr "Save power when unplugged"
-
-msgid "Ahorro (15)"
-msgstr "Saver (15)"
 
 msgid "Ahorro de batería"
 msgstr "Battery saver"
@@ -368,11 +422,17 @@ msgstr "Settings"
 msgid "Ajustes (Ctrl+,)"
 msgstr "Settings (Ctrl+,)"
 
+msgid "Ajustes de LilyMusic"
+msgstr "LilyMusic settings"
+
 msgid "Ajustes del servidor"
 msgstr "Server settings"
 
 msgid "Ajustes, acciones y cálculos en Ctrl+K"
 msgstr "Settings, actions and calculations in Ctrl+K"
+
+msgid "Al abrir y al parar"
+msgstr "On opening and stopping"
 
 msgid "Al abrirse, DisCol se queda junto al reloj sin mostrar la ventana."
 msgstr "On startup, DisCol stays next to the clock without showing its window."
@@ -382,6 +442,9 @@ msgstr "When the cache is full, the least recently used images are removed first
 
 msgid "Al crear un servidor aceptas las Normas de la comunidad de Discord."
 msgstr "By creating a server, you agree to Discord's Community Guidelines."
+
+msgid "Al lado"
+msgstr "Side by side"
 
 msgid "Al silenciar o activar el micrófono, ensordecer, entrar o salir de la llamada y cuando alguien entra o sale."
 msgstr "When you mute or unmute, deafen, join or leave the call, and when someone joins or leaves."
@@ -416,6 +479,9 @@ msgstr "Call height: drag to change it; double-click for normal size"
 msgid "Amigos"
 msgstr "Friends"
 
+msgid "Amigos conectados"
+msgstr "Friends online"
+
 msgid "Amigos desde el {}"
 msgstr "Friends since {}"
 
@@ -437,6 +503,9 @@ msgstr "Member list width"
 msgid "Ancho del tercer chat"
 msgstr "Third chat width"
 
+msgid "Ancho, plegar y esconder"
+msgstr "Width, collapse and hide"
+
 msgid "Anillo al cambiar de estado"
 msgstr "Show a ring when status changes"
 
@@ -455,9 +524,6 @@ msgstr "Animate DisCol even if Windows doesn't"
 msgid "Animar avatares y banners del perfil"
 msgstr "Animate profile avatars and banners"
 
-msgid "Animar el fondo bajo el puntero a 15 fps"
-msgstr "Animate the background under the pointer at 15 fps"
-
 msgid "Animar la bienvenida"
 msgstr "Animate the welcome message"
 
@@ -475,6 +541,9 @@ msgstr "Announce boosts"
 
 msgid "Anunciar mensajes nuevos al lector de pantalla"
 msgstr "Announce new messages to the screen reader"
+
+msgid "Apagado de fábrica. Publica título, artista y un código para que otro DisCol pueda seguirte. En «Invisible» no se publica nada."
+msgstr "Off by default. Publishes title, artist and a code so another DisCol can follow you. Nothing is published while “Invisible”."
 
 msgid "Apagados"
 msgstr "Off"
@@ -503,6 +572,15 @@ msgstr "Nickname"
 msgid "Apodo de {}"
 msgstr "{}'s nickname"
 
+msgid "Aquí no hay mensajes todavía."
+msgstr "No messages here yet."
+
+msgid "Aquí sale la letra"
+msgstr "Lyrics show up here"
+
+msgid "Aquí verás el último chat que tuviste."
+msgstr "Your latest chat will show here."
+
 msgid "Archivada"
 msgstr "Archived"
 
@@ -521,14 +599,35 @@ msgstr "Archive thread"
 msgid "Archivar tras este tiempo sin actividad"
 msgstr "Archive after this long without activity"
 
+msgid "Armario"
+msgstr "Wardrobe"
+
 msgid "Arrancar en la bandeja"
 msgstr "Start in the tray"
+
+msgid "Arrastra de las dos rayas para cambiar el orden."
+msgstr "Drag the two lines to change the order."
+
+msgid "Arrastra el borde de la barra para cambiar su ancho. El resto está en «Distribución y DisCol»."
+msgstr "Drag the edge of the bar to change its width. The rest is in “Layout and DisCol”."
 
 msgid "Arrastra el borde de una columna para cambiar su ancho; con doble clic vuelve al de fábrica."
 msgstr "Drag a column's edge to change its width; double-click to restore the default."
 
+msgid "Arrastra un widget para moverlo. El botón de las flechas cambia su tamaño."
+msgstr "Drag a widget to move it. The arrows button changes its size."
+
 msgid "Arriba"
 msgstr "Top"
+
+msgid "Artistas"
+msgstr "Artists"
+
+msgid "Artistas independientes que suben su propia música."
+msgstr "Independent artists who upload their own music."
+
+msgid "Asomarse por la isla con cada canción nueva"
+msgstr "Peek out of the island with each new song"
 
 msgid "Aspecto"
 msgstr "Look"
@@ -556,6 +655,9 @@ msgstr "Back"
 
 msgid "Aumentar el tamaño del texto"
 msgstr "Increase text size"
+
+msgid "Auriculares"
+msgstr "Headphones"
 
 msgid "Aurora"
 msgstr "Aurora"
@@ -617,6 +719,12 @@ msgstr "Custom notifications and sounds"
 msgid "Avisos y sonido…"
 msgstr "Notifications and sound…"
 
+msgid "Añade canciones desde el menú de cualquiera de ellas."
+msgstr "Add songs from any song's menu."
+
+msgid "Añade tu música"
+msgstr "Add your music"
+
 msgid "Añade tus pronombres"
 msgstr "Add your pronouns"
 
@@ -629,6 +737,12 @@ msgstr "Add a server"
 msgid "Añadir"
 msgstr "Add"
 
+msgid "Añadir a la cola"
+msgstr "Add to queue"
+
+msgid "Añadir a una lista"
+msgstr "Add to a playlist"
+
 msgid "Añadir a «{}»"
 msgstr "Add to “{}”"
 
@@ -637,6 +751,12 @@ msgstr "Add to dictionary"
 
 msgid "Añadir amigo"
 msgstr "Add Friend"
+
+msgid "Añadir carpeta"
+msgstr "Add folder"
+
+msgid "Añadir la que suena"
+msgstr "Add the current song"
 
 msgid "Añadir personas"
 msgstr "Add people"
@@ -647,11 +767,29 @@ msgstr "Add role"
 msgid "Añadir un servidor"
 msgstr "Add a server"
 
+msgid "Añadir una carpeta"
+msgstr "Add a folder"
+
+msgid "Añadir {}"
+msgstr "Add {}"
+
+msgid "Aún no has escuchado nada"
+msgstr "You haven't listened to anything yet"
+
 msgid "Aún no hay conversaciones."
 msgstr "No conversations yet."
 
+msgid "Aún no hay favoritas"
+msgstr "No favorites yet"
+
 msgid "BOT"
 msgstr "BOT"
+
+msgid "Baila con el ritmo de la canción, se sienta en la carátula si la pausas y se duerme si pasan 5 minutos sin música. Tócala: tiene tres reacciones."
+msgstr "She dances to the song's beat, sits on the cover when you pause and falls asleep after 5 minutes without music. Click her: she has three reactions."
+
+msgid "Bailar al ritmo"
+msgstr "Dance to the beat"
 
 msgid "Baja"
 msgstr "Low"
@@ -667,6 +805,9 @@ msgstr "Lower the game when someone talks"
 
 msgid "Bajar la música cuando alguien habla"
 msgstr "Lower the music when someone speaks"
+
+msgid "Bajar un puesto"
+msgstr "Move down"
 
 msgid "Banda de {}"
 msgstr "{} band"
@@ -698,6 +839,18 @@ msgstr "Banner in this server"
 msgid "Barra de título de DisCol"
 msgstr "DisCol title bar"
 
+msgid "Barra lateral"
+msgstr "Sidebar"
+
+msgid "Barra lateral flotante"
+msgstr "Floating sidebar"
+
+msgid "Bastante"
+msgstr "Long"
+
+msgid "Biblioteca"
+msgstr "Library"
+
 msgid "Bienvenida"
 msgstr "Welcome"
 
@@ -713,8 +866,14 @@ msgstr "Blocked"
 msgid "Bloquear"
 msgstr "Block"
 
+msgid "Bloquear DisCol"
+msgstr "Lock DisCol"
+
 msgid "Bloquear a {}"
 msgstr "Block {}"
+
+msgid "Bloquear ahora"
+msgstr "Lock now"
 
 msgid "Bloquear analíticas de Discord"
 msgstr "Block Discord analytics"
@@ -724,6 +883,9 @@ msgstr "Block message"
 
 msgid "Bloquear hilo"
 msgstr "Lock thread"
+
+msgid "Bloquear tras un rato sin usar el equipo"
+msgstr "Lock after the computer has been idle"
 
 msgid "Bordes"
 msgstr "Borders"
@@ -736,6 +898,12 @@ msgstr "Delete"
 
 msgid "Borrar después de"
 msgstr "Clear after"
+
+msgid "Borrar el historial"
+msgstr "Delete history"
+
+msgid "Borrar el texto"
+msgstr "Clear the text"
 
 msgid "Borrar estado"
 msgstr "Clear status"
@@ -755,11 +923,8 @@ msgstr "Delete their recent messages"
 msgid "Bosque"
 msgstr "Forest"
 
-msgid "Brasas"
-msgstr "Embers"
-
-msgid "Brillo"
-msgstr "Brightness"
+msgid "Botones y enlaces toman el color de la canción mientras suena."
+msgstr "Buttons and links take on the song's color while it plays."
 
 msgid "Burbujas de mensaje"
 msgstr "Message bubbles"
@@ -773,8 +938,17 @@ msgstr "Search your friends"
 msgid "Busca entre tus mensajes directos y en tus servidores."
 msgstr "Search your direct messages and servers."
 
+msgid "Busca por un trozo de letra"
+msgstr "Search by a bit of the lyrics"
+
 msgid "Buscador rápido"
 msgstr "Quick switcher"
+
+msgid "Buscando cada canción…"
+msgstr "Looking for each song…"
+
+msgid "Buscando emisoras…"
+msgstr "Looking for stations…"
 
 msgid "Buscando en tus servidores…"
 msgstr "Searching your servers…"
@@ -803,8 +977,8 @@ msgstr "Search channels, servers and people"
 msgid "Buscar emoji"
 msgstr "Search emoji"
 
-msgid "Buscar en YouTube Music"
-msgstr "Search YouTube Music"
+msgid "Buscar en LilyMusic"
+msgstr "Search LilyMusic"
 
 msgid "Buscar en el canal"
 msgstr "Search channel"
@@ -836,6 +1010,9 @@ msgstr "Search plugins"
 msgid "Buscar por título"
 msgstr "Search by title"
 
+msgid "Buscar repetidas"
+msgstr "Find duplicates"
+
 msgid "Buscar sonido"
 msgstr "Search sounds"
 
@@ -845,6 +1022,9 @@ msgstr "Search stickers"
 msgid "Buscar un servidor o un amigo"
 msgstr "Search for a server or friend"
 
+msgid "Buscarla"
+msgstr "Look for it"
+
 msgid "Cabecera"
 msgstr "Header"
 
@@ -853,9 +1033,6 @@ msgstr "Room for {} people."
 
 msgid "Caché de imágenes"
 msgstr "Image cache"
-
-msgid "Cada vista previa descarga un archivo temporal de hasta 48 MB."
-msgstr "Each preview downloads a temporary file of up to 48 MB."
 
 msgid "Calidad"
 msgstr "Quality"
@@ -868,6 +1045,9 @@ msgstr "Changes instantly, without restarting. If Windows uses another language,
 
 msgid "Cambia cómo oyes a todos en la llamada. En «Normal» no hace nada ni gasta nada."
 msgstr "Changes how you hear everyone in the call. “Normal” does nothing and uses nothing."
+
+msgid "Cambia de postura, pero no se anima. También con «Reducir movimiento» y con la ventana sin foco."
+msgstr "She changes pose but isn't animated. Also with “Reduce motion” and when the window isn't focused."
 
 msgid "Cambia el nombre visible, el avatar, los pronombres o la biografía."
 msgstr "Change your display name, avatar, pronouns or bio."
@@ -887,6 +1067,12 @@ msgstr "Change avatar"
 msgid "Cambiar banner"
 msgstr "Change banner"
 
+msgid "Cambiar el nombre"
+msgstr "Rename"
+
+msgid "Cambiar el tamaño de {}"
+msgstr "Resize {}"
+
 msgid "Cambiar fondo"
 msgstr "Change background"
 
@@ -895,6 +1081,9 @@ msgstr "Change icon"
 
 msgid "Cambiar lo que compartes"
 msgstr "Change what you share"
+
+msgid "Cambiarse según el género de la canción"
+msgstr "Change outfit by song genre"
 
 msgid "Canal anterior / siguiente"
 msgstr "Previous / next channel"
@@ -938,14 +1127,23 @@ msgstr "Cancel the request to "
 msgid "Cancelar solicitud"
 msgstr "Cancel request"
 
+msgid "Canciones"
+msgstr "Songs"
+
 msgid "Canción anterior"
 msgstr "Previous song"
 
 msgid "Canción siguiente"
 msgstr "Next song"
 
+msgid "Canción, artista o emisora"
+msgstr "Song, artist or station"
+
 msgid "Cargando imagen…"
 msgstr "Loading image…"
+
+msgid "Cargando los últimos mensajes…"
+msgstr "Loading the latest messages…"
 
 msgid "Cargando mensajes anteriores…"
 msgstr "Loading earlier messages…"
@@ -974,14 +1172,17 @@ msgstr "Settings folder"
 msgid "Carpeta {}{}{}"
 msgstr "Folder {}{}{}"
 
+msgid "Carpetas de tu música"
+msgstr "Your music folders"
+
 msgid "Categorías"
 msgstr "Categories"
 
+msgid "Catálogo con licencia libre. Pide una clave gratuita, la tuya."
+msgstr "Freely licensed catalog. It needs a free key of your own."
+
 msgid "Catálogo firmado. Solo se conecta a GitHub cuando lo pides."
 msgstr "Signed catalog. Connects to GitHub only when you ask."
-
-msgid "Ceniza"
-msgstr "Ash"
 
 msgid "Centro"
 msgstr "Center"
@@ -1004,8 +1205,8 @@ msgstr "Close (Esc)"
 msgid "Cerrar chat flotante"
 msgstr "Close floating chat"
 
-msgid "Cerrar el karaoke"
-msgstr "Close karaoke"
+msgid "Cerrar el motor tras 5 minutos parado"
+msgstr "Close the engine after 5 idle minutes"
 
 msgid "Cerrar el resumen de la llamada"
 msgstr "Close the call summary"
@@ -1028,9 +1229,6 @@ msgstr "Close the enlarged view of {}'s avatar"
 msgid "Cerrar sesión"
 msgstr "Log Out"
 
-msgid "Cerrar sesión y borrar los datos de YouTube Music"
-msgstr "Sign out and delete YouTube Music data"
-
 msgid "Cerrar texto"
 msgstr "Close text"
 
@@ -1052,8 +1250,17 @@ msgstr "Chat: {}"
 msgid "Cifrado de extremo a extremo. Código de privacidad: {}"
 msgstr "End-to-end encrypted. Privacy code: {}"
 
+msgid "Ciudad: {}"
+msgstr "City: {}"
+
 msgid "Claro"
 msgstr "Light"
+
+msgid "Clave de cliente de Jamendo (client_id)"
+msgstr "Jamendo client key (client_id)"
+
+msgid "Clave guardada en Windows"
+msgstr "Key saved in Windows"
 
 msgid "Clic"
 msgstr "Click"
@@ -1067,11 +1274,26 @@ msgstr "Right-click a person for their volume."
 msgid "Cliente nativo de Discord con renderizado por software. Los plugins de DisCol funcionan en Rust, sin JavaScript."
 msgstr "Native Discord client with software rendering. DisCol plugins run in Rust, without JavaScript."
 
+msgid "Clima"
+msgstr "Weather"
+
+msgid "Clima de tu ciudad"
+msgstr "Weather in your city"
+
+msgid "Clásica"
+msgstr "Classical"
+
 msgid "Coincidencia anterior"
 msgstr "Previous match"
 
 msgid "Coincidencia siguiente"
 msgstr "Next match"
+
+msgid "Cola"
+msgstr "Queue"
+
+msgid "Coleta"
+msgstr "Ponytail"
 
 msgid "Colgar"
 msgstr "Disconnect"
@@ -1088,9 +1310,6 @@ msgstr "Banner color (no image)"
 msgid "Color del rol"
 msgstr "Role color"
 
-msgid "Colores de la carátula"
-msgstr "Cover art colors"
-
 msgid "Columnas"
 msgstr "Columns"
 
@@ -1106,14 +1325,38 @@ msgstr "Sharing"
 msgid "Compartir"
 msgstr "Share"
 
+msgid "Compartir lo que escuchas en tu perfil de Discord"
+msgstr "Share what you listen to on your Discord profile"
+
+msgid "Compartir lo que escucho"
+msgstr "Share what I'm listening to"
+
 msgid "Compartir pantalla"
 msgstr "Share your screen"
 
 msgid "Compartir también el audio"
 msgstr "Share audio too"
 
+msgid "Compatibilidad"
+msgstr "Compatibility"
+
+msgid "Completa"
+msgstr "Full"
+
+msgid "Comprobando…"
+msgstr "Checking…"
+
 msgid "Comprueba tu conexión y vuelve a intentarlo."
 msgstr "Check your connection and try again."
+
+msgid "Con la pantalla bloqueada"
+msgstr "While locked"
+
+msgid "Con quién habla el motor"
+msgstr "Who the engine talks to"
+
+msgid "Con sonido"
+msgstr "Unmute"
 
 msgid "Con tu correo y contraseña, en la página oficial de Discord. DisCol no ve tu contraseña."
 msgstr "With your email and password, on Discord's official page. DisCol never sees your password."
@@ -1124,14 +1367,14 @@ msgstr "With a discord.gg link or the invite code"
 msgid "Con «Pulsar para hablar» el micrófono permanece cerrado hasta que mantienes pulsado el atajo. El silencio manual tiene prioridad."
 msgstr "With “Push to Talk” the microphone stays closed until you hold the keybind. Manual mute takes priority."
 
-msgid "Con «Reducir movimiento» (Animaciones) el fondo se queda quieto."
-msgstr "With “Reduce motion” (Animations) the background stays still."
-
 msgid "Conectado"
 msgstr "Connected"
 
 msgid "Conectando con el vídeo…"
 msgstr "Connecting to the video…"
+
+msgid "Conectando con {}…"
+msgstr "Connecting to {}…"
 
 msgid "Conectando…"
 msgstr "Connecting…"
@@ -1154,8 +1397,8 @@ msgstr "Settings activity game music profile setting profiles work mode night"
 msgid "Configuración actualizaciones versión"
 msgstr "General updates version"
 
-msgid "Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones centro de pruebas diagnóstico red ping Discord altavoz códec vídeo auxiliar YouTube Music eco ganancia"
-msgstr "Settings audio input output microphone mic test playback speakers volume noise suppression threshold devices camera call floating window overlay games sound equalizer bass clear voice lower the game when someone talks volume of other apps test center diagnostics network ping Discord speaker codec video helper echo gain"
+msgid "Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones centro de pruebas diagnóstico red ping Discord altavoz códec vídeo auxiliar motor de música eco ganancia"
+msgstr "Settings audio input output microphone mic test check loopback speakers volume noise suppression threshold devices camera call floating window overlay games sound equalizer bass clear voice lower the game when someone talks volume of other apps test center diagnostics network ping Discord speaker codec video helper music engine echo gain"
 
 msgid "Configuración avisos escritorio sonido propio por servidor por amigo entrada a la llamada archivo wav ogg mp3 menciones silenciar"
 msgstr "General desktop notifications custom sound per server per friend join call file wav ogg mp3 mentions mute"
@@ -1165,6 +1408,9 @@ msgstr "General language idioma English Spanish Portuguese español português s
 
 msgid "Configuración exportar importar JSON copia seguridad restaurar Vencord"
 msgstr "General export import JSON backup restore Vencord"
+
+msgid "Configuración música reproductor Lily radio emisoras Audius Jamendo Internet Archive carpetas letra karaoke ecualizador mini flotante armario traje historial compartir lo que escuchas amigos"
+msgstr "Settings music player Lily radio stations Audius Jamendo Internet Archive folders lyrics karaoke equalizer mini floating wardrobe outfit history share what you listen to friends"
 
 msgid "Configuración teclas teclado combinaciones globales grabar quitar restablecer ratón pulsar para hablar pulsar para silenciar activar micrófono microfono ensordecer colgar contestar cámara camara compartir pantalla mostrar ocultar DisCol ventana flotante volumen llamada supresión de ruido retardo perfil juego trabajo noche"
 msgstr "General keys keyboard global combinations record remove reset mouse push to talk push to mute unmute microphone mic deafen disconnect hang up answer camera share screen show hide DisCol floating window call volume noise suppression delay profile game work night"
@@ -1202,6 +1448,9 @@ msgstr "Ctrl+Enter opens the channel on the side. Shift+F10 opens the menu."
 msgid "Copia de seguridad y restauración"
 msgstr "Backup and restore"
 
+msgid "Copia tu código y pásaselo a un amigo; pega aquí el suyo. Resume tus artistas y géneros más escuchados, sin nombres a la vista."
+msgstr "Copy your code and give it to a friend; paste theirs here. It sums up your most played artists and genres, with no names in plain sight."
+
 msgid "Copia y restauración"
 msgstr "Backup and restore"
 
@@ -1220,6 +1469,9 @@ msgstr "Copy User ID"
 msgid "Copiar código"
 msgstr "Copy code"
 
+msgid "Copiar el enlace"
+msgstr "Copy link"
+
 msgid "Copiar enlace"
 msgstr "Copy link"
 
@@ -1231,6 +1483,9 @@ msgstr "Copy profile link"
 
 msgid "Copiar imagen"
 msgstr "Copy image"
+
+msgid "Copiar mi código"
+msgstr "Copy my code"
 
 msgid "Copiar texto"
 msgstr "Copy text"
@@ -1298,8 +1553,8 @@ msgstr "Give more details"
 msgid "Cuentas conectadas"
 msgstr "Connected accounts"
 
-msgid "Cuántas veces por segundo se mueve el fondo de la ventana. Si tu PC va justo, baja sola y vuelve a subir."
-msgstr "How many times per second the window background moves. If your PC struggles, it drops on its own and goes back up."
+msgid "Cuánto hay que mantener"
+msgstr "How long to hold"
 
 msgid "Cuánto se baja"
 msgstr "How much to lower"
@@ -1328,8 +1583,26 @@ msgstr "QR code to log in"
 msgid "Código de privacidad (cifrado de extremo a extremo)"
 msgstr "Privacy code (end-to-end encryption)"
 
+msgid "Cómo se ve"
+msgstr "Appearance"
+
+msgid "Cómo se ve el fondo"
+msgstr "How the background looks"
+
+msgid "DJ"
+msgstr "DJ"
+
 msgid "Daltonismo"
 msgstr "Color blindness"
+
+msgid "Datos de Open-Meteo.com, con licencia CC BY 4.0. Se le envía solo la ciudad: al buscarla y, después, como mucho una vez cada 30 minutos."
+msgstr "Data from Open-Meteo.com, licensed under CC BY 4.0. Only the city is sent: when you search for it and, after that, at most once every 30 minutes."
+
+msgid "De casa"
+msgstr "House"
+
+msgid "De dónde sale la música"
+msgstr "Where the music comes from"
 
 msgid "De tu carpeta «fondos»"
 msgstr "From your “fondos” folder"
@@ -1351,6 +1624,9 @@ msgstr "Undeafen (Ctrl+Shift+D)"
 
 msgid "Dejar de mantener encima"
 msgstr "Stop keeping on top"
+
+msgid "Dejar de seguir"
+msgstr "Stop following"
 
 msgid "Dejar de silenciar"
 msgstr "Unmute"
@@ -1406,17 +1682,11 @@ msgstr "Unblock"
 msgid "Desbloquear hilo"
 msgstr "Unlock thread"
 
-msgid "Descargando fondo"
-msgstr "Downloading background"
-
 msgid "Descargando…"
 msgstr "Downloading…"
 
 msgid "Descargar"
 msgstr "Download"
-
-msgid "Descargar y aplicar"
-msgstr "Download and apply"
 
 msgid "Descargar {}"
 msgstr "Download {}"
@@ -1460,6 +1730,12 @@ msgstr "Stop test"
 msgid "Deuteranopia"
 msgstr "Deuteranopia"
 
+msgid "Devuelve su memoria a Windows. Al dar a reproducir tarda un instante en volver."
+msgstr "Gives its memory back to Windows. It takes a moment to return when you press play."
+
+msgid "Diez bandas, graves, eco y velocidad están en «Sonido», dentro del reproductor, para oír el cambio mientras lo haces."
+msgstr "Ten bands, bass, echo and speed are in “Sound”, inside the player, so you hear each change as you make it."
+
 msgid "Difuminar las imágenes del chat hasta pulsarlas"
 msgstr "Blur chat images until clicked"
 
@@ -1477,12 +1753,6 @@ msgstr "DisCol {} is now available"
 
 msgid "DisCol · llamada"
 msgstr "DisCol · call"
-
-msgid "DiscolFy · Cajón"
-msgstr "DiscolFy · Drawer"
-
-msgid "DiscolFy · Reproductor"
-msgstr "DiscolFy · Player"
 
 msgid "Discord analiza las imágenes enviadas y borra las explícitas en los canales sin restricción de edad."
 msgstr "Discord scans sent images and deletes explicit ones in channels without an age restriction."
@@ -1550,17 +1820,23 @@ msgstr "For 8 hours"
 msgid "Durante una llamada queda encima de las demás ventanas: quién habla, la duración y los botones de silenciar, colgar y volver. Arrástrala a donde quieras."
 msgstr "During a call it stays on top of other windows: who's speaking, the duration and the buttons to mute, disconnect and go back. Drag it wherever you like."
 
-msgid "Dónde se ve"
-msgstr "Where it shows"
-
 msgid "EN DIRECTO"
 msgstr "LIVE"
+
+msgid "Eco"
+msgstr "Echo"
+
+msgid "Ecualizador"
+msgstr "Equalizer"
 
 msgid "Ecualizador de voces"
 msgstr "Voice equalizer"
 
 msgid "Ecualizador solo para su voz"
 msgstr "Equalizer just for their voice"
+
+msgid "Ecualizador y efectos"
+msgstr "Equalizer and effects"
 
 msgid "Edita el mensaje"
 msgstr "Edit the message"
@@ -1583,6 +1859,9 @@ msgstr "Edit QuickCSS"
 msgid "Editar Trabajo"
 msgstr "Edit Work"
 
+msgid "Editar el inicio"
+msgstr "Edit home"
+
 msgid "Editar grupo"
 msgstr "Edit group"
 
@@ -1595,8 +1874,11 @@ msgstr "Edit server"
 msgid "Editor"
 msgstr "Composer"
 
-msgid "Efecto detrás del chat"
-msgstr "Effect behind the chat"
+msgid "Efecto ambiental: lluvia, nieve, sol o noche"
+msgstr "Ambient effect: rain, snow, sun or night"
+
+msgid "Efectos"
+msgstr "Effects"
 
 msgid "El 0 % desactiva la pausa. Solo se aplica al usar la batería."
 msgstr "0% disables the pause. Only applies on battery power."
@@ -1604,14 +1886,11 @@ msgstr "0% disables the pause. Only applies on battery power."
 msgid "El 0 desactiva el reloj grande. Mueve el ratón o pulsa una tecla para volver."
 msgstr "Set to 0 to disable the large clock. Move the mouse or press any key to return."
 
-msgid "El acento y el fondo siguen a la canción."
-msgstr "The accent and the background follow the song."
-
 msgid "El archivo .discoltema incluye colores y fondos integrados. Las imágenes personales y los bucles locales se excluyen."
 msgstr "The .discoltema file includes colors and built-in backgrounds. Personal images and local loops are excluded."
 
-msgid "El disco asoma de la funda y gira mientras suena."
-msgstr "The record peeks out of the sleeve and spins while it plays."
+msgid "El cristal se pinta una vez y se reutiliza. Con un fondo en vídeo se renueva dos veces por segundo."
+msgstr "The glass is painted once and reused. With a video background it refreshes twice per second."
 
 msgid "El estado lo ven tus amigos: cambia en tu cuenta de Discord."
 msgstr "Your friends see your status: it changes on your Discord account."
@@ -1625,6 +1904,9 @@ msgstr "The group is full: 10 people at most."
 msgid "El mensaje pasa de {} caracteres: acórtalo para enviarlo."
 msgstr "The message exceeds {} characters: shorten it to send it."
 
+msgid "El motor de música no arranca"
+msgstr "The music engine won't start"
+
 msgid "El pingüino Íñigo añadió 25 canciones. ¿Te gusta?"
 msgstr "The quick brown fox jumps over 25 lazy dogs. Like it?"
 
@@ -1634,11 +1916,17 @@ msgstr "The microphone dot shows its state. Gray when waiting, green when speaki
 msgid "El que tengo puesto ahora"
 msgstr "The one I'm using now"
 
+msgid "El resumen sale de tu historial, que solo está en este equipo."
+msgstr "The summary comes from your history, which stays on this computer only."
+
 msgid "El tema se guarda al elegirlo. Prueba el acento antes de guardarlo."
 msgstr "The theme is saved when you choose it. Try the accent before saving it."
 
 msgid "El texto de este mensaje se enviará a {}, un servicio ajeno a Discord y a DisCol."
 msgstr "This message's text will be sent to {}, a service unrelated to Discord and DisCol."
+
+msgid "Electrónica"
+msgstr "Electronic"
 
 msgid "Elegir archivo…"
 msgstr "Choose file…"
@@ -1664,8 +1952,8 @@ msgstr "Choose microphone and speakers"
 msgid "Elige a la izquierda el rol que quieres ajustar en este canal."
 msgstr "On the left, choose the role you want to adjust in this channel."
 
-msgid "Elige la fluidez antes de descargar. Los fondos se guardan en tu carpeta de fondos."
-msgstr "Choose a frame rate before downloading. Backgrounds are saved in your backgrounds folder."
+msgid "Elige de 2 a 4 canciones de la cola. Se envía una encuesta de Discord al chat abierto."
+msgstr "Pick 2 to 4 songs from the queue. A Discord poll is sent to the open chat."
 
 msgid "Elige un emoji para cambiar su nombre en este servidor."
 msgstr "Choose an emoji to rename it on this server."
@@ -1676,8 +1964,11 @@ msgstr "Choose a role"
 msgid "Elige un rol para verlo."
 msgstr "Choose a role to view it."
 
-msgid "Elige una canción en Explorar"
-msgstr "Pick a song in Explore"
+msgid "Elige una canción"
+msgstr "Pick a song"
+
+msgid "Elige una carpeta con FLAC, MP3, OGG, WAV o M4A. Los archivos no se mueven ni se tocan."
+msgstr "Pick a folder with FLAC, MP3, OGG, WAV or M4A. Files are never moved or changed."
 
 msgid "Elige una prueba. El micrófono solo mide el nivel y el altavoz reproduce un tono suave. No se graba ni se envía audio."
 msgstr "Choose a test. The microphone only measures the level and the speaker plays a soft tone. No audio is recorded or sent."
@@ -1694,8 +1985,14 @@ msgstr "Remove {}"
 msgid "Eliminar amigo"
 msgstr "Remove friend"
 
+msgid "Eliminar la lista"
+msgstr "Delete playlist"
+
 msgid "Elástico"
 msgstr "Elastic"
+
+msgid "Emisoras en directo de todo el mundo. No se pueden adelantar."
+msgstr "Live stations from all over the world. They can't be skipped forward."
 
 msgid "Emoji del estado"
 msgstr "Status emoji"
@@ -1706,6 +2003,9 @@ msgstr "Emojis"
 msgid "Emojis del servidor"
 msgstr "Server emojis"
 
+msgid "Empezar con mi cola"
+msgstr "Start with my queue"
+
 msgid "En Atajos puedes asignar una tecla global de pánico. Al volver, activa tú el micrófono, la cámara o el directo."
 msgstr "In Shortcuts you can assign a global panic key. When you come back, turn the microphone, camera or stream on yourself."
 
@@ -1714,9 +2014,6 @@ msgstr "In December"
 
 msgid "En directo"
 msgstr "Live"
-
-msgid "En el cajón usa Ctrl + Espacio para pausar, Ctrl + ← o → para cambiar y Ctrl + ↑ o ↓ para el volumen."
-msgstr "In the drawer, use Ctrl + Space to pause, Ctrl + ← or → to change songs and Ctrl + ↑ or ↓ for the volume."
 
 msgid "En el chat"
 msgstr "In chat"
@@ -1727,8 +2024,14 @@ msgstr "In the name"
 msgid "En el servidor «"
 msgstr "In the server “"
 
+msgid "En esta sesión: {}"
+msgstr "This session: {}"
+
 msgid "En las listas"
 msgstr "In lists"
+
+msgid "En las llamadas"
+msgstr "During calls"
 
 msgid "En llamada"
 msgstr "In a call"
@@ -1736,23 +2039,14 @@ msgstr "In a call"
 msgid "En línea"
 msgstr "Online"
 
-msgid "En ninguna"
-msgstr "Nowhere"
-
 msgid "En pausa"
 msgstr "Paused"
-
-msgid "En pausa mientras la ventana tenga un fondo."
-msgstr "Paused while the window has a background."
 
 msgid "En pausa · "
 msgstr "Paused · "
 
 msgid "En su ventana"
 msgstr "In its window"
-
-msgid "En todas partes"
-msgstr "Everywhere"
 
 msgid "En «"
 msgstr "In “"
@@ -1766,6 +2060,12 @@ msgstr "In “{}”. Each change is saved instantly."
 msgid "Encender la cámara"
 msgstr "Turn on camera"
 
+msgid "Encontradas"
+msgstr "Found"
+
+msgid "Encontradas ({})"
+msgstr "Found ({})"
+
 msgid "Enlace HTTPS al CSS"
 msgstr "HTTPS link to the CSS"
 
@@ -1774,6 +2074,12 @@ msgstr "Link copied"
 
 msgid "Enlace de invitación"
 msgstr "Invite link"
+
+msgid "Enseñar el texto de los avisos"
+msgstr "Show notification text"
+
+msgid "Enseñar la música"
+msgstr "Show the music"
 
 msgid "Ensordecer"
 msgstr "Deafen"
@@ -1796,6 +2102,9 @@ msgstr "Log in with email and password"
 msgid "Entrar en la llamada"
 msgstr "Join the call"
 
+msgid "Entre canciones"
+msgstr "Between songs"
+
 msgid "Enviando…"
 msgstr "Sending…"
 
@@ -1807,6 +2116,9 @@ msgstr "Send the message"
 
 msgid "Enviar el mensaje de voz"
 msgstr "Send the voice message"
+
+msgid "Enviar encuesta a {}"
+msgstr "Send poll to {}"
 
 msgid "Enviar mensaje"
 msgstr "Send message"
@@ -1835,6 +2147,9 @@ msgstr "Is trusted"
 msgid "Es el corrector de Windows y no manda nada fuera de tu equipo. Clic derecho en una palabra subrayada para corregirla o añadirla al diccionario."
 msgstr "It's the Windows spell checker and sends nothing outside your PC. Right-click an underlined word to fix it or add it to the dictionary."
 
+msgid "Es lo normal con música comercial: las fuentes libres casi no la tienen, y de una lista así suele aparecer una de cada diez. Si tienes esas canciones en archivos, añade la carpeta y saldrán en «Tu música»."
+msgstr "That's normal with commercial music: free sources hardly carry it, and about one in ten turns up from a playlist like this. If you have those songs as files, add the folder and they'll show up in “Your music”."
+
 msgid "Es un servicio ajeno a Discord: lo verá cualquiera que tenga el enlace y se borra solo a los 3 días. No subas nada privado."
 msgstr "It's a service unrelated to Discord: anyone with the link can see it and it's deleted after 3 days. Don't upload anything private."
 
@@ -1847,23 +2162,32 @@ msgstr "Auto-hide the member list"
 msgid "Esconder solos los servidores y canales"
 msgstr "Auto-hide servers and channels"
 
+msgid "Escribe algo. Se queda en este PC."
+msgstr "Write something. It stays on this PC."
+
 msgid "Escribe el primer mensaje"
 msgstr "Write the first message"
 
 msgid "Escribe su nombre de usuario de Discord. Recibirá una solicitud que puede aceptar o rechazar."
 msgstr "Enter their Discord username. They'll get a request they can accept or decline."
 
+msgid "Escribe tu PIN"
+msgstr "Enter your PIN"
+
+msgid "Escribe tu ciudad en Ajustes."
+msgstr "Type your city in Settings."
+
 msgid "Escribiendo…"
 msgstr "Typing…"
+
+msgid "Escuchando ahora"
+msgstr "Listening now"
 
 msgid "Escuchar"
 msgstr "Listen"
 
-msgid "Escuchar juntos"
+msgid "Escuchar a la vez"
 msgstr "Listen along"
-
-msgid "Escuchar juntos en YouTube Music"
-msgstr "Listen together on YouTube Music"
 
 msgid "Escuchar mi voz"
 msgstr "Hear my voice"
@@ -1871,11 +2195,17 @@ msgstr "Hear my voice"
 msgid "Escuchar {}"
 msgstr "Listen to {}"
 
+msgid "Escuchas a la vez que {}"
+msgstr "You're listening along with {}"
+
 msgid "Esquinas"
 msgstr "Corners"
 
 msgid "Esta fuente admite grosores de 400 a 700. Para usar 300 u 800, elige Segoe UI."
 msgstr "This font supports weights from 400 to 700. To use 300 or 800, choose Segoe UI."
+
+msgid "Esta lista está vacía"
+msgstr "This playlist is empty"
 
 msgid "Esta tecla o botón no está disponible para la acción. Prueba otra combinación."
 msgstr "This key or button isn't available for the action. Try another combination."
@@ -1901,6 +2231,9 @@ msgstr "This is the full report. GitHub opens without attaching anything. You de
 msgid "Este es el principio de la conversación. ¡Saluda!"
 msgstr "This is the beginning of the conversation. Say hi!"
 
+msgid "Este mes está en silencio"
+msgstr "This month is silent"
+
 msgid "Este servidor aún no tiene reglas."
 msgstr "This server has no rules yet."
 
@@ -1916,8 +2249,8 @@ msgstr "Name style"
 msgid "Estilo del nombre de {}"
 msgstr "{}'s name style"
 
-msgid "Estrellas"
-msgstr "Stars"
+msgid "Esto oculta DisCol. No cifra tus datos."
+msgstr "This hides DisCol. It does not encrypt your data."
 
 msgid "Estás al día: no hay mensajes sin leer."
 msgstr "You're all caught up: no unread messages."
@@ -1943,14 +2276,20 @@ msgstr "Exempt"
 msgid "Expandir categoría"
 msgstr "Expand category"
 
-msgid "Explorar"
-msgstr "Explore"
-
 msgid "Exporta los ajustes de DisCol, los plugins y los colores. La copia no contiene credenciales."
 msgstr "Exports DisCol settings, plugins and colors. The backup contains no credentials."
 
 msgid "Exportar JSON de DisCol"
 msgstr "Export DisCol JSON"
+
+msgid "Exportar en CSV"
+msgstr "Export as CSV"
+
+msgid "Exportar en JSON"
+msgstr "Export as JSON"
+
+msgid "Exportar en M3U8"
+msgstr "Export as M3U8"
 
 msgid "Exportar tema"
 msgstr "Export theme"
@@ -1966,6 +2305,12 @@ msgstr "Kick {}"
 
 msgid "Expulsar a «{}»"
 msgstr "Kick “{}”"
+
+msgid "Falta el motor de música"
+msgstr "The music engine is missing"
+
+msgid "Favoritas"
+msgstr "Favorites"
 
 msgid "Fecha"
 msgstr "Date"
@@ -1997,17 +2342,14 @@ msgstr "Explicit content filter"
 msgid "Fin del directo"
 msgstr "Stream ended"
 
-msgid "Fluidez del fondo"
-msgstr "Background smoothness"
+msgid "Flotante"
+msgstr "Floating"
+
+msgid "Fondo de la ventana"
+msgstr "Window background"
 
 msgid "Fondo en movimiento"
 msgstr "Moving background"
-
-msgid "Fondo vivo de la ventana"
-msgstr "Live window background"
-
-msgid "Fondo {} · {}"
-msgstr "Background {} · {}"
 
 msgid "Fondos"
 msgstr "Backgrounds"
@@ -2024,20 +2366,41 @@ msgstr "Time format"
 msgid "Frase propia en lugar del saludo (hasta 48 caracteres)"
 msgstr "Custom message instead of the greeting (up to 48 characters)"
 
+msgid "Fuentes"
+msgstr "Sources"
+
 msgid "Fuentes instaladas"
 msgstr "Installed fonts"
+
+msgid "Fuentes libres y la música de tu disco. Parte de la música comercial no está."
+msgstr "Free sources and the music on your drive. Some commercial music isn't here."
+
+msgid "Funciona con los trozos que llevan el título de la canción y con cualquier verso de las letras que ya hayas abierto aquí. Si la canción no está en tus fuentes, se dice."
+msgstr "Works with bits that contain the song's title and with any line from lyrics you've already opened here. If the song isn't in your sources, you'll be told."
 
 msgid "Funciona fuera de DisCol"
 msgstr "Works outside DisCol"
 
+msgid "Fundido"
+msgstr "Crossfade"
+
+msgid "Fundido entre canciones"
+msgstr "Crossfade between songs"
+
 msgid "GIF, stickers y emojis"
 msgstr "GIFs, stickers and emojis"
 
-msgid "Galería de fondos"
-msgstr "Background gallery"
+msgid "Gafas"
+msgstr "Glasses"
 
 msgid "Generando código…"
 msgstr "Generating code…"
+
+msgid "Gorro"
+msgstr "Beanie"
+
+msgid "Grabaciones con permiso: sellos libres, conciertos y música clásica."
+msgstr "Recordings shared with permission: free labels, concerts and classical music."
 
 msgid "Grabando un mensaje de voz"
 msgstr "Recording a voice message"
@@ -2048,6 +2411,9 @@ msgstr "Record"
 msgid "Grabar un mensaje de voz"
 msgstr "Record a voice message"
 
+msgid "Graves"
+msgstr "Bass"
+
 msgid "Groserías y palabrotas"
 msgstr "Profanity and swearing"
 
@@ -2057,11 +2423,17 @@ msgstr "Weight"
 msgid "Grupo de mensajes directos"
 msgstr "Group direct message"
 
+msgid "Guardada"
+msgstr "Saved"
+
 msgid "Guardando…"
 msgstr "Saving…"
 
 msgid "Guardar"
 msgstr "Save"
+
+msgid "Guardar PIN"
+msgstr "Save PIN"
 
 msgid "Guardar acento"
 msgstr "Save accent"
@@ -2075,11 +2447,23 @@ msgstr "Save colors"
 msgid "Guardar como…"
 msgstr "Save as…"
 
+msgid "Guardar en favoritas"
+msgstr "Save to favorites"
+
+msgid "Guardar lista"
+msgstr "Save playlist"
+
+msgid "Guardar lo que escuchas en este PC"
+msgstr "Keep what you listen to on this PC"
+
 msgid "Guardar nombre"
 msgstr "Save name"
 
 msgid "Guardar un informe local si la aplicación falla"
 msgstr "Save a local report if the application fails"
+
+msgid "Géneros"
+msgstr "Genres"
 
 msgid "Gótico rojo"
 msgstr "Gothic red"
@@ -2093,8 +2477,14 @@ msgstr "HEVC"
 msgid "Habla durante tres segundos. Escucharás la grabación solo en este equipo."
 msgstr "Speak for three seconds. The recording will only play on this computer."
 
+msgid "Hacen falta 3 canciones en la cola"
+msgstr "You need 3 songs in the queue"
+
 msgid "Hacer dueño"
 msgstr "Make owner"
+
+msgid "Hacer una lista"
+msgstr "Make a playlist"
 
 msgid "Halloween"
 msgstr "Halloween"
@@ -2102,11 +2492,20 @@ msgstr "Halloween"
 msgid "Hasta que lo vuelva a activar"
 msgstr "Until I turn it back on"
 
+msgid "Hay un PIN puesto. Escríbelo para quitarlo."
+msgstr "A PIN is set. Enter it to remove it."
+
 msgid "Hay una copia local de los ajustes anteriores. Puedes restaurarlos aunque hayas cerrado DisCol."
 msgstr "There is a local copy of the previous settings. You can restore them even if you closed DisCol."
 
 msgid "Hay una versión nueva: {}{}"
 msgstr "New version available: {}{}"
+
+msgid "Haz clic o pulsa Intro para escribir el PIN"
+msgstr "Click or press Enter to type the PIN"
+
+msgid "Haz clic o pulsa una tecla para volver"
+msgstr "Click or press any key to return"
 
 msgid "Hecho"
 msgstr "Done"
@@ -2123,6 +2522,9 @@ msgstr "Threads in #{}"
 msgid "Hilos de este canal"
 msgstr "Threads in this channel"
 
+msgid "Historial"
+msgstr "History"
+
 msgid "Hola"
 msgstr "Hello"
 
@@ -2134,9 +2536,6 @@ msgstr "Horizontal"
 
 msgid "Hoy"
 msgstr "Today"
-
-msgid "Humo"
-msgstr "Smoke"
 
 msgid "Iconos de servidor en gris hasta pasar el ratón"
 msgstr "Server icons in gray until hovered"
@@ -2159,6 +2558,9 @@ msgstr "Spell checker language"
 msgid "Ignorar por ahora"
 msgstr "Ignore for now"
 
+msgid "Igualar el volumen de las canciones"
+msgstr "Even out song volume"
+
 msgid "Imagen ampliada: {}{}"
 msgstr "Enlarged image: {}{}"
 
@@ -2177,11 +2579,17 @@ msgstr "Block participation until the profile is changed"
 msgid "Importa colores de Vencord o BetterDiscord. Solo se leen variables de color HEX, RGB y HSL. Se ignoran reglas, imágenes, fuentes e importaciones."
 msgstr "Import colors from Vencord or BetterDiscord. Only HEX, RGB and HSL color variables are read. Rules, images, fonts and imports are ignored."
 
+msgid "Importar"
+msgstr "Import"
+
 msgid "Importar JSON de DisCol o Vencord"
 msgstr "Import DisCol or Vencord JSON"
 
 msgid "Importar tema"
 msgstr "Import theme"
+
+msgid "Importar una lista"
+msgstr "Import a playlist"
 
 msgid "Imágenes y fotos"
 msgstr "Images and photos"
@@ -2204,6 +2612,9 @@ msgstr "Startup"
 msgid "Inicio del directo"
 msgstr "Stream started"
 
+msgid "Inicio y widgets"
+msgstr "Home and widgets"
+
 msgid "Instalado"
 msgstr "Installed"
 
@@ -2215,9 +2626,6 @@ msgstr "Install file"
 
 msgid "Insultos y ofensas"
 msgstr "Insults and slurs"
-
-msgid "Intensa"
-msgstr "Strong"
 
 msgid "Intensidad"
 msgstr "Intensity"
@@ -2273,6 +2681,9 @@ msgstr "Invite People"
 msgid "Ir al grupo"
 msgstr "Go to group"
 
+msgid "Ir al inicio"
+msgstr "Go home"
+
 msgid "Ir al primer mensaje sin leer"
 msgstr "Go to first unread message"
 
@@ -2285,14 +2696,26 @@ msgstr "Island"
 msgid "Izquierda"
 msgstr "Left"
 
+msgid "JSON, M3U8 o CSV"
+msgstr "JSON, M3U8 or CSV"
+
 msgid "Juego"
 msgstr "Game"
 
 msgid "Juegos que se reconocen"
 msgstr "Recognized games"
 
+msgid "Jugando"
+msgstr "Playing"
+
 msgid "Karaoke"
 msgstr "Karaoke"
+
+msgid "La barra lateral, la isla, los menús, el editor y las tarjetas se ven como cristal: toman el color del fondo, doblan la luz en el borde y brillan hacia una sola lámpara."
+msgstr "The sidebar, the island, menus, the editor and cards look like glass: they take the background color, bend light at the edge and shine toward a single lamp."
+
+msgid "La cola está vacía"
+msgstr "The queue is empty"
 
 msgid "La copia de DisCol sustituye estos ajustes. La de Vencord importa solo las equivalencias disponibles. Los enlaces de temas se revisan en Temas."
 msgstr "A DisCol backup replaces these settings. A Vencord one imports only the available equivalents. Theme links are reviewed in Themes."
@@ -2303,11 +2726,8 @@ msgstr "The email address is masked before being shown. The account's privacy pr
 msgid "La imagen se recorta al centro y se publica como PNG estático al pulsar «Crear emoji»."
 msgstr "When you select “Create emoji”, the image is cropped around the center and uploaded as a static PNG."
 
-msgid "La invitación caducó"
-msgstr "Invite expired"
-
-msgid "La parte escuchada se dibuja como una onda."
-msgstr "The part you have heard is drawn as a wave."
+msgid "La luz sigue la hora del día"
+msgstr "Light follows the time of day"
 
 msgid "La supresión de ruido está desactivada."
 msgstr "Noise suppression is off."
@@ -2324,11 +2744,14 @@ msgstr "Invites are hidden by Streamer Mode."
 msgid "Las invitaciones se parecen a"
 msgstr "Invites look like"
 
+msgid "Las que reciba en el chat la tarjeta de la canción que suena."
+msgstr "The ones the current song's card gets in the chat."
+
+msgid "Lazo"
+msgstr "Bow"
+
 msgid "Leer enlace"
 msgstr "Read link"
-
-msgid "Lenta"
-msgstr "Slow"
 
 msgid "Letra"
 msgstr "Lyrics"
@@ -2336,23 +2759,41 @@ msgstr "Lyrics"
 msgid "Letra de la app"
 msgstr "App font"
 
-msgid "Letra más grande"
-msgstr "Larger lyrics"
-
-msgid "Letra más pequeña"
-msgstr "Smaller lyrics"
-
 msgid "Leyendo tu perfil…"
 msgstr "Reading your profile…"
 
 msgid "Leyendo…"
 msgstr "Reading…"
 
+msgid "Leído"
+msgstr "Mark read"
+
+msgid "Lily está oculta."
+msgstr "Lily is hidden."
+
+msgid "LilyMusic deja siempre un velo detrás del texto para que se lea."
+msgstr "LilyMusic always keeps a veil behind the text so it stays readable."
+
+msgid "LilyMusic usa fuentes abiertas y tu propia música: sin anuncios y sin cuenta. Por eso la mayoría de los éxitos comerciales no están."
+msgstr "LilyMusic uses open sources and your own music: no ads and no account. That's why most commercial hits aren't here."
+
+msgid "LilyMusic · Barra"
+msgstr "LilyMusic · Bar"
+
+msgid "LilyMusic · Ventana"
+msgstr "LilyMusic · Window"
+
 msgid "Limpiar"
 msgstr "Clear"
 
 msgid "Limpiar la caché al cerrar"
 msgstr "Clear the cache on exit"
+
+msgid "Liquid Glass"
+msgstr "Liquid Glass"
+
+msgid "Lista nueva"
+msgstr "New playlist"
 
 msgid "Listo"
 msgstr "Done"
@@ -2375,23 +2816,35 @@ msgstr "Call"
 msgid "Llamar a {}"
 msgstr "Call {}"
 
-msgid "Lluvia"
-msgstr "Rain"
+msgid "Lo más escuchado"
+msgstr "Most played"
 
 msgid "Lo más silencioso entre palabras; puede comerse susurros."
 msgstr "Quietest between words; it may swallow whispers."
 
+msgid "Lo que cada uno publica en su perfil de Discord."
+msgstr "What each person publishes on their Discord profile."
+
 msgid "Lo que oyes de todos. El volumen de cada persona, con clic derecho sobre ella en la llamada."
 msgstr "What you hear from everyone. For each person's volume, right-click them in the call."
+
+msgid "Lo que pongas saldrá aquí. Se puede apagar en Ajustes."
+msgstr "What you play shows up here. You can turn it off in Settings."
 
 msgid "Lo que se le pide a alguien sin roles antes de poder escribir."
 msgstr "What's required of someone without roles before they can write."
 
-msgid "Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. La música es la de YouTube Music dentro de DisCol. En «Invisible» no se publica nada."
-msgstr "Anyone who can see your status sees it. Games are recognised only by the program name, every 20 seconds. Music is the one from YouTube Music inside DisCol. While “Invisible”, nothing is published."
+msgid "Lo que ven los demás"
+msgstr "What others see"
 
-msgid "Los anuncios y Premium son los de tu cuenta. Letras de LRCLIB."
-msgstr "Ads and Premium are those of your account. Lyrics from LRCLIB."
+msgid "Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. La música sale con su título, su artista y un código para que otro DisCol pueda seguirla. En «Invisible» no se publica nada."
+msgstr "Visible to anyone who can see your status. Games are recognized only by program name, every 20 seconds. Music shows its title, its artist and a code so another DisCol can follow it. Nothing is published while “Invisible”."
+
+msgid "Lo-fi"
+msgstr "Lo-fi"
+
+msgid "Los archivos de tus carpetas: MP3, FLAC, OGG, Opus, WAV y M4A."
+msgstr "The files in your folders: MP3, FLAC, OGG, Opus, WAV and M4A."
 
 msgid "Los cambios se aplicarán en la próxima llamada."
 msgstr "The changes will apply on the next call."
@@ -2408,17 +2861,32 @@ msgstr "Those on your profile"
 msgid "Los mensajes seguidos de una persona van juntos en una burbuja redonda."
 msgstr "A person's consecutive messages go together in a round bubble."
 
+msgid "Los paneles se ajustan solos para que el chat se lea sobre cualquier fondo. El vídeo se para cuando la ventana está tapada, minimizada o en la bandeja."
+msgstr "Panels adjust on their own so the chat stays readable over any background. The video stops while the window is covered, minimized or in the tray."
+
+msgid "Los peinados y accesorios van con la ropa de casa y en las poses principales; con otro traje se guardan hasta que vuelva a la suya."
+msgstr "Hairstyles and accessories go with her house outfit and the main poses; with another outfit they wait until she's back in it."
+
 msgid "Lupa"
 msgstr "Magnifier"
 
-msgid "MP4 y GIF de hasta 1280 × 720 y 64 MB. Se repiten los primeros 12 segundos a 15 fps, sin sonido."
-msgstr "MP4 and GIF files up to 1280 × 720 and 64 MB. The first 12 seconds loop at 15 fps without sound."
+msgid "Luz"
+msgstr "Light"
+
+msgid "Luz del color de acento sin fondo de pantalla"
+msgstr "Accent-colored light when there is no wallpaper"
 
 msgid "Mantener siempre encima"
 msgstr "Always keep on top"
 
+msgid "Mantén pulsado un canal o un mensaje directo: sus últimos mensajes crecen desde la fila, con acciones rápidas. No marca nada como leído."
+msgstr "Press and hold a channel or direct message: its latest messages grow out of the row, with quick actions. Nothing is marked as read."
+
 msgid "Marca las tarjetas y vuelve a Pantallas."
 msgstr "Mark the cards and go back to Screens."
+
+msgid "Marcador al chat"
+msgstr "Score to chat"
 
 msgid "Marcar como leído"
 msgstr "Mark as read"
@@ -2435,9 +2903,6 @@ msgstr "Maximize or restore"
 msgid "Media"
 msgstr "Medium"
 
-msgid "Media (30)"
-msgstr "Medium (30)"
-
 msgid "Medianoche"
 msgstr "Midnight"
 
@@ -2452,6 +2917,9 @@ msgstr "Mentions"
 
 msgid "Menciones distintas por mensaje (de 1 a 50)"
 msgstr "Unique mentions per message (1 to 50)"
+
+msgid "Menciones sin leer"
+msgstr "Unread mentions"
 
 msgid "Mención"
 msgstr "Mention"
@@ -2507,6 +2975,15 @@ msgstr "New messages from here"
 msgid "Mensajes, imágenes, GIF, emojis y opiniones"
 msgstr "Messages, images, GIFs, emojis and opinions"
 
+msgid "Mes anterior"
+msgstr "Previous month"
+
+msgid "Mes siguiente"
+msgstr "Next month"
+
+msgid "Mezclar"
+msgstr "Shuffle"
+
 msgid "Mi cuenta"
 msgstr "My Account"
 
@@ -2522,6 +2999,9 @@ msgstr "My profile in “{}”"
 msgid "Mi servidor"
 msgstr "My server"
 
+msgid "Mi vídeo"
+msgstr "My video"
+
 msgid "Micrófono"
 msgstr "Microphone"
 
@@ -2536,6 +3016,12 @@ msgstr "Member since"
 
 msgid "Miembros"
 msgstr "Members"
+
+msgid "Mini reproductor"
+msgstr "Mini player"
+
+msgid "Mini reproductor flotante"
+msgstr "Floating mini player"
 
 msgid "Miniatura"
 msgstr "Thumbnail"
@@ -2555,8 +3041,17 @@ msgstr "Moderation"
 msgid "Modo"
 msgstr "Mode"
 
+msgid "Modo DJ"
+msgstr "DJ mode"
+
 msgid "Modo antirraid"
 msgstr "Anti-raid mode"
+
+msgid "Modo cine"
+msgstr "Cinema mode"
+
+msgid "Modo quieta"
+msgstr "Still mode"
 
 msgid "Modo streamer"
 msgstr "Streamer Mode"
@@ -2572,6 +3067,9 @@ msgstr "Show"
 
 msgid "Mostrar RAM y CPU de DisCol"
 msgstr "Show DisCol RAM and CPU"
+
+msgid "Mostrar a Lily"
+msgstr "Show Lily"
 
 msgid "Mostrar a los demás"
 msgstr "Show to others"
@@ -2591,8 +3089,8 @@ msgstr "Show the running game"
 msgid "Mostrar la lista de miembros"
 msgstr "Show member list"
 
-msgid "Mostrar lo que suena en DiscolFy"
-msgstr "Show what is playing in DiscolFy"
+msgid "Mostrar lo que suena en LilyMusic"
+msgstr "Show what's playing in LilyMusic"
 
 msgid "Mostrar mi juego"
 msgstr "Show my game"
@@ -2609,6 +3107,9 @@ msgstr "Reason (optional)"
 msgid "Motivo: {}"
 msgstr "Reason: {}"
 
+msgid "Motor de música"
+msgstr "Music engine"
+
 msgid "Moverlo aunque Windows no anime"
 msgstr "Move it even if Windows doesn't animate"
 
@@ -2617,6 +3118,9 @@ msgstr "Motion"
 
 msgid "Movimiento en pausa"
 msgstr "Motion paused"
+
+msgid "Mucho"
+msgstr "A lot"
 
 msgid "Mueve aquí a quien lleve un rato sin hablar en una llamada."
 msgstr "Moves here anyone who has been silent in a call for a while."
@@ -2636,17 +3140,29 @@ msgstr "Later"
 msgid "Música"
 msgstr "Music"
 
+msgid "Música con amigos"
+msgstr "Music with friends"
+
 msgid "Nada"
 msgstr "Nothing"
 
 msgid "Nada coincide. Prueba con otro nombre."
 msgstr "No matches. Try another name."
 
+msgid "Nada por aquí"
+msgstr "Nothing here"
+
 msgid "Nada se traduce solo: únicamente cuando pulses «Traducir». Puedes retirar el permiso en Ajustes › Privacidad."
 msgstr "Nothing is translated automatically: only when you click “Translate”. You can withdraw permission in Settings › Privacy."
 
+msgid "Nada sonando"
+msgstr "Nothing playing"
+
 msgid "Nadie coincide. Prueba con otro nombre."
 msgstr "Nobody matches. Try another name."
+
+msgid "Nadie conectado ahora mismo."
+msgstr "Nobody online right now."
 
 msgid "Nadie más en la llamada."
 msgstr "Nobody else in the call."
@@ -2666,17 +3182,11 @@ msgstr "Move between channels with Alt and the arrows or the side buttons"
 msgid "Navidad"
 msgstr "Christmas"
 
-msgid "Nebulosa"
-msgstr "Nebula"
-
 msgid "Negro puro para pantallas OLED. Cambia los colores en Temas."
 msgstr "Pure black for OLED screens. Change the colors in Themes."
 
 msgid "Neón"
 msgstr "Neon"
-
-msgid "Niebla"
-msgstr "Fog"
 
 msgid "Nieve"
 msgstr "Snow"
@@ -2705,11 +3215,20 @@ msgstr "Don't send"
 msgid "No escribas ahí tu contraseña ni escanees un código QR."
 msgstr "Don't type your password or scan a QR code there."
 
+msgid "No está lily-engine.exe junto a DisCol.exe. Vuelve a instalar DisCol para recuperarlo."
+msgstr "lily-engine.exe isn't next to DisCol.exe. Reinstall DisCol to get it back."
+
+msgid "No están en tus fuentes ({})"
+msgstr "Not in your sources ({})"
+
 msgid "No hay amigos en línea ahora mismo."
 msgstr "No friends online right now."
 
 msgid "No hay canales recomendados visibles."
 msgstr "No recommended channels are visible."
+
+msgid "No hay emisoras ahora. Revisa la conexión o enciende la fuente en Ajustes."
+msgstr "No stations right now. Check your connection or turn the source on in Settings."
 
 msgid "No hay emojis disponibles."
 msgstr "No emojis available."
@@ -2737,6 +3256,9 @@ msgstr "No camera connected."
 
 msgid "No hay ninguno."
 msgstr "There are none."
+
+msgid "No hay servidor propio: todo va por Discord y nada se envía sin que lo pulses."
+msgstr "There's no server of our own: everything goes through Discord and nothing is sent unless you click it."
 
 msgid "No hay sugerencias."
 msgstr "No suggestions."
@@ -2792,6 +3314,12 @@ msgstr "Name"
 msgid "Nombre de la categoría"
 msgstr "Category name"
 
+msgid "Nombre de la ciudad"
+msgstr "City name"
+
+msgid "Nombre de la lista"
+msgstr "Playlist name"
+
 msgid "Nombre de la regla"
 msgstr "Rule name"
 
@@ -2833,6 +3361,12 @@ msgstr "Note (only visible to you)"
 
 msgid "Nota privada"
 msgstr "Private note"
+
+msgid "Notas"
+msgstr "Notes"
+
+msgid "Notas, solo en este PC"
+msgstr "Notes, only on this PC"
 
 msgid "Notificaciones"
 msgstr "Notifications"
@@ -2888,6 +3422,9 @@ msgstr "Hide content. {}"
 msgid "Ocultar desconectados"
 msgstr "Hide offline"
 
+msgid "Ocultar el mini reproductor"
+msgstr "Hide the mini player"
+
 msgid "Ocultar la barra al dejar de desplazar"
 msgstr "Hide the scrollbar when scrolling stops"
 
@@ -2918,8 +3455,17 @@ msgstr "Hidden by Streamer Mode: show"
 msgid "Oculto · pulsa para ver"
 msgstr "Hidden · click to view"
 
+msgid "Olvidar la carpeta {}"
+msgstr "Forget folder {}"
+
+msgid "Olvidar la ciudad"
+msgstr "Forget the city"
+
 msgid "Olvidar las identidades de confianza"
 msgstr "Forget trusted identities"
+
+msgid "Opcional, de 4 a 12 cifras. Se guarda una huella con sal en el Administrador de credenciales de Windows, nunca el PIN."
+msgstr "Optional, 4 to 12 digits. A salted hash is kept in Windows Credential Manager, never the PIN."
 
 msgid "Opcional: los nombres de quienes están"
 msgstr "Optional: the names of who's there"
@@ -2930,11 +3476,20 @@ msgstr "Options for {}"
 msgid "Opciones del mensaje"
 msgstr "Message options"
 
+msgid "Orden aleatorio"
+msgstr "Shuffle"
+
+msgid "Ordenar en el inicio"
+msgstr "Arrange on home"
+
 msgid "Origen de los sonidos"
 msgstr "Sound source"
 
 msgid "Original"
 msgstr "Original"
+
+msgid "Oscurecer tras el texto"
+msgstr "Darken behind text"
 
 msgid "Oscuro"
 msgstr "Dark"
@@ -2944,6 +3499,15 @@ msgstr "Listen"
 
 msgid "Oír los sonidos del soundboard"
 msgstr "Hear soundboard sounds"
+
+msgid "PIN"
+msgstr "PIN"
+
+msgid "PIN actual"
+msgstr "Current PIN"
+
+msgid "PIN nuevo"
+msgstr "New PIN"
 
 msgid "PNG, JPG o WEBP · se recorta a 128 px"
 msgstr "PNG, JPG or WEBP · cropped to 128 px"
@@ -2969,8 +3533,20 @@ msgstr "Full Screen"
 msgid "Pantalla completa. {}"
 msgstr "Full screen. {}"
 
+msgid "Pantalla de bloqueo"
+msgstr "Lock screen"
+
+msgid "Pantalla de bloqueo. {}"
+msgstr "Lock screen. {}"
+
+msgid "Pantalla de inicio"
+msgstr "Home screen"
+
 msgid "Pantallas"
 msgstr "Screens"
+
+msgid "Para que te sigan, comparte lo que escuchas en «Privacidad». Funciona con canciones en línea: tu música guardada en el disco no la tiene nadie más. Cada uno la oye desde su propio DisCol, con un desfase de un segundo o dos."
+msgstr "To be followed, share what you listen to in “Privacy”. It works with online songs: nobody else has the music on your drive. Everyone hears it from their own DisCol, a second or two apart."
 
 msgid "Para quien no haya cambiado las suyas en este servidor."
 msgstr "For anyone who hasn't changed theirs in this server."
@@ -2987,6 +3563,9 @@ msgstr "Stop"
 msgid "Pasar el rato juntos con voz, vídeo y pantalla"
 msgstr "Hang out together with voice, video and screen share"
 
+msgid "Pasear por la línea de la canción"
+msgstr "Stroll along the song's progress line"
+
 msgid "Pausa las animaciones y limita el fondo a 15 fps. Al alcanzar el umbral de batería también se detiene el fondo."
 msgstr "Pauses animations and limits the background to 15 fps. The background also pauses when the battery reaches the threshold."
 
@@ -2998,6 +3577,15 @@ msgstr "Pause"
 
 msgid "Pausar al llegar al"
 msgstr "Pause when reaching"
+
+msgid "Pega el enlace de una lista pública de Deezer, Spotify o Apple Music. Solo se leen los títulos: cada canción se busca en tus fuentes libres y las que no estén salen aparte. Spotify solo enseña en público las 30 primeras de cada lista."
+msgstr "Paste the link of a public Deezer, Spotify or Apple Music playlist. Only titles are read: each song is looked up in your free sources and the missing ones are listed apart. Spotify only shows the first 30 of each playlist publicly."
+
+msgid "Pegada al borde"
+msgstr "Docked to the edge"
+
+msgid "Peinado y accesorios"
+msgstr "Hair and accessories"
 
 msgid "Pendientes"
 msgstr "Pending"
@@ -3044,6 +3632,9 @@ msgstr "People in “{}”"
 msgid "Pesa más de lo que Discord te deja enviar. ¿Subirlo a Litterbox y mandar el enlace?"
 msgstr "It's larger than Discord lets you send. Upload it to Litterbox and send the link?"
 
+msgid "Plano"
+msgstr "Flat"
+
 msgid "Plegar categoría"
 msgstr "Collapse category"
 
@@ -3059,20 +3650,59 @@ msgstr "Collapse the call"
 msgid "Plugins"
 msgstr "Plugins"
 
+msgid "Poco"
+msgstr "Short"
+
+msgid "Pon al menos dos canciones en la cola para votar."
+msgstr "Put at least two songs in the queue to vote."
+
+msgid "Pon una canción"
+msgstr "Play a song"
+
 msgid "Pon una canción para cantar."
 msgstr "Play a song to sing along."
 
-msgid "Pon una canción para ver su letra."
-msgstr "Play a song to see its lyrics."
+msgid "Pon una canción y las siguientes esperan aquí."
+msgstr "Play a song and the next ones wait here."
+
+msgid "Pon una canción."
+msgstr "Play a song."
+
+msgid "Poner"
+msgstr "Play"
+
+msgid "Poner LilyMusic junto al chat"
+msgstr "Dock LilyMusic beside the chat"
+
+msgid "Poner junto al chat"
+msgstr "Dock beside the chat"
+
+msgid "Poner la más votada"
+msgstr "Play the top vote"
+
+msgid "Poner todo"
+msgstr "Play all"
 
 msgid "Ponle nombre e icono. Podrás cambiarlos cuando quieras."
 msgstr "Give it a name and icon. You can change them anytime."
+
+msgid "Por dónde suena"
+msgstr "Output device"
 
 msgid "Por fecha"
 msgstr "By date"
 
 msgid "Por fecha se activa verano de junio a agosto, Halloween en octubre y Navidad en diciembre. Al terminar vuelve tu tema."
 msgstr "By date, summer runs from June to August, Halloween in October and Christmas in December. Your theme comes back afterwards."
+
+msgid "Por género"
+msgstr "By genre"
+
+msgid "Por la letra"
+msgstr "By lyrics"
+
+msgid "Por la mañana los brillos quedan a la izquierda; por la tarde, a la derecha."
+msgstr "In the morning highlights sit on the left; in the afternoon, on the right."
 
 msgid "Portado de Vencord · GPL-3.0 · Vendicated y colaboradores. Se activa sin descargar código. Ajustes en Todos."
 msgstr "Ported from Vencord · GPL-3.0 · Vendicated and contributors. Enables without downloading code. Settings under All."
@@ -3094,6 +3724,18 @@ msgstr "Ask first"
 
 msgid "Preparando el vídeo…"
 msgstr "Preparing video…"
+
+msgid "Preparar la lista para el chat"
+msgstr "Prepare the playlist for the chat"
+
+msgid "Preparar tarjeta con este trozo"
+msgstr "Prepare a card with these lines"
+
+msgid "Preparar tarjeta para el chat"
+msgstr "Prepare a card for the chat"
+
+msgid "Preparar un mensaje que añade la canción que suena"
+msgstr "Prepare a message that adds the current song"
 
 msgid "Primer mensaje (opcional)"
 msgstr "First message (optional)"
@@ -3119,14 +3761,17 @@ msgstr "Private: only invited people can join"
 msgid "Probar"
 msgstr "Test"
 
-msgid "Progreso ondulado"
-msgstr "Wavy progress"
+msgid "Progreso de la canción"
+msgstr "Song progress"
 
 msgid "Pronombres"
 msgstr "Pronouns"
 
 msgid "Prueba --background-primary: #142332; o --brand-experiment: #3469cd;"
 msgstr "Try --background-primary: #142332; or --brand-experiment: #3469cd;"
+
+msgid "Prueba con menos palabras o con otra fuente."
+msgstr "Try fewer words or another source."
 
 msgid "Publicaciones de {}"
 msgstr "Posts in {}"
@@ -3146,6 +3791,9 @@ msgstr "You can use **bold**, emojis and links."
 msgid "Pulsa Grabar y luego la combinación. Esc cancela. Para hablar o silenciar también puedes usar los botones laterales del ratón."
 msgstr "Click Record and then press the combination. Esc cancels. To talk or mute you can also use the side mouse buttons."
 
+msgid "Pulsa otra vez para borrarlo"
+msgstr "Click again to delete it"
+
 msgid "Pulsa para añadir una nota"
 msgstr "Click to add a note"
 
@@ -3154,6 +3802,12 @@ msgstr "Click to view"
 
 msgid "Pulsa una combinación… (Esc cancela)"
 msgstr "Press a combination… (Esc cancels)"
+
+msgid "Pulsa uno para ponerlo o quitarlo. El orden y el tamaño se cambian en el propio inicio, arrastrando."
+msgstr "Click one to add or remove it. Order and size are changed on the home screen itself, by dragging."
+
+msgid "Pulsa «Editar» para añadir widgets."
+msgstr "Click “Edit” to add widgets."
 
 msgid "Pulsar para hablar · Silenciar el micrófono"
 msgstr "Push to Talk · Mute microphone"
@@ -3167,6 +3821,9 @@ msgstr "Page {}"
 msgid "Página {} de {}"
 msgstr "Page {} of {}"
 
+msgid "Que ninguna canción suene mucho más fuerte que otra."
+msgstr "So no song plays much louder than another."
+
 msgid "Quedan {} caracteres"
 msgstr "{} characters left"
 
@@ -3176,7 +3833,7 @@ msgstr "Anyone with permission to manage the server bypasses AutoMod."
 msgid "Quiere ser tu amigo en Discord"
 msgstr "Wants to be your friend on Discord"
 
-msgid "Quieta"
+msgid "Quieto"
 msgstr "Still"
 
 msgid "Quieto por «Reducir movimiento» (Animaciones)."
@@ -3200,6 +3857,12 @@ msgstr "Removes fans, keyboard and background noise (RNNoise)."
 msgid "Quitar"
 msgstr "Remove"
 
+msgid "Quitar 1 repetida"
+msgstr "Remove 1 duplicate"
+
+msgid "Quitar PIN"
+msgstr "Remove PIN"
+
 msgid "Quitar a {}"
 msgstr "Remove {}"
 
@@ -3211,6 +3874,15 @@ msgstr "Remove avatar"
 
 msgid "Quitar banner"
 msgstr "Remove banner"
+
+msgid "Quitar de favoritas"
+msgstr "Remove from favorites"
+
+msgid "Quitar de la cola"
+msgstr "Remove from queue"
+
+msgid "Quitar de la lista"
+msgstr "Remove from playlist"
 
 msgid "Quitar del canal"
 msgstr "Remove from channel"
@@ -3224,11 +3896,17 @@ msgstr "Remove this mention from the inbox"
 msgid "Quitar icono"
 msgstr "Remove icon"
 
+msgid "Quitar la carpeta {}"
+msgstr "Remove folder {}"
+
 msgid "Quitar silencio manual para usar Pulsar para hablar"
 msgstr "Turn off manual mute to use Push to Talk"
 
 msgid "Quitar {}"
 msgstr "Remove {}"
+
+msgid "Quitar {} repetidas"
+msgstr "Remove {} duplicates"
 
 msgid "Qué aplicación se baja"
 msgstr "Which app to lower"
@@ -3248,6 +3926,12 @@ msgstr "What it does"
 msgid "Qué se baja"
 msgstr "What to lower"
 
+msgid "Radios"
+msgstr "Radio"
+
+msgid "Radios en directo"
+msgstr "Live radio"
+
 msgid "Reabrir"
 msgstr "Reopen"
 
@@ -3263,6 +3947,9 @@ msgstr "React with {}"
 msgid "Reacciones"
 msgstr "Reactions"
 
+msgid "Reacciones flotando sobre la carátula"
+msgstr "Reactions floating over the cover"
+
 msgid "Reanudar"
 msgstr "Resume"
 
@@ -3277,6 +3964,9 @@ msgstr "Decline request"
 
 msgid "Recientes"
 msgstr "Recent"
+
+msgid "Recordar la cola al cerrar DisCol"
+msgstr "Remember the queue when DisCol closes"
 
 msgid "Red y Discord"
 msgstr "Network and Discord"
@@ -3311,6 +4001,15 @@ msgstr "Idle clock"
 msgid "Reparto entre los dos chats"
 msgstr "Split between the two chats"
 
+msgid "Repetir: esta canción"
+msgstr "Repeat: this song"
+
+msgid "Repetir: la cola"
+msgstr "Repeat: the queue"
+
+msgid "Repetir: no"
+msgstr "Repeat: off"
+
 msgid "Reproducir"
 msgstr "Play"
 
@@ -3319,6 +4018,9 @@ msgstr "Play GIFs in chat"
 
 msgid "Reproducir {}"
 msgstr "Play {}"
+
+msgid "Reproductor"
+msgstr "Player"
 
 msgid "Requiere Nitro"
 msgstr "Requires Nitro"
@@ -3389,6 +4091,9 @@ msgstr "Revoke"
 msgid "Revocar una invitación la deja inservible para siempre; quien ya entró se queda."
 msgstr "Revoking an invite makes it useless forever; anyone who already joined stays."
 
+msgid "Rock"
+msgstr "Rock"
+
 msgid "Rol"
 msgstr "Role"
 
@@ -3404,20 +4109,20 @@ msgstr "Roles of “{}”"
 msgid "Roles y permisos"
 msgstr "Roles and permissions"
 
-msgid "Rápida"
-msgstr "Fast"
-
 msgid "Rápido"
 msgstr "Fast"
 
 msgid "SPOILER"
 msgstr "SPOILER"
 
-msgid "Sakura"
-msgstr "Sakura"
-
 msgid "Sala de voz"
 msgstr "Voice room"
+
+msgid "Sale en el inicio y en la pantalla de bloqueo. DisCol no busca dónde estás: usa la ciudad que escribas."
+msgstr "Shown on the home and lock screens. DisCol does not look up where you are: it uses the city you type."
+
+msgid "Salen los trozos que llevan el título y los de las letras que ya abriste aquí."
+msgstr "Finds bits that contain the title and lines from lyrics you've already opened here."
 
 msgid "Saliendo…"
 msgstr "Leaving…"
@@ -3443,6 +4148,9 @@ msgstr "Leave group"
 msgid "Salir del hilo"
 msgstr "Leave thread"
 
+msgid "Salir del modo cine"
+msgstr "Leave cinema mode"
+
 msgid "Salir del servidor"
 msgstr "Leave server"
 
@@ -3451,6 +4159,9 @@ msgstr "Leave without notifying the group"
 
 msgid "Salto al añadir una reacción"
 msgstr "Bounce when adding a reaction"
+
+msgid "Saludar al abrir DisCol"
+msgstr "Say hello when DisCol opens"
 
 msgid "Saludar al iniciar DisCol"
 msgstr "Greet when DisCol starts"
@@ -3463,6 +4174,12 @@ msgstr "It will apply on the next call."
 
 msgid "Se añadirán al próximo mensaje (10 archivos y 10 MiB como mucho)."
 msgstr "They'll be added to the next message (10 files and 10 MiB at most)."
+
+msgid "Se busca a la vez en tus fuentes. Muchas canciones comerciales no están: son catálogos libres."
+msgstr "All your sources are searched at once. Many commercial songs aren't there: these are free catalogs."
+
+msgid "Se cerró varias veces seguidas. Puedes intentarlo otra vez."
+msgstr "It closed several times in a row. You can try again."
 
 msgid "Se comprueba en este equipo, incluso para dominios de confianza. La lista se actualiza con el catálogo firmado de la tienda."
 msgstr "Checks run locally, even for trusted domains. The list is updated with the store's signed catalog."
@@ -3485,26 +4202,35 @@ msgstr "Reads as: {}"
 msgid "Se les llama sin preguntar:"
 msgstr "Called without asking:"
 
-msgid "Se mueve despacio y se para sin foco, minimizado o en la bandeja."
-msgstr "Moves slowly and stops when unfocused, minimized or in the tray."
-
 msgid "Se parece a un amigo"
 msgstr "Looks like a friend"
 
 msgid "Se parece a un amigo. Verifica su identidad."
 msgstr "Looks like a friend. Verify their identity."
 
-msgid "Se ve detrás del chat. Se detiene sin foco, minimizado o en la bandeja."
-msgstr "Shown behind the chat. Stops when unfocused, minimized or in the tray."
+msgid "Se saca en devportal.jamendo.com. Se guarda en el Administrador de credenciales de Windows."
+msgstr "You get it at devportal.jamendo.com. It's stored in Windows Credential Manager."
+
+msgid "Se ve quién escribe o llama y qué dice, también en los avisos de Windows."
+msgstr "Shows who writes or calls and what they say, in Windows notifications too."
 
 msgid "Seguir cursor"
 msgstr "Follow cursor"
+
+msgid "Seguir escuchando"
+msgstr "Keep listening"
+
+msgid "Seguirte con la mirada"
+msgstr "Follow you with her eyes"
 
 msgid "Seguridad"
 msgstr "Security"
 
 msgid "Seguridad del servidor"
 msgstr "Server security"
+
+msgid "Sensación {}"
+msgstr "Feels like {}"
 
 msgid "Separación"
 msgstr "Spacing"
@@ -3524,11 +4250,26 @@ msgstr "Servers"
 msgid "Servidores en común — {}"
 msgstr "Mutual servers — {}"
 
+msgid "Servidores y canales van juntos en una cápsula separada del borde. También flota la lista de miembros."
+msgstr "Servers and channels share one capsule away from the edge. The member list floats too."
+
+msgid "Si coinciden los dos, manda la temporada."
+msgstr "If both apply, the season wins."
+
+msgid "Si la ventana es estrecha, ocupa todo el sitio."
+msgstr "If the window is narrow, it takes the whole space."
+
+msgid "Si tienes en archivos las que faltan, añade la carpeta y saldrán en «Tu música»."
+msgstr "If you have the missing ones as files, add the folder and they'll show up in “Your music”."
+
 msgid "Si una actualización no arranca, cierra DisCol y ejecuta %LOCALAPPDATA%\\DiscordLigero\\Rescate\\Volver.exe desde Windows."
 msgstr "If an update doesn't start, close DisCol and run %LOCALAPPDATA%\\DiscordLigero\\Rescate\\Volver.exe from Windows."
 
 msgid "Siempre"
 msgstr "Always"
+
+msgid "Siempre a la vista, encima de las demás ventanas. No quita el foco a lo que estés haciendo y recuerda dónde lo dejas."
+msgstr "Always in view, on top of other windows. It doesn't steal focus from what you're doing and remembers where you leave it."
 
 msgid "Siempre activo. DisCol no envía eventos de analíticas."
 msgstr "Always on. DisCol doesn't send analytics events."
@@ -3581,8 +4322,8 @@ msgstr "No color"
 msgid "Sin estilo"
 msgstr "No style"
 
-msgid "Sin fondo"
-msgstr "No background"
+msgid "Sin hueco"
+msgstr "Gapless"
 
 msgid "Sin lupa"
 msgstr "No magnifier"
@@ -3590,14 +4331,17 @@ msgstr "No magnifier"
 msgid "Sin opciones adicionales."
 msgstr "No additional options."
 
+msgid "Sin repetidas"
+msgstr "No duplicates"
+
 msgid "Sin resultados"
 msgstr "No results"
 
 msgid "Sin tamaño mínimo de ventana"
 msgstr "No minimum window size"
 
-msgid "Sincronizar"
-msgstr "Sync"
+msgid "Sirve para «Seguir escuchando», el resumen del mes y tu código de gustos. No sale de aquí."
+msgstr "Used for “Keep listening”, the monthly summary and your taste code. It never leaves here."
 
 msgid "Sobran {} caracteres"
 msgstr "{} characters over"
@@ -3608,20 +4352,17 @@ msgstr "About me"
 msgid "Sobre mí en este servidor"
 msgstr "About me in this server"
 
-msgid "Solo MD"
-msgstr "DMs only"
-
 msgid "Solo al pulsar «Traducir», el texto del mensaje va a {}, sin tu cuenta, nombres, enlaces ni identificadores. Es gratuito: 5000 caracteres al día."
 msgstr "Only when you click “Translate”, the message text goes to {}, without your account, names, links or identifiers. It's free: 5000 characters a day."
 
 msgid "Solo con la ventana de DisCol activa."
 msgstr "Only while the DisCol window is active."
 
+msgid "Solo con las fuentes activas, con LRCLIB para la letra y con el servicio de la lista que importes. Sin analíticas."
+msgstr "Only the sources that are on, LRCLIB for lyrics and the service of any playlist you import. No analytics."
+
 msgid "Solo de desconocidos"
 msgstr "Only from strangers"
-
-msgid "Solo en tu llamada. Vuelve sola a su volumen."
-msgstr "Only in your call. It returns to its volume by itself."
 
 msgid "Solo lectura. Se combinan los roles de los bots y miembros en memoria y se revisan excepciones de canal por rol y por persona. Fuera de la lista solo se conocen los roles propios de los bots y las excepciones explícitas. Un rol es amplio desde 10 miembros."
 msgstr "Read-only. The roles of bots and of members in memory are combined, and channel overrides per role and per person are checked. Outside the list, only bots' own roles and explicit overrides are known. A role is broad from 10 members."
@@ -3632,14 +4373,26 @@ msgstr "Only you see it, in DisCol. Nothing changes in Discord."
 msgid "Solo menciones"
 msgstr "Only mentions"
 
+msgid "Solo mientras estás en una llamada. Vuelve sola a su volumen."
+msgstr "Only while you're in a call. It returns to its volume by itself."
+
+msgid "Solo para verlo"
+msgstr "View only"
+
 msgid "Solo se admiten manifiestos JSON de DisCol. Los plugins externos no pueden acceder a archivos ni a la red."
 msgstr "Only DisCol JSON manifests are allowed. External plugins can't access files or the network."
 
 msgid "Solo se comparan nombres y fotos en memoria. Una coincidencia puede ser casual."
 msgstr "Only names and photos in memory are compared. A match may be a coincidence."
 
+msgid "Solo se mueve en el inicio y en la pantalla de bloqueo, con la ventana a la vista."
+msgstr "It only moves on the home and lock screens, while the window is visible."
+
 msgid "Solo se ve en DisCol: en Discord tu nombre sigue igual. Pasa el ratón por un estilo para verlo moverse. El de otra persona se elige con clic derecho sobre ella."
 msgstr "Only visible in DisCol: in Discord your name stays the same. Hover over a style to see it move. To choose another person's, right-click them."
+
+msgid "Solo se ve que hay un mensaje o una llamada, sin nombres ni texto."
+msgstr "Only shows that there is a message or a call, with no names or text."
 
 msgid "Solo su dueño puede quitar personas."
 msgstr "Only its owner can remove people."
@@ -3650,11 +4403,23 @@ msgstr "Only you can remove people or transfer the group."
 msgid "Solo va el texto: sin tu cuenta, tu token, identificadores, nombres mencionados ni enlaces. Como en cualquier conexión, el servicio ve tu dirección IP. Es gratuito, con un límite de 5000 caracteres al día."
 msgstr "Only the text is sent: without your account, your token, identifiers, mentioned names or links. As with any connection, the service sees your IP address. It's free, with a limit of 5000 characters a day."
 
+msgid "Solo {}"
+msgstr "Only {}"
+
 msgid "Son los ajustes de tu cuenta: valen también en Discord."
 msgstr "These are your account settings: they also apply in Discord."
 
 msgid "Sonando"
 msgstr "Playing"
+
+msgid "Sonar"
+msgstr "Play"
+
+msgid "Sonar a continuación"
+msgstr "Play next"
+
+msgid "Sonido"
+msgstr "Sound"
 
 msgid "Sonido cuando entra en tu llamada"
 msgstr "Sound when they join your call"
@@ -3677,6 +4442,12 @@ msgstr "Call sounds"
 msgid "Sonidos y voz…"
 msgstr "Sounds and voice…"
 
+msgid "Sonrisa"
+msgstr "Smile"
+
+msgid "Sorpréndeme"
+msgstr "Surprise me"
+
 msgid "Soundboard"
 msgstr "Soundboard"
 
@@ -3692,14 +4463,14 @@ msgstr "Streamer translator local privacy analytics data blur images photo GPS l
 msgid "Suave"
 msgstr "Soft"
 
-msgid "Suave (60)"
-msgstr "Smooth (60)"
-
 msgid "Subir"
 msgstr "Move up"
 
 msgid "Subir icono"
 msgstr "Upload icon"
+
+msgid "Subir un puesto"
+msgstr "Move up"
 
 msgid "Subir y enviar enlace"
 msgstr "Upload and send link"
@@ -3712,6 +4483,9 @@ msgstr "Drop the files to attach them"
 
 msgid "Suelta para adjuntar"
 msgstr "Drop to attach"
+
+msgid "Suena un trozo de 30 segundos de tu cola y la gente responde en el chat de la llamada. Quien use DisCol lo oye con «Escuchar a la vez», sin ver el título; los demás, si compartes el sonido de la pantalla. DisCol suma los puntos."
+msgstr "A 30-second clip from your queue plays and people answer in the call's chat. DisCol users hear it with “Listen along”, without seeing the title; everyone else hears it if you share your screen's sound. DisCol adds up the points."
 
 msgid "Sugerencias"
 msgstr "Suggestions"
@@ -3728,11 +4502,20 @@ msgstr "Noise suppression"
 msgid "Sustituye la ventana flotante por los nombres de quienes hablan. Los clics pasan al juego. Usa el modo ventana o sin bordes."
 msgstr "Replaces the floating window with the names of people speaking. Clicks go through to the game. Use windowed or borderless mode."
 
+msgid "Sutil"
+msgstr "Subtle"
+
+msgid "Tamaño"
+msgstr "Size"
+
 msgid "Tamaño del texto"
 msgstr "Text size"
 
 msgid "Tamaño {} por ciento"
 msgstr "Size {} percent"
+
+msgid "Tapa DisCol con el reloj, la música y los avisos. Solo oculta la app: no cifra nada, y quien use tu sesión de Windows puede abrir sus archivos."
+msgstr "Covers DisCol with the clock, music and notices. It only hides the app: nothing is encrypted, and anyone using your Windows session can open its files."
 
 msgid "Tapa correos, teléfonos, tokens y enlaces de invitación en mensajes, perfiles y ajustes. Se ven al pulsarlos. Las notificaciones no dicen quién escribe ni qué."
 msgstr "Covers emails, phone numbers, tokens and invite links in messages, profiles and settings. Click to reveal them. Notifications don't say who writes or what."
@@ -3745,6 +4528,12 @@ msgstr "Cover application"
 
 msgid "Tapar ventana"
 msgstr "Cover window"
+
+msgid "Tarda más de lo normal…"
+msgstr "Taking longer than usual…"
+
+msgid "Tarjetas de LilyMusic en el chat"
+msgstr "LilyMusic cards in the chat"
 
 msgid "Te han invitado a"
 msgstr "You've been invited to"
@@ -3773,6 +4562,9 @@ msgstr "Keep it always on top"
 msgid "Termina en la ventana de Discord…"
 msgstr "Finish in the Discord window…"
 
+msgid "Terminar"
+msgstr "Finish"
+
 msgid "Terminar y escuchar"
 msgstr "Finish and listen"
 
@@ -3791,6 +4583,9 @@ msgstr "Text or filters, like “from: ana”"
 msgid "Texto que buscar"
 msgstr "Text to find"
 
+msgid "Teñir DisCol con el color de la carátula"
+msgstr "Tint DisCol with the cover's color"
+
 msgid "Tiempo de espera"
 msgstr "Timeout"
 
@@ -3806,14 +4601,26 @@ msgstr "Channel type"
 msgid "Tipo de la regla nueva"
 msgstr "New rule type"
 
+msgid "Toca el corazón de una canción y la tendrás aquí."
+msgstr "Tap a song's heart and you'll have it here."
+
 msgid "Todas"
 msgstr "All"
 
 msgid "Todavía no has escrito nada."
 msgstr "You haven't written anything yet."
 
+msgid "Todavía no hay ninguna. Los archivos no se mueven ni se copian."
+msgstr "None yet. Files are never moved or copied."
+
 msgid "Todo"
 msgstr "All"
+
+msgid "Todo leído"
+msgstr "All read"
+
+msgid "Todo leído. Nadie te ha mencionado."
+msgstr "All read. Nobody has mentioned you."
 
 msgid "Todos"
 msgstr "All"
@@ -3839,6 +4646,12 @@ msgstr "Translator"
 msgid "Traer el vídeo aquí"
 msgstr "Bring the video here"
 
+msgid "Traje"
+msgstr "Outfit"
+
+msgid "Trajes de temporada: Navidad, Halloween y verano"
+msgstr "Seasonal outfits: Christmas, Halloween and summer"
+
 msgid "Transferir"
 msgstr "Transfer"
 
@@ -3851,6 +4664,9 @@ msgstr "Transition when switching channels"
 msgid "Transparencia de los paneles"
 msgstr "Panel transparency"
 
+msgid "Trenzas"
+msgstr "Braids"
+
 msgid "Tritanopia"
 msgstr "Tritanopia"
 
@@ -3860,14 +4676,44 @@ msgstr "Your activity: {}"
 msgid "Tu directo"
 msgstr "Your stream"
 
+msgid "Tu espacio"
+msgstr "Your space"
+
+msgid "Tu espacio barra lateral flotante separada borde cápsula esquinas servidores canales"
+msgstr "Your space sidebar floating detached edge capsule corners servers channels"
+
+msgid "Tu espacio bloqueo bloquear PIN inactivo ausente avisos ocultar privacidad"
+msgstr "Your space lock PIN idle away notices hide privacy"
+
+msgid "Tu espacio clima tiempo ciudad temperatura lluvia nieve grados pronóstico"
+msgstr "Your space weather city temperature rain snow degrees forecast"
+
+msgid "Tu espacio cristal vidrio transparencia desenfoque brillo luz refracción Apple paneles isla menús"
+msgstr "Your space glass transparency blur shine light refraction Apple panels island menus"
+
+msgid "Tu espacio inicio widgets reloj clima música amigos menciones conversación notas"
+msgstr "Your space home widgets clock weather music friends mentions chat notes"
+
+msgid "Tu espacio vista previa mantener pulsado chat canal sin leer"
+msgstr "Your space preview press and hold chat channel unread"
+
 msgid "Tu estado"
 msgstr "Your status"
 
 msgid "Tu estado con este perfil"
 msgstr "Your status with this profile"
 
+msgid "Tu inicio está vacío"
+msgstr "Your home is empty"
+
+msgid "Tu mes"
+msgstr "Your month"
+
 msgid "Tu micrófono y tus altavoces se ajustan en Audio."
 msgstr "Your microphone and speakers are set up in Audio."
+
+msgid "Tu música"
+msgstr "Your music"
 
 msgid "Tu perfil de Discord"
 msgstr "Your Discord profile"
@@ -3875,8 +4721,23 @@ msgstr "Your Discord profile"
 msgid "Tu servidor es donde te reúnes con tus amigos. Crea uno o únete con una invitación."
 msgstr "Your server is where you and your friends hang out. Create one or join with an invite."
 
+msgid "Tus amigos ven la canción en tu perfil y pueden oírla a la vez. La música de tu disco se ve, pero no se puede seguir."
+msgstr "Your friends see the song on your profile and can listen along. Music on your drive is shown but can't be followed."
+
+msgid "Tus horas"
+msgstr "Your hours"
+
+msgid "Tus listas"
+msgstr "Your playlists"
+
 msgid "Título"
 msgstr "Title"
+
+msgid "Tú pones la música y quien se una va a tu ritmo: pausas, saltos y canciones."
+msgstr "You play the music and whoever joins follows along: pauses, skips and songs."
+
+msgid "Tú: {}"
+msgstr "You: {}"
 
 msgid "Umbral de voz"
 msgstr "Voice threshold"
@@ -3890,17 +4751,32 @@ msgstr "A WAV, OGG or MP3 file, 5 seconds and 1 MB at most."
 msgid "Un momento…"
 msgstr "One moment…"
 
+msgid "Un sitio con tus widgets, en el primer botón de la barra lateral."
+msgstr "A place for your widgets, on the first button of the sidebar."
+
 msgid "Un sonido distinto para cada servidor o persona, y otro para cuando esa persona entra en tu llamada. También con clic derecho sobre ellos."
 msgstr "A different sound for each server or person, and another for when that person joins your call. You can also right-click them."
 
+msgid "Un trozo que lleve el título"
+msgstr "A bit that contains the title"
+
+msgid "Un vídeo MP4 o MOV de hasta 512 MB, un GIF o una imagen. Del vídeo se repiten los primeros 20 segundos, sin sonido. El original no se toca y nada sale de tu PC."
+msgstr "An MP4 or MOV video up to 512 MB, a GIF or an image. The first 20 seconds of the video repeat, without sound. The original isn't changed and nothing leaves your PC."
+
 msgid "Una barra abajo con la memoria privada y el procesador de DisCol, y del auxiliar de vídeo si está en marcha. Se mide cada 2 segundos y se para sin foco o en la bandeja."
 msgstr "A bar at the bottom with the private memory and CPU of DisCol, and of the video helper if it's running. Measured every 2 seconds; stops when unfocused or in the tray."
+
+msgid "Una canción o una lista compartida se ve con carátula y botones. Apagado, queda el texto del mensaje."
+msgstr "A shared song or playlist shows with its cover and buttons. When off, only the message text remains."
 
 msgid "Una por línea o separadas por comas. Con * al principio o al final también coincide dentro de otra palabra: gato*"
 msgstr "One per line or separated by commas. With * at the start or end it also matches inside another word: cat*"
 
 msgid "Una por línea, con la sintaxis de Rust; hasta 10 de 260 caracteres."
 msgstr "One per line, with Rust syntax; up to 10 of 260 characters."
+
+msgid "Unidades"
+msgstr "Units"
 
 msgid "Unirse"
 msgstr "Join"
@@ -3935,11 +4811,26 @@ msgstr "Use my profile's"
 msgid "Usar el resultado"
 msgstr "Use the result"
 
+msgid "Usar mi vídeo o imagen"
+msgstr "Use my video or image"
+
+msgid "Usar mis archivos"
+msgstr "Use my files"
+
+msgid "Usar toda la ventana"
+msgstr "Use the whole window"
+
+msgid "Usar {}, {}"
+msgstr "Use {}, {}"
+
 msgid "Uso de DisCol: {}"
 msgstr "DisCol usage: {}"
 
 msgid "VER"
 msgstr "VIEW"
+
+msgid "Vaciar"
+msgstr "Clear"
 
 msgid "Vacío: se ve la biografía de tu perfil."
 msgstr "Empty: your profile's bio is shown."
@@ -3958,6 +4849,9 @@ msgstr "Speed"
 
 msgid "Velocidad {}"
 msgstr "Speed {}"
+
+msgid "Ventana"
+msgstr "Window"
 
 msgid "Ventana flotante al salir de DisCol"
 msgstr "Floating window when leaving DisCol"
@@ -3992,14 +4886,14 @@ msgstr "View in a separate window"
 msgid "Ver ficha"
 msgstr "View details"
 
-msgid "Ver galería"
-msgstr "View gallery"
-
 msgid "Ver hilo"
 msgstr "View thread"
 
 msgid "Ver hilos"
 msgstr "View threads"
+
+msgid "Ver la respuesta"
+msgstr "Show the answer"
 
 msgid "Ver la transmisión de {}"
 msgstr "Watch {}'s stream"
@@ -4022,6 +4916,9 @@ msgstr "See permissions"
 msgid "Ver personas del grupo"
 msgstr "View people in the group"
 
+msgid "Ver qué escuchan tus amigos"
+msgstr "See what your friends are listening to"
+
 msgid "Ver transmisión"
 msgstr "Watch Stream"
 
@@ -4034,14 +4931,23 @@ msgstr "Vertical"
 msgid "Viendo"
 msgstr "Watching"
 
-msgid "Vinilo que gira"
-msgstr "Spinning vinyl"
+msgid "Vienen todos con DisCol. Pasa el puntero por uno para verlo en movimiento."
+msgstr "They all come with DisCol. Hover over one to see it move."
 
 msgid "Vista previa"
 msgstr "Preview"
 
+msgid "Vista previa al mantener pulsado"
+msgstr "Preview on press and hold"
+
+msgid "Vista previa de chats"
+msgstr "Chat preview"
+
 msgid "Vista previa de lo que compartes"
 msgstr "Preview of what you're sharing"
+
+msgid "Vista previa de {}"
+msgstr "Preview of {}"
 
 msgid "Vista previa del movimiento"
 msgstr "Motion preview"
@@ -4061,8 +4967,11 @@ msgstr "Seen <1 min ago"
 msgid "Visto hace {} min"
 msgstr "Seen {} min ago"
 
-msgid "Volumen de DiscolFy"
-msgstr "DiscolFy volume"
+msgid "Voces"
+msgstr "Vocals"
+
+msgid "Volumen"
+msgstr "Volume"
 
 msgid "Volumen de cada persona"
 msgstr "Each person's volume"
@@ -4097,6 +5006,9 @@ msgstr "User volume"
 msgid "Volumen del vídeo"
 msgstr "Video volume"
 
+msgid "Volumen igualado"
+msgstr "Evened volume"
+
 msgid "Volver a DisCol"
 msgstr "Back to DisCol"
 
@@ -4112,11 +5024,20 @@ msgstr "Restore what I had"
 msgid "Volver a oír"
 msgstr "Unmute audio"
 
+msgid "Volver al diseño original"
+msgstr "Restore the original layout"
+
+msgid "Votar la siguiente"
+msgstr "Vote for the next one"
+
 msgid "Voz"
 msgstr "Voice"
 
 msgid "Voz y vídeo"
 msgstr "Voice & Video"
+
+msgid "Vuelve en pausa, donde la dejaste."
+msgstr "It comes back paused, where you left it."
 
 msgid "Vídeo de {}"
 msgstr "{}'s video"
@@ -4124,23 +5045,17 @@ msgstr "{}'s video"
 msgid "Vídeo de {} a pantalla completa"
 msgstr "{}'s video in full screen"
 
+msgid "Widgets"
+msgstr "Widgets"
+
 msgid "Windows no tiene diccionarios de español, inglés ni portugués. Instálalos en Configuración > Hora e idioma."
 msgstr "Windows has no Spanish, English or Portuguese dictionaries. Install them in Settings > Time & language."
-
-msgid "Windows tiene apagadas las animaciones, pero este fondo se mueve. Para pararlo, usa la velocidad «Quieta»."
-msgstr "Windows has animations turned off, but this background moves. To stop it, use the “Still” speed."
 
 msgid "Windows tiene apagadas las animaciones: DisCol tampoco se anima."
 msgstr "Windows has animations turned off: DisCol doesn't animate either."
 
 msgid "Windows usa el peso disponible más cercano."
 msgstr "Windows uses the closest available weight."
-
-msgid "YouTube Music"
-msgstr "YouTube Music"
-
-msgid "YouTube Music funciona con el motor web de Windows, fuera de la memoria de DisCol. Suele ocupar entre 350 y 450 MB mientras suena. Tras unos minutos en pausa y con el cajón cerrado, se cierra solo y recuerda por dónde ibas."
-msgstr "YouTube Music runs on Windows' web engine, outside DisCol's memory. It usually takes 350 to 450 MB while playing. After a few minutes paused with the drawer closed, it shuts down by itself and remembers where you were."
 
 msgid "Zoom"
 msgstr "Zoom"
@@ -4178,20 +5093,56 @@ msgstr "private · "
 msgid "servidor"
 msgstr "server"
 
+msgid "sin leer"
+msgstr "unread"
+
 msgid "te está llamando…"
 msgstr "is calling you…"
 
 msgid "web"
 msgstr "web"
 
+msgid "{} %"
+msgstr "{}%"
+
+msgid "{} % en tus fuentes"
+msgstr "{}% in your sources"
+
+msgid "{} avisos"
+msgstr "{} notices"
+
+msgid "{} canciones"
+msgstr "{} songs"
+
+msgid "{} canciones en la cola"
+msgstr "{} songs in the queue"
+
+msgid "{} conectados"
+msgstr "{} online"
+
+msgid "{} de {}"
+msgstr "{} of {}"
+
+msgid "{} está apagada"
+msgstr "{} is off"
+
 msgid "{} fps"
 msgstr "{} fps"
+
+msgid "{} hercios"
+msgstr "{} hertz"
 
 msgid "{} horas"
 msgstr "{} hours"
 
+msgid "{} máx. · {} mín."
+msgstr "{} high · {} low"
+
 msgid "{} respuestas"
 msgstr "{} replies"
+
+msgid "{} s"
+msgstr "{} s"
 
 msgid "{} será la única persona que pueda quitar a gente y transferir «{}». Solo esa persona podrá devolvértelo."
 msgstr "{} will be the only person who can remove people and transfer “{}”. Only they can give it back to you."
@@ -4208,11 +5159,23 @@ msgstr "{} · Version {} · Author {}"
 msgid "{} · llamando…"
 msgstr "{} · calling…"
 
+msgid "{} · sigue sin leer"
+msgstr "{} · still unread"
+
+msgid "{} ×"
+msgstr "{}×"
+
 msgid "{}, código hexadecimal"
 msgstr "{}, hex code"
 
 msgid "{}, y {} más"
 msgstr "{}, and {} more"
+
+msgid "{}, {}"
+msgstr "{}, {}"
+
+msgid "{}, {} menciones"
+msgstr "{}, {} mentions"
 
 msgid "{}, {} respuestas"
 msgstr "{}, {} replies"
@@ -4250,11 +5213,20 @@ msgstr "{}, {}!"
 msgid "«Traducir» en el menú de un mensaje (clic derecho) pone la traducción debajo. Idioma de destino:"
 msgstr "“Translate” in a message's menu (right-click) puts the translation below it. Target language:"
 
+msgid "°C"
+msgstr "°C"
+
 msgid "¿Banear a {} de «{}»? No podrá volver a entrar hasta que se le quite el baneo."
 msgstr "Ban {} from “{}”? They can't rejoin until they're unbanned."
 
 msgid "¿Borrar el rol «{}»? Quien lo tenga lo perderá."
 msgstr "Delete the role “{}”? Anyone who has it will lose it."
+
+msgid "¿Cuál es?"
+msgstr "Which one is it?"
+
+msgid "¿Eliminar esta lista? Las canciones no se borran."
+msgstr "Delete this playlist? The songs aren't deleted."
 
 msgid "¿Expulsar a {} de «{}»? Podrá volver si alguien le invita."
 msgstr "Kick {} from “{}”? They can come back if someone invites them."
@@ -4262,17 +5234,29 @@ msgstr "Kick {} from “{}”? They can come back if someone invites them."
 msgid "¿Llamar ahora?"
 msgstr "Call now?"
 
+msgid "¿Olvidaste el PIN? Cierra sesión y quítalo"
+msgstr "Forgot the PIN? Sign out and remove it"
+
 msgid "¿Quitar los permisos de «{}» en este canal?"
 msgstr "Remove the permissions of “{}” in this channel?"
 
+msgid "¿Qué ciudad?"
+msgstr "Which city?"
+
 msgid "¿Qué estás haciendo?"
 msgstr "What are you up to?"
+
+msgid "¿Qué te apetece?"
+msgstr "What are you in the mood for?"
 
 msgid "¿Seguro que quieres salir de «{}»? No podrás volver a entrar a menos que te vuelvan a invitar."
 msgstr "Are you sure you want to leave “{}”? You can't rejoin unless you're invited again."
 
 msgid "Última actividad"
 msgstr "Last activity"
+
+msgid "Última conversación"
+msgstr "Latest chat"
 
 msgid "Último fallo"
 msgstr "Last failure"

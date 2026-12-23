@@ -1,0 +1,42 @@
+[package]
+name = "lily-engine"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+lily-proto = { path = "../lily-proto" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# rustls con ring y las raíces de Mozilla, como la app: el verificador de
+# Windows (y WinHTTP) se queda con unos 3 MB de memoria privada.
+ureq = { version = "3.6", default-features = false, features = [
+    "gzip", "rustls-no-provider", "rustls-webpki-roots",
+] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+symphonia = { version = "0.6.1", default-features = false, features = [
+    "aac", "adpcm", "alac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav",
+] }
+# La misma libopus que usa la voz.
+opus = "=0.4.0"
+lofty = "0.26"
+rusqlite = { version = "0.44", features = ["bundled"] }
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "=0.62.2"
+features = [
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_JobObjects",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
+]

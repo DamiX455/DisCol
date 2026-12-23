@@ -200,7 +200,19 @@ pub fn file(name: &str) -> Option<PathBuf> {
 }
 
 pub fn read(name: &str) -> Option<String> {
-    std::fs::read_to_string(file(name)?).ok()
+    try_read(name).ok().flatten()
+}
+
+/// `Ok(None)`: todavía no existe. Un error es que está y no se deja leer.
+pub fn try_read(name: &str) -> std::io::Result<Option<String>> {
+    let Some(path) = file(name) else {
+        return Ok(None);
+    };
+    match std::fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// Guarda el archivo entero o deja el anterior: se escribe al lado y se

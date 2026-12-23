@@ -6,7 +6,8 @@
 //! The window keeps what was painted (DWM redirection surface), so a frame
 //! is drawn line by line into a small band that is copied to the window each
 //! time it fills: a full repaint at 2560×1440 needs 256 KB instead of 14 MB.
-//! The band gives its memory back once it rests.
+//! The band gives its memory back once it rests. With something live behind
+//! the scene (`live.rs`), the band is shared with the strips that show it.
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
@@ -29,8 +30,15 @@ use windows::Win32::Graphics::Gdi::{
 use winit::event_loop::ActiveEventLoop;
 
 use super::WinitCompatibleRenderer;
-use crate::live::{self, Backdrop, Rect};
+use crate::live;
 use crate::winitwindowadapter::WinitWindowAdapter;
+
+#[path = "strips.rs"]
+mod strips;
+use strips::{Section, Strips};
+
+/// `(x, y, width, height)` in window pixels.
+type Rect = (usize, usize, usize, usize);
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -53,7 +61,7 @@ const PAGE_READWRITE: u32 = 0x04;
 const CHUNK: usize = 64 * 1024;
 /// Size of the band, in whole lines (at least `MIN_LINES`).
 const BAND: usize = 256 * 1024;
-const MIN_LINES: usize = live::TILE.1 as usize;
+const MIN_LINES: usize = 16;
 /// Lines not repainted for this long give their memory back. Longer than
 /// half a caret blink (500 ms), so a focused text field reuses its lines.
 const REST: Duration = Duration::from_millis(600);
@@ -118,6 +126,8 @@ struct LazyBuffer {
     chunks: Vec<Option<Instant>>,
     /// Time of the current frame.
     now: Instant,
+    /// The band of the strips: its memory belongs to GDI, all or nothing.
+    section: Option<Section>,
 }
 
 impl LazyBuffer {
@@ -137,13 +147,27 @@ impl LazyBuffer {
             height,
             chunks: vec![None; chunks],
             now: Instant::now(),
+            section: None,
         })
     }
 
-    /// The band of a window this wide: a multiple of the tiles of a backdrop.
+    /// The band of a window this wide.
     fn band(width: usize) -> Option<Self> {
         let lines = (BAND / (width.max(1) * size_of::<Pixel>())) & !(MIN_LINES - 1);
         Self::new(width, lines.max(MIN_LINES))
+    }
+
+    /// The band of a window whose scene goes to strips.
+    fn strips(width: usize) -> Option<Self> {
+        let section = Section::new(width)?;
+        Some(Self {
+            base: section.bits,
+            width,
+            height: strips::LINES,
+            chunks: Vec::new(),
+            now: Instant::now(),
+            section: Some(section),
+        })
     }
 
     /// Byte range of the lines `first..first + count`.
@@ -157,6 +181,10 @@ impl LazyBuffer {
     /// and returns the address of the first one.
     fn touch(&mut self, first: usize, count: usize) -> *mut u8 {
         let range = self.bytes(first, count);
+        if self.section.is_some() {
+            // SAFETY: `range` was checked against the size of the section.
+            return unsafe { self.base.add(range.start) };
+        }
         for chunk in range.start / CHUNK..range.end.div_ceil(CHUNK) {
             if self.chunks[chunk].is_none() {
                 // SAFETY: the chunk lies inside the range reserved by `new`.
@@ -212,9 +240,11 @@ impl LazyBuffer {
 
 impl Drop for LazyBuffer {
     fn drop(&mut self) {
-        // SAFETY: `base` came from VirtualAlloc(MEM_RESERVE); size 0 with
-        // MEM_RELEASE frees the whole reservation.
-        unsafe { VirtualFree(self.base.cast(), 0, MEM_RELEASE) };
+        if self.section.is_none() {
+            // SAFETY: `base` came from VirtualAlloc(MEM_RESERVE); size 0 with
+            // MEM_RELEASE frees the whole reservation.
+            unsafe { VirtualFree(self.base.cast(), 0, MEM_RELEASE) };
+        }
     }
 }
 
@@ -224,8 +254,8 @@ struct Band<'a, F: FnMut(&mut LazyBuffer, usize, &[Rect])> {
     buffer: &'a mut LazyBuffer,
     first: usize,
     rects: Vec<Rect>,
-    /// Bands start at multiples of this, so that no tile is split.
-    tile: usize,
+    /// Bands start at multiples of this.
+    step: usize,
     present: F,
 }
 
@@ -253,7 +283,7 @@ impl<F: FnMut(&mut LazyBuffer, usize, &[Rect])> LineBufferProvider for &mut Band
         // Lines come in increasing order.
         if self.rects.is_empty() || line >= self.first + self.buffer.height {
             self.flush();
-            self.first = line - line % self.tile;
+            self.first = line - line % self.step;
         }
         render(&mut self.buffer.line_slice(line - self.first)[range.clone()]);
         let (x, w) = (range.start, range.len());
@@ -264,51 +294,18 @@ impl<F: FnMut(&mut LazyBuffer, usize, &[Rect])> LineBufferProvider for &mut Band
     }
 }
 
-/// Draws a frame: each band goes to `present`, already over its backdrop.
+/// Draws a frame, band by band. Strips take only their own lines, and the
+/// scene without the background of the window.
 fn render_bands(
     renderer: &SoftwareRenderer,
     buffer: &mut LazyBuffer,
-    backdrop: Option<&dyn Backdrop>,
-    mut present: impl FnMut(&mut LazyBuffer, usize, &[Rect]),
+    present: impl FnMut(&mut LazyBuffer, usize, &[Rect]),
 ) {
-    let (across, down) = if backdrop.is_some() { live::TILE } else { (1, 1) };
-    renderer.set_dirty_region_alignment(across, down);
-    renderer.set_transparent_background(backdrop.is_some());
-    let stride = buffer.width;
-    let mut band = Band {
-        buffer,
-        first: 0,
-        rects: Vec::new(),
-        tile: usize::from(down),
-        present: |buffer: &mut LazyBuffer, first, rects: &[Rect]| {
-            if let Some(backdrop) = backdrop {
-                for &(x, y, w, h) in rects {
-                    // The lines start at the window's column 0, the pixels
-                    // that a backdrop takes, at the rectangle's corner.
-                    let pixels = &mut buffer.lines(y - first, h)[x..];
-                    backdrop.compose(pixels, stride, (x, y, w, h));
-                }
-            }
-            present(buffer, first, rects);
-        },
-    };
+    let step = if buffer.section.is_some() { strips::LINES } else { 1 };
+    renderer.set_transparent_background(step > 1);
+    let mut band = Band { buffer, first: 0, rects: Vec::new(), step, present };
     renderer.render_by_line(&mut band);
     band.flush();
-}
-
-/// See [`live::render_offscreen`].
-pub(crate) fn render_offscreen(
-    renderer: &SoftwareRenderer,
-    width: usize,
-    backdrop: &dyn Backdrop,
-    out: &mut dyn FnMut(&[u32], usize, Rect),
-) {
-    let Some(mut buffer) = LazyBuffer::band(width) else { return };
-    render_bands(renderer, &mut buffer, Some(backdrop), |buffer, first, rects| {
-        for &(x, y, w, h) in rects {
-            out(buffer.lines(y - first, h), width, (x, y, w, h));
-        }
-    });
 }
 
 pub struct WinitSoftwareRenderer {
@@ -321,6 +318,8 @@ pub struct WinitSoftwareRenderer {
     stale: Cell<bool>,
     /// Which backdrop the last frame had (0, none): another one repaints all.
     backdrop: Cell<usize>,
+    /// Where the scene is while there is a backdrop.
+    strips: RefCell<Option<Strips>>,
     rest: Timer,
     cache_rest: Rc<Timer>,
     /// Frames painted since the last look of `cache_rest`.
@@ -361,6 +360,7 @@ impl WinitSoftwareRenderer {
             size: Cell::default(),
             stale: Cell::new(true),
             backdrop: Cell::new(0),
+            strips: Default::default(),
             rest: Timer::default(),
             cache_rest: Default::default(),
             painted: Default::default(),
@@ -391,36 +391,42 @@ impl super::WinitCompatibleRenderer for WinitSoftwareRenderer {
         if self.size.replace((width, height)) != (width, height) {
             self.stale.set(true);
         }
-        let backdrop = live::backdrop(&winit_window);
+        let hwnd = window_handle(&winit_window)?;
+        let mut strips = self.strips.borrow_mut();
+        // Without strips the scene goes to the window, opaque.
+        let backdrop = live::backdrop(&winit_window).filter(|_| {
+            let fits = strips.get_or_insert_with(|| Strips::new(hwnd)).fit(width, height);
+            if !fits {
+                live::refuse(&winit_window);
+            }
+            fits
+        });
         let turn = backdrop.as_ref().map_or(0, |(_, turn)| *turn);
         if self.backdrop.replace(turn) != turn {
             self.stale.set(true);
         }
-        if let Some((backdrop, _)) = &backdrop {
-            backdrop.resize(width, height);
-        }
 
         let mut slot = self.buffer.borrow_mut();
-        if slot.as_ref().is_none_or(|b| b.width != width) {
+        if slot.as_ref().is_none_or(|b| b.width != width || b.section.is_some() != backdrop.is_some()) {
             *slot = None;
-            *slot = LazyBuffer::band(width);
+            *slot = if backdrop.is_some() { LazyBuffer::strips(width) } else { LazyBuffer::band(width) };
         }
         let Some(buffer) = slot.as_mut() else {
             return Err("Error reserving the software frame buffer".into());
         };
         buffer.now = Instant::now();
 
-        self.renderer.set_repaint_buffer_type(if self.stale.replace(false) {
+        let whole = self.stale.replace(false);
+        self.renderer.set_repaint_buffer_type(if whole {
             RepaintBufferType::NewBuffer
         } else {
             RepaintBufferType::ReusedBuffer
         });
-        let target = WindowDc::new(&winit_window)?;
+        let target = WindowDc::new(hwnd, strips.is_some())?;
         let mut copied = true;
         let mut bands = 0;
         let lines = buffer.height;
-        let backdrop = backdrop.as_ref().map(|(b, _)| &**b);
-        render_bands(&self.renderer, buffer, backdrop, |buffer, first, rects| {
+        render_bands(&self.renderer, buffer, |buffer, first, rects| {
             // The first band of a big repaint waits for DWM to take the
             // previous frame, so that all of them land in the next one.
             // Small repaints (text, carets, buttons) never wait.
@@ -430,11 +436,26 @@ impl super::WinitCompatibleRenderer for WinitSoftwareRenderer {
                 unsafe { DwmFlush() };
             }
             bands += 1;
-            copied &= target.present(buffer, first, rects);
+            copied &= match (&buffer.section, &*strips) {
+                (Some(section), Some(strips)) => rects
+                    .iter()
+                    .all(|rect| strips.present(section, first, (width, height), *rect)),
+                _ => target.present(buffer, first, rects),
+            };
         });
         if !copied {
             self.stale.set(true);
-            return Err("Error presenting: SetDIBitsToDevice failed".into());
+            return Err("Error presenting: Windows did not take the frame".into());
+        }
+        match (&backdrop, &*strips) {
+            (Some((backdrop, _)), Some(strips)) => {
+                backdrop.resize(width, height);
+                if whole {
+                    strips.fill_base(&**backdrop, (width, height));
+                }
+            }
+            // The window has the scene again.
+            _ => *strips = None,
         }
 
         buffer.release_rested(buffer.now);
@@ -446,6 +467,9 @@ impl super::WinitCompatibleRenderer for WinitSoftwareRenderer {
                 // The timer may fire a little early: rest everything, no
                 // frame was drawn since it was armed.
                 buffer.release_rested(Instant::now() + REST);
+            }
+            if let Some(slot) = weak.upgrade() {
+                _ = slot.borrow_mut().take_if(|b| b.section.is_some());
             }
         });
         self.painted.set(true);
@@ -486,6 +510,7 @@ impl super::WinitCompatibleRenderer for WinitSoftwareRenderer {
         self.rest.stop();
         self.cache_rest.stop();
         self.renderer.window_gone();
+        drop(self.strips.borrow_mut().take());
         drop(self.window.borrow_mut().take());
         drop(self.buffer.borrow_mut().take());
         Ok(())
@@ -495,15 +520,19 @@ impl super::WinitCompatibleRenderer for WinitSoftwareRenderer {
 /// The window to paint on.
 struct WindowDc(HWND, HDC);
 
+fn window_handle(window: &winit::window::Window) -> Result<HWND, PlatformError> {
+    use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
+    match window.window_handle().map(|h| h.as_raw()) {
+        Ok(RawWindowHandle::Win32(h)) => Ok(HWND(h.hwnd.get() as *mut _)),
+        _ => Err("Error presenting: no Win32 window handle".into()),
+    }
+}
+
 impl WindowDc {
-    fn new(window: &winit::window::Window) -> Result<Self, PlatformError> {
-        use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
-        let hwnd = match window.window_handle().map(|h| h.as_raw()) {
-            Ok(RawWindowHandle::Win32(h)) => HWND(h.hwnd.get() as *mut _),
-            _ => return Err("Error presenting: no Win32 window handle".into()),
-        };
+    /// `covered`: there are strips over the window, and it is painted too.
+    fn new(hwnd: HWND, covered: bool) -> Result<Self, PlatformError> {
         // SAFETY: a live window of this thread; released in `drop`.
-        let dc = unsafe { GetDC(Some(hwnd)) };
+        let dc = if covered { strips::under(hwnd) } else { unsafe { GetDC(Some(hwnd)) } };
         if dc.is_invalid() {
             return Err("Error presenting: GetDC failed".into());
         }
@@ -560,15 +589,6 @@ impl WindowDc {
     }
 }
 
-/// See [`live::step`]. A failed copy shows again with the next step.
-pub(crate) fn present_step(window: &winit::window::Window, backdrop: &dyn Backdrop) {
-    if let Ok(dc) = WindowDc::new(window) {
-        backdrop.step(&mut |pixels, stride, rect| {
-            dc.copy(pixels, stride, rect);
-        });
-    }
-}
-
 impl Drop for WindowDc {
     fn drop(&mut self) {
         // SAFETY: pairs with GetDC in `new`.
@@ -613,7 +633,7 @@ mod tests {
             buffer: &mut buffer,
             first: 0,
             rects: Vec::new(),
-            tile: 1,
+            step: 1,
             present: |b: &mut LazyBuffer, first, rects: &[Rect]| {
                 calls += 1;
                 for &(x, y, w, h) in rects {

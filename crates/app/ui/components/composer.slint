@@ -5,6 +5,7 @@ import { KeyAction, AccentButton, GhostButton, Glyphs, Avatar, FadeImage } from 
 import { VoiceNotes, RecorderBar } from "media.slint";
 import { Spell, SpellMarks, SpellMenu } from "spell.slint";
 import { AttachmentOptions } from "attachment-options.slint";
+import { Glass, Liquid } from "glass.slint";
 
 // Una sugerencia del autocompletado: avatar con iniciales, «#» o el emoji,
 // nombre y detalle. La elegida lleva el fondo de selección.
@@ -508,10 +509,16 @@ export component Composer inherits Rectangle {
             border-radius: Theme.corner(22px);
             drop-shadow-offset-y: 3px;
             drop-shadow-color: Theme.shadow.with-alpha(0.22);
-            background: Theme.panel-color(Theme.surface-3, Theme.editor-alpha);
-            border-width: 1px;
+            background: Liquid.on ? transparent : Theme.panel-color(Theme.surface-3, Theme.editor-alpha);
+            border-width: Liquid.on ? 0px : 1px;
             border-color: root.too-long ? Theme.danger : input.has-focus ? Theme.accent : transparent;
             animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            if Liquid.on: Glass { tint: Theme.surface-3; radius: Theme.corner(22px); }
+            if Liquid.on: Rectangle {
+                border-radius: parent.border-radius;
+                border-width: 1px;
+                border-color: parent.border-color;
+            }
 
             // «+»: adjuntar archivos.
             attach := Rectangle {
@@ -542,19 +549,9 @@ export component Composer inherits Rectangle {
                 }
             }
 
-            placeholder := Text {
-                x: 44px;
-                width: max(1px, parent.width - 150px);
-                text: root.editing ? @tr("Edita el mensaje") : root.files.length > 0 ? @tr("Añade un comentario (opcional)") : root.channel-name == "" ? @tr("Enviar mensaje") : root.group || root.thread ? @tr("Enviar mensaje a {}", root.channel-name) : root.dm ? @tr("Enviar mensaje a @{}", root.channel-name) : @tr("Enviar mensaje a #{}", root.channel-name);
-                color: Theme.text-faint;
-                font-size: Theme.font-size;
-                vertical-alignment: center;
-                overflow: elide;
-                visible: input.text == "" && input.preedit-text == "";
-            }
-
-            // TextInput no ofrece trazo. El velo queda detrás de la zona de texto.
-            if Theme.editor-outline != transparent: Rectangle {
+            // TextInput no ofrece trazo. El velo queda detrás de la zona de texto
+            // y de la ayuda. El cristal ya asegura el contraste: no lo lleva.
+            if Theme.editor-outline != transparent && !Liquid.on: Rectangle {
                 x: scroller.x - 4px;
                 y: scroller.y - 3px;
                 width: scroller.width + 8px;
@@ -562,6 +559,18 @@ export component Composer inherits Rectangle {
                 border-radius: Theme.corner(4px);
                 background: Theme.editor-outline;
             }
+
+            placeholder := Text {
+                x: 44px;
+                width: max(1px, parent.width - 150px);
+                text: root.editing ? @tr("Edita el mensaje") : root.files.length > 0 ? @tr("Añade un comentario (opcional)") : root.channel-name == "" ? @tr("Enviar mensaje") : root.group || root.thread ? @tr("Enviar mensaje a {}", root.channel-name) : root.dm ? @tr("Enviar mensaje a @{}", root.channel-name) : @tr("Enviar mensaje a #{}", root.channel-name);
+                color: Liquid.on ? Theme.text-muted : Theme.text-faint;
+                font-size: Theme.font-size;
+                vertical-alignment: center;
+                overflow: elide;
+                visible: input.text == "" && input.preedit-text == "";
+            }
+
             scroller := Flickable {
                 x: 44px;
                 y: 12px;

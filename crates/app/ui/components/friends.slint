@@ -11,6 +11,9 @@ import { Sidebar } from "sidebar.slint";
 import { ModOps } from "moderation.slint";
 import { InboxButton } from "inbox-panel.slint";
 import { ActiveNow, PlatformIcons } from "activity.slint";
+import { Backdrop } from "backdrop.slint";
+import { Slab } from "glass.slint";
+import { HomeOps } from "home.slint";
 
 export struct FriendRow {
     id: string,
@@ -56,17 +59,22 @@ export global FriendMetrics {
 
 // Fila «Amigos» sobre la lista de mensajes directos.
 export component FriendsEntry inherits Rectangle {
+    property <bool> here: FriendsOps.open && !HomeOps.open;
+    function go() {
+        if HomeOps.open { HomeOps.open = false; HomeOps.act("hide", ""); }
+        FriendsOps.action("page", "");
+    }
     height: 42px;
     accessible-role: button;
     accessible-label: @tr("Amigos{}", (FriendsOps.pending > 0 ? @tr(", {} solicitudes", FriendsOps.pending) : ""));
-    accessible-action-default => { FriendsOps.action("page", ""); }
+    accessible-action-default => { root.go(); }
     Rectangle {
         x: 8px;
         y: 6px;
         width: parent.width - 16px;
         height: 34px;
         border-radius: Theme.radius-control;
-        background: FriendsOps.open || touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+        background: root.here || touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
         animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
         HorizontalLayout {
             padding-left: Sidebar.slim ? 13px : 8px;
@@ -77,14 +85,14 @@ export component FriendsEntry inherits Rectangle {
                 LineIcon {
                     width: 22px;
                     height: 22px;
-                    tint: FriendsOps.open || touch.has-hover ? Theme.text : Theme.text-muted;
+                    tint: root.here || touch.has-hover ? Theme.text : Theme.text-muted;
                     commands: Glyphs.members;
                 }
             }
             if !Sidebar.slim: Text {
                 horizontal-stretch: 1;
                 text: @tr("Amigos");
-                color: FriendsOps.open || touch.has-hover ? Theme.text : Theme.text-muted;
+                color: root.here || touch.has-hover ? Theme.text : Theme.text-muted;
                 font-weight: Theme.weight-title;
                 vertical-alignment: center;
             }
@@ -101,9 +109,9 @@ export component FriendsEntry inherits Rectangle {
     }
     touch := TouchArea {
         mouse-cursor: pointer;
-        clicked => { FriendsOps.action("page", ""); }
+        clicked => { root.go(); }
     }
-    KeyAction { x: 8px; y: 6px; width: parent.width - 16px; height: 34px; activate => { FriendsOps.action("page", ""); } }
+    KeyAction { x: 8px; y: 6px; width: parent.width - 16px; height: 34px; activate => { root.go(); } }
 }
 
 component Tab inherits Rectangle {
@@ -274,7 +282,7 @@ component FriendRowView inherits Rectangle {
 }
 
 export component FriendsPage inherits Rectangle {
-    background: Theme.surface-2;
+    background: Theme.glass ? Backdrop.layer(Theme.surface-2, Theme.chat-alpha) : Theme.surface-2;
     // Nada de lo que hay debajo recibe clics.
     TouchArea { }
 
@@ -293,8 +301,8 @@ export component FriendsPage inherits Rectangle {
                     horizontal-stretch: 1;
                     text: @tr("Amigos");
                     color: Theme.text;
-                    font-size: Theme.font-size-title;
-                    font-weight: Theme.weight-title;
+                    font-size: Theme.type-heading * 0.9;
+                    font-weight: Theme.weight-bold;
                     vertical-alignment: center;
                 }
                 VerticalLayout {
@@ -334,7 +342,7 @@ export component FriendsPage inherits Rectangle {
                     InboxButton { }
                 }
             }
-            Rectangle {
+            if !Sidebar.floating: Rectangle {
                 y: parent.height - 1px;
                 height: 1px;
                 background: Theme.hairline;
@@ -343,6 +351,8 @@ export component FriendsPage inherits Rectangle {
 
         HorizontalLayout {
             vertical-stretch: 1;
+            padding-right: Sidebar.floating ? Sidebar.pad : 0px;
+            padding-bottom: self.padding-right;
 
             VerticalLayout {
                 horizontal-stretch: 1;
@@ -467,13 +477,22 @@ export component FriendsPage inherits Rectangle {
                 }
                 if FriendsOps.tab != 4: Rectangle {
                     vertical-stretch: 1;
-                    if FriendsOps.rows.length == 0: Text {
+                    if FriendsOps.rows.length == 0: VerticalLayout {
                         width: min(420px, parent.width);
-                        text: FriendsOps.empty;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                        height: min(parent.height, 220px);
+                        alignment: center;
+                        spacing: 14px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 64px;
+                                height: 64px;
+                                border-radius: 32px;
+                                background: Theme.fill;
+                                LineIcon { width: 30px; height: 30px; tint: Theme.accent; commands: Glyphs.members; }
+                            }
+                        }
+                        Text { text: FriendsOps.empty; color: Theme.text-muted; wrap: word-wrap; horizontal-alignment: center; }
                     }
                     ListView {
                         width: parent.width;
@@ -484,7 +503,11 @@ export component FriendsPage inherits Rectangle {
             }
 
             // Con la ventana estrecha, solo la lista.
-            if root.width >= 700px: ActiveNow { width: 290px; }
+            if root.width >= 700px: Rectangle {
+                width: 290px;
+                if Sidebar.floating: Slab { radius: Sidebar.radius; }
+                ActiveNow { }
+            }
         }
     }
 }

@@ -330,6 +330,7 @@ impl Controller {
 
     /// The DM exists: show the DM list with it open.
     pub(super) fn dm_opened(&self, ch: u64) {
+        super::space::leave(self);
         if self.state.borrow().selection != Some(Selection::Dms) {
             self.select_context(Selection::Dms);
         }

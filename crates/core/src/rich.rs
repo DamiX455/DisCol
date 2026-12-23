@@ -29,6 +29,8 @@ pub struct Rich {
     pub end_ms: u64,
     /// URL de la carátula ("" si no hay o no es de un sitio permitido).
     pub image: CompactString,
+    /// `party.id` de quien escucha LilyMusic y deja seguirle; si no, "".
+    pub party: CompactString,
 }
 
 /// Las actividades de alguien; `None` si no hace nada (sin memoria aparte).
@@ -64,6 +66,8 @@ pub(crate) struct RawActivity {
     timestamps: Value,
     #[serde(default)]
     assets: Value,
+    #[serde(default)]
+    party: Value,
     #[serde(default)]
     application_id: Value,
 }
@@ -113,6 +117,11 @@ impl Rich {
                 })
                 .unwrap_or_default()
                 .into(),
+            party: a.party["id"]
+                .as_str()
+                .filter(|id| id.starts_with("lily:") && id.len() <= MAX_TEXT && id.is_ascii())
+                .unwrap_or_default()
+                .into(),
         })
     }
 }
@@ -160,6 +169,23 @@ mod tests {
             (r.details.as_str(), r.state.as_str()),
             ("Canción", "Uno; Dos")
         );
+    }
+
+    #[test]
+    fn only_a_lily_party_is_kept() {
+        let song = |party: Value| {
+            read(json!({"type": 2, "name": "LilyMusic", "details": "Tema", "party": party}))
+                .unwrap()
+                .party
+        };
+        assert_eq!(
+            song(json!({"id": "lily:dj:audius:D7KyD"})),
+            "lily:dj:audius:D7KyD"
+        );
+        assert_eq!(song(json!({"id": "spotify:123"})), "");
+        assert_eq!(song(json!({"id": format!("lily:{}", "a".repeat(200))})), "");
+        assert_eq!(song(json!(["x"])), "");
+        assert_eq!(song(Value::Null), "");
     }
 
     #[test]

@@ -1,0 +1,172 @@
+import { Theme } from "../theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Avatar, KeyAction } from "common.slint";
+import { Lily, LilyLook, LilyIcons, LilyIcon, LilyText, LilyKey, LilyButton, LilyFriend } from "lily.slint";
+import { LilySection, LilyRow } from "lily-rows.slint";
+import { LilyField, LilyPanel, LilySwitch } from "lily-pages.slint";
+
+component Note inherits LilyText {
+    color: LilyLook.muted;
+    font-size: Theme.type-label;
+    wrap: word-wrap;
+    overflow: clip;
+    vertical-alignment: top;
+}
+
+component FriendRow inherits Rectangle {
+    in property <LilyFriend> friend;
+    in property <int> index;
+    height: 58px;
+    HorizontalLayout {
+        padding-left: 6px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Avatar { size: 40px; source: root.friend.avatar; initials: root.friend.initials; } }
+        VerticalLayout {
+            alignment: center; horizontal-stretch: 1; min-width: 40px; preferred-width: 60px; spacing: 1px;
+            LilyText { text: root.friend.name; font-weight: 700; }
+            LilyText { text: root.friend.title + (root.friend.artist != "" ? " · " + root.friend.artist : ""); color: LilyLook.muted; font-size: Theme.type-label; }
+        }
+        if root.friend.mode > 0: VerticalLayout {
+            alignment: center;
+            Rectangle { height: 22px; width: tag.preferred-width + 18px; border-radius: 11px; background: LilyLook.coral.with-alpha(0.16); tag := LilyText { text: root.friend.mode == 1 ? @tr("DJ") : @tr("Jugando"); color: LilyLook.coral; font-size: Theme.type-micro; font-weight: 800; } }
+        }
+        VerticalLayout {
+            alignment: center;
+            if root.friend.can-follow: LilyButton { main: !root.friend.following; on: root.friend.following; text: root.friend.following ? @tr("Dejar de seguir") : @tr("Escuchar a la vez"); clicked => { Lily.act("follow", root.index, ""); } }
+            if !root.friend.can-follow: LilyText { text: @tr("Solo para verlo"); color: LilyLook.faint; font-size: Theme.font-size-small; }
+        }
+    }
+}
+
+// Cuánto se parecen, en un anillo.
+component Ring inherits Rectangle {
+    in property <int> value;
+    private property <float> part: max(0, min(0.9999, root.value / 100)) * root.grown;
+    private property <float> grown: 0;
+    animate grown { duration: Theme.reduce-motion ? 0ms : 700ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => { root.grown = 1; }
+    width: 118px;
+    height: 118px;
+    accessible-role: progress-indicator;
+    accessible-label: @tr("Compatibilidad");
+    accessible-value: root.value;
+    Rectangle { border-radius: self.width / 2; border-width: 11px; border-color: LilyLook.ink.with-alpha(0.12); }
+    Path {
+        viewbox-width: 118; viewbox-height: 118;
+        stroke: LilyLook.glow; stroke-width: 11px; stroke-line-cap: round;
+        MoveTo { x: 59; y: 5.500; }
+        ArcTo { radius-x: 53.500; radius-y: 53.500; sweep: true; large-arc: root.part > 0.5; x: 59 + 53.500 * sin(root.part * 360deg); y: 59 - 53.500 * cos(root.part * 360deg); }
+    }
+    Text { text: root.value + " %"; color: LilyLook.ink; font-size: 27px; font-weight: 900; }
+}
+
+// 10 · Amigos. Todo se prepara aquí y nada sale hasta que lo pulsas.
+export component FriendsPage inherits Rectangle {
+    in property <bool> narrow;
+    ScrollView {
+        horizontal-scrollbar-policy: always-off;
+        VerticalLayout {
+            alignment: start;
+            spacing: 14px;
+            padding-top: 8px;
+            padding-right: 14px;
+            padding-bottom: LilyLook.tail;
+            LilyPanel {
+                VerticalLayout {
+                    padding: 20px; spacing: 14px;
+                    LilySwitch { text: @tr("Compartir lo que escucho"); note: @tr("Tus amigos ven la canción en tu perfil y pueden oírla a la vez. La música de tu disco se ve, pero no se puede seguir."); on: Lily.sharing; toggled => { Lily.act("share", Lily.sharing ? 0 : 1, ""); } }
+                    LilySwitch { text: @tr("Modo DJ"); note: @tr("Tú pones la música y quien se una va a tu ritmo: pausas, saltos y canciones."); on: Lily.dj; toggled => { Lily.act("dj", Lily.dj ? 0 : 1, ""); } }
+                }
+            }
+            if Lily.following != "": Rectangle {
+                height: 56px; border-radius: 20px;
+                background: @linear-gradient(100deg, #5a3bd0 0%, #a45fe0 100%);
+                HorizontalLayout {
+                    padding-left: 20px; padding-right: 11px; spacing: 10px;
+                    LilyText { text: @tr("Escuchas a la vez que {}", Lily.following); color: white; font-weight: 750; horizontal-stretch: 1; }
+                    VerticalLayout { alignment: center; LilyButton { text: @tr("Salir"); clicked => { Lily.act("unfollow", 0, ""); } } }
+                }
+            }
+            LilySection { title: @tr("Escuchando ahora"); }
+            if Lily.friends.length == 0: LilyPanel { min-height: 70px; VerticalLayout { padding: 20px; Note { text: @tr("Ahora mismo ningún amigo comparte su música. Aquí salen los que usan DisCol y lo tienen encendido, y también quien escucha en otro sitio."); } } }
+            if Lily.friends.length > 0: LilyPanel { VerticalLayout { padding: 10px; for friend[i] in Lily.friends: FriendRow { friend: friend; index: i; } } }
+
+            LilySection { title: @tr("Votar la siguiente"); }
+            LilyPanel {
+                VerticalLayout {
+                    padding: 14px; spacing: 6px;
+                    Note { text: Lily.queue.length < 2 ? @tr("Pon al menos dos canciones en la cola para votar.") : @tr("Elige de 2 a 4 canciones de la cola. Se envía una encuesta de Discord al chat abierto."); }
+                    for song[i] in Lily.queue: Rectangle {
+                        // Las primeras después de la que suena: una encuesta no da para más.
+                        property <bool> near: i > Lily.queue-index && i <= Lily.queue-index + 6;
+                        height: self.near ? 54px * max(1, Theme.zoom) : 0px;
+                        if self.near: LilyRow { song: song; index: i; list: "vote"; pickable: true; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px; alignment: start;
+                        LilyButton { main: true; enabled: Lily.vote-ready; text: Lily.chat-name == "" ? @tr("Abre un chat para enviarla") : @tr("Enviar encuesta a {}", Lily.chat-name); clicked => { Lily.act("vote", 0, ""); } }
+                        if Lily.vote-note != "": LilyButton { solid: LilyIcons.play; text: @tr("Poner la más votada"); clicked => { Lily.act("vote-winner", 0, ""); } }
+                    }
+                    if Lily.vote-note != "": Note { text: Lily.vote-note; }
+                }
+            }
+
+            LilySection { title: @tr("Adivina la canción"); }
+            LilyPanel {
+                VerticalLayout {
+                    padding: 18px; spacing: 12px;
+                    if Lily.game == 0: Note { text: @tr("Suena un trozo de 30 segundos de tu cola y la gente responde en el chat de la llamada. Quien use DisCol lo oye con «Escuchar a la vez», sin ver el título; los demás, si compartes el sonido de la pantalla. DisCol suma los puntos."); }
+                    if Lily.game > 0: HorizontalLayout {
+                        spacing: 18px;
+                        VerticalLayout {
+                            alignment: center; spacing: 4px; horizontal-stretch: 1;
+                            LilyText { text: Lily.game-note; color: LilyLook.muted; font-size: Theme.type-label; font-weight: 700; }
+                            Text { text: Lily.game == 2 ? @tr("¿Cuál es?") : Lily.game-answer; color: LilyLook.ink; font-size: 26px; font-weight: 900; wrap: word-wrap; }
+                        }
+                        if Lily.game == 2: Rectangle {
+                            width: 68px; height: 68px; border-radius: 34px;
+                            background: Lily.game-left <= 5 ? LilyLook.coral.with-alpha(0.25) : LilyLook.glass;
+                            Text { text: Lily.game-left; color: Lily.game-left <= 5 ? LilyLook.coral : LilyLook.ink; font-size: 28px; font-weight: 900; }
+                        }
+                    }
+                    if Lily.game > 0: VerticalLayout {
+                        spacing: 6px;
+                        for score[i] in Lily.scores: Rectangle {
+                            height: i < 8 ? 34px : 0px; border-radius: 12px; clip: true;
+                            background: i == 0 ? LilyLook.violet.with-alpha(0.28) : LilyLook.glass;
+                            LilyText { x: 14px; text: (i + 1) + ".  " + score.name; width: parent.width - 80px; font-weight: 650; }
+                            LilyText { x: parent.width - 74px; width: 60px; horizontal-alignment: right; text: score.points; color: LilyLook.coral; font-weight: 850; font-size: Theme.font-size-title; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px; alignment: start;
+                        if Lily.game == 0: LilyButton { main: true; enabled: Lily.queue.length >= 3; text: Lily.queue.length >= 3 ? @tr("Empezar con mi cola") : @tr("Hacen falta 3 canciones en la cola"); clicked => { Lily.act("game", 1, ""); } }
+                        if Lily.game == 1 || Lily.game == 3: LilyButton { main: true; solid: LilyIcons.play; text: Lily.game == 1 ? @tr("Sonar") : @tr("Siguiente"); clicked => { Lily.act("game", 2, ""); } }
+                        if Lily.game == 2: LilyButton { text: @tr("Ver la respuesta"); clicked => { Lily.act("game", 3, ""); } }
+                        if Lily.game > 0 && Lily.scores.length > 0: LilyButton { line: LilyIcons.share; text: @tr("Marcador al chat"); clicked => { Lily.act("game", 5, ""); } }
+                        if Lily.game > 0: LilyButton { text: @tr("Terminar"); clicked => { Lily.act("game", 0, ""); } }
+                    }
+                }
+            }
+
+            LilySection { title: @tr("Compatibilidad"); }
+            LilyPanel {
+                HorizontalLayout {
+                    padding: 20px; spacing: 24px;
+                    VerticalLayout {
+                        spacing: 10px; horizontal-stretch: 1; alignment: start;
+                        Note { text: @tr("Copia tu código y pásaselo a un amigo; pega aquí el suyo. Resume tus artistas y géneros más escuchados, sin nombres a la vista."); }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            LilyButton { line: LilyIcons.copy; text: @tr("Copiar mi código"); enabled: Lily.my-code != ""; clicked => { Lily.act("copy-code", 0, ""); } }
+                            LilyField { hint: "LILY1-…"; value <=> Lily.their-code; accepted => { Lily.act("compare", 0, Lily.their-code); } edited => { Lily.act("compare", 0, Lily.their-code); } }
+                        }
+                        if Lily.match-note != "": Note { text: Lily.match-note; }
+                    }
+                    if Lily.match >= 0 && !root.narrow: VerticalLayout { alignment: center; Ring { value: Lily.match; } }
+                    if Lily.match >= 0 && root.narrow: VerticalLayout { alignment: center; Text { text: Lily.match + " %"; color: LilyLook.coral; font-size: 26px; font-weight: 900; } }
+                }
+            }
+        }
+    }
+}

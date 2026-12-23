@@ -61,7 +61,7 @@ export global Theme {
     // Los fondos fotográficos se oscurecen para OLED. En claro se usan
     // superficies opacas salvo si se ha pedido una transparencia concreta.
     public pure function panel-alpha(custom: int) -> int {
-        return root.contrast || root.ultra ? 0 : root.glass ? 48 : root.light && custom < 0 ? 0 : custom;
+        return root.contrast || root.ultra ? 0 : root.glass ? (root.light ? 16 : 48) : root.light && custom < 0 ? 0 : custom;
     }
     in-out property <int> custom-servers-alpha: -1;
     out property <int> servers-alpha: root.panel-alpha(root.custom-servers-alpha);
@@ -77,8 +77,8 @@ export global Theme {
     out property <int> editor-alpha: root.panel-alpha(root.custom-editor-alpha);
     in-out property <int> custom-call-alpha: -1;
     out property <int> call-alpha: root.panel-alpha(root.custom-call-alpha);
-    in-out property <int> discolfy-alpha: 100;
-    in-out property <int> discolfy-player-alpha: 20;
+    in-out property <int> lily-alpha: 30;
+    in-out property <int> lily-bar-alpha: 6;
     in-out property <int> avatar-shape: 0;
     in-out property <int> avatar-round: 25;
     in-out property <int> chat-size: 40;

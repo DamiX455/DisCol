@@ -850,7 +850,16 @@ mod tests {
     #[test]
     fn the_window_shows_each_side_in_its_place() {
         i_slint_backend_testing::init_no_event_loop();
+        // Canales 72 + 240: pegada, el chat empieza a la derecha de 312; la
+        // que flota deja además 10 px a cada lado, que no son de ningún chat.
+        for (floating, chat) in [(false, 312.), (true, 332.)] {
+            each_side_in_its_place(floating, chat);
+        }
+    }
+
+    fn each_side_in_its_place(floating: bool, chat: f32) {
         let w = AppWindow::new().unwrap();
+        w.global::<crate::Sidebar>().set_floating(floating);
         w.window().set_size(slint::LogicalSize::new(1100., 700.));
         let g = w.global::<Panes>();
         show(&w, view_of("uno"));
@@ -862,13 +871,13 @@ mod tests {
         let tick = || i_slint_backend_testing::testing_backend::mock_elapsed_time(300);
         tick();
         assert!(w.get_dual());
-        // Canales 72 + 240: a la derecha de 312 empieza el chat.
-        assert_eq!(w.invoke_pane_at(330., 300.), 0);
+        assert_eq!(w.invoke_pane_at(chat + 4., 300.), 0);
+        assert_eq!(w.invoke_pane_at(chat - 4., 300.), -1);
         assert_eq!(w.invoke_pane_at(1080., 300.), 1);
         assert_eq!(w.invoke_pane_at(100., 300.), -1);
         assert_eq!(w.invoke_pane_at(1080., 20.), -1, "la cabecera es común");
         g.set_flipped(true);
-        assert_eq!(w.invoke_pane_at(330., 300.), 1);
+        assert_eq!(w.invoke_pane_at(chat + 4., 300.), 1);
         g.set_flipped(false);
 
         let (old, idle) = (view(&w), g.get_idle());

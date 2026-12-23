@@ -208,10 +208,10 @@ pub fn remove_mention(message: u64) -> Request {
     request(Method::Delete, path, "/users/@me/mentions/{id}", None)
 }
 
-/// Los últimos mensajes de un canal sin leer.
-pub fn preview(channel: u64) -> Request {
+/// Los últimos `count` mensajes de un canal. Leerlos no lo marca como leído.
+pub fn preview(channel: u64, count: usize) -> Request {
     let tail = format!("/channels/{channel}/messages");
-    let path = format!("{tail}?limit={PREVIEW_MESSAGES}");
+    let path = format!("{tail}?limit={count}");
     request(Method::Get, path, &tail, None)
 }
 
@@ -373,7 +373,10 @@ mod tests {
                 .ends_with("&roles=true&everyone=true")
         );
         assert_eq!(remove_mention(7).path, "/users/@me/mentions/7");
-        assert_eq!(preview(5).path, "/channels/5/messages?limit=3");
+        assert_eq!(
+            preview(5, PREVIEW_MESSAGES).path,
+            "/channels/5/messages?limit=3"
+        );
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Avatar, IconButton, Glyphs, KeyAction } from "common.slint";
 import { Sidebar } from "sidebar.slint";
+import { Liquid } from "glass.slint";
 
 // Colores del punto de estado. `idle` es Theme.warning (el amarillo de
 // «Ausente» de Discord); el resto sale del tema.
@@ -119,25 +120,35 @@ export component UserPanel inherits Rectangle {
     // El ancho lo manda la lista de canales, también mientras se pliega.
     min-width: 64px;
     background: Theme.bg;
-    border-width: Theme.edge;
+    property <bool> bare: Sidebar.floating || Liquid.on;
+    border-width: root.bare ? 0px : Theme.edge;
     border-color: Theme.rim;
 
-    Rectangle {
+    if !root.bare: Rectangle {
         height: 1px;
         y: 0;
         background: Theme.hairline;
     }
+    // En la cápsula, una tarjeta con el mismo centro de curva que ella.
+    if root.bare && !Sidebar.slim: Rectangle {
+        x: 6px;
+        y: 0px;
+        width: parent.width - 12px;
+        height: parent.height - 6px;
+        border-radius: Theme.inner(Sidebar.radius, 6px);
+        background: Liquid.veil;
+    }
 
     HorizontalLayout {
-        padding-left: Sidebar.slim ? 12px : 8px;
-        padding-right: Sidebar.slim ? 4px : 6px;
-        padding-top: 6px;
-        padding-bottom: 6px;
+        padding-left: Sidebar.slim ? 12px : root.bare ? 10px : 8px;
+        padding-right: Sidebar.slim ? 4px : root.bare ? 12px : 6px;
+        padding-top: root.bare ? 3px : 6px;
+        padding-bottom: root.bare ? 9px : 6px;
         spacing: 4px;
 
         me := Rectangle {
             horizontal-stretch: 1;
-            border-radius: Theme.radius-control;
+            border-radius: root.bare ? Theme.corner(13px) : Theme.radius-control;
             background: who.pressed ? Theme.fill-pressed : who.has-hover || root.menu-open ? Theme.fill : transparent;
             animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
             accessible-role: button;

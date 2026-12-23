@@ -5,6 +5,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
+import { Sidebar } from "sidebar.slint";
 import { Avatar, Glyphs } from "common.slint";
 import { StatusAvatar } from "user-panel.slint";
 import { SecretCover } from "extras.slint";
@@ -337,7 +338,7 @@ component ActiveRow inherits Rectangle {
 export component ActiveNow inherits Rectangle {
     accessible-role: AccessibleRole.list;
     accessible-label: @tr("Amigos en línea");
-    Rectangle {
+    if !Sidebar.floating: Rectangle {
         x: 0;
         width: 1px;
         background: Theme.hairline;

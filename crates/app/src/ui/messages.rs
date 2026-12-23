@@ -638,7 +638,7 @@ pub(super) fn embed_extras(
     }
 }
 
-const DAYS: [&str; 7] = [
+pub(super) const DAYS: [&str; 7] = [
     "jueves",
     "viernes",
     "sábado",
@@ -647,7 +647,7 @@ const DAYS: [&str; 7] = [
     "martes",
     "miércoles",
 ];
-const MONTHS: [&str; 12] = [
+pub(super) const MONTHS: [&str; 12] = [
     "enero",
     "febrero",
     "marzo",

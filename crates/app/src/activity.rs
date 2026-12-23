@@ -1,5 +1,5 @@
 //! Actividad propia: el juego en marcha (por nombre de proceso) y lo que
-//! suena en DiscolFy. Apagado por defecto; con los dos interruptores
+//! suena en LilyMusic. Apagado por defecto; con los dos interruptores
 //! apagados el bucle duerme y no tiene nada reservado.
 //!
 //! Juego: una instantánea Toolhelp cada [`EVERY`], que solo da nombres. No
@@ -43,8 +43,11 @@ pub fn summary() -> String {
     s.activities
         .first()
         .map(|a| match a["type"].as_u64() {
+            Some(2) if a["state"].is_null() => {
+                tf!("Escuchando LilyMusic: {}", text(a, "details"))
+            }
             Some(2) => tf!(
-                "Escuchando YouTube Music: {} · {}",
+                "Escuchando LilyMusic: {} · {}",
                 text(a, "details"),
                 text(a, "state")
             ),

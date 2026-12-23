@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.5.1"
+version = "0.6.0"
 edition = "2024"
 
 [dependencies]
@@ -10,6 +10,7 @@ compact_str = { version = "0.10.0", features = ["serde"] }
 # WASAPI capture and playback, opened only during a call.
 cpal = "=0.17.3"
 dl-core = { path = "../core" }
+dl-home = { path = "../home" }
 dl-names = { path = "../names" }
 dl-pixels = { path = "../pixels" }
 dl-voice = { path = "../voice" }
@@ -56,10 +57,9 @@ webpki-roots = "1"
 zeroize = { version = "1", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
-webview2-com = "=0.39.1"
 # COM con tipos: corrector ortográfico y volumen de otras aplicaciones. Ya
-# estaba en el árbol, con cpal.
-windows = { version = "=0.62.2", features = ["Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_System_WinRT", "Win32_Foundation", "Win32_Globalization", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# estaba en el árbol, con cpal. DirectComposition, para el fondo en vídeo.
+windows = { version = "=0.62.2", features = ["Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_System_WinRT", "Win32_Foundation", "Win32_Globalization", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_DirectComposition", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # The same as slint's: the live backdrop of the window (vendor, DISCOL.md).
 i-slint-backend-winit = { version = "=1.19.1", default-features = false }
 # Native file picker (IFileOpenDialog). No GTK, portal or Wayland.

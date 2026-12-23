@@ -2,10 +2,12 @@ import { Theme } from "../theme.slint";
 import { PopupEntry } from "motion.slint";
 import { SystemUi } from "system-ui.slint";
 import { Isla, Island } from "isla.slint";
-import { DiscolFy, DiscolFyMini } from "discolfy.slint";
+import { Lily } from "lily.slint";
+import { LilyChip } from "lily-player.slint";
 import { Action, Heading, Settings } from "settings-controls.slint";
 import { AudioSettings } from "voice-panel.slint";
 import { Slider } from "slider.slint";
+import { LockOps } from "lock.slint";
 import { Glyphs, IconButton, KeyAction, LineIcon, Raised } from "common.slint";
 
 export component SystemBar inherits HorizontalLayout {
@@ -16,7 +18,7 @@ export component SystemBar inherits HorizontalLayout {
     in property <int> download-page: 5;
     property <string> transfer: Island.download != "" ? Island.download : root.download;
     property <bool> island-on: Theme.show-island && (root.call != "" || root.transfer != "" || root.song != "");
-    property <string> song: DiscolFy.active ? (DiscolFy.title != "" ? DiscolFy.title : "DiscolFy") : "";
+    property <string> song: Lily.active ? (Lily.title != "" ? Lily.title : "LilyMusic") : "";
     private property <bool> island-music;
     // Conservar espacio para los botones de ventana y para arrastrar el marco.
     private property <bool> expanded;
@@ -24,10 +26,10 @@ export component SystemBar inherits HorizontalLayout {
     animate island-width { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
     private property <bool> date-on: Theme.show-date && root.width >= 780px;
     private property <bool> monitor-on: Theme.monitor-top && root.monitor != "" && root.width >= 660px;
-    private property <bool> music-on: Theme.show-music && root.width >= (DiscolFy.active ? 640px : 510px)
+    private property <bool> music-on: Theme.show-music && root.width >= (Lily.active ? 640px : 510px)
         // Con música, el reproductor vive en la isla; aquí solo si está apagada.
-        && !(DiscolFy.active && Theme.show-island);
-    private property <length> music-width: DiscolFy.active ? 304px : 94px * max(1, Theme.zoom) + 8px;
+        && !(Lily.active && Theme.show-island);
+    private property <length> music-width: Lily.active ? 304px : 104px * max(1, Theme.zoom) + 8px;
     private property <length> title-space: max(0px, root.width - 36px
         - (Theme.show-clock ? 108px : 0px) - (root.date-on ? 108px : 0px)
         - (root.island-on ? root.island-width + 8px : 0px) - (root.music-on ? root.music-width : 0px)
@@ -66,7 +68,7 @@ export component SystemBar inherits HorizontalLayout {
             open-call => { SystemUi.controls = true; }
             open-download => { Settings.shown = true; Settings.go(root.download-page); }
         }
-        if self.music-on: DiscolFyMini { x: 0px; }
+        if self.music-on: LilyChip { x: 0px; }
         if self.controls-on: IconButton {
             x: 0px;
             width: 32px;
@@ -177,7 +179,11 @@ export component ControlCenter inherits FocusScope {
                     changed(v) => { AudioSettings.output-volume = v; AudioSettings.set-output-volume(v); }
                 }
             }
-            Action { label: @tr("Cambiar fondo"); clicked => { root.closed(); Settings.shown = true; Settings.go(5); } }
+            HorizontalLayout {
+                spacing: 8px;
+                Action { horizontal-stretch: 1; wide: true; label: @tr("Cambiar fondo"); clicked => { root.closed(); Settings.shown = true; Settings.go(5); } }
+                if LockOps.enabled: Action { horizontal-stretch: 1; wide: true; label: @tr("Bloquear"); clicked => { root.closed(); LockOps.act("lock", ""); } }
+            }
         }
     }
 }

@@ -5,6 +5,8 @@ import { Theme } from "../theme.slint";
 import { IconButton, Glyphs } from "common.slint";
 import { CallStats, CallMeter } from "call-stats.slint";
 import { Soundboard } from "soundboard.slint";
+import { Liquid } from "glass.slint";
+import { Sidebar } from "sidebar.slint";
 
 // Volumen de una persona de la llamada, de 0 a 200 %.
 export struct UserVolume {
@@ -152,7 +154,7 @@ export component VoicePanel inherits Rectangle {
     callback toggle-camera();
 
     height: Theme.voice-panel-height;
-    background: Theme.bg;
+    background: Sidebar.floating || Liquid.on ? transparent : Theme.bg;
 
     Rectangle {
         y: 0;

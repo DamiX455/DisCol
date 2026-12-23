@@ -10,7 +10,7 @@ use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 use std::time::Duration;
 
-use dl_core::social_ops::{InboxMessage, MentionFilter};
+use dl_core::social_ops::{InboxMessage, MentionFilter, PREVIEW_MESSAGES};
 use dl_core::store::{Store, Unread};
 use dl_core::text::display_line;
 use slint::{ComponentHandle, ModelRc, Timer};
@@ -358,7 +358,11 @@ fn ask_preview(c: &Controller) {
         s.asking.map(|ch| (s.seq, ch))
     });
     if let Some((seq, channel)) = next
-        && !c.command(UiCommand::Social(SocialOp::Preview { seq, channel }))
+        && !c.command(UiCommand::Social(SocialOp::Preview {
+            seq,
+            channel,
+            count: PREVIEW_MESSAGES,
+        }))
     {
         STATE.with(|s| s.borrow_mut().asking = None);
     }

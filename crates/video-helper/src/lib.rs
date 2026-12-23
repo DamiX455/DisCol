@@ -3,6 +3,7 @@
 #![warn(unsafe_op_in_unsafe_fn)]
 
 mod audio;
+#[cfg(feature = "openh264")]
 mod background;
 mod capture;
 mod decode;
@@ -326,7 +327,10 @@ pub fn run() -> Result<()> {
     if opts.source == Source::Background {
         let (pipe, parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
         let _media = mf::Media::start()?;
-        return background::run(pipe, parent).map_err(|_| "No se pudo leer el MP4".into());
+        #[cfg(feature = "openh264")]
+        return background::run(pipe, parent).map_err(|_| "No se pudo leer el vídeo".into());
+        #[cfg(not(feature = "openh264"))]
+        return Err("esta compilación no convierte vídeos".into());
     }
     if opts.source == Source::Decode {
         let (pipe, parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;

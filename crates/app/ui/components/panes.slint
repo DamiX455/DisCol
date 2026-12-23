@@ -178,7 +178,7 @@ export component ChatColumn inherits Rectangle {
         }
     }
 
-    property <color> chat-layer: Backdrop.active && Theme.chat-alpha < 0 ? transparent : Backdrop.layer(Theme.surface-2, Theme.chat-alpha);
+    property <color> chat-layer: Backdrop.layer(Theme.surface-2, Theme.chat-alpha);
     property <string> conversation: root.view.channel;
     property <bool> restarting;
     property <float> phase: root.restarting ? 0 : 1;
@@ -245,7 +245,7 @@ export component ChatColumn inherits Rectangle {
         }
 
         composer := Composer {
-            background: Theme.editor-alpha < 0 ? (Backdrop.active ? transparent : Backdrop.panel(Theme.surface-2)) : transparent;
+            background: Theme.glass || Backdrop.photo > 0 ? root.chat-layer : Theme.editor-alpha < 0 ? Theme.surface-2 : transparent;
             active: root.active;
             channel-name: root.view.title;
             dm: root.view.dm;

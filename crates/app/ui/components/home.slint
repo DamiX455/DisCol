@@ -1,0 +1,761 @@
+// Pantalla de inicio: saludo y widgets que se añaden, quitan, cambian de
+// tamaño y se ordenan arrastrando. Solo vista: el sitio de cada widget y los
+// datos los pone Rust (`ui/home.rs`).
+import { Theme, FadeIn } from "../theme.slint";
+import { Avatar, AccentButton, Badge, GhostButton, Glyphs, IconButton, KeyAction, LineIcon } from "common.slint";
+import { Glass, Liquid, Slab } from "glass.slint";
+import { StatusAvatar } from "user-panel.slint";
+import { Weather, SkyCard, SkyFx, SkyIcon } from "weather.slint";
+import { Lily, LilyFigure } from "lily.slint";
+import { Sidebar } from "sidebar.slint";
+import { SecretCover } from "extras.slint";
+import { Backdrop } from "backdrop.slint";
+
+export struct WidgetItem {
+    // reloj · clima · musica · amigos · menciones · chat · notas
+    id: string,
+    col: int,
+    row: int,
+    cols: int,
+    rows: int,
+}
+export struct HomeFriend { id: string, name: string, detail: string, avatar: image, initials: string, status: string }
+export struct HomeMention { channel: string, place: string, count: int, time: string }
+export struct HomeLine { author: string, text: string, mine: bool }
+
+export global HomeOps {
+    in-out property <bool> enabled: true;
+    in-out property <bool> first;
+    in-out property <bool> open;
+    in-out property <bool> editing;
+    in-out property <[WidgetItem]> widgets;
+    // Los que se pueden añadir.
+    in-out property <[string]> missing;
+    in-out property <int> columns: 4;
+    in-out property <int> rows: 3;
+    in-out property <string> name;
+    in-out property <string> greeting: @tr("Hola");
+    in-out property <string> date;
+    // Un widget del tablero ya enseña la fecha.
+    in-out property <bool> dated: true;
+    // «2 menciones sin leer · Ana está en Sala».
+    in-out property <string> summary;
+    in-out property <string> clock;
+    in-out property <int> hour;
+    in-out property <int> minute;
+    in-out property <[HomeFriend]> friends;
+    in-out property <int> online;
+    in-out property <[HomeMention]> mentions;
+    in-out property <int> mention-count;
+    // Última conversación.
+    in-out property <string> chat-id;
+    in-out property <string> chat-name;
+    in-out property <string> chat-time;
+    in-out property <image> chat-avatar;
+    in-out property <string> chat-initials;
+    in-out property <bool> chat-unread;
+    in-out property <[HomeLine]> chat-lines;
+    in-out property <string> notes;
+    // Cambió el ancho útil (px): Rust recoloca.
+    callback fit(int);
+    // show · hide · enabled · first · edit · done · add <id> · remove <id>
+    // · size <id> · reset · open-chat · channel <id> · friend <id>
+    // · mentions · friends
+    callback act(string, string);
+    // Se suelta un widget: su centro, en celdas.
+    callback drop(string, float, float);
+    // Las notas se guardan al parar de escribir.
+    callback save-notes(string);
+    // Las notas cortadas en su tope, y lo que queda hasta él.
+    pure callback clip-notes(string) -> string;
+    pure callback notes-left(string) -> int;
+
+    public pure function title(id: string) -> string {
+        return id == "reloj" ? @tr("Reloj") : id == "clima" ? @tr("Clima") : id == "musica" ? @tr("Música")
+            : id == "amigos" ? @tr("Amigos conectados") : id == "menciones" ? @tr("Menciones sin leer")
+            : id == "chat" ? @tr("Última conversación") : @tr("Notas");
+    }
+}
+
+export global HomeGlyphs {
+    out property <string> home: "M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z";
+    out property <string> lock: "M7 11V8a5 5 0 0 1 10 0v3 M6 11h12a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19v-6.5A1.5 1.5 0 0 1 6 11z";
+    out property <string> resize: "M14 5h5v5 M10 19H5v-5 M19 5l-6 6 M5 19l6-6";
+    out property <string> note: "M6 4h9l4 4v12H6z M14.5 4v4.5H19 M9 12h7 M9 15.5h5";
+    out property <string> play: "M8 5.5v13l11-6.5z";
+    out property <string> pause: "M8 6v12 M16 6v12";
+    out property <string> next: "M6 6v12l9-6z M18 6v12";
+    out property <string> previous: "M18 6v12l-9-6z M6 6v12";
+    out property <string> clock: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 7.5V12l3 2";
+    out property <string> sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 3v1.6 M12 19.4V21 M5.6 5.6l1.2 1.2 M17.2 17.2l1.2 1.2 M3 12h1.6 M19.4 12H21 M5.6 18.4l1.2-1.2 M17.2 6.8l1.2-1.2";
+    out property <string> music: "M9 18V6l10-2v11.5 M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z M19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z";
+    public pure function of(id: string) -> string {
+        return id == "reloj" ? root.clock : id == "clima" ? root.sun : id == "musica" ? root.music
+            : id == "amigos" ? Glyphs.members : id == "menciones" ? Glyphs.at : id == "chat" ? Glyphs.message : root.note;
+    }
+}
+
+// Rótulo de un widget: icono pequeño y nombre.
+component TileTitle inherits HorizontalLayout {
+    in property <string> glyph;
+    in property <string> text;
+    in property <color> ink: Theme.text-muted;
+    spacing: 6px;
+    alignment: start;
+    height: 18px;
+    VerticalLayout {
+        alignment: center;
+        LineIcon { width: 14px; height: 14px; weight: 1.7px; tint: root.ink; commands: root.glyph; }
+    }
+    Text { text: root.text; color: root.ink; font-size: Theme.font-size-small; font-weight: Theme.weight-title; vertical-alignment: center; overflow: elide; }
+}
+
+// Agujas dibujadas como trazos: el renderizador no gira elementos.
+export component ClockFace inherits Rectangle {
+    in property <int> hour: HomeOps.hour;
+    in property <int> minute: HomeOps.minute;
+    in property <color> ink: Theme.text;
+    property <angle> m: root.minute * 6deg;
+    property <angle> h: mod(root.hour, 12) * 30deg + root.minute * 0.5deg;
+    width: min(root.height, 118px);
+    accessible-role: none;
+    Rectangle { border-radius: self.width / 2; background: Liquid.veil; border-width: 1px; border-color: Liquid.rim; }
+    for i in 12: Rectangle {
+        property <angle> a: i * 30deg;
+        width: mod(i, 3) == 0 ? 4px : 2px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.ink.with-alpha(mod(i, 3) == 0 ? 0.85 : 0.35);
+        x: root.width / 2 + sin(self.a) * root.width * 0.42 - self.width / 2;
+        y: root.height / 2 - cos(self.a) * root.width * 0.42 - self.height / 2;
+    }
+    Path {
+        viewbox-x: -50; viewbox-y: -50; viewbox-width: 100; viewbox-height: 100;
+        stroke: root.ink; stroke-width: 4px; stroke-line-cap: round;
+        commands: "M 0 0 L \{sin(root.h) * 22} \{-cos(root.h) * 22}";
+    }
+    Path {
+        viewbox-x: -50; viewbox-y: -50; viewbox-width: 100; viewbox-height: 100;
+        stroke: root.ink; stroke-width: 2.5px; stroke-line-cap: round;
+        commands: "M 0 0 L \{sin(root.m) * 33} \{-cos(root.m) * 33}";
+    }
+    Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: Theme.accent; }
+}
+
+component ClockTile inherits Rectangle {
+    in property <bool> wide;
+    if !root.wide: ClockFace { height: min(parent.width, parent.height) - 36px; width: self.height; }
+    if root.wide: HorizontalLayout {
+        padding: 18px;
+        spacing: 14px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: HomeOps.clock; color: Theme.text; font-size: 52px; font-weight: Theme.weight-bold; overflow: elide; }
+            Text { text: HomeOps.date; color: Theme.text-muted; font-size: Theme.font-size; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            ClockFace { height: clamp(root.height - 62px, 104px, 140px); width: self.height; }
+        }
+    }
+}
+
+component WeatherTile inherits SkyCard {
+    in property <bool> wide;
+    radius: Theme.corner(24px);
+    sky: Weather.ready ? Weather.sky : 0;
+    day: Weather.ready ? Weather.day : HomeOps.hour >= 6 && HomeOps.hour < 18;
+    effect: Weather.ready && Weather.effect;
+    if !Weather.ready: VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        TileTitle { glyph: HomeGlyphs.sun; text: @tr("Clima"); ink: #ffffffd8; }
+        Rectangle { vertical-stretch: 1; }
+        Text {
+            text: !Weather.enabled ? @tr("Actívalo y escribe tu ciudad en Ajustes.") : Weather.place == "" ? @tr("Escribe tu ciudad en Ajustes.") : Weather.note != "" ? Weather.note : @tr("Cargando…");
+            color: #ffffff;
+            font-size: Theme.type-label;
+            wrap: word-wrap;
+        }
+    }
+    if Weather.ready && !root.wide: VerticalLayout {
+        padding: 16px;
+        spacing: 0px;
+        HorizontalLayout {
+            Text { horizontal-stretch: 1; text: Weather.place; color: #ffffff; font-size: Theme.type-label; font-weight: Theme.weight-title; overflow: elide; vertical-alignment: center; }
+            SkyIcon { sky: Weather.sky; day: Weather.day; size: 26px; }
+        }
+        Text { text: Weather.temp; color: #ffffff; font-size: 44px; font-weight: Theme.weight; vertical-stretch: 1; vertical-alignment: center; }
+        Text { text: Weather.label; color: #ffffff; font-size: Theme.type-label; font-weight: Theme.weight-title; overflow: elide; }
+        Text { text: @tr("{} máx. · {} mín.", Weather.high, Weather.low); color: #ffffffe0; font-size: Theme.font-size-small; overflow: elide; }
+    }
+    if Weather.ready && root.wide: VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: Weather.place; color: #ffffff; font-size: Theme.type-label; font-weight: Theme.weight-title; overflow: elide; }
+                Text { text: Weather.label + " · " + @tr("Sensación {}", Weather.feels); color: #ffffffe0; font-size: Theme.font-size-small; overflow: elide; }
+            }
+            Text { text: Weather.temp; color: #ffffff; font-size: 38px; vertical-alignment: center; }
+            VerticalLayout { alignment: center; SkyIcon { sky: Weather.sky; day: Weather.day; size: 34px; } }
+        }
+        Rectangle { height: 1px; background: #ffffff30; }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            alignment: space-between;
+            for h in Weather.hours: VerticalLayout {
+                alignment: center;
+                spacing: 3px;
+                Text { text: h.label; color: #ffffffe0; font-size: Theme.type-micro; horizontal-alignment: center; }
+                HorizontalLayout { alignment: center; SkyIcon { sky: h.sky; day: h.day; size: 20px; } }
+                Text { text: h.temp; color: #ffffff; font-size: Theme.font-size-small; font-weight: Theme.weight-title; horizontal-alignment: center; }
+            }
+        }
+    }
+}
+
+component RoundKey inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> strong;
+    // Sobre la pantalla de bloqueo, siempre oscura.
+    in property <bool> night;
+    property <color> ink: root.night ? #ffffff : Theme.text;
+    property <color> paper: root.night ? #14161d : Theme.surface-2;
+    callback clicked();
+    width: root.strong ? 40px : 34px;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: root.strong ? root.ink : root.night ? #ffffff.with-alpha(touch.has-hover ? 0.30 : 0.18) : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Path {
+        width: 18px; height: 18px;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: root.strong ? root.paper : root.ink;
+        stroke: root.strong ? root.paper : root.ink;
+        stroke-width: root.glyph == HomeGlyphs.pause ? 3.4px : 1.6px;
+        stroke-line-cap: round; stroke-line-join: round;
+        commands: root.glyph;
+    }
+    KeyAction { ring: root.width / 2; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component MusicKeys inherits HorizontalLayout {
+    in property <bool> compact;
+    in property <bool> night;
+    spacing: 8px;
+    alignment: start;
+    if !root.compact: VerticalLayout { alignment: center; RoundKey { night: root.night; glyph: HomeGlyphs.previous; label: @tr("Canción anterior"); clicked => { Lily.command("previous"); } } }
+    VerticalLayout { alignment: center; RoundKey { night: root.night; strong: true; glyph: Lily.playing ? HomeGlyphs.pause : HomeGlyphs.play; label: Lily.playing ? @tr("Pausar") : @tr("Reproducir"); clicked => { Lily.command("toggle"); } } }
+    VerticalLayout { alignment: center; RoundKey { night: root.night; glyph: HomeGlyphs.next; label: @tr("Canción siguiente"); clicked => { Lily.command("next"); } } }
+}
+
+export component MusicArt inherits Rectangle {
+    in property <length> side: 64px;
+    width: root.side;
+    height: root.side;
+    border-radius: Theme.corner(min(16px, root.side * 0.2));
+    background: Lily.active ? Lily.tint.with-alpha(0.55) : Theme.fill;
+    clip: true;
+    if Lily.art.width == 0: LineIcon { width: root.side * 0.4; height: self.width; tint: Lily.active ? #ffffff : Theme.text-muted; commands: HomeGlyphs.music; }
+    if Lily.art.width > 0: Image { width: root.side; height: root.side; source: Lily.art; image-fit: cover; }
+    Rectangle { border-radius: root.border-radius; border-width: 1px; border-color: #ffffff2a; }
+}
+
+component Track inherits Rectangle {
+    height: 14px;
+    accessible-role: progress-indicator;
+    accessible-label: @tr("Progreso de la canción");
+    accessible-value: round(Lily.progress * 100);
+    Rectangle { height: 4px; border-radius: 2px; background: Theme.fill-hover; }
+    Rectangle { x: 0; height: 4px; width: parent.width * clamp(Lily.progress, 0, 1); border-radius: 2px; background: Theme.text; }
+    TouchArea { mouse-cursor: pointer; clicked => { Lily.seek(clamp(self.mouse-x / self.width, 0, 1)); } }
+}
+
+component MusicTile inherits Rectangle {
+    in property <bool> wide;
+    in property <bool> tall;
+    if !root.wide: VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            MusicArt { side: 58px; }
+            Rectangle { horizontal-stretch: 1; }
+            if Lily.active: MusicKeys { compact: true; spacing: 4px; }
+        }
+        VerticalLayout {
+            vertical-stretch: 1;
+            alignment: end;
+            Text { text: Lily.active ? Lily.title : @tr("Nada sonando"); color: Theme.text; font-weight: Theme.weight-title; overflow: elide; }
+            Text { text: Lily.active ? Lily.under : @tr("Pon una canción"); color: Theme.text-muted; font-size: Theme.font-size-small; overflow: elide; }
+        }
+    }
+    if root.wide: VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 14px;
+            vertical-stretch: 1;
+            VerticalLayout { alignment: center; MusicArt { side: root.tall ? min(root.width * 0.4, 150px) : clamp(root.height - 82px, 84px, 124px); } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Text { text: Lily.active ? Lily.title : @tr("Nada sonando"); color: Theme.text; font-size: Theme.font-size-title; font-weight: Theme.weight-bold; overflow: elide; }
+                Text { text: Lily.active ? Lily.under : @tr("Abre el reproductor y pon una canción"); color: Theme.text-muted; font-size: Theme.type-label; overflow: elide; }
+                Rectangle { height: 6px; }
+                if Lily.active: MusicKeys { }
+                if !Lily.active: HorizontalLayout {
+                    alignment: start;
+                    GhostButton { text: @tr("Abrir música"); clicked => { Lily.command("open"); } }
+                }
+            }
+        }
+        if root.tall && Lily.shown: HorizontalLayout {
+            alignment: center;
+            LilyFigure { tall: 128px; init => { Lily.at-home = true; } }
+        }
+        if Lily.active: Track { }
+        if Lily.active && root.tall: HorizontalLayout {
+            Text { horizontal-stretch: 1; text: Lily.elapsed; color: Theme.text-muted; font-size: Theme.type-micro; }
+            Text { text: Lily.total; color: Theme.text-muted; font-size: Theme.type-micro; }
+        }
+    }
+}
+
+component FriendsTile inherits Rectangle {
+    in property <bool> wide;
+    in property <bool> tall;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            TileTitle { horizontal-stretch: 1; glyph: Glyphs.members; text: root.wide ? @tr("Amigos conectados") : @tr("Amigos"); }
+            if root.wide || root.tall: Text { text: HomeOps.online; color: Theme.voice; font-size: Theme.type-label; font-weight: Theme.weight-bold; vertical-alignment: center; }
+        }
+        if HomeOps.friends.length == 0: Text { vertical-stretch: 1; text: @tr("Nadie conectado ahora mismo."); color: Theme.text-muted; font-size: Theme.type-label; wrap: word-wrap; vertical-alignment: center; }
+        if HomeOps.friends.length > 0 && !root.wide && !root.tall: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: space-between;
+            HorizontalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 34px + (min(4, HomeOps.friends.length) - 1) * 24px;
+                    height: 38px;
+                    for i in min(4, HomeOps.friends.length): Avatar { x: i * 24px; y: 0; size: 34px; source: HomeOps.friends[i].avatar; initials: HomeOps.friends[i].initials; }
+                }
+            }
+            Text { text: HomeOps.online == 1 ? @tr("1 conectado") : @tr("{} conectados", HomeOps.online); color: Theme.text; font-size: Theme.font-size-title; font-weight: Theme.weight-title; overflow: elide; }
+        }
+        if HomeOps.friends.length > 0 && root.wide && !root.tall: HorizontalLayout {
+            vertical-stretch: 1;
+            alignment: space-between;
+            for i in min(5, HomeOps.friends.length): bubble := Rectangle {
+                width: (root.width - 32px) / 5;
+                border-radius: Theme.corner(14px);
+                background: bubble-touch.has-hover ? Theme.fill : transparent;
+                accessible-role: button;
+                accessible-label: HomeOps.friends[i].name + (HomeOps.friends[i].detail != "" ? ", " + HomeOps.friends[i].detail : "");
+                accessible-action-default => { HomeOps.act("friend", HomeOps.friends[i].id); }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 7px;
+                    HorizontalLayout { alignment: center; StatusAvatar { size: 44px; source: HomeOps.friends[i].avatar; initials: HomeOps.friends[i].initials; status: HomeOps.friends[i].status; } }
+                    Text { width: bubble.width; text: HomeOps.friends[i].name; color: Theme.text; font-size: Theme.font-size-small; horizontal-alignment: center; overflow: elide; }
+                }
+                KeyAction { ring: bubble.border-radius; activate => { HomeOps.act("friend", HomeOps.friends[i].id); } }
+                bubble-touch := TouchArea { mouse-cursor: pointer; clicked => { HomeOps.act("friend", HomeOps.friends[i].id); } }
+            }
+        }
+        if HomeOps.friends.length > 0 && root.tall: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: start;
+            spacing: 2px;
+            for i in min(6, HomeOps.friends.length): line := Rectangle {
+                height: 44px;
+                border-radius: Theme.corner(12px);
+                background: line-touch.has-hover ? Theme.fill : transparent;
+                accessible-role: button;
+                accessible-label: HomeOps.friends[i].name;
+                accessible-action-default => { HomeOps.act("friend", HomeOps.friends[i].id); }
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 10px;
+                    VerticalLayout { alignment: center; StatusAvatar { size: 32px; source: HomeOps.friends[i].avatar; initials: HomeOps.friends[i].initials; status: HomeOps.friends[i].status; } }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text { text: HomeOps.friends[i].name; color: Theme.text; font-weight: Theme.weight-title; overflow: elide; }
+                        if HomeOps.friends[i].detail != "": Text { text: HomeOps.friends[i].detail; color: Theme.text-muted; font-size: Theme.font-size-small; overflow: elide; }
+                    }
+                }
+                KeyAction { ring: line.border-radius; activate => { HomeOps.act("friend", HomeOps.friends[i].id); } }
+                line-touch := TouchArea { mouse-cursor: pointer; clicked => { HomeOps.act("friend", HomeOps.friends[i].id); } }
+            }
+        }
+    }
+}
+
+component MentionsTile inherits Rectangle {
+    in property <bool> wide;
+    in property <bool> tall;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        TileTitle { glyph: Glyphs.at; text: @tr("Menciones"); }
+        if !root.wide: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: end;
+            Text { text: HomeOps.mention-count; color: HomeOps.mention-count > 0 ? Theme.danger : Theme.text; font-size: 46px; font-weight: Theme.weight-bold; }
+            Text { text: HomeOps.mention-count == 0 ? @tr("Todo leído") : HomeOps.mention-count == 1 ? @tr("sin leer") : @tr("sin leer"); color: Theme.text-muted; font-size: Theme.type-label; }
+        }
+        if root.wide && HomeOps.mentions.length == 0: Text { vertical-stretch: 1; text: @tr("Todo leído. Nadie te ha mencionado."); color: Theme.text-muted; font-size: Theme.type-label; vertical-alignment: center; wrap: word-wrap; }
+        if root.wide && HomeOps.mentions.length > 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: start;
+            spacing: 2px;
+            for i in min(root.tall ? 6 : 2, HomeOps.mentions.length): row := Rectangle {
+                height: 42px;
+                border-radius: Theme.corner(12px);
+                background: row-touch.has-hover ? Theme.fill : transparent;
+                accessible-role: button;
+                accessible-label: @tr("{}, {} menciones", HomeOps.mentions[i].place, HomeOps.mentions[i].count);
+                accessible-action-default => { HomeOps.act("channel", HomeOps.mentions[i].channel); }
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 10px;
+                    VerticalLayout { alignment: center; Badge { count: HomeOps.mentions[i].count; } }
+                    Text { horizontal-stretch: 1; text: HomeOps.mentions[i].place; color: Theme.text; font-weight: Theme.weight-title; vertical-alignment: center; overflow: elide; }
+                    Text { text: HomeOps.mentions[i].time; color: Theme.text-muted; font-size: Theme.font-size-small; vertical-alignment: center; }
+                }
+                KeyAction { ring: row.border-radius; activate => { HomeOps.act("channel", HomeOps.mentions[i].channel); } }
+                row-touch := TouchArea { mouse-cursor: pointer; clicked => { HomeOps.act("channel", HomeOps.mentions[i].channel); } }
+            }
+        }
+    }
+    if !root.wide: TouchArea { mouse-cursor: pointer; clicked => { HomeOps.act("mentions", ""); } }
+}
+
+component ChatTile inherits Rectangle {
+    in property <bool> tall;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        TileTitle { glyph: Glyphs.message; text: @tr("Última conversación"); }
+        if HomeOps.chat-id == "": Text { vertical-stretch: 1; text: @tr("Aquí verás el último chat que tuviste."); color: Theme.text-muted; font-size: Theme.type-label; vertical-alignment: center; wrap: word-wrap; }
+        if HomeOps.chat-id != "": HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout { alignment: center; Avatar { size: 44px; source: HomeOps.chat-avatar; initials: HomeOps.chat-initials; } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { horizontal-stretch: 1; text: HomeOps.chat-name; color: Theme.text; font-size: Theme.font-size-title; font-weight: Theme.weight-bold; overflow: elide; }
+                    if HomeOps.chat-unread: VerticalLayout { alignment: center; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Theme.accent; } }
+                }
+                Text { text: HomeOps.chat-time; color: Theme.text-muted; font-size: Theme.font-size-small; overflow: elide; }
+            }
+        }
+        if HomeOps.chat-id != "": VerticalLayout {
+            vertical-stretch: 1;
+            alignment: end;
+            spacing: root.tall ? 6px : 3px;
+            for l[i] in HomeOps.chat-lines: Rectangle {
+                visible: root.tall || i >= HomeOps.chat-lines.length - (root.height >= 190px ? 3 : 2);
+                height: self.visible ? min(root.tall ? 54px : 19px, line-text.preferred-height + (root.tall ? 14px : 0px)) : 0px;
+                clip: true;
+                if root.tall: Rectangle {
+                    x: l.mine ? parent.width - self.width : 0px;
+                    width: min(parent.width * 0.86, line-text.preferred-width + 24px);
+                    border-radius: Theme.corner(13px);
+                    background: l.mine ? Theme.accent-fill : Theme.fill;
+                }
+                line-text := Text {
+                    x: !root.tall ? 0px : l.mine ? max(parent.width * 0.14, parent.width - self.preferred-width - 12px) : 12px;
+                    width: root.tall ? parent.width * 0.86 - 24px : parent.width;
+                    text: !root.tall && l.mine ? @tr("Tú: {}", l.text) : l.text;
+                    color: root.tall && l.mine ? Theme.on-accent : root.tall ? Theme.text : Theme.text-muted;
+                    font-size: Theme.type-label;
+                    overflow: elide;
+                    SecretCover { text: l.text; }
+                }
+            }
+        }
+    }
+    TouchArea { enabled: HomeOps.chat-id != ""; mouse-cursor: pointer; clicked => { HomeOps.act("channel", HomeOps.chat-id); } }
+}
+
+component NotesTile inherits Rectangle {
+    in property <bool> locked;
+    // Lo que queda por escribir; se dice cuando va quedando poco.
+    property <int> left: HomeOps.notes-left(HomeOps.notes);
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        TileTitle { glyph: HomeGlyphs.note; text: @tr("Notas"); ink: Theme.warning; }
+        view := Flickable {
+            vertical-stretch: 1;
+            content-height: max(self.height, notes.preferred-height);
+            notes := TextInput {
+                width: view.width;
+                height: view.content-height;
+                enabled: !root.locked;
+                text: HomeOps.notes;
+                single-line: false;
+                wrap: word-wrap;
+                color: Theme.text;
+                font-size: Theme.type-label;
+                selection-background-color: Theme.accent.with-alpha(0.4);
+                selection-foreground-color: Theme.text;
+                accessible-role: text-input;
+                accessible-label: @tr("Notas, solo en este PC");
+                cursor-position-changed(p) => {
+                    if p.y + view.content-y < 0px { view.content-y = -p.y; }
+                    else if p.y + 18px + view.content-y > view.height { view.content-y = view.height - p.y - 18px; }
+                }
+                edited => {
+                    // Lo que no se va a guardar no se queda escrito.
+                    let kept = HomeOps.clip-notes(self.text);
+                    if kept != self.text { self.text = kept; }
+                    HomeOps.notes = kept;
+                    pause.restart();
+                }
+                changed has-focus => { if !self.has-focus { HomeOps.save-notes(self.text); } }
+            }
+            if notes.text == "" && !notes.has-focus: Text { x: 0; y: 0; width: view.width; text: @tr("Escribe algo. Se queda en este PC."); color: Theme.text-faint; font-size: Theme.type-label; wrap: word-wrap; }
+        }
+        if root.left <= 400: Text { text: @tr("Quedan {} caracteres", root.left); color: root.left == 0 ? Theme.danger : Theme.text-muted; font-size: Theme.font-size-small; horizontal-alignment: right; overflow: elide; }
+    }
+    pause := Timer { interval: 900ms; running: false; triggered => { self.running = false; HomeOps.save-notes(HomeOps.notes); } }
+}
+
+component Tile inherits Rectangle {
+    in property <WidgetItem> item;
+    property <bool> wide: root.item.cols >= 2;
+    property <bool> tall: root.item.rows >= 2;
+    accessible-role: groupbox;
+    accessible-label: HomeOps.title(root.item.id);
+    if root.item.id != "clima": Slab { radius: Theme.corner(24px); }
+    if root.item.id == "clima": WeatherTile { wide: root.wide; }
+    if root.item.id == "reloj": ClockTile { wide: root.wide; }
+    if root.item.id == "musica": MusicTile { wide: root.wide; tall: root.tall; }
+    if root.item.id == "amigos": FriendsTile { wide: root.wide; tall: root.tall; }
+    if root.item.id == "menciones": MentionsTile { wide: root.wide; tall: root.tall; }
+    if root.item.id == "chat": ChatTile { tall: root.tall; }
+    if root.item.id == "notas": NotesTile { locked: HomeOps.editing; }
+}
+
+component EditKey inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <color> fill: Theme.surface-3;
+    in property <color> ink: Theme.text;
+    callback clicked();
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background: touch.has-hover ? root.fill.mix(Theme.text, 0.86) : root.fill;
+    border-width: 1px;
+    border-color: Theme.text.with-alpha(0.24);
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    LineIcon { width: 16px; height: 16px; weight: 2px; tint: root.ink; commands: root.glyph; }
+    KeyAction { ring: 15px; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component AddChip inherits Rectangle {
+    in property <string> id;
+    width: chip.preferred-width;
+    height: 36px;
+    border-radius: 18px;
+    background: touch.has-hover ? Theme.fill-hover : Theme.fill;
+    accessible-role: button;
+    accessible-label: @tr("Añadir {}", HomeOps.title(root.id));
+    accessible-action-default => { HomeOps.act("add", root.id); }
+    chip := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 14px;
+        spacing: 7px;
+        VerticalLayout { alignment: center; LineIcon { width: 16px; height: 16px; tint: Theme.voice; weight: 2.2px; commands: Glyphs.plus; } }
+        Text { text: HomeOps.title(root.id); color: Theme.text; font-size: Theme.type-label; vertical-alignment: center; }
+    }
+    KeyAction { ring: 18px; activate => { HomeOps.act("add", root.id); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { HomeOps.act("add", root.id); } }
+}
+
+// «Editar», en la misma píldora de cristal que el candado.
+component EditPill inherits Rectangle {
+    width: word.preferred-width + 34px;
+    height: 38px;
+    accessible-role: button;
+    accessible-label: @tr("Editar el inicio");
+    accessible-action-default => { HomeOps.act("edit", ""); }
+    Slab { radius: 19px; }
+    Rectangle { border-radius: 19px; background: touch.has-hover ? Theme.fill-hover : transparent; }
+    word := Text { text: @tr("Editar"); color: Theme.text; font-size: Theme.type-label; font-weight: Theme.weight-title; }
+    KeyAction { ring: 19px; activate => { HomeOps.act("edit", ""); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { HomeOps.act("edit", ""); } }
+}
+
+export component HomePage inherits Rectangle {
+    callback lock();
+    in property <bool> can-lock: true;
+    property <length> gap: 14px;
+    property <length> margin: root.width < 620px ? 16px : 28px;
+    property <length> room: min(root.width - 2 * root.margin, 1180px);
+    property <length> cell-w: (root.room - (HomeOps.columns - 1) * root.gap) / HomeOps.columns;
+    // Los widgets crecen hasta llenar el alto, sin pasar de casi cuadrados.
+    property <length> low-h: 166px * max(1, Theme.zoom);
+    property <length> fair-h: (root.height - head.height - 28px + root.gap) / max(1, HomeOps.rows) - root.gap;
+    property <length> cell-h: max(root.low-h, min(floor(root.fair-h / 4px) * 4px, min(root.cell-w * 1.1, root.low-h * 1.45)));
+    property <int> useful: root.room / 1px;
+    changed useful => { HomeOps.fit(root.useful); }
+    init => { HomeOps.fit(root.useful); }
+    property <string> dragged;
+    property <WidgetItem> held;
+    property <length> drag-x;
+    property <length> drag-y;
+    // Sobre una foto, siempre oscurecida, el saludo va en blanco.
+    property <bool> over: Backdrop.photo > 0;
+    accessible-role: groupbox;
+    accessible-label: @tr("Inicio");
+    clip: true;
+    entry := FadeIn { }
+
+    // Sin fondo de pantalla, una luz quieta: del color del cielo que hace fuera
+    // o del de acento. Solo aquí: en el chat repintaría al desplazar.
+    property <color> glow: Weather.enabled && Weather.ready && Weather.effect ? Weather.low-tone(Weather.sky, Weather.day) : Theme.accent;
+    if Liquid.on && Liquid.ambient && Backdrop.photo == 0: Rectangle {
+        x: root.width * (Liquid.lamp - 0.5);
+        y: -root.height * 0.55;
+        width: root.width;
+        height: root.height * 1.2;
+        background: @radial-gradient(ellipse, root.glow.with-alpha(Theme.light ? 0.26 : 0.34) 0%, root.glow.with-alpha(0.12) 34%, root.glow.with-alpha(0) 68%);
+    }
+    // Solo en la franja del saludo: lo demás no se repinta.
+    if Weather.enabled && Weather.ready && Weather.effect: SkyFx { y: 0; height: 134px; wide: true; }
+
+    view := Flickable {
+        opacity: entry.progress;
+        interactive: !HomeOps.editing;
+        content-height: head.height + max(1, HomeOps.rows) * (root.cell-h + root.gap) + 14px;
+        head := Rectangle {
+            x: (root.width - root.room) / 2;
+            y: 0;
+            width: root.room;
+            height: HomeOps.editing ? 158px : 108px;
+            HorizontalLayout {
+                y: 26px;
+                height: 62px;
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: HomeOps.name == "" ? HomeOps.greeting : @tr("{}, {}", HomeOps.greeting, HomeOps.name); color: root.over ? #ffffff : Theme.text; font-size: Theme.type-display * 1.24; font-weight: Theme.weight-bold; overflow: elide; }
+                    Text { text: HomeOps.dated && HomeOps.summary != "" ? HomeOps.summary : HomeOps.summary == "" ? HomeOps.date : HomeOps.date + " · " + HomeOps.summary; color: root.over ? #ffffffd8 : Theme.text-muted; font-size: Theme.font-size; overflow: elide; }
+                }
+                if root.can-lock: VerticalLayout { alignment: center; Slab { width: 38px; height: 38px; radius: 19px; IconButton { width: 36px; height: 36px; glyph: HomeGlyphs.lock; line: true; slashed: false; label: @tr("Bloquear DisCol"); clicked => { root.lock(); } } } }
+                VerticalLayout {
+                    alignment: center;
+                    if !HomeOps.editing: EditPill { }
+                    if HomeOps.editing: AccentButton { text: @tr("Listo"); clicked => { HomeOps.act("done", ""); } }
+                }
+            }
+            if HomeOps.editing: HorizontalLayout {
+                y: 104px;
+                height: 36px;
+                spacing: 8px;
+                alignment: start;
+                if HomeOps.missing.length == 0: Text { text: @tr("Arrastra un widget para moverlo. El botón de las flechas cambia su tamaño."); color: Theme.text-muted; font-size: Theme.type-label; vertical-alignment: center; }
+                for id in HomeOps.missing: AddChip { id: id; }
+            }
+        }
+        board := Rectangle {
+            x: head.x;
+            y: head.height;
+            width: root.room;
+            height: max(1, HomeOps.rows) * (root.cell-h + root.gap);
+            if HomeOps.widgets.length == 0: VerticalLayout {
+                alignment: center;
+                spacing: 10px;
+                height: 200px;
+                y: 40px;
+                Text { text: @tr("Tu inicio está vacío"); color: Theme.text; font-size: Theme.type-heading; font-weight: Theme.weight-bold; horizontal-alignment: center; }
+                Text { text: @tr("Pulsa «Editar» para añadir widgets."); color: Theme.text-muted; horizontal-alignment: center; }
+            }
+            for w in HomeOps.widgets: slot := Rectangle {
+                x: w.col * (root.cell-w + root.gap);
+                y: w.row * (root.cell-h + root.gap);
+                width: w.cols * root.cell-w + (w.cols - 1) * root.gap;
+                height: w.rows * root.cell-h + (w.rows - 1) * root.gap;
+                animate x, y { duration: HomeOps.editing ? Theme.slow : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+                property <bool> flying: root.dragged == w.id;
+                // En el aire, su hueco.
+                if slot.flying: Rectangle { border-radius: Theme.corner(24px); background: Theme.fill; border-width: 1px; border-color: Theme.accent.with-alpha(0.6); }
+                if !slot.flying: Tile { item: w; }
+                if HomeOps.editing: hold := TouchArea {
+                    mouse-cursor: self.pressed ? grabbing : grab;
+                    property <length> from-x;
+                    property <length> from-y;
+                    pointer-event(e) => {
+                        if e.button != PointerEventButton.left { return; }
+                        if e.kind == PointerEventKind.down {
+                            self.from-x = self.mouse-x;
+                            self.from-y = self.mouse-y;
+                        } else if root.dragged != "" {
+                            root.dragged = "";
+                            HomeOps.act("save", "");
+                        }
+                    }
+                    moved => {
+                        if self.pressed && (root.dragged != "" || abs(self.mouse-x / 1px - self.from-x / 1px) + abs(self.mouse-y / 1px - self.from-y / 1px) > 6) {
+                            root.drag-x = self.absolute-position.x - board.absolute-position.x + self.mouse-x - self.from-x;
+                            root.drag-y = self.absolute-position.y - board.absolute-position.y + self.mouse-y - self.from-y;
+                            if root.dragged == "" { root.held = w; root.dragged = w.id; }
+                            HomeOps.drop(w.id, (root.drag-x + slot.width / 2) / (root.cell-w + root.gap), (root.drag-y + slot.height / 2) / (root.cell-h + root.gap));
+                        }
+                    }
+                }
+                if HomeOps.editing && !slot.flying: EditKey {
+                    x: -8px;
+                    y: -8px;
+                    glyph: Glyphs.close;
+                    fill: Theme.danger-fill;
+                    ink: Theme.on-status;
+                    label: @tr("Quitar {}", HomeOps.title(w.id));
+                    clicked => { HomeOps.act("remove", w.id); }
+                }
+                if HomeOps.editing && !slot.flying: EditKey {
+                    x: parent.width - 24px;
+                    y: parent.height - 24px;
+                    glyph: HomeGlyphs.resize;
+                    label: @tr("Cambiar el tamaño de {}", HomeOps.title(w.id));
+                    clicked => { HomeOps.act("size", w.id); }
+                }
+            }
+            // El que se arrastra, por encima de todos.
+            if root.dragged != "": Tile {
+                item: root.held;
+                x: root.drag-x;
+                y: root.drag-y;
+                width: root.held.cols * root.cell-w + (root.held.cols - 1) * root.gap;
+                height: root.held.rows * root.cell-h + (root.held.rows - 1) * root.gap;
+            }
+        }
+    }
+}

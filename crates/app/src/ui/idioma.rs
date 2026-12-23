@@ -117,6 +117,7 @@ fn rewrite(c: &Controller) {
         spell_ui::look(c);
     }
     names::fill_fonts(w);
+    crate::animated_bg::names(w);
     w.set_empty_text(one(w.get_empty_text()));
     w.global::<PrefsUi>().set_notice("".into());
     let settings = w.global::<crate::Settings>();

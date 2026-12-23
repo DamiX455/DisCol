@@ -1,322 +1,91 @@
-// Fondos animados de Temas: agujero negro, nebulosa, lluvia y aurora.
-// Todo es procedural. El agujero negro llega ya pintado por Rust en un
-// búfer pequeño (`animated_bg/hole.rs`); los demás son degradados y unas
-// pocas motas.
-//
-// El renderizador por software no compone capas: la opacidad de un
-// contenedor se multiplica en cada hijo.
+// El fondo de la ventana. El vídeo lo compone Windows por debajo de la
+// interfaz (`animated_bg/stage.rs`): aquí solo están su estado, el velo que
+// llevan los paneles para que todo se lea y quién avisa de los cambios.
 import { Theme } from "../theme.slint";
-import { Action, AppPrefs, Card, Heading, Hint, Segmented } from "settings-controls.slint";
+import { AppPrefs } from "settings-controls.slint";
 
-// Una mota: `x`/`y` de 0 a 1 sobre el área. `size` y `len` en px lógicos.
-export struct Mote {
-    x: float,
-    y: float,
-    size: float,
-    len: float,
-    alpha: float,
-}
+// Uno de los que trae la app; `pale`, si es claro.
+export struct Scene { name: string, pale: bool }
 
 export global Backdrop {
-    // Fondo de la ventana (animated_bg/wallpaper.rs), pintado por Rust
-    // detrás de toda la interfaz (animated_bg/engine.rs).
-    // 0 ninguno · 1–6 incluidos · 7 imagen propia · 8 bucle de la carpeta.
+    // El que se ve ahora. 0 ninguno · 1, 2, 3… los incluidos · 100 el vídeo o
+    // la imagen del usuario · 101 uno de su carpeta «fondos».
     in-out property <int> photo;
+    // El elegido: aún puede estar abriéndose.
+    in-out property <int> chosen;
+    // Cambia cada vez que se pone otro fondo.
+    in-out property <int> stamp;
+    in-out property <[Scene]> scenes;
+    // Los de la carpeta «fondos» del usuario y el elegido (o -1).
+    in-out property <[string]> loops;
+    in-out property <int> loop-index: -1;
+    // Hay un vídeo o una imagen del usuario, y si se está preparando.
+    in-out property <bool> own;
     in-out property <bool> importing;
-    in-out property <int> dim: 70;
+
+    // «Intensidad» y «Oscurecer detrás del texto», de 0 a 2.
+    in-out property <int> strength: 2;
+    in-out property <int> shade: 1;
+    // 0 quieto, 15 o 30 fotogramas por segundo.
+    in-out property <int> rate: 30;
     in-out property <int> enlarge: 100;
     in-out property <int> anchor-x: 1;
     in-out property <int> anchor-y: 1;
     in-out property <int> softness;
-    callback preview() -> image;
     // Se mueve aunque Windows tenga apagadas las animaciones.
-    in-out property <bool> force-motion;
+    in-out property <bool> force-motion: true;
     // Un perfil de ajustes (modes.slint) lo deja quieto.
     in-out property <bool> still;
-    // «Fluidez del fondo»: 15, 30 o 60 pasos por segundo como mucho.
-    in-out property <int> fluency: 60;
-    // Los bucles de la carpeta «fondos» del usuario y el elegido (o -1).
-    in-out property <[string]> loops;
-    in-out property <int> loop-index: -1;
-    // none · built n · loop n · pick · dim n · force 0/1
-    // · fps 15/30/60 · list
+
+    // none · built n · loop n · own · pick · strength n · shade n · rate n
+    // · zoom n · x n · y n · blur n · force 0/1 · list
     callback wallpaper-action(string, int);
-    pure public function panel(c: color) -> color {
-        return self.photo > 0 ? c.with-alpha(0.30) : c;
-    }
-    pure public function layer(c: color, transparency: int) -> color {
-        return transparency < 0 ? self.panel(c) : c.with-alpha(1 - transparency / 100);
-    }
-    // 0 Ninguno (OLED estático) · 1 Agujero negro · 2 Nebulosa · 3 Lluvia
-    // · 4 Aurora.
-    in-out property <int> kind: 0;
-    // 0 suave · 1 media · 2 intensa.
-    in-out property <int> intensity: 1;
-    // 0 quieta · 1 lenta · 2 normal · 3 rápida.
-    in-out property <int> speed: 2;
-    // Segundos de animación, a saltos de 0,25 s: lo grande se mueve 4
-    // veces por segundo y no repinta todo el chat en cada fotograma.
-    in-out property <float> drift;
-    // Agujero negro: el fotograma y lo que mide un píxel físico.
-    in-out property <image> frame;
-    in-out property <float> px: 1;
-    in-out property <[Mote]> motes;
-    // Tema, intensidad y velocidad elegidos en Ajustes > Temas.
-    in-out property <int> scope;
-    in-out property <bool> active;
-    in-out property <float> fade: 1;
-    callback choose(int, int, int, int);
-    // Cambió el color del chat o «reducir movimiento»: repinta y, si toca,
-    // reanuda la animación.
+    // Algo de lo que depende el fondo ha cambiado.
     callback wake();
-}
 
-component BlackHole inherits Rectangle {
-    in property <float> glow;
-    // El búfer (364×156) se amplía un número entero de píxeles físicos.
-    property <int> zoom: clamp(round(root.width / 1px / Backdrop.px / 364), 1, 3);
-    property <length> cell: root.zoom * Backdrop.px * 1px;
-    // Siempre en un píxel físico exacto.
-    property <length> left: round((root.width - 364 * root.cell) / 2px / Backdrop.px) * Backdrop.px * 1px;
-    property <length> top: round((root.height * 0.46 - 78 * root.cell) / 1px / Backdrop.px) * Backdrop.px * 1px;
-    // Radio de la sombra: `UNIT` en hole.rs.
-    property <length> shadow: 40.6 * root.cell;
+    // La galería: la miniatura de cada uno (el segundo número solo sirve para
+    // volver a pedirla) y el que se mueve bajo el puntero.
+    pure callback thumb(int, int) -> image;
+    callback hover(int, bool);
+    in-out property <int> playing;
+    // El fotograma `step` de ese. Si nadie lo pide, la vista previa se para:
+    // la página pudo cerrarse con el puntero encima.
+    pure callback moving(int) -> image;
+    in-out property <int> step;
+    // Una copia pequeña de lo que se ve ahora detrás de la ventana entera, para
+    // los cristales.
+    callback preview() -> image;
 
-    // Cada Image guarda una referencia al fotograma hasta que se vuelve a
-    // leer su `source`. Rust vacía `Backdrop.frame`, llama aquí (al leer,
-    // sueltan el búfer) y lo reescribe en su sitio, sin copiarlo.
-    public function release() -> int {
-        return sharp.source.width + soft.source.width;
+    // Lo opacos que son los paneles sobre el fondo: lo calcula Rust con lo más
+    // claro y lo más oscuro que pasa por detrás (`animated_bg/veil.rs`).
+    in-out property <float> veil: 0.75;
+    pure public function panel(c: color) -> color {
+        return self.photo > 0 ? c.with-alpha(self.veil) : c;
     }
-
-    sharp := Image {
-        x: root.left;
-        y: root.top;
-        width: 364 * root.cell;
-        height: 156 * root.cell;
-        image-fit: fill;
-        source: Backdrop.frame;
-    }
-    // El mismo fotograma desplazado medio píxel del búfer: suaviza los
-    // escalones de la ampliación sin gastar memoria.
-    soft := Image {
-        visible: root.zoom > 1;
-        x: root.left + floor(root.zoom / 2) * Backdrop.px * 1px;
-        y: root.top + floor(root.zoom / 2) * Backdrop.px * 1px;
-        width: 364 * root.cell;
-        height: 156 * root.cell;
-        image-fit: fill;
-        opacity: 0.5;
-        source: Backdrop.frame;
-    }
-    // Anillo de fotones, nítido.
-    Rectangle {
-        x: root.left + 182 * root.cell - root.shadow;
-        y: root.top + 78 * root.cell - root.shadow;
-        width: root.shadow * 2;
-        height: self.width;
-        border-radius: root.shadow;
-        border-width: 1.6px;
-        border-color: #ffe2b0;
-        opacity: root.glow;
+    // Con la transparencia que eligió el usuario para ese panel (-1: ninguna),
+    // sin bajar de la que deja leer. En claro, 0 es lo normal.
+    pure public function layer(c: color, transparency: int) -> color {
+        return self.photo == 0 ? (transparency < 0 ? c : c.with-alpha(1 - transparency / 100))
+            : Theme.contrast ? c
+            : transparency < 0 || (transparency == 0 && Theme.light) ? self.panel(c)
+            : c.with-alpha(max(self.veil, 1 - transparency / 100));
     }
 }
 
-component Nebula inherits Rectangle {
-    in property <float> glow;
-    property <angle> a: Backdrop.drift * 3deg;
-    Rectangle {
-        x: root.width * (0.18 + 0.05 * sin(root.a));
-        y: root.height * (0.05 + 0.04 * cos(root.a * 0.8));
-        width: root.width * 0.75;
-        height: root.height * 0.9;
-        opacity: root.glow;
-        background: @radial-gradient(ellipse, #7a4ae060 0%, #5b34b82e 35%, #5b34b800 70%);
-    }
-    Rectangle {
-        x: root.width * (0.45 + 0.04 * cos(root.a * 1.3));
-        y: root.height * (0.30 + 0.05 * sin(root.a * 0.9));
-        width: root.width * 0.6;
-        height: root.height * 0.75;
-        opacity: root.glow;
-        background: @radial-gradient(ellipse, #1fa0b852 0%, #1a7f9a24 38%, #1a7f9a00 70%);
-    }
-    Rectangle {
-        x: root.width * (0.02 + 0.03 * sin(root.a * 0.7 + 40deg));
-        y: root.height * (0.45 + 0.04 * cos(root.a * 1.1));
-        width: root.width * 0.55;
-        height: root.height * 0.6;
-        opacity: root.glow;
-        background: @radial-gradient(ellipse, #c0408a3f 0%, #9a2e6e1a 40%, #9a2e6e00 70%);
-    }
-    for m in Backdrop.motes: Rectangle {
-        x: m.x * root.width;
-        y: m.y * root.height;
-        width: m.size * 1px;
-        height: m.size * 1px;
-        border-radius: m.size * 0.5px;
-        background: #e8ecff;
-        opacity: m.alpha * root.glow;
-    }
-}
-
-component Rain inherits Rectangle {
-    in property <float> glow;
-    for m in Backdrop.motes: Rectangle {
-        x: m.x * root.width;
-        y: m.y * root.height;
-        width: m.size * 1px;
-        height: m.len * 1px;
-        background: @linear-gradient(180deg, #9cc4ff00 0%, #9cc4ff 100%);
-        opacity: m.alpha * root.glow;
-    }
-}
-
-component Aurora inherits Rectangle {
-    in property <float> glow;
-    property <angle> a: Backdrop.drift * 4deg;
-    Rectangle {
-        x: root.width * (-0.25 + 0.08 * sin(root.a));
-        y: root.height * (-0.12 + 0.03 * cos(root.a * 1.4));
-        width: root.width * 1.1;
-        height: root.height * 0.42;
-        opacity: root.glow;
-        background: @radial-gradient(ellipse, #3fe0a05c 0%, #2fc08a28 40%, #2fc08a00 70%);
-    }
-    Rectangle {
-        x: root.width * (0.2 + 0.07 * cos(root.a * 0.8));
-        y: root.height * (-0.06 + 0.04 * sin(root.a * 1.2));
-        width: root.width * 1.0;
-        height: root.height * 0.36;
-        opacity: root.glow;
-        background: @radial-gradient(ellipse, #46c8e04f 0%, #3aa0c821 42%, #3aa0c800 70%);
-    }
-    Rectangle {
-        x: root.width * (0.05 + 0.06 * sin(root.a * 1.3 + 60deg));
-        y: root.height * (0.04 + 0.03 * cos(root.a));
-        width: root.width * 0.9;
-        height: root.height * 0.3;
-        opacity: root.glow;
-        background: @radial-gradient(ellipse, #9a6ae03f 0%, #7a50c01a 40%, #7a50c000 70%);
-    }
-    for m in Backdrop.motes: Rectangle {
-        x: m.x * root.width;
-        y: m.y * root.height;
-        width: m.size * 1px;
-        height: m.size * 1px;
-        border-radius: m.size * 0.5px;
-        background: #eafff4;
-        opacity: m.alpha * root.glow;
-    }
-}
-
-// Va detrás de la lista de mensajes y no recibe el ratón.
-export component AnimatedBackdrop inherits Rectangle {
-    // El ajuste de DisCol, no el de Windows (ver animated_bg.rs). Puede
-    // volver a apagarse: Rust decide si reanuda.
-    in property <bool> dm;
-    changed dm => { Backdrop.wake(); }
-    visible: Backdrop.active;
-    property <bool> still: AppPrefs.reduce-motion || Theme.low-power;
-    changed still => { Backdrop.wake(); }
-    property <color> chat: Theme.surface-2;
-    changed chat => { Backdrop.wake(); }
-    property <float> glow: Backdrop.fade * (Backdrop.intensity <= 0 ? 0.45 : Backdrop.intensity == 1 ? 0.7 : 1.0);
-    public function release() -> int { return hole.release(); }
-    clip: true;
+// Avisa a Rust de lo que cambia cómo se ve o se mueve el fondo. No pinta nada.
+export component BackdropWatch inherits Rectangle {
+    in property <length> across;
+    in property <length> down;
+    visible: false;
     accessible-role: none;
-    // Siempre creado (sin tema no pinta nada): `release` debe alcanzarlo.
-    hole := BlackHole {
-        visible: Backdrop.kind == 1;
-        glow: Backdrop.fade * (Backdrop.intensity <= 0 ? 0.22 : Backdrop.intensity == 1 ? 0.52 : 0.8);
-    }
-    if Backdrop.kind == 2: Nebula { glow: root.glow; }
-    if Backdrop.kind == 3: Rain { glow: root.glow; }
-    if Backdrop.kind == 4: Aurora { glow: root.glow; }
-    if Backdrop.kind >= 5: Rectangle {
-        for m in Backdrop.motes: Rectangle {
-            x: m.x * root.width;
-            y: m.y * root.height;
-            width: m.size * 1px;
-            height: Backdrop.kind == 6 ? self.width * 0.62 : self.width;
-            border-radius: self.height / 2;
-            background: Backdrop.kind == 6 ? #ffb3d4 : Backdrop.kind == 8 ? #ffb577 : Backdrop.kind == 7 ? #ffefac : #effaff;
-            opacity: m.alpha * root.glow;
-        }
-    }
-}
-
-// `Choice` (visual.slint) no se puede usar aquí: importa este archivo.
-component Row inherits Rectangle {
-    in property <string> label;
-    in property <[string]> options;
-    in property <int> current;
-    callback picked(int);
-    private property <length> lead: min(200px, root.width * 0.42);
-    height: 40px;
-    min-width: 0px;
-    horizontal-stretch: 1;
-    Text { x: 0px; width: root.lead - 10px; text: root.label; color: Theme.text; font-size: Theme.font-size; vertical-alignment: center; overflow: elide; }
-    Segmented {
-        x: root.lead;
-        width: root.width - self.x;
-        label: root.label;
-        options: root.options;
-        current: root.current;
-        picked(i) => { root.picked(i); }
-    }
-}
-
-export component WallpaperTools inherits VerticalLayout {
-    spacing: 8px;
-    property <image> sample;
-    Row {
-        label: @tr("Zoom");
-        options: ["100 %", "125 %", "150 %", "200 %"];
-        current: Backdrop.enlarge == 100 ? 0 : Backdrop.enlarge == 125 ? 1 : Backdrop.enlarge == 150 ? 2 : Backdrop.enlarge == 200 ? 3 : -1;
-        picked(i) => { Backdrop.wallpaper-action("zoom", i == 0 ? 100 : i == 1 ? 125 : i == 2 ? 150 : 200); }
-    }
-    Row {
-        label: @tr("Horizontal");
-        options: [@tr("Izquierda"), @tr("Centro"), @tr("Derecha")];
-        current: Backdrop.anchor-x;
-        picked(i) => { Backdrop.wallpaper-action("x", i); }
-    }
-    Row {
-        label: @tr("Vertical");
-        options: [@tr("Arriba"), @tr("Centro"), @tr("Abajo")];
-        current: Backdrop.anchor-y;
-        picked(i) => { Backdrop.wallpaper-action("y", i); }
-    }
-    Row {
-        label: @tr("Desenfoque");
-        options: [@tr("Ninguno"), @tr("Suave"), @tr("Intenso")];
-        current: Backdrop.softness == 0 ? 0 : Backdrop.softness == 4 ? 1 : Backdrop.softness == 12 ? 2 : -1;
-        picked(i) => { Backdrop.wallpaper-action("blur", i == 0 ? 0 : i == 1 ? 4 : 12); }
-    }
-    HorizontalLayout {
-        spacing: 8px;
-        Action {
-            label: root.sample.width > 0 ? @tr("Actualizar vista previa") : @tr("Vista previa");
-            clicked => { root.sample = Backdrop.preview(); }
-        }
-        if root.sample.width > 0: Image {
-            source: root.sample;
-            width: 180px;
-            height: 100px;
-            image-fit: contain;
-        }
-    }
-}
-
-// Para Ajustes > Animaciones.
-export component BackdropFluency inherits Card {
-    Heading { text: @tr("Fluidez del fondo"); }
-    Hint { text: @tr("Cuántas veces por segundo se mueve el fondo de la ventana. Si tu PC va justo, baja sola y vuelve a subir."); }
-    Segmented {
-        label: @tr("Fluidez del fondo");
-        options: [@tr("Ahorro (15)"), @tr("Media (30)"), @tr("Suave (60)")];
-        current: Backdrop.fluency == 15 ? 0 : Backdrop.fluency == 30 ? 1 : 2;
-        picked(i) => { Backdrop.wallpaper-action("fps", i == 0 ? 15 : i == 1 ? 30 : 60); }
-    }
+    property <bool> calm: AppPrefs.reduce-motion || AppPrefs.system-reduce-motion;
+    changed calm => { Backdrop.wake(); }
+    property <bool> asleep: Backdrop.still || Theme.low-power;
+    changed asleep => { Backdrop.wake(); }
+    property <bool> ultra: Theme.ultra;
+    changed ultra => { Backdrop.wake(); }
+    property <[color]> tones: [Theme.bg, Theme.surface, Theme.surface-2, Theme.text, Theme.text-muted];
+    changed tones => { Backdrop.wake(); }
+    changed across => { Backdrop.wake(); }
+    changed down => { Backdrop.wake(); }
 }

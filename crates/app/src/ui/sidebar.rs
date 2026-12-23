@@ -893,12 +893,41 @@ mod tests {
         assert_eq!(g.invoke_split_fit(400.), 200.);
     }
 
+    /// Entre plegar la lista y dejar el chat por debajo de su mínimo, se
+    /// pliega; el margen de la barra que flota también cuenta.
+    #[test]
+    fn the_list_folds_before_squeezing_the_chat() {
+        i_slint_backend_testing::init_no_event_loop();
+        for floating in [false, true] {
+            let w = AppWindow::new().unwrap();
+            let g = w.global::<Sidebar>();
+            g.set_floating(floating);
+            w.show().unwrap();
+            let margin = if floating { 2. * g.get_pad() } else { 0. };
+            let least = 72. + CHANNELS.0 + g.get_chat_min() + margin;
+            for (width, tight) in [(least + 8., false), (least - 4., true)] {
+                w.window().set_size(slint::LogicalSize::new(width, 700.));
+                i_slint_backend_testing::testing_backend::mock_elapsed_time(50);
+                assert_eq!(g.get_tight(), tight, "flota {floating}, {width} px");
+            }
+        }
+    }
+
     /// Arrastrar cambia el ancho en vivo y solo avisa (guarda) al soltar.
     #[test]
     fn dragging_saves_once_and_double_click_resets() {
-        use slint::platform::{PointerEventButton, WindowEvent as Ev};
         i_slint_backend_testing::init_no_event_loop();
+        // El tirador va en el canto de la columna; la que flota lo tiene
+        // 10 px más adentro.
+        for (floating, edge) in [(false, 312.), (true, 322.)] {
+            drag_the_edge(floating, edge);
+        }
+    }
+
+    fn drag_the_edge(floating: bool, edge: f32) {
+        use slint::platform::{PointerEventButton, WindowEvent as Ev};
         let w = AppWindow::new().unwrap();
+        w.global::<Sidebar>().set_floating(floating);
         w.window().set_size(slint::LogicalSize::new(1100., 700.));
         let saves = Rc::new(Cell::new(0));
         let n = Rc::clone(&saves);
@@ -909,29 +938,31 @@ mod tests {
         let at = |x: f32| slint::LogicalPosition::new(x, 300.);
         let button = PointerEventButton::Left;
         let send = |e| w.window().dispatch_event(e);
-        send(Ev::PointerMoved { position: at(312.) });
+        send(Ev::PointerMoved { position: at(edge) });
         send(Ev::PointerPressed {
-            position: at(312.),
+            position: at(edge),
             button,
         });
-        for x in [320., 340., 372.] {
-            send(Ev::PointerMoved { position: at(x) });
+        for by in [8., 28., 60.] {
+            send(Ev::PointerMoved {
+                position: at(edge + by),
+            });
         }
         assert!((g.get_channels_width() - 300.).abs() < 1.5);
         assert!(g.get_dragging() && saves.get() == 0);
         send(Ev::PointerReleased {
-            position: at(372.),
+            position: at(edge + 60.),
             button,
         });
         assert!(!g.get_dragging() && saves.get() == 1);
         i_slint_backend_testing::testing_backend::mock_elapsed_time(900);
         for _ in 0..2 {
             send(Ev::PointerPressed {
-                position: at(372.),
+                position: at(edge + 60.),
                 button,
             });
             send(Ev::PointerReleased {
-                position: at(372.),
+                position: at(edge + 60.),
                 button,
             });
         }

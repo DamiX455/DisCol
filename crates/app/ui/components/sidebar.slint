@@ -16,6 +16,11 @@ export global Sidebar {
     in property <bool> awake;
     callback voice-minutes(string) -> int;
 
+    // Servidores y canales en una cápsula separada del borde de la ventana.
+    in-out property <bool> floating: true;
+    out property <length> pad: 10px;
+    out property <length> radius: Theme.corner(22px);
+
     // --- Anchos elegidos. Lo que se ve sale de `channels-fit` y
     // `members-fit`: si no cabe todo, cede la columna y no el chat.
     out property <length> factory: 240px;
@@ -88,6 +93,8 @@ export component Splitter inherits Rectangle {
     // La columna está a la derecha del tirador.
     in property <bool> mirrored;
     in property <string> label;
+    // Sin raya en reposo: el panel ya tiene canto.
+    in property <bool> quiet: Sidebar.floating;
     callback drag(length);
     callback reset();
 
@@ -120,7 +127,7 @@ export component Splitter inherits Rectangle {
     property <length> from-value;
     Rectangle {
         width: 2px;
-        background: touch.has-hover || touch.pressed ? Theme.accent : Theme.edge > 0px ? Theme.rim : transparent;
+        background: touch.has-hover || touch.pressed ? Theme.accent : !root.quiet && Theme.edge > 0px ? Theme.rim : transparent;
         animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     }
     touch := TouchArea {

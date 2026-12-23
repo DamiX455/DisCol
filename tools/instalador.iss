@@ -45,6 +45,7 @@ Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{c
 [Files]
 Source: "{#Origen}\app.exe"; DestDir: "{app}"; DestName: "DisCol.exe"; Flags: ignoreversion
 Source: "{#Origen}\dl-video-helper.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Origen}\lily-engine.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "discol.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENCIA.txt"; Flags: ignoreversion
 Source: "..\LICENCIAS-TERCEROS.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -65,6 +66,7 @@ Filename: "{win}\explorer.exe"; Parameters: """{app}"""; Description: "Ver la ca
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM DisCol.exe"; Flags: runhidden; RunOnceId: "CerrarDisCol"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM lily-engine.exe"; Flags: runhidden; RunOnceId: "CerrarLily"
 
 [Code]
 function Reabrir: Boolean;

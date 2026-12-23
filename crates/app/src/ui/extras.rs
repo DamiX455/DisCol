@@ -118,6 +118,7 @@ fn fill(c: &Controller) {
         c.window.global::<crate::Theme>().set_animate_hover(e.hover);
         g.set_game(e.game);
         g.set_music(e.music);
+        c.window.global::<crate::Lily>().set_sharing(e.music);
         g.set_consent(e.translate_ok);
         g.set_lang_index(i32::try_from(e.lang).unwrap_or(0));
         // La lista solo existe en pantalla con la página abierta.
@@ -193,6 +194,9 @@ pub(super) fn streamer_changed(c: &Controller) {
                 if c.window.get_pins_open() {
                     menu::close_pins(&c);
                 }
+                // Quién llama y quién está en la llamada, en sus ventanas.
+                c.refresh_ring_window();
+                super::call_view::refresh(&c);
                 c.refresh_messages();
             }
         });
@@ -309,6 +313,9 @@ fn hide_row(r: &mut RowData) {
         mask_in_place(&mut e.provider);
         mask_in_place(&mut e.title);
         hide_spans(&mut e.spans);
+    }
+    for note in &mut r.music {
+        note.mask_private();
     }
 }
 
@@ -661,6 +668,30 @@ mod tests {
                 ("button-link", "Ocultar\u{1f}discol:ocultar/5"),
             ]
         );
+    }
+
+    #[test]
+    fn a_song_card_hides_what_its_message_hides() {
+        use serde_json::{json, value::to_raw_value};
+        let mut s = dl_core::store::Store::new();
+        let ready = json!({
+            "user": {"id": 1, "username": "me"}, "session_id": "s",
+            "resume_gateway_url": "wss://x.invalid",
+            "guilds": [{"id": 9, "name": "G", "channels": [{"id": 5, "type": 0, "name": "g"}]}]
+        });
+        s.apply_ready(&to_raw_value(&ready).unwrap()).unwrap();
+        s.open_channel(5);
+        let message = json!({
+            "id": 100, "channel_id": 5, "guild_id": 9,
+            "author": {"id": 2, "username": "ana"},
+            "content": "**persona@ejemplo.com**\n-# LilyMusic canción audius:D7KyD"
+        });
+        s.apply_dispatch("MESSAGE_CREATE", &to_raw_value(&message).unwrap())
+            .unwrap();
+        let mut rows = super::super::build_rows(&s, 5, &[], &[], 0, 0, 1.0);
+        assert_eq!(rows[0].music[0].item("100").title, "persona@ejemplo.com");
+        hide_row(&mut rows[0]);
+        assert_eq!(rows[0].music[0].item("100").title, privacy::HIDDEN);
     }
 
     #[test]

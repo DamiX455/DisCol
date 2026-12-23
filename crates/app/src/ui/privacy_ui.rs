@@ -30,7 +30,6 @@ pub(super) use identity::{clear as clear_avatars, dm_warning, remember_avatar, w
 #[derive(Clone, Copy)]
 struct Before {
     deaf: bool,
-    playing: bool,
 }
 thread_local! {
     static BEFORE: std::cell::Cell<Option<Before>> = const {std::cell::Cell::new(None)};
@@ -40,12 +39,9 @@ pub(super) fn panic_key(c: &Controller) {
         c.show_window();
         return;
     }
-    let music = c.window.global::<crate::DiscolFy>();
-    let before = Before {
+    BEFORE.set(Some(Before {
         deaf: c.panel.borrow().deaf,
-        playing: music.get_playing(),
-    };
-    BEFORE.set(Some(before));
+    }));
     guard::PANIC.store(true, std::sync::atomic::Ordering::Relaxed);
     super::hotkeys::lock_mic(c);
     c.command(crate::bridge::UiCommand::SetMute(true));
@@ -66,9 +62,7 @@ pub(super) fn panic_key(c: &Controller) {
         c.window.window().set_minimized(true);
     }
     c.revoke_video();
-    if before.playing {
-        music.invoke_command("panic-pause".into(), 0, Default::default());
-    }
+    crate::music::panic(true);
     #[cfg(windows)]
     crate::tray::dismiss_balloons();
     c.release_rows();
@@ -79,13 +73,7 @@ pub(super) fn restore(c: &Controller) {
     guard::PANIC.store(false, std::sync::atomic::Ordering::Relaxed);
     c.panel.borrow_mut().deaf = before.deaf;
     c.command(crate::bridge::UiCommand::SetDeaf(before.deaf));
-    if before.playing {
-        c.window.global::<crate::DiscolFy>().invoke_command(
-            "panic-resume".into(),
-            0,
-            Default::default(),
-        );
-    }
+    crate::music::panic(false);
     c.refresh_voice();
 }
 

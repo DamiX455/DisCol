@@ -78,6 +78,8 @@ export component RingWindow inherits Window {
     in property <string> initials;
     // Segunda línea: «te está llamando…» o, en un grupo, quién llama.
     in property <string> subtitle: @tr("te está llamando…");
+    // DisCol está bloqueado: un teléfono en vez de la cara.
+    in property <bool> nameless;
     in property <bool> reduce-motion;
     callback accept();
     callback decline();
@@ -107,10 +109,18 @@ export component RingWindow inherits Window {
                 border-radius: Theme.avatar-radius(56px);
                 border-width: 2px;
                 border-color: Theme.voice;
-                Avatar {
+                if !root.nameless: Avatar {
                     size: 48px;
                     source: root.avatar;
                     initials: root.initials;
+                }
+                if root.nameless: Path {
+                    width: 24px;
+                    height: 24px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    fill: Theme.voice;
+                    commands: Glyphs.phone;
                 }
             }
             VerticalLayout {

@@ -375,7 +375,6 @@ pub fn connect(w: &AppWindow, refresh: impl Fn() + 'static) {
     CONFIG.with_borrow(|cfg| page(w, cfg, &defaults));
     let s = w.global::<Settings>();
     themes::connect(&s);
-    super::store::gallery::connect(w);
     s.set_version(env!("CARGO_PKG_VERSION").into());
     s.on_matches(|label, query| {
         query.is_empty() || label.to_lowercase().contains(&query.to_lowercase())

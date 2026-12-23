@@ -4,39 +4,6 @@
 
 use reqwest::Url;
 
-/// Canción de YouTube Music de un enlace del chat, sin el resto de parámetros.
-pub fn song(raw: &str) -> Option<String> {
-    let url = Url::parse(raw).ok()?;
-    if url.scheme() != "https"
-        || url.host_str()? != "music.youtube.com"
-        || url.port().is_some()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.path() != "/watch"
-    {
-        return None;
-    }
-    let id = url.query_pairs().find(|(k, _)| k == "v")?.1.into_owned();
-    dl_music::video_id(&id).then_some(id)
-}
-
-/// Solo se ofrece la invitación para el enlace exacto del mensaje.
-pub fn listening_at(message: &str, url: &str, now: u64) -> Option<i32> {
-    let (at, sent) = message
-        .trim()
-        .strip_prefix(url)?
-        .strip_prefix(" [DiscolFy ")?
-        .strip_suffix(']')?
-        .split_once(' ')?;
-    let at = at.parse::<u64>().ok()?;
-    let sent = sent.parse::<u64>().ok()?;
-    let elapsed = now.saturating_sub(sent);
-    if sent.saturating_sub(now) > 5000 || elapsed > 120_000 || at > 86_400_000 {
-        return None;
-    }
-    Some((at + elapsed) as i32)
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     /// Se parece a una web conocida.
@@ -408,41 +375,6 @@ fn punycode(s: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn song_links_are_canonical() {
-        let id = "dQw4w9WgXcQ";
-        for raw in [
-            format!("https://music.youtube.com/watch?v={id}&si=abc"),
-            format!("https://music.youtube.com/watch?list=RD&v={id}"),
-        ] {
-            assert_eq!(super::song(&raw).as_deref(), Some(id));
-        }
-        for bad in [
-            "http://music.youtube.com/watch?v=dQw4w9WgXcQ",
-            "https://music.youtube.com.ejemplo.org/watch?v=dQw4w9WgXcQ",
-            "https://a@music.youtube.com/watch?v=dQw4w9WgXcQ",
-            "https://music.youtube.com:8443/watch?v=dQw4w9WgXcQ",
-            "https://music.youtube.com/playlist?list=x",
-            "https://music.youtube.com/watch?v=corto",
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        ] {
-            assert_eq!(super::song(bad), None, "{bad}");
-        }
-    }
-
-    #[test]
-    fn listening_compensates_delay_only_for_recent_matching_messages() {
-        let msg = "url [DiscolFy 2000 300000]";
-        assert_eq!(super::listening_at(msg, "url", 303500), Some(5500));
-        assert_eq!(super::listening_at(msg, "url", 299999), Some(2000));
-        assert_eq!(super::listening_at(msg, "otro", 303500), None);
-        assert_eq!(super::listening_at(msg, "url", 420001), None);
-        assert_eq!(super::listening_at(msg, "url", 200000), None);
-        assert_eq!(
-            super::listening_at("url [DiscolFy 18446744073709551615 300000]", "url", 300001),
-            None
-        );
-    }
     use super::*;
 
     fn go(url: &str) -> Verdict {

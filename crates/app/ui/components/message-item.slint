@@ -14,6 +14,7 @@ import { Motion } from "motion.slint";
 import { Privacy } from "privacy.slint";
 import { StyledName } from "name-style.slint";
 import { InviteCard } from "invite-card.slint";
+import { LilyMessageCard } from "lily-card.slint";
 
 // Clic en la línea de una respuesta: el id del mensaje que responde.
 export global Replies {
@@ -1214,6 +1215,15 @@ export component MessageRow inherits Rectangle {
                             padding-top: 4px;
                             InviteCard {
                                 invite: invite;
+                                limit: root.room;
+                            }
+                        }
+                        // Una canción o una lista de LilyMusic.
+                        for note in root.msg.music: HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            LilyMessageCard {
+                                note: note;
                                 limit: root.room;
                             }
                         }

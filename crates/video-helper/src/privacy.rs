@@ -439,7 +439,8 @@ fn expand<const N: usize>(
         let from = source(r) * stride;
         row[..stride].copy_from_slice(&plane[from..from + stride]);
         let to = r * stride;
-        for (pixel, &offset) in plane[to..to + stride].chunks_exact_mut(N).zip(&lookup) {
+        let (pixels, _) = plane[to..to + stride].as_chunks_mut::<N>();
+        for (pixel, &offset) in pixels.iter_mut().zip(&lookup) {
             let i = usize::from(offset);
             pixel.copy_from_slice(&row[i..i + N]);
         }

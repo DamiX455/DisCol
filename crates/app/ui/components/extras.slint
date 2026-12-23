@@ -150,11 +150,11 @@ export component ActivityCard inherits Card {
         toggled => { Extras.toggle("game"); }
     }
     Toggle {
-        label: @tr("Mostrar lo que suena en DiscolFy");
+        label: @tr("Mostrar lo que suena en LilyMusic");
         checked: Extras.music;
         toggled => { Extras.toggle("music"); }
     }
-    Hint { text: @tr("Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. La música es la de YouTube Music dentro de DisCol. En «Invisible» no se publica nada."); }
+    Hint { text: @tr("Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. La música sale con su título, su artista y un código para que otro DisCol pueda seguirla. En «Invisible» no se publica nada."); }
     if Extras.activity-text != "": Hint { text: @tr("Ahora: {}", Extras.activity-text); color: Theme.text; }
     Line { }
     Heading { text: @tr("Juegos que se reconocen"); }

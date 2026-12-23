@@ -10,6 +10,7 @@ import { Glass } from "glass.slint";
 export component Raised inherits Rectangle {
     in property <length> radius: Theme.radius-card;
     border-radius: root.radius;
+    // El cristal también pone el fondo liso con contraste alto o ahorro.
     background: Theme.glass ? transparent : Theme.raised;
     border-width: Theme.glass ? 0px : Theme.border-size < 0 ? 1px : Theme.edge;
     border-color: Theme.raised-rim;

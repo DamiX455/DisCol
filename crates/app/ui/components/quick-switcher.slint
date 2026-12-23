@@ -1,4 +1,4 @@
-import { DiscolFy } from "discolfy.slint";
+import { Lily } from "lily.slint";
 import { SystemUi } from "system-ui.slint";
 import { PopupEntry } from "motion.slint";
 import { Theme } from "../theme.slint";
@@ -114,7 +114,7 @@ export component QuickSwitcher inherits Rectangle {
             root.chosen(i - root.prefix);
         } else if root.music {
             root.closed();
-            DiscolFy.find(query.text);
+            Lily.find(query.text);
         }
     }
 
@@ -260,7 +260,7 @@ export component QuickSwitcher inherits Rectangle {
                         hovered => { root.index = i + root.prefix; }
                     }
                     if root.music: ResultRow {
-                        item: { kind: "command", label: @tr("Buscar en YouTube Music"), detail: "", insert: "", image: root.blank };
+                        item: { kind: "command", label: @tr("Buscar en LilyMusic"), detail: "", insert: "", image: root.blank };
                         active: root.index == root.total - 1;
                         hovered => { root.index = root.total - 1; }
                         clicked => { root.choose(root.total - 1); }

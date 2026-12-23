@@ -4,8 +4,6 @@ use crate::{Backdrop, Theme};
 use slint::{Color, ComponentHandle, Image};
 use std::{cell::Cell, fmt::Write, path::PathBuf};
 
-#[path = "accent.rs"]
-mod accent;
 #[path = "system_ui.rs"]
 mod system_ui;
 #[path = "theme_share.rs"]
@@ -104,7 +102,7 @@ impl Layers {
                 c.images.borrow_mut().remove_sizes(|_| true);
                 super::chat_gif::stop(c);
             }
-            if b.get_photo() != 0 || b.get_active() {
+            if b.get_photo() != 0 {
                 crate::animated_bg::hidden();
             }
         } else if self.ultra {
@@ -213,7 +211,7 @@ fn layers(c: &Rc<Controller>) {
         let mut layers = state.borrow_mut();
         if sample {
             layers.accent = if t.get_auto_accent() && !t.get_ultra() {
-                accent::background(c.window.global::<Backdrop>().get_photo())
+                crate::animated_bg::accent()
             } else {
                 None
             };
@@ -273,12 +271,7 @@ macro_rules! settings {
             for line in input.lines() {
                 let Some((k,v))=line.split_once('=') else {continue};
                 let v=v.trim();
-                let k=match k.trim() {
-                    "yutify_alpha"=>"discolfy_alpha",
-                    "yutify_player_alpha"=>"discolfy_player_alpha",
-                    key=>key,
-                };
-                match k {
+                match k.trim() {
                     $(stringify!($key) => if let Ok(n) = v.parse::<$ty>() {
                         if ($range).contains(&n) {t.$set(n);}
                     },)*
@@ -334,8 +327,8 @@ settings! {
     header_alpha, get_custom_header_alpha, set_custom_header_alpha, i32, -1..=100;
     editor_alpha, get_custom_editor_alpha, set_custom_editor_alpha, i32, -1..=100;
     call_alpha, get_custom_call_alpha, set_custom_call_alpha, i32, -1..=100;
-    discolfy_alpha, get_discolfy_alpha, set_discolfy_alpha, i32, 0..=100;
-    discolfy_player_alpha, get_discolfy_player_alpha, set_discolfy_player_alpha, i32, 0..=100;
+    lily_alpha, get_lily_alpha, set_lily_alpha, i32, 0..=100;
+    lily_bar_alpha, get_lily_bar_alpha, set_lily_bar_alpha, i32, 0..=100;
     avatar_shape, get_avatar_shape, set_avatar_shape, i32, 0..=2;
     avatar_round, get_avatar_round, set_avatar_round, i32, 0..=50;
     chat_size, get_chat_size, set_chat_size, i32, 24..=64;
@@ -594,24 +587,19 @@ mod tests {
     }
 
     #[test]
-    fn discolfy_transparency_defaults_and_round_trip() {
+    fn lily_transparency_round_trip() {
         i_slint_backend_testing::init_no_event_loop();
         let w = AppWindow::new().unwrap();
         let t = w.global::<Theme>();
-        let y = w.global::<crate::DiscolFy>();
-        let opacity = || (y.get_drawer_bg().alpha(), y.get_player_bg().alpha());
-        // Sin fondo detrás el cajón es opaco.
-        assert_eq!(opacity().0, 255);
-        w.global::<crate::Backdrop>().set_active(true);
-        assert_eq!(opacity(), (0, 204));
-        load(&t, "yutify_alpha=0\nyutify_player_alpha=100");
-        assert_eq!(opacity(), (255, 0));
+        let opacity = || (t.get_lily_alpha(), t.get_lily_bar_alpha());
+        load(&t, "lily_alpha=0\nlily_bar_alpha=100");
+        assert_eq!(opacity(), (0, 100));
         let saved = encode(&t);
-        t.set_discolfy_alpha(35);
-        t.set_discolfy_player_alpha(42);
+        t.set_lily_alpha(35);
+        t.set_lily_bar_alpha(42);
         load(&t, &saved);
-        load(&t, "discolfy_alpha=-1\ndiscolfy_player_alpha=101");
-        assert_eq!(opacity(), (255, 0));
+        load(&t, "lily_alpha=-1\nlily_bar_alpha=101");
+        assert_eq!(opacity(), (0, 100));
     }
 
     #[test]

@@ -81,6 +81,8 @@ impl Prefs {
         !exe.is_empty()
             && !crate::extras::never(exe)
             && !exe.to_lowercase().starts_with("discol")
+            // LilyMusic tiene su propio ajuste.
+            && !exe.eq_ignore_ascii_case("lily-engine.exe")
             && (self.only.is_empty() || self.only.eq_ignore_ascii_case(exe))
     }
 }

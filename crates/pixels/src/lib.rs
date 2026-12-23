@@ -2,11 +2,11 @@
 //! compilarlos a toda velocidad (`opt-level = 3`) mientras el resto de la
 //! app se compila para ocupar poco (`[profile.release]` del Cargo.toml raíz).
 
-pub mod hole;
-pub mod scene;
-pub mod still;
-pub mod tiles;
-pub mod video;
+pub mod film;
+pub mod h264;
+pub mod mp4;
+pub mod reduce;
+pub mod yuv;
 
 /// Una fila I420 a RGB (BT.601, rango limitado) por el vecino más cercano:
 /// el píxel `i` de `out` sale de la columna `xs[i]` de `y` y de la mitad de

@@ -29,7 +29,7 @@ FUNCIONES_VISIBLES = {"root.label.ends-with"}
 
 # Cadenas que se escriben igual en los tres idiomas: no entran en el catálogo.
 IGUALES = {
-    "Google", "Google Lens", "Unindent", "Lottie", "DiscolFy", "MyMemory (api.mymemory.translated.net)", "YouTube Music", "Spotify Connect", "Ⅱ",
+    "Google", "Google Lens", "Unindent", "Lottie", "LilyMusic", "Lily", "Audius", "Jamendo", "Internet Archive", "LILY1-…", "JSON", "M3U8", "CSV", "DJ", "Lo-fi", "Rock", "Hip-hop", "hip hop", "https://", "k", "Pop", "Jazz", "Folk", "Metal", "MyMemory (api.mymemory.translated.net)", "Spotify Connect", "Ⅱ",
     "PC", "Hz", "kHz", "h", "min", "s", "Ctrl", "Alt", "K", "F", "ms", "MB", "GB", "CPU", "RAM", "DisCol", "Discord", "Spotify", "GIF", "Stickers", "Emojis", "QuickCSS", "OK", "URL", "ID",
     "Nitro", "AutoMod", "Windows", "Eclipse", "Void", "Horizon", "Ashes", "Storm", "Blade",
     "Static", "Phantom", "Aa", "Esc", "px", "dB", "Token", "Consolas", "Segoe UI",
@@ -69,14 +69,18 @@ class Slint:
 # Archivos sin textos para el usuario (registros, protocolo, pruebas).
 ARCHIVOS_FUERA = {
     "app/src/emoji_pt.rs",  # Índice de búsqueda de emojis en portugués.
+    "app/src/music/demo.rs",  # Canciones inventadas de la app falsa.
     "app/src/net_mock.rs", "app/src/voice_log.rs", "app/src/voice_live.rs", "app/src/webid.rs",
-    "app/src/video_windows.rs", "app/src/animated_bg.rs", "app/src/denoise.rs",
+    "app/src/video_windows.rs", "app/src/denoise.rs",
     "core/src/identity.rs", "core/src/rest.rs", "core/src/model.rs", "core/src/store.rs",
     "core/src/presence.rs", "core/src/activity.rs", "core/src/idioma.rs",
     "core/src/idioma_tabla.rs", "core/src/relationships.rs",
     "core/src/lru.rs", "core/src/sorted_map.rs",
 }
-CARPETAS_FUERA = ("core/src/gateway/", "video-helper/", "voice/", "names/", "pixels/")
+CARPETAS_FUERA = ("core/src/gateway/", "video-helper/", "voice/", "names/", "pixels/",
+                 # El motor manda códigos y la app pone el texto; lo que se comparte
+                 # por el chat es un formato y va siempre igual.
+                 "lily-engine/", "lily-proto/", "music/")
 
 # Lo que se pasa a estas funciones y macros no se lee en pantalla.
 FUNCIONES_OCULTAS = {
@@ -88,27 +92,15 @@ FUNCIONES_OCULTAS = {
 }
 # Cadenas sueltas que parecen texto y no lo son, por archivo.
 CADENAS_OCULTAS = {
-    # Guiones de la página y canción inventada de la app falsa.
-    "app/src/music/web.rs": {
-        "const v=document.querySelector('video'),p=document.querySelector('#movie_player'),ad=p&&p.classList.contains('ad-showing');",
-        "if(!ad&&p)p.seekTo({},true)", "if(v)v.play()", "if(v)v.pause()",
-        "if(!ad){{const b=document.querySelector('ytmusic-player-bar {c}');b&&b.click()}}",
-    },
-    "app/src/music/mod.rs": {
-        "Las luces duermen sobre el mar", "y el viento aprende a respirar",
-        "Quédate un rato, cuéntame más", "que la mañana puede esperar",
-        "Suena bajito, no digas adiós", "la noche es larga y cabe la voz",
-        "Luces de muestra", "Artista inventado", "Quédate un rato,", "cuéntame más",
-    },
+    # Letra inventada de la app falsa.
+    "app/src/music/words.rs": set(),
     "app/src/updater/rollback.rs": {"Rescate"},
-    "app/src/plugins/gallery.rs": {"fondo-{id}-{}.bucle", "galeria-{id}-{}-{}.bucle"},
     "app/src/ui/social.rs": {"apodos-{owner}.json"},
     "core/src/search.rs": {"sticker"},
     "app/src/plugins/registry.rs": {"¡Hola!"},
 }
 CADENAS_OCULTAS_SIEMPRE = {
-    "bucle:{name}", "discol-fondo-{}-{n}.tmp", "p50 {a:.2} p95 {b:.2} p99 {c:.2} peor {worst:.2} ms",
-    "{:.1} pasos/s; intervalo {}; coste {}\n",
+    "bucle:{name}", "{stem}-{n}.bucle", "Progman",
     "discol-pegado-", "captura-{}.{ext}", "Counter-Strike 2", "Dota 2",
     "Overwatch 2", "osu!", "X-Audit-Log-Reason", "dl-video-{:08x}{:04x}{:04x}{:016x}", ":primary",
     "video.{ext}", "carpeta:", "discol-hilo:", "discol-mensaje:", "authorization:", "www.", "mfa.",
@@ -148,7 +140,7 @@ PALABRAS = {
 }
 # Tablas `const` cuyo lector ya pasa la celda por t!(…).
 TABLAS = {
-    "app/src/audio_prefs.rs:EQ_PRESETS", "app/src/modes.rs:NAMES",
+    "app/src/audio_prefs.rs:EQ_PRESETS", "app/src/music/library.rs:GENRES", "app/src/modes.rs:NAMES",
     "app/src/extras.rs:LANGS", "app/src/plugins/registry.rs:REGISTRY", "app/src/ui/invites.rs:MONTHS",
     "app/src/ui/messages.rs:DAYS", "app/src/ui/messages.rs:MONTHS", "core/src/audit_log.rs:ACTIONS",
     "core/src/audit_log.rs:KEYS", "core/src/audit_log.rs:PERMISSIONS", "core/src/automod.rs:KINDS",
@@ -165,8 +157,7 @@ CONSTANTES = set()
 # Macros propias que envuelven textos de una tabla.
 MACROS_TABLA = {"vec", "matches", "plugin"}
 # Textos que escribe otro crate y que la app traduce al enseñarlos: solo se catalogan.
-SOLO_CATALOGO = {"voice/src/cue.rs", "voice/src/device.rs",
-                 "music/src/api.rs", "music/src/lib.rs", "music/src/oauth.rs"}
+SOLO_CATALOGO = {"voice/src/cue.rs", "voice/src/device.rs"}
 # Frases de registros (voz.log) mezcladas con textos visibles.
 REGISTROS = re.compile(
     r"^(vídeo[ :(]|WebSocket de voz|READY \(|SESSION_DESC|Discord cerró el WebSocket|fin de la sesión|"

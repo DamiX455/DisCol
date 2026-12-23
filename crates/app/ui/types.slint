@@ -160,6 +160,22 @@ export struct SuggestItem {
     image: image,
 }
 
+// Una canción o una lista compartida por el chat, ya leída y limpia.
+export struct LilyNote {
+    // Id del mensaje.
+    key: string,
+    // 1 una canción, 2 una lista compartida, 3 lo que alguien añade a ella.
+    kind: int,
+    head: string,
+    title: string,
+    detail: string,
+    art: image,
+    tint: color,
+    live: bool,
+    // Suena algo que se puede añadir a la lista.
+    can-add: bool,
+}
+
 // Tarjeta de una invitación. phase: 0 cargando, 1 lista, 2 no válida, 3 sin
 // respuesta. kind: 0 servidor, 1 grupo, 2 amistad. Texto vacío: sin dato.
 export struct InviteItem {
@@ -227,6 +243,8 @@ export struct MessageItem {
     gallery-h: int,
     // Invitaciones del texto, con su tarjeta (como mucho 3).
     invites: [InviteItem],
+    // Tarjeta de LilyMusic del texto (como mucho 1).
+    music: [LilyNote],
 }
 
 // Perfil propio en el editor y su tarjeta. Los colores van como texto

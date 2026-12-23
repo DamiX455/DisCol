@@ -1,13 +1,8 @@
-- DiscolFy ahora es YouTube Music: la página oficial dentro de DisCol, con controles propios en la isla de la barra, vinilo, progreso ondulado, letra sincronizada y karaoke a pantalla completa. Spotify se retira.
-- Diseño nuevo: isla de actividad, centro de control, barra con módulos ordenables, chat flotante, tres chats a la vez, ventanas que nacen del botón y paletas Catppuccin, Nord, Gruvbox, Tokyo Night y Rosé Pine.
-- Tema claro, claro u oscuro según Windows, temas de temporada y paleta tomada del fondo.
-- Ctrl+K también encuentra ajustes, acciones, cálculos y canciones.
-- 17 sonidos propios, cada uno con su interruptor y su volumen.
-- Llamadas: cancelación de eco, ganancia automática, y la música baja cuando alguien habla.
-- Directos: tapar ventanas privadas, lupa y cambiar de ventana sin cortar.
-- Seguridad: tecla de pánico, revisión de permisos, aviso de suplantación, lista de conexiones y modo antirraid.
-- Centro de pruebas, informe de errores local y vuelta a la versión anterior.
-- Texto con formato al escribir, GIF favoritos que se ven, lector de pantalla y teclado mejorados.
-- Los 17 fondos de la galería ahora se mueven de verdad.
-- Todas las pantallas repasadas, en oscuro y en claro, y más de 35 fallos corregidos en voz, mensajes, música y archivos.
-- «Cerrar sesión» está ahora en Ajustes › Mi cuenta y en el icono de la bandeja.
+- LilyMusic, el reproductor propio de DisCol: sin anuncios, sin cuentas y sin navegador. Suena desde Audius, Internet Archive, miles de radios y tus propios archivos. YouTube Music se retira. Buena parte de la música comercial no está en las fuentes libres.
+- Listas, importar por enlace (Spotify, Deezer, Apple Music) y exportar, canciones repetidas, letra, karaoke, modo cine, ecualizador, cola que se arrastra, resumen del mes y mini reproductor flotante.
+- Lily baila con el ritmo, se sienta en pausa, se duerme, canta en el karaoke y cambia de ropa según la música. Tiene armario, y se puede dejar quieta o esconder.
+- Música con amigos: escuchar a la vez, modo DJ, votar la siguiente, tarjetas de canción, listas compartidas, compatibilidad y adivina la canción.
+- 14 fondos nuevos en vídeo, todos dentro de la app: no se descarga ninguno. También puedes usar un vídeo o una imagen tuya. Los fondos de la galería anterior se retiran; los que importaste siguen ahí.
+- Liquid Glass, barra lateral flotante, inicio con widgets, vista previa de un chat al mantener pulsado, clima de tu ciudad y pantalla de bloqueo con PIN.
+- Cada cosa tiene su apartado en Ajustes y se puede apagar.
+- Más de 40 fallos corregidos antes de publicar.

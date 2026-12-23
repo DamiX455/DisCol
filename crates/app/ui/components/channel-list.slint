@@ -3,6 +3,9 @@ import { Theme } from "../theme.slint";
 import { ChannelItem, VoiceMember } from "../types.slint";
 import { Avatar, Badge, Glyphs, FadeImage, IconButton, KeyAction, LineIcon, Raised } from "common.slint";
 import { Sidebar } from "sidebar.slint";
+import { GlassFade, Liquid } from "glass.slint";
+import { HomeOps } from "home.slint";
+import { Backdrop } from "backdrop.slint";
 import { VoicePanel } from "voice-panel.slint";
 import { UserAudio, UserAudioPopup } from "user-audio.slint";
 import { ModOps } from "moderation.slint";
@@ -10,6 +13,7 @@ import { Activity, PlatformIcons } from "activity.slint";
 import { StatusAvatar } from "user-panel.slint";
 import { SecretCover } from "extras.slint";
 import { Person } from "person.slint";
+import { PeekOps } from "peek.slint";
 
 // El reloj solo existe mientras la fila ocupada está a la vista.
 component VoicePreview inherits Rectangle {
@@ -220,6 +224,8 @@ component ChannelRow inherits Rectangle {
     // Plegada, una categoría es solo una raya entre grupos de canales.
     property <length> category-height: Sidebar.slim ? 17px : 36px;
     property <string> detail: root.is-dm && root.item.id == Activity.typing-dm ? @tr("Escribiendo…") : root.item.detail;
+    // En el inicio no hay ningún chat a la vista.
+    property <bool> selected: root.item.selected && !HomeOps.open;
     property <bool> hidden: !root.is-category && root.collapsed && !root.item.selected && !root.item.in-call;
     // Giro de la flecha de categoría: 0° plegada, 90° abierta.
     property <angle> arrow: root.collapsed ? 0deg : 90deg;
@@ -234,7 +240,7 @@ component ChannelRow inherits Rectangle {
     accessible-description: root.is-category ? (root.collapsed ? @tr("Expandir categoría") : @tr("Plegar categoría"))
         : root.is-voice ? @tr("Entrar al canal de voz") : @tr("Control e Intro abre el canal al lado. Mayús y F10 abre el menú.");
     accessible-item-selectable: !root.is-category;
-    accessible-item-selected: root.item.selected;
+    accessible-item-selected: root.selected;
     accessible-expandable: root.is-category;
     accessible-expanded: root.is-category && !root.collapsed;
     callback reveal();
@@ -310,15 +316,22 @@ component ChannelRow inherits Rectangle {
         y: 1px;
         width: parent.width - self.x - 8px;
         height: root.base - 2px;
-        border-radius: Theme.radius-control;
-        background: root.item.selected || (root.item.in-call && root.item.kind != "dm") || touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+        border-radius: Theme.corner(10px);
+        background: root.selected || (root.item.in-call && root.item.kind != "dm") || touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
         animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
 
-        if Motion.enhanced && (root.item.selected || (root.is-voice && root.item.in-call)): Rectangle {
-            x: 0px;
-            width: 3px;
-            height: 16px;
-            border-radius: 1.5px;
+        // El elegido: una píldora con el canto iluminado.
+        if root.selected: Rectangle {
+            border-radius: parent.border-radius;
+            border-width: 1px;
+            border-color: Liquid.on ? Liquid.rim : transparent;
+        }
+        // Sin leer: un punto delante del nombre.
+        if root.item.unread && !root.muted && !root.selected && root.item.mentions == 0 && !Sidebar.slim: Rectangle {
+            x: -1px;
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
             background: Theme.accent;
         }
 
@@ -351,7 +364,7 @@ component ChannelRow inherits Rectangle {
             }
             if !root.is-voice && !root.is-dm: Text {
                 text: root.item.initials != "" ? root.item.initials : "#";
-                color: root.item.selected || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint : root.item.unread ? Theme.text : Theme.text-muted;
+                color: root.selected || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint : root.item.unread ? Theme.text : Theme.text-muted;
                 font-size: Theme.font-size-small;
                 font-weight: root.item.unread && !root.muted ? Theme.weight-title : Theme.weight;
             }
@@ -391,7 +404,7 @@ component ChannelRow inherits Rectangle {
                 if !root.is-dm: LineIcon {
                     width: 18px;
                     height: 18px;
-                    tint: root.item.in-call ? Theme.voice : root.item.selected || touch.has-hover ? Theme.text-muted : Theme.text-faint;
+                    tint: root.item.in-call ? Theme.voice : root.selected ? Theme.accent : touch.has-hover || root.item.unread ? Theme.text-muted : Theme.text-faint;
                     commands: root.is-voice ? Glyphs.speaker : root.item.kind == "thread" ? Glyphs.thread
                         : root.item.kind == "forum" ? Glyphs.forum : root.item.kind == "announcement" ? Glyphs.megaphone : Glyphs.hash;
                 }
@@ -417,9 +430,9 @@ component ChannelRow inherits Rectangle {
                 text: root.item.name;
                 stroke: Theme.channels-outline;
                 stroke-width: Theme.channels-outline == transparent ? 0px : 1px;
-                color: root.item.selected || root.item.in-call || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint : root.item.unread ? Theme.text : Theme.text-muted;
+                color: root.selected || root.item.in-call || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint : root.item.unread ? Theme.text : Theme.text-muted;
                 font-size: Theme.font-size;
-                font-weight: root.item.unread && !root.muted ? Theme.weight-title : Theme.weight;
+                font-weight: (root.item.unread && !root.muted) || root.selected ? Theme.weight-title : Theme.weight;
                 vertical-alignment: center;
                 overflow: elide;
                 animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -459,8 +472,12 @@ component ChannelRow inherits Rectangle {
         enabled: !root.hidden;
         mouse-cursor: pointer;
         property <bool> with-control;
+        // Se mantuvo pulsada: ya se abrió la vista previa, soltar no hace nada.
+        property <bool> held;
         clicked => {
-            if self.with-control {
+            if self.held {
+                self.held = false;
+            } else if self.with-control {
                 root.aside();
             } else {
                 root.clicked();
@@ -469,10 +486,29 @@ component ChannelRow inherits Rectangle {
         pointer-event(e) => {
             if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
                 self.with-control = e.modifiers.control;
+                self.held = false;
             }
             if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
                 root.context(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
+        }
+    }
+
+    // El reloj solo existe con la fila pulsada.
+    if PeekOps.enabled && root.near && !root.is-category && !root.is-voice && root.item.kind != "forum" && touch.pressed && !touch.held: Rectangle {
+        width: 0px;
+        height: 0px;
+        Timer {
+        interval: PeekOps.hold;
+        running: true;
+        triggered => {
+            touch.held = true;
+            PeekOps.from-x = root.absolute-position.x + 8px;
+            PeekOps.from-y = root.absolute-position.y + 1px;
+            PeekOps.from-width = root.width - 16px;
+            PeekOps.from-height = root.base - 2px;
+            PeekOps.act("show", root.item.id);
+        }
         }
     }
 
@@ -552,33 +588,74 @@ export component ChannelList inherits Rectangle {
         }
     }
 
+    // El cristal que tiene debajo: la lista se deshace en él por abajo.
+    in property <image> sheet;
+    in property <length> pane-x;
+    in property <length> pane-y;
+    in property <length> pane-width;
+    in property <length> pane-height;
+
     clip: true;
     background: Theme.surface;
     property <bool> with-banner: Sidebar.has-banner && !Sidebar.slim;
 
     VerticalLayout {
         Rectangle {
-            height: root.with-banner ? 120px : 48px;
+            height: root.with-banner ? 124px : 52px;
             animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
             clip: true;
-            // Banner del servidor: se oscurece bajo el nombre y se funde
-            // con el color de la lista por abajo.
-            if root.with-banner: FadeImage {
-                y: 0;
-                width: parent.width;
-                height: 120px;
-                radius: 0px;
-                source: Sidebar.banner;
-            }
-            if root.with-banner && Sidebar.banner.width > 0: Rectangle {
-                y: 0;
-                height: 120px;
-                background: @linear-gradient(180deg, Theme.surface.with-alpha(0.82) 0%, Theme.surface.with-alpha(0.62) 38%, Theme.surface.with-alpha(0.10) 66%, Theme.surface 100%);
+            // Banner del servidor: una tarjeta con el nombre abajo. El velo
+            // oscuro es el mismo en claro, con el texto siempre en blanco.
+            if root.with-banner: banner-card := Rectangle {
+                x: 8px;
+                y: 8px;
+                width: parent.width - 16px;
+                height: 110px;
+                border-radius: Theme.corner(14px);
+                clip: true;
+                background: Theme.accent-fill;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: Sidebar.banner;
+                    image-fit: cover;
+                    opacity: Sidebar.banner.width > 0 ? Theme.banner-opacity : 0;
+                    animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+                }
+                Rectangle {
+                    y: 0;
+                    height: parent.height;
+                    background: @linear-gradient(180deg, #00000040 0%, #00000014 30%, #000000c8 100%);
+                }
+                Rectangle {
+                    border-radius: parent.border-radius;
+                    border-width: 1px;
+                    border-color: #ffffff2e;
+                }
+                Text {
+                    x: 12px;
+                    y: parent.height - self.height - 10px;
+                    width: parent.width - 24px;
+                    text: root.title;
+                    color: #ffffff;
+                    font-size: Theme.font-size-title * 1.12;
+                    font-weight: Theme.weight-bold;
+                    overflow: elide;
+                }
+                Rectangle {
+                    x: parent.width - 34px;
+                    y: 6px;
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 14px;
+                    background: #00000070;
+                    FoldButton { tint: #ffffff; }
+                }
             }
             if Sidebar.folded && !Sidebar.tight: FoldButton { }
-            if !Sidebar.slim: HorizontalLayout {
+            if !Sidebar.slim && !root.with-banner: HorizontalLayout {
                 y: 0;
-                height: 48px;
+                height: 52px;
                 padding-left: 16px;
                 padding-right: 8px;
                 spacing: 4px;
@@ -588,8 +665,8 @@ export component ChannelList inherits Rectangle {
                     stroke: Theme.channels-outline;
                     stroke-width: Theme.channels-outline == transparent ? 0px : 1px;
                     color: Theme.text;
-                    font-size: Theme.font-size-title;
-                    font-weight: Theme.weight-title;
+                    font-size: Theme.font-size-title * 1.12;
+                    font-weight: Theme.weight-bold;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -617,7 +694,7 @@ export component ChannelList inherits Rectangle {
                     FoldButton { }
                 }
             }
-            if !root.with-banner: Rectangle {
+            if !root.with-banner && !Sidebar.floating: Rectangle {
                 y: parent.height - 1px;
                 height: 1px;
                 background: Theme.hairline;
@@ -670,7 +747,7 @@ export component ChannelList inherits Rectangle {
         // Plegada: solo micrófono, cascos y colgar.
         if root.voice-title != "" && Sidebar.slim: Rectangle {
             height: 108px;
-            background: Theme.bg;
+            background: Sidebar.floating || Liquid.on ? transparent : Theme.bg;
             Rectangle {
                 y: 0;
                 height: 1px;
@@ -715,6 +792,21 @@ export component ChannelList inherits Rectangle {
             toggle-camera => { root.toggle-camera(); }
             changed show-privacy => { root.privacy-open = self.show-privacy; }
         }
+    }
+
+    // Quedan canales por debajo: el último no parece aplastado.
+    property <length> below: view.content-height + view.content-y - view.height;
+    if root.below > 1px: GlassFade {
+        x: 0;
+        y: view.y + view.height - self.height;
+        width: root.width;
+        opacity: min(1, root.below / 24px);
+        solid: Backdrop.photo > 0 && Theme.channels-alpha > 0 ? Theme.surface.with-alpha(0.8) : Theme.surface;
+        sheet: root.sheet;
+        pane-x: root.pane-x;
+        pane-y: root.pane-y;
+        pane-width: root.pane-width;
+        pane-height: root.pane-height;
     }
 
     // Tooltip con el código de privacidad, encima del panel.

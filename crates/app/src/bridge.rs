@@ -614,10 +614,11 @@ pub enum SocialOp {
         before: Option<u64>,
     },
     DropMention(u64),
-    /// Últimos mensajes de un canal sin leer.
+    /// Los últimos `count` mensajes de un canal, sin marcarlo como leído.
     Preview {
         seq: u32,
         channel: u64,
+        count: usize,
     },
 }
 

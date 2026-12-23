@@ -64,6 +64,10 @@ fn wanted(c: &Controller) -> Option<Option<u64>> {
     if channel.is_some() && (!connected || !c.visible.get() || c.window.window().is_minimized()) {
         return None;
     }
+    // Bloqueada, la llamada es solo de voz; al quitarla se vuelve a mirar.
+    if space::locked(c) {
+        return None;
+    }
     let on = cameras(c, channel);
     let focus = c.video.borrow().focus;
     AUTO.with_borrow_mut(|a| a.next(channel, &on, focus))

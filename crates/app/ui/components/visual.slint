@@ -193,8 +193,9 @@ export component Visual inherits VerticalLayout {
         Adjust { label: @tr("Cabecera"); low: -1; high: 100; unit: " %"; current: Theme.custom-header-alpha; picked(n) => { Theme.custom-header-alpha = n; Theme.save-visual(); } }
         Adjust { label: @tr("Editor"); low: -1; high: 100; unit: " %"; current: Theme.custom-editor-alpha; picked(n) => { Theme.custom-editor-alpha = n; Theme.save-visual(); } }
         Adjust { label: @tr("Llamada"); low: -1; high: 100; unit: " %"; current: Theme.custom-call-alpha; picked(n) => { Theme.custom-call-alpha = n; Theme.save-visual(); } }
-        Adjust { label: @tr("DiscolFy · Cajón"); low: 0; high: 100; unit: " %"; current: Theme.discolfy-alpha; picked(n) => { Theme.discolfy-alpha = n; Theme.save-visual(); } }
-        Adjust { label: @tr("DiscolFy · Reproductor"); low: 0; high: 100; unit: " %"; current: Theme.discolfy-player-alpha; picked(n) => { Theme.discolfy-player-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("LilyMusic · Ventana"); low: 0; high: 100; unit: " %"; current: Theme.lily-alpha; picked(n) => { Theme.lily-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("LilyMusic · Barra"); low: 0; high: 100; unit: " %"; current: Theme.lily-bar-alpha; picked(n) => { Theme.lily-bar-alpha = n; Theme.save-visual(); } }
+        Hint { text: @tr("LilyMusic deja siempre un velo detrás del texto para que se lea."); }
     }
     if Theme.local-fonts.length > 0: Card {
         Heading { text: @tr("Fuentes instaladas"); }

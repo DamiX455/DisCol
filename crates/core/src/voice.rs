@@ -411,13 +411,17 @@ impl VoiceStates {
         }
     }
 
-    /// Users in this voice channel or private call.
-    pub fn in_channel(&self, channel: u64) -> impl Iterator<Item = &VoiceState> {
+    /// Everyone known to be in a voice channel or private call.
+    pub fn states(&self) -> impl Iterator<Item = &VoiceState> {
         self.guilds
             .values()
             .flatten()
             .chain(self.calls.iter().flat_map(|c| &c.states))
-            .filter(move |s| s.channel == channel)
+    }
+
+    /// Users in this voice channel or private call.
+    pub fn in_channel(&self, channel: u64) -> impl Iterator<Item = &VoiceState> {
+        self.states().filter(move |s| s.channel == channel)
     }
 
     pub fn call(&self, channel: u64) -> Option<&Call> {

@@ -1,0 +1,735 @@
+import { Theme } from "../theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { KeyAction, SpringSwitch } from "common.slint";
+import { Lily, LilyLook, LilyIcons, LilyIcon, LilyText, LilyKey, LilyButton, LilySegment, LilyCover, LilySlide, LilyFigure, LilySong, LilyList, LilyBar } from "lily.slint";
+import { LilyRow, LilySongs, LilyQueue, LilyEmpty, LilySection, LilyTile } from "lily-rows.slint";
+import { LilyStage, LilyLine, LilyTransport, LilyWords, LilyOffset } from "lily-player.slint";
+
+// Texto para escribir, con la forma de las pastillas.
+export component LilyField inherits Rectangle {
+    in property <string> hint;
+    in property <string> line;
+    in-out property <string> value <=> input.text;
+    callback accepted();
+    callback edited();
+    public function focus-in() { input.focus(); }
+    height: 40px * max(1, Theme.zoom);
+    min-width: 90px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    background: LilyLook.glass;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? LilyLook.violet-soft : LilyLook.line;
+    if root.line != "": LilyIcon { x: 15px; width: 18px; line: root.line; }
+    area := Rectangle {
+        x: root.line != "" ? 44px : 18px;
+        width: max(0px, parent.width - self.x - 16px - (root.value != "" ? 26px : 0px));
+        clip: true;
+        if root.value == "": LilyText { x: 0px; width: parent.width; text: root.hint; color: LilyLook.faint; }
+        input := TextInput {
+            x: min(0px, max(area.width - self.width, area.width / 2 - self.text-cursor-x));
+            property <length> text-cursor-x;
+            width: max(area.width, self.preferred-width + 2px);
+            height: 100%;
+            vertical-alignment: center;
+            single-line: true;
+            color: LilyLook.ink;
+            font-size: Theme.font-size;
+            selection-background-color: LilyLook.violet;
+            selection-foreground-color: white;
+            accessible-role: text-input;
+            accessible-label: root.hint;
+            cursor-position-changed(p) => { self.text-cursor-x = p.x; }
+            accepted => { root.accepted(); }
+            edited => { root.edited(); }
+        }
+    }
+    if root.value != "": LilyKey { x: parent.width - 36px; size: 28px; line: LilyIcons.close; name: @tr("Borrar el texto"); clicked => { root.value = ""; root.edited(); input.focus(); } }
+}
+
+// Cristal con bordes redondos para agrupar.
+export component LilyPanel inherits Rectangle {
+    border-radius: 22px;
+    background: LilyLook.glass;
+    border-width: 1px;
+    border-color: LilyLook.line;
+    vertical-stretch: 0;
+}
+
+component Note inherits LilyText {
+    color: LilyLook.muted;
+    font-size: Theme.type-label;
+    wrap: word-wrap;
+    overflow: clip;
+    vertical-alignment: top;
+}
+
+// Interruptor con su explicación.
+export component LilySwitch inherits Rectangle {
+    in property <string> text;
+    in property <string> note;
+    in property <bool> on;
+    callback toggled();
+    min-height: words.preferred-height + 8px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        spacing: 14px;
+        words := VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            LilyText { text: root.text; font-weight: 650; wrap: word-wrap; }
+            if root.note != "": Note { text: root.note; font-size: Theme.font-size-small; }
+        }
+        VerticalLayout { alignment: center; SpringSwitch { label: root.text; checked: root.on; toggled => { root.toggled(); } } }
+    }
+}
+
+component Scroller inherits ScrollView {
+    horizontal-scrollbar-policy: always-off;
+}
+
+component Slate inherits VerticalLayout {
+    alignment: start;
+    spacing: 14px;
+    padding-top: 8px;
+    padding-right: 14px;
+    padding-bottom: LilyLook.tail;
+}
+
+component ListCard inherits Rectangle {
+    in property <LilyList> list;
+    callback clicked();
+    width: 100%;
+    height: 70px;
+    border-radius: 18px;
+    background: touch.has-hover ? LilyLook.glass-hover : LilyLook.glass;
+    border-width: 1px;
+    border-color: LilyLook.line;
+    accessible-role: button;
+    accessible-label: root.list.name;
+    accessible-action-default => { root.clicked(); }
+    LilyCover { x: 9px; width: 52px; height: 52px; radius: 12px; tint: root.list.tint; }
+    LilyText { x: 72px; y: 16px; width: parent.width - 84px; height: 20px; text: root.list.name; font-weight: 700; }
+    LilyText { x: 72px; y: 36px; width: parent.width - 84px; height: 17px; text: root.list.note; color: LilyLook.muted; font-size: Theme.font-size-small; }
+    KeyAction { ring: 18px; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component GenreGrid inherits Rectangle {
+    in property <int> columns: 4;
+    private property <length> cell: (self.width - (root.columns - 1) * 12px) / root.columns;
+    private property <[color]> tints: [#6c4ce0, #e8765c, #3f8fd0, #c659a4, #7f74e0, #d98a3c, #37a58a, #9a5ad8, #cf5672, #4b6fd8, #b0563c, #2f8fa0];
+    height: ceil(Lily.genres.length / max(1, root.columns)) * 74px;
+    vertical-stretch: 0;
+    for genre[i] in Lily.genres: Rectangle {
+        property <color> tint: root.tints[mod(i, 12)];
+        x: mod(i, root.columns) * (root.cell + 12px);
+        y: floor(i / root.columns) * 74px;
+        width: root.cell;
+        height: 62px;
+        border-radius: 17px;
+        clip: true;
+        background: @linear-gradient(120deg, self.tint.darker(0.25) 0%, self.tint 100%);
+        accessible-role: button;
+        accessible-label: genre;
+        accessible-action-default => { Lily.act("genre", i, genre); }
+        Rectangle { x: parent.width - 42px; y: 14px; width: 62px; height: 62px; border-radius: 31px; background: #ffffff26; }
+        Text { x: 16px; width: parent.width - 32px; text: genre; color: white; font-size: Theme.font-size-title; font-weight: 800; overflow: elide; }
+        if touch.has-hover: Rectangle { border-radius: 17px; border-width: 2px; border-color: #ffffff90; }
+        KeyAction { ring: 17px; activate => { Lily.act("genre", i, genre); } }
+        touch := TouchArea { mouse-cursor: pointer; clicked => { Lily.act("genre", i, genre); } }
+    }
+}
+
+// 0 · Inicio.
+export component HomePage inherits Rectangle {
+    in property <bool> narrow;
+    private property <int> fit: max(2, floor((root.width + 2px) / (root.narrow ? 136px : 164px)));
+    private property <length> side: (root.width - 14px - (root.fit - 1) * 16px) / root.fit;
+    Scroller {
+        Slate {
+            spacing: 18px;
+            Rectangle {
+                height: root.narrow ? 150px : 176px;
+                border-radius: 26px;
+                clip: true;
+                background: @linear-gradient(118deg, #5a3bd0 0%, #8a5be6 46%, #ff9c8a 118%);
+                Rectangle { x: parent.width * 0.55; y: -parent.height * 0.9; width: parent.height * 2.4; height: self.width; background: @radial-gradient(circle, #ffffff40 0%, #ffffff00 70%); }
+                // De cintura para arriba: se le ve la cara.
+                if Lily.shown: LilyFigure {
+                    tall: min(384px, parent.height * 1.62);
+                    x: parent.width - self.width - (root.narrow ? 0px : 34px);
+                    y: 4px;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    padding-left: 28px;
+                    spacing: 7px;
+                    width: parent.width - (Lily.shown ? 170px : 20px);
+                    x: 0px;
+                    Text { text: Lily.hello; color: white; font-size: root.narrow ? 24px : 34px; font-weight: 900; overflow: elide; }
+                    Text { text: @tr("Fuentes libres y la música de tu disco. Parte de la música comercial no está."); color: #ffffffe0; font-size: Theme.type-label; font-weight: 500; wrap: word-wrap; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        height: 38px;
+                        padding-top: 4px;
+                        Rectangle {
+                            width: go-text.preferred-width + 54px; border-radius: 17px;
+                            background: go.has-hover ? white : #fffffff0;
+                            accessible-role: button; accessible-label: go-text.text; accessible-action-default => { Lily.act("surprise", 0, ""); }
+                            LilyIcon { x: 16px; width: 15px; solid: LilyIcons.play; ink: #4a2fb8; }
+                            go-text := Text { x: 38px; text: @tr("Sorpréndeme"); color: #35208c; font-size: Theme.type-label; font-weight: 800; }
+                            KeyAction { ring: 17px; activate => { Lily.act("surprise", 0, ""); } }
+                            go := TouchArea { mouse-cursor: pointer; clicked => { Lily.act("surprise", 0, ""); } }
+                        }
+                    }
+                }
+            }
+            if Lily.recent.length > 0: LilySection { title: @tr("Seguir escuchando"); action: @tr("Historial"); clicked => { Lily.shelf = 1; Lily.go(2); Lily.act("shelf", 1, ""); } }
+            if Lily.recent.length > 0: Rectangle {
+                height: root.side + 46px * max(1, Theme.zoom);
+                for song[i] in Lily.recent: Rectangle {
+                    x: i * (root.side + 16px); width: root.side; height: parent.height;
+                    if i < root.fit: LilyTile { song: song; index: i; list: "recent"; side: root.side; }
+                }
+            }
+            if Lily.lists.length > 0: LilySection { title: @tr("Tus listas"); action: @tr("Lista nueva"); line: LilyIcons.plus; clicked => { Lily.act("new-list", 0, ""); } }
+            if Lily.lists.length > 0: Rectangle {
+                property <int> room: max(1, floor(root.width / 214px));
+                property <length> cell: (self.width - (self.room - 1) * 14px) / self.room;
+                height: 70px;
+                for list[i] in Lily.lists: Rectangle {
+                    x: i * (parent.cell + 14px); width: parent.cell;
+                    if i < parent.room: ListCard { list: list; clicked => { Lily.act("open-list", i, ""); } }
+                }
+            }
+            LilySection { title: @tr("Radios en directo"); }
+            if Lily.stations.length == 0: LilyPanel { height: 74px; LilyText { text: Lily.busy ? @tr("Buscando emisoras…") : @tr("No hay emisoras ahora. Revisa la conexión o enciende la fuente en Ajustes."); width: parent.width - 32px; color: LilyLook.muted; wrap: word-wrap; } }
+            if Lily.stations.length > 0: Rectangle {
+                height: root.side + 46px * max(1, Theme.zoom);
+                for song[i] in Lily.stations: Rectangle {
+                    x: i * (root.side + 16px); width: root.side; height: parent.height;
+                    if i < root.fit: LilyTile { song: song; index: i; list: "stations"; side: root.side; }
+                }
+            }
+            LilySection { title: @tr("Por género"); }
+            GenreGrid { columns: max(2, floor(root.width / 170px)); }
+        }
+    }
+}
+
+// 1 · Buscar.
+export component SearchPage inherits VerticalLayout {
+    in property <bool> narrow;
+    function run() { Lily.act("search", Lily.search-by, Lily.query); }
+    spacing: 12px;
+    padding-top: 8px;
+    HorizontalLayout {
+        spacing: 10px;
+        vertical-stretch: 0;
+        LilyField {
+            line: LilyIcons.search;
+            hint: Lily.search-by == 0 ? @tr("Canción, artista o emisora") : @tr("Un trozo que lleve el título");
+            value <=> Lily.query;
+            accepted => { root.run(); }
+            init => { self.focus-in(); }
+        }
+        if !root.narrow: LilyButton { height: 40px * max(1, Theme.zoom); main: true; text: @tr("Buscar"); clicked => { root.run(); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        vertical-stretch: 0;
+        LilySegment { options: [@tr("Canciones"), @tr("Por la letra")]; current: Lily.search-by; picked(i) => { Lily.search-by = i; if Lily.query != "" { root.run(); } } }
+    }
+    if Lily.search-by == 1 && Lily.hits.length > 0: LilyText { text: @tr("Salen los trozos que llevan el título y los de las letras que ya abriste aquí."); color: LilyLook.faint; font-size: Theme.type-label; vertical-stretch: 0; }
+    if Lily.search-by == 0: Rectangle {
+        height: 32px;
+        chips := HorizontalLayout {
+            x: 0px;
+            alignment: start;
+            spacing: 6px;
+            for name[i] in Lily.source-names: Rectangle {
+                property <bool> can: Lily.source-on[i];
+                property <bool> on: Lily.source-pick == i;
+                width: min(root.width / 5 - 6px, chip.preferred-width + 26px);
+                height: 30px;
+                border-radius: 15px;
+                opacity: self.can ? 1 : 0.42;
+                background: self.on ? LilyLook.coral.with-alpha(0.22) : chip-area.has-hover ? LilyLook.glass-hover : transparent;
+                border-width: 1px;
+                border-color: self.on ? LilyLook.coral : LilyLook.line;
+                accessible-role: checkbox;
+                accessible-label: self.can ? @tr("Solo {}", name) : @tr("{} está apagada", name);
+                accessible-checked: self.on;
+                function pick() { if self.can { Lily.source-pick = self.on ? -1 : i; if Lily.query != "" { root.run(); } } }
+                accessible-action-default => { self.pick(); }
+                chip := LilyText { x: 13px; width: parent.width - 24px; text: name; color: parent.on ? LilyLook.coral : LilyLook.muted; font-size: Theme.font-size-small; font-weight: 700; }
+                KeyAction { ring: 15px; activate => { parent.pick(); } }
+                chip-area := TouchArea { mouse-cursor: pointer; clicked => { parent.pick(); } }
+            }
+        }
+    }
+    if Lily.search-note != "" || Lily.busy: LilyText { text: Lily.busy ? @tr("Buscando…") : Lily.search-note; color: LilyLook.muted; font-size: Theme.type-label; vertical-stretch: 0; }
+    if Lily.search-by == 0: LilySongs {
+        songs: Lily.results;
+        list: "results";
+        empty: Lily.query == "" ? @tr("¿Qué te apetece?") : Lily.busy ? @tr("Buscando…") : @tr("Nada por aquí");
+        empty-note: Lily.query == "" ? @tr("Se busca a la vez en tus fuentes. Muchas canciones comerciales no están: son catálogos libres.") : Lily.busy ? "" : @tr("Prueba con menos palabras o con otra fuente.");
+    }
+    if Lily.search-by == 1: Rectangle {
+        vertical-stretch: 1;
+        if Lily.hits.length == 0: LilyEmpty { line: LilyIcons.words; title: @tr("Busca por un trozo de letra"); note: @tr("Funciona con los trozos que llevan el título de la canción y con cualquier verso de las letras que ya hayas abierto aquí. Si la canción no está en tus fuentes, se dice."); }
+        if Lily.hits.length > 0: ScrollView {
+            horizontal-scrollbar-policy: always-off;
+            VerticalLayout {
+                alignment: start;
+                spacing: 6px;
+                padding-right: 12px;
+                padding-bottom: LilyLook.tail;
+                for hit[i] in Lily.hits: Rectangle {
+                    height: 72px;
+                    border-radius: 16px;
+                    background: LilyLook.glass;
+                    LilyText { x: 18px; y: 12px; width: parent.width - 160px; height: 24px; text: hit.line == "" ? hit.title : "“" + hit.line + "”"; font-size: Theme.font-size-title; font-weight: 750; }
+                    LilyText { x: 18px; y: 39px; width: parent.width - 160px; height: 18px; text: hit.title + " · " + hit.artist; color: LilyLook.muted; font-size: Theme.type-label; }
+                    LilyButton { width: self.preferred-width; x: parent.width - self.width - 14px; main: hit.mine; solid: hit.mine ? LilyIcons.play : ""; text: hit.mine ? @tr("Poner") : @tr("Buscarla"); clicked => { Lily.act("hit", i, ""); } }
+                }
+            }
+        }
+    }
+}
+
+// 2 · Biblioteca.
+export component LibraryPage inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 12px;
+    padding-top: 8px;
+    HorizontalLayout {
+        spacing: 10px;
+        vertical-stretch: 0;
+        LilySegment { horizontal-stretch: 0; options: [@tr("Favoritas"), @tr("Historial"), @tr("Tu música")]; current: Lily.shelf; picked(i) => { Lily.shelf = i; Lily.act("shelf", i, ""); } }
+        Rectangle { horizontal-stretch: 1; }
+        if Lily.shelf == 2: LilyButton { line: LilyIcons.plus; text: root.narrow ? @tr("Carpeta") : @tr("Añadir carpeta"); clicked => { Lily.act("add-folder", 0, ""); } }
+        if Lily.shelf < 2 && Lily.shelf-songs.length > 0: LilyButton { solid: LilyIcons.play; main: true; text: @tr("Poner todo"); clicked => { Lily.act("play-shelf", 0, ""); } }
+    }
+    if Lily.shelf == 2 && Lily.folders.length > 0: Rectangle {
+        height: 30px;
+        clip: true;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            for folder[i] in Lily.folders: Rectangle {
+                width: min(220px, folder-text.preferred-width + 50px);
+                border-radius: 15px;
+                background: LilyLook.glass;
+                folder-text := LilyText { x: 13px; width: parent.width - 44px; text: folder; color: LilyLook.muted; font-size: Theme.font-size-small; }
+                LilyKey { x: parent.width - 28px; size: 26px; line: LilyIcons.close; name: @tr("Olvidar la carpeta {}", folder); clicked => { Lily.act("forget-folder", i, ""); } }
+            }
+        }
+    }
+    if Lily.shelf-total > 0: LilyText { vertical-stretch: 0; text: Lily.shelf-total == 1 ? @tr("1 canción") : @tr("{} canciones", Lily.shelf-total); color: LilyLook.faint; font-size: Theme.type-label; }
+    LilySongs {
+        songs: Lily.shelf-songs;
+        list: "shelf";
+        empty: Lily.shelf == 0 ? @tr("Aún no hay favoritas") : Lily.shelf == 1 ? @tr("Aún no has escuchado nada") : @tr("Añade tu música");
+        empty-note: Lily.shelf == 0 ? @tr("Toca el corazón de una canción y la tendrás aquí.") : Lily.shelf == 1 ? @tr("Lo que pongas saldrá aquí. Se puede apagar en Ajustes.") : @tr("Elige una carpeta con FLAC, MP3, OGG, WAV o M4A. Los archivos no se mueven ni se tocan.");
+    }
+}
+
+// 3 · Una lista.
+export component ListPage inherits VerticalLayout {
+    in property <bool> narrow;
+    private property <bool> renaming;
+    private property <bool> deleting;
+    spacing: 12px;
+    padding-top: 8px;
+    HorizontalLayout {
+        spacing: 18px;
+        vertical-stretch: 0;
+        LilyCover { width: root.narrow ? 72px : 116px; height: self.width; radius: 20px; tint: Lily.list-index >= 0 && Lily.list-index < Lily.lists.length ? Lily.lists[Lily.list-index].tint : LilyLook.violet-soft; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            horizontal-stretch: 1;
+            if !root.renaming: Text { text: Lily.list-name; color: LilyLook.ink; font-size: root.narrow ? 22px : 30px; font-weight: 900; overflow: elide; }
+            if root.renaming: LilyField { value: Lily.list-name; hint: @tr("Nombre de la lista"); accepted => { Lily.act("rename-list", Lily.list-index, self.value); root.renaming = false; } init => { self.focus-in(); } }
+            LilyText { text: Lily.list-note; color: LilyLook.muted; font-size: Theme.type-label; }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                LilyButton { main: true; solid: LilyIcons.play; text: @tr("Poner"); enabled: Lily.list-total > 0; clicked => { Lily.act("play-list", 0, ""); } }
+                if !root.narrow: LilyButton { line: LilyIcons.shuffle; text: @tr("Mezclar"); enabled: Lily.list-total > 0; clicked => { Lily.act("mix-list", 0, ""); } }
+                LilyKey { size: 34px; line: LilyIcons.words; name: @tr("Cambiar el nombre"); clicked => { root.renaming = !root.renaming; } }
+                LilyKey { size: 34px; line: LilyIcons.share; name: @tr("Preparar la lista para el chat"); clicked => { Lily.act("share-list", 0, ""); } }
+                LilyKey { size: 34px; line: LilyIcons.trash; name: @tr("Eliminar la lista"); clicked => { root.deleting = !root.deleting; } }
+            }
+        }
+    }
+    if root.deleting: LilyPanel {
+        height: 54px;
+        HorizontalLayout {
+            padding: 10px; padding-left: 18px; spacing: 8px;
+            LilyText { text: @tr("¿Eliminar esta lista? Las canciones no se borran."); horizontal-stretch: 1; }
+            LilyButton { text: @tr("Cancelar"); clicked => { root.deleting = false; } }
+            LilyButton { text: @tr("Eliminar"); on: true; clicked => { root.deleting = false; Lily.act("delete-list", Lily.list-index, ""); } }
+        }
+    }
+    Rectangle {
+        height: 34px;
+        clip: true;
+        HorizontalLayout {
+            x: 0px;
+            spacing: 8px;
+            alignment: start;
+            LilyButton { text: Lily.repeated < 0 ? @tr("Buscar repetidas") : Lily.repeated == 0 ? @tr("Sin repetidas") : Lily.repeated == 1 ? @tr("Quitar 1 repetida") : @tr("Quitar {} repetidas", Lily.repeated); on: Lily.repeated > 0; clicked => { Lily.act(Lily.repeated > 0 ? "drop-repeated" : "find-repeated", 0, ""); } }
+            LilyButton { text: "JSON"; line: LilyIcons.import; name: @tr("Exportar en JSON"); clicked => { Lily.act("export", 0, ""); } }
+            LilyButton { text: "M3U8"; line: LilyIcons.import; name: @tr("Exportar en M3U8"); clicked => { Lily.act("export", 1, ""); } }
+            LilyButton { text: "CSV"; line: LilyIcons.import; name: @tr("Exportar en CSV"); clicked => { Lily.act("export", 2, ""); } }
+        }
+    }
+    LilySongs { songs: Lily.list-songs; list: "list"; numbered: !root.narrow; empty: @tr("Esta lista está vacía"); empty-note: @tr("Añade canciones desde el menú de cualquiera de ellas."); }
+}
+
+// 4 · Importar.
+export component ImportPage inherits Rectangle {
+    in property <bool> narrow;
+    Scroller {
+        Slate {
+            Note { text: @tr("Pega el enlace de una lista pública de Deezer, Spotify o Apple Music. Solo se leen los títulos: cada canción se busca en tus fuentes libres y las que no estén salen aparte. Spotify solo enseña en público las 30 primeras de cada lista."); }
+            HorizontalLayout {
+                spacing: 10px;
+                LilyField { hint: "https://"; line: LilyIcons.import; value <=> Lily.import-url; accepted => { Lily.act("import", 0, Lily.import-url); } }
+                LilyButton { height: 40px * max(1, Theme.zoom); main: true; text: @tr("Buscar"); enabled: Lily.import-url != "" && Lily.import-progress < 0; clicked => { Lily.act("import", 0, Lily.import-url); } }
+            }
+            HorizontalLayout {
+                alignment: start; spacing: 10px;
+                LilyButton { line: LilyIcons.import; text: @tr("Abrir un archivo"); enabled: Lily.import-progress < 0; clicked => { Lily.act("import-file", 0, ""); } }
+                LilyText { text: @tr("JSON, M3U8 o CSV"); color: LilyLook.faint; font-size: Theme.type-label; }
+            }
+            if Lily.import-progress >= 0: LilyPanel {
+                height: 74px;
+                VerticalLayout {
+                    padding: 18px; spacing: 10px; alignment: center;
+                    LilyText { text: @tr("Buscando cada canción…"); font-weight: 650; }
+                    Rectangle { height: 6px; border-radius: 3px; background: LilyLook.ink.with-alpha(0.16); Rectangle { x: 0px; width: parent.width * max(0.02, min(1, Lily.import-progress)); border-radius: 3px; background: @linear-gradient(90deg, LilyLook.violet-soft 0%, LilyLook.glow 100%); animate width { duration: Theme.normal; } } }
+                }
+            }
+            if Lily.import-note != "" && Lily.import-progress < 0: LilyPanel {
+                min-height: 86px;
+                HorizontalLayout {
+                    padding: 18px; spacing: 16px;
+                    VerticalLayout {
+                        alignment: center; spacing: 4px; horizontal-stretch: 1;
+                        LilyText { text: Lily.import-name; font-size: Theme.type-heading; font-weight: 850; }
+                        Note { text: Lily.import-note; }
+                    }
+                    if Lily.import-found.length > 0: VerticalLayout { alignment: center; LilyButton { main: !Lily.import-saved; enabled: !Lily.import-saved; line: Lily.import-saved ? LilyIcons.check : LilyIcons.plus; text: Lily.import-saved ? @tr("Guardada") : @tr("Guardar lista"); clicked => { Lily.act("save-import", 0, ""); } } }
+                }
+            }
+            // Sin adornos: casi todo lo comercial falta, y hay otra salida.
+            if Lily.import-note != "" && Lily.import-progress < 0 && Lily.import-missing.length > 0: LilyPanel {
+                VerticalLayout {
+                    padding: 18px; spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Rectangle {
+                            horizontal-stretch: 1; height: 8px; y: 8px; border-radius: 4px;
+                            background: LilyLook.ink.with-alpha(0.14);
+                            accessible-role: progress-indicator;
+                            accessible-label: @tr("Encontradas");
+                            accessible-value: round(Lily.import-part * 100);
+                            Rectangle { x: 0px; width: parent.width * max(0.02, min(1, Lily.import-part)); border-radius: 4px; background: @linear-gradient(90deg, LilyLook.violet-soft 0%, LilyLook.glow 100%); }
+                        }
+                        LilyText { text: @tr("{} % en tus fuentes", round(Lily.import-part * 100)); font-weight: 800; }
+                    }
+                    Note { text: Lily.import-part < 0.5 ? @tr("Es lo normal con música comercial: las fuentes libres casi no la tienen, y de una lista así suele aparecer una de cada diez. Si tienes esas canciones en archivos, añade la carpeta y saldrán en «Tu música».") : @tr("Si tienes en archivos las que faltan, añade la carpeta y saldrán en «Tu música»."); }
+                    HorizontalLayout { alignment: start; LilyButton { line: LilyIcons.library; text: @tr("Usar mis archivos"); clicked => { Lily.act("add-folder", 0, ""); } } }
+                }
+            }
+            if Lily.import-found.length > 0 && Lily.import-progress < 0: LilySection { title: @tr("Encontradas ({})", Lily.import-found.length); }
+            VerticalLayout { for song[i] in Lily.import-progress < 0 ? Lily.import-found : []: LilyRow { song: song; index: i; list: "found"; } }
+            if Lily.import-missing.length > 0 && Lily.import-progress < 0: LilySection { title: @tr("No están en tus fuentes ({})", Lily.import-missing.length); }
+            for gone[i] in Lily.import-progress < 0 ? Lily.import-missing : []: Rectangle {
+                height: 44px;
+                border-radius: 12px;
+                LilyText { x: 14px; y: 5px; width: parent.width - 130px; height: 18px; text: gone.title; color: LilyLook.muted; font-weight: 650; }
+                LilyText { x: 14px; y: 23px; width: parent.width - 130px; height: 16px; text: gone.artist; color: LilyLook.faint; font-size: Theme.font-size-small; }
+                LilyButton { width: self.preferred-width; x: parent.width - self.width; text: @tr("Buscarla"); clicked => { Lily.act("missing", i, ""); } }
+            }
+        }
+    }
+}
+
+// 5 · Cola.
+export component QueuePage inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 10px;
+    padding-top: 8px;
+    LilySection { title: Lily.queue.length == 1 ? @tr("1 canción en la cola") : @tr("{} canciones en la cola", Lily.queue.length); action: Lily.queue.length > 0 ? @tr("Vaciar") : ""; line: LilyIcons.trash; clicked => { Lily.act("clear-queue", 0, ""); } }
+    if Lily.queue.length > 1: LilyText { vertical-stretch: 0; text: @tr("Arrastra de las dos rayas para cambiar el orden."); color: LilyLook.faint; font-size: Theme.type-label; }
+    LilyQueue {}
+}
+
+component Facts inherits VerticalLayout {
+    in property <bool> middle;
+    alignment: start;
+    spacing: 6px;
+    Text { text: Lily.title == "" ? @tr("Elige una canción") : Lily.title; color: LilyLook.ink; font-size: 32px; font-weight: 900; wrap: word-wrap; horizontal-alignment: root.middle ? center : left; }
+    LilyText { text: Lily.under; color: LilyLook.lavender; font-size: 19px; font-weight: 650; horizontal-alignment: root.middle ? center : left; }
+    if Lily.source != "": LilyText { text: (Lily.album != "" ? Lily.album + " · " : "") + Lily.source + (Lily.genre != "" ? " · " + Lily.genre : ""); color: LilyLook.faint; font-size: Theme.type-label; horizontal-alignment: root.middle ? center : left; }
+    Rectangle { height: 8px; }
+    LilyLine { times: true; }
+    LilyTransport { size: 44px; }
+    Rectangle { height: 6px; }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        LilyKey { size: 38px; line: LilyIcons.heart; solid: Lily.liked ? LilyIcons.heart : ""; ink: Lily.liked ? LilyLook.coral : LilyLook.muted; name: Lily.liked ? @tr("Quitar de favoritas") : @tr("Guardar en favoritas"); enabled: Lily.active; clicked => { Lily.send("like"); } }
+        LilyKey { size: 38px; line: LilyIcons.words; name: @tr("Letra"); clicked => { Lily.go(7); } }
+        LilyKey { size: 38px; line: LilyIcons.mic; name: @tr("Karaoke"); clicked => { Lily.sing(true); } }
+        LilyKey { size: 38px; line: LilyIcons.cinema; name: @tr("Modo cine"); clicked => { Lily.show-cinema(true); } }
+        LilyKey { size: 38px; line: LilyIcons.share; name: @tr("Preparar tarjeta para el chat"); enabled: Lily.online && Lily.active; clicked => { Lily.act("card", 0, ""); } }
+        LilyKey { size: 38px; line: LilyIcons.sound; name: @tr("Sonido"); clicked => { Lily.go(8); } }
+    }
+}
+
+// 6 · Sonando.
+export component NowPage inherits Rectangle {
+    in property <bool> narrow;
+    private property <bool> tall: root.narrow || root.width < 700px;
+    if root.tall: Scroller {
+        VerticalLayout {
+            alignment: start; spacing: 12px; padding-bottom: LilyLook.tail; padding-right: 12px;
+            HorizontalLayout { alignment: center; LilyStage { side: max(140px, min(root.width - 110px, root.height * 0.46, 330px)); } }
+            Facts { middle: true; }
+        }
+    }
+    if !root.tall: HorizontalLayout {
+        alignment: center;
+        spacing: max(24px, root.width * 0.05);
+        padding-bottom: 92px;
+        // El sitio que Lily necesita encima se compensa debajo: la carátula queda centrada.
+        VerticalLayout { alignment: center; padding-bottom: big.headroom * 0.7; big := LilyStage { side: max(180px, min(root.width * 0.4, (root.height - 92px) * 0.6, 540px)); } }
+        VerticalLayout { alignment: center; Facts { width: min(420px, root.width * 0.42); } }
+    }
+}
+
+// 7 · Letra.
+export component WordsPage inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 8px;
+    padding-top: 8px;
+    HorizontalLayout {
+        spacing: 10px;
+        vertical-stretch: 0;
+        height: 40px;
+        VerticalLayout {
+            alignment: center; horizontal-stretch: 1;
+            LilyText { text: Lily.title; font-weight: 750; font-size: Theme.font-size-title; }
+            LilyText { text: Lily.artist; color: LilyLook.muted; font-size: Theme.font-size-small; }
+        }
+        if Lily.verses.length > 0: VerticalLayout { alignment: center; LilyOffset {} }
+        if Lily.verses.length > 0: VerticalLayout { alignment: center; LilyButton { main: true; line: LilyIcons.mic; text: @tr("Karaoke"); clicked => { Lily.sing(true); } } }
+        if Lily.line-index >= 0 && Lily.online: VerticalLayout { alignment: center; LilyKey { size: 34px; line: LilyIcons.share; name: @tr("Preparar tarjeta con este trozo"); clicked => { Lily.act("card", 1, ""); } } }
+    }
+    if Lily.verses.length == 0 && Lily.lyrics == "": LilyEmpty {
+        line: LilyIcons.words;
+        title: Lily.lyrics-note != "" ? Lily.lyrics-note : @tr("Aquí sale la letra");
+        note: Lily.active ? "" : @tr("Pon una canción.");
+        vertical-stretch: 1;
+    }
+    if Lily.verses.length > 0 || Lily.lyrics != "": LilyWords { size: root.narrow ? 21px : 30px; }
+}
+
+// Una banda del ecualizador.
+component Fader inherits Rectangle {
+    in property <int> index;
+    in property <string> hz;
+    private property <float> value: Lily.eq[root.index];
+    private property <float> shown: area.pressed ? root.held : root.value;
+    private property <float> held;
+    private property <length> run: root.height - 46px;
+    function to(v: float) { root.held = max(-12, min(12, round(v * 2) / 2)); Lily.act("eq", root.index, root.held); }
+    horizontal-stretch: 1;
+    min-width: 22px;
+    accessible-role: slider;
+    accessible-label: @tr("{} hercios", root.hz);
+    accessible-value: root.shown;
+    accessible-value-minimum: -12;
+    accessible-value-maximum: 12;
+    accessible-action-increment => { root.to(root.value + 1); }
+    accessible-action-decrement => { root.to(root.value - 1); }
+    LilyText { y: 0px; height: 18px; width: 100%; text: (root.shown > 0 ? "+" : "") + root.shown; horizontal-alignment: center; color: root.shown == 0 ? LilyLook.faint : LilyLook.coral; font-size: Theme.type-micro; font-weight: 700; }
+    Rectangle { y: 22px; width: 6px; height: root.run; border-radius: 3px; background: LilyLook.ink.with-alpha(0.13); }
+    Rectangle {
+        // Desde el centro hacia el valor.
+        y: 22px + root.run * (0.5 - max(0, root.shown) / 24);
+        width: 6px;
+        height: root.run * abs(root.shown) / 24;
+        border-radius: 3px;
+        background: root.shown >= 0 ? LilyLook.glow : LilyLook.violet-soft;
+    }
+    Rectangle {
+        y: 22px + root.run * (0.5 - root.shown / 24) - self.height / 2;
+        width: 18px; height: 18px; border-radius: 9px;
+        background: white;
+        border-width: keys.has-focus ? 3px : area.has-hover ? 4px : 1px;
+        border-color: keys.has-focus ? Theme.focus : LilyLook.violet;
+        drop-shadow-blur: 8px; drop-shadow-color: #00000050;
+    }
+    LilyText { y: parent.height - 20px; height: 18px; width: 100%; text: root.hz; horizontal-alignment: center; color: LilyLook.muted; font-size: Theme.type-micro; }
+    keys := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.UpArrow { root.to(root.value + 1); return accept; }
+            if e.text == Key.DownArrow { root.to(root.value - 1); return accept; }
+            return reject;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: ns-resize;
+        function drag() { root.to((0.5 - max(0, min(1, (self.mouse-y - 22px) / max(1px, root.run)))) * 24); }
+        moved => { if self.pressed { self.drag(); } }
+        double-clicked => { root.to(0); }
+        pointer-event(e) => { if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { self.drag(); } }
+    }
+}
+
+component Knob inherits VerticalLayout {
+    in property <string> text;
+    in property <string> said;
+    in property <float> low;
+    in property <float> high: 100;
+    in property <float> step: 1;
+    in property <float> value;
+    in property <string> key;
+    // El número que se envía: el valor por este factor.
+    in property <float> scale: 1;
+    spacing: 2px;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        LilyText { text: root.text; font-weight: 650; horizontal-stretch: 1; }
+        LilyText { text: root.said; color: LilyLook.lavender; font-size: Theme.type-label; font-weight: 700; }
+    }
+    LilySlide { low: root.low; high: root.high; step: root.step; value: root.value; name: root.text; said: root.said; moved(v) => { Lily.act(root.key, round(v * root.scale), ""); } }
+}
+
+// 8 · Sonido.
+export component SoundPage inherits Rectangle {
+    in property <bool> narrow;
+    Scroller {
+        Slate {
+            LilySection { title: @tr("Ecualizador"); action: root.narrow ? @tr("Plano") : ""; clicked => { Lily.act("preset", 0, ""); } }
+            LilySegment { visible: !root.narrow; height: root.narrow ? 0px : 34px * max(1, Theme.zoom); options: [@tr("Plano"), @tr("Graves"), @tr("Voces"), @tr("Sonrisa"), @tr("Suave"), @tr("Auriculares")]; current: Lily.eq-preset; picked(i) => { Lily.act("preset", i, ""); } }
+            LilyPanel {
+                height: root.narrow ? 220px : 250px;
+                HorizontalLayout {
+                    padding: 18px; padding-bottom: 12px; spacing: 2px;
+                    for hz[i] in ["31", "62", "125", "250", "500", "1 k", "2 k", "4 k", "8 k", "16 k"]: Fader { index: i; hz: hz; }
+                }
+            }
+            LilySection { title: @tr("Efectos"); }
+            LilyPanel {
+                VerticalLayout {
+                    padding: 20px; spacing: 14px;
+                    Knob { text: @tr("Velocidad"); said: @tr("{} ×", round(Lily.speed * 100) / 100); low: 50; high: 200; step: 5; value: Lily.speed * 100; key: "speed"; }
+                    Knob { text: @tr("Graves"); said: @tr("{} %", round(Lily.bass)); value: Lily.bass; key: "bass"; }
+                    Knob { text: @tr("Eco"); said: @tr("{} %", round(Lily.reverb)); value: Lily.reverb; key: "reverb"; }
+                    Knob { text: @tr("Fundido entre canciones"); said: Lily.crossfade == 0 ? @tr("Sin hueco") : @tr("{} s", Lily.crossfade); high: 12; value: Lily.crossfade; key: "crossfade"; }
+                    LilySwitch { text: @tr("Volumen igualado"); note: @tr("Que ninguna canción suene mucho más fuerte que otra."); on: Lily.normalize; toggled => { Lily.act("normalize", Lily.normalize ? 0 : 1, ""); } }
+                }
+            }
+            LilySection { title: @tr("Por dónde suena"); }
+            LilyPanel {
+                VerticalLayout {
+                    padding: 10px;
+                    for device[i] in Lily.devices: Rectangle {
+                        height: 40px; border-radius: 12px;
+                        background: out-area.has-hover ? LilyLook.glass-hover : transparent;
+                        accessible-role: radio-button; accessible-label: device; accessible-checked: i == Lily.device;
+                        accessible-action-default => { Lily.act("device", i, ""); }
+                        LilyIcon { x: 12px; line: LilyIcons.speaker; ink: i == Lily.device ? LilyLook.coral : LilyLook.muted; }
+                        LilyText { x: 44px; width: parent.width - 84px; text: device; font-weight: i == Lily.device ? 700 : 500; }
+                        if i == Lily.device: LilyIcon { x: parent.width - 34px; line: LilyIcons.check; ink: LilyLook.coral; }
+                        KeyAction { ring: 12px; activate => { Lily.act("device", i, ""); } }
+                        out-area := TouchArea { mouse-cursor: pointer; clicked => { Lily.act("device", i, ""); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Bars inherits VerticalLayout {
+    in property <string> title;
+    in property <[LilyBar]> rows;
+    spacing: 9px;
+    alignment: start;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 100px;
+    LilyText { text: root.title; font-size: Theme.font-size-title; font-weight: 800; }
+    for bar in root.rows: Rectangle {
+        height: 36px;
+        LilyText { y: 0px; x: 0px; width: parent.width - 84px; height: 20px; text: bar.name; font-weight: 600; }
+        LilyText { y: 0px; x: parent.width - 84px; width: 84px; height: 20px; text: bar.note; horizontal-alignment: right; color: LilyLook.muted; font-size: Theme.font-size-small; }
+        Rectangle { x: 0px; y: 25px; width: 100%; height: 6px; border-radius: 3px; background: LilyLook.ink.with-alpha(0.1); }
+        Rectangle { x: 0px; y: 25px; width: parent.width * max(0.03, bar.part); height: 6px; border-radius: 3px; background: @linear-gradient(90deg, LilyLook.violet-soft 0%, LilyLook.glow 100%); }
+    }
+}
+
+// 9 · Resumen del mes.
+export component MonthPage inherits Rectangle {
+    in property <bool> narrow;
+    Scroller {
+        Slate {
+            spacing: 18px;
+            Rectangle {
+                height: root.narrow ? 150px : 178px;
+                border-radius: 26px;
+                clip: true;
+                background: @linear-gradient(118deg, #2b1a6e 0%, #6c4ce0 58%, #ff9c8a 128%);
+                VerticalLayout {
+                    alignment: center; padding-left: 28px; padding-right: 28px; spacing: 4px;
+                    HorizontalLayout {
+                        spacing: 4px; alignment: start;
+                        LilyKey { size: 28px; line: LilyIcons.back; ink: white; name: @tr("Mes anterior"); clicked => { Lily.act("month", -1, ""); } }
+                        LilyText { text: Lily.month; color: #ffffffe6; font-weight: 750; }
+                        LilyKey { size: 28px; line: LilyIcons.forward; ink: white; enabled: !Lily.month-last; name: @tr("Mes siguiente"); clicked => { Lily.act("month", 1, ""); } }
+                    }
+                    Text { text: Lily.month-time; color: white; font-size: root.narrow ? 36px : 52px; font-weight: 900; overflow: elide; }
+                    Text { text: Lily.month-note; color: #ffffffe0; font-size: Theme.type-label; font-weight: 600; wrap: word-wrap; }
+                }
+            }
+            // Sin nota, los datos del mes aún no han llegado.
+            if Lily.top-songs.length == 0 && Lily.month-note != "": LilyEmpty { line: LilyIcons.chart; title: @tr("Este mes está en silencio"); note: @tr("El resumen sale de tu historial, que solo está en este equipo."); }
+            if Lily.top-songs.length > 0 && !root.narrow: HorizontalLayout {
+                spacing: 26px;
+                Bars { title: @tr("Artistas"); rows: Lily.top-artists; }
+                Bars { title: @tr("Géneros"); rows: Lily.top-genres; }
+            }
+            if Lily.top-songs.length > 0 && root.narrow: Bars { title: @tr("Artistas"); rows: Lily.top-artists; }
+            if Lily.top-songs.length > 0 && root.narrow: Bars { title: @tr("Géneros"); rows: Lily.top-genres; }
+            if Lily.top-songs.length > 0: LilyPanel {
+                height: 142px;
+                LilyText { x: 20px; y: 14px; height: 20px; text: @tr("Tus horas"); font-weight: 800; }
+                LilyText { x: 20px; y: 14px; height: 20px; width: parent.width - 40px; text: Lily.peak; horizontal-alignment: right; color: LilyLook.muted; font-size: Theme.type-label; }
+                HorizontalLayout {
+                    x: 20px; y: 46px; width: parent.width - 40px; height: 62px; spacing: root.narrow ? 2px : 5px;
+                    for hour in Lily.hours: Rectangle {
+                        horizontal-stretch: 1;
+                        Rectangle { y: parent.height - self.height; height: max(3px, parent.height * hour); border-radius: 3px; background: hour >= 0.999 ? LilyLook.glow : LilyLook.violet-soft.with-alpha(0.45 + hour * 0.5); }
+                    }
+                }
+                for mark[i] in ["0 h", "6 h", "12 h", "18 h"]: LilyText { x: 20px + (parent.width - 40px) * i / 4; y: 112px; height: 16px; text: mark; color: LilyLook.faint; font-size: Theme.type-micro; }
+            }
+            if Lily.top-songs.length > 0: LilySection { title: @tr("Lo más escuchado"); action: @tr("Hacer una lista"); line: LilyIcons.plus; clicked => { Lily.act("month-list", 0, ""); } }
+            VerticalLayout { for song[i] in Lily.top-songs: LilyRow { song: song; index: i; list: "top"; numbered: true; } }
+        }
+    }
+}

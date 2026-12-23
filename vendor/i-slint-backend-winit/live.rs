@@ -1,8 +1,9 @@
 //! DisCol: a live backdrop behind the whole scene of a window.
 //!
-//! Slint draws the scene over nothing and hands it over in whole tiles; the
-//! backdrop puts itself below, and can later repaint its own moving tiles
-//! without drawing the scene again. See DISCOL.md.
+//! With one, the scene goes to layers of its own that keep its alpha
+//! (`renderer/strips.rs`), and whatever the backdrop composes over the window
+//! shows through them: a video moves there without drawing the scene again.
+//! See DISCOL.md.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -10,23 +11,15 @@ use std::rc::Rc;
 use winit::window::Window;
 pub use winit::window::WindowId;
 
-/// Repaints come in multiples of this, except at the window's far edges.
-pub const TILE: (u16, u16) = (64, 16);
-
-/// `(x, y, width, height)` in window pixels.
-pub type Rect = (usize, usize, usize, usize);
-
 /// What is behind the scene of a window.
 pub trait Backdrop {
-    /// Before each frame. A new size repaints the whole window.
+    /// After each frame, with the size of the window it was drawn for.
     fn resize(&self, width: usize, height: usize);
-    /// `pixels` holds the scene in `rect`, premultiplied ARGB in rows of
-    /// `stride`, over transparent, and starts at the corner of `rect`, not at
-    /// the window's column 0. Leaves there what the window must show.
-    fn compose(&self, pixels: &mut [u32], stride: usize, rect: Rect);
-    /// The next step of the animation: calls `present` with pixels, their
-    /// stride in a buffer whose column 0 is the window's, and where they go.
-    fn step(&self, present: &mut dyn FnMut(&[u32], usize, Rect));
+    /// The color of the window itself, below the backdrop, as 0xRRGGBB.
+    fn base(&self) -> u32;
+    /// Windows refused the layers of the scene: the window goes on without its
+    /// backdrop. Called while drawing.
+    fn refused(&self) {}
 }
 
 struct Entry {
@@ -62,26 +55,16 @@ pub(crate) fn backdrop(window: &Window) -> Option<(Rc<dyn Backdrop>, usize)> {
     })
 }
 
-/// Paints one step of the backdrop of `window`, if it has one.
-pub fn step(window: &Window) {
+/// Gives up on the backdrop of `window`: trying again on every frame would
+/// only cost time.
+pub(crate) fn refuse(window: &Window) {
     if let Some((backdrop, _)) = backdrop(window) {
-        crate::renderer::sw::present_step(window, &*backdrop);
+        set_backdrop(window, None);
+        backdrop.refused();
     }
 }
 
 /// Forgets every backdrop, also those of windows that no longer exist.
 pub fn clear_backdrops() {
     ENTRIES.with_borrow_mut(Vec::clear);
-}
-
-/// Draws the next frame of `renderer` like a window with `backdrop` does, for
-/// the tests of the app: `out` is called like the one of [`Backdrop::step`].
-#[doc(hidden)]
-pub fn render_offscreen(
-    renderer: &crate::renderer::sw::SoftwareRenderer,
-    width: usize,
-    backdrop: &dyn Backdrop,
-    out: &mut dyn FnMut(&[u32], usize, Rect),
-) {
-    crate::renderer::sw::render_offscreen(renderer, width, backdrop, out);
 }

@@ -4,6 +4,9 @@
 # crates/video-helper stays a separate workspace.
 members = ["crates/core", "crates/app", "crates/pixels", "crates/names", "crates/voice",
     "crates/music",
+    "crates/home",
+    # Motor de música: proceso aparte y su contrato con la app.
+    "crates/lily-proto", "crates/lily-engine",
 ]
 exclude = ["spikes", "vendor"]
 resolver = "3"
@@ -28,7 +31,14 @@ opt-level = "z"
 opt-level = 3
 [profile.release.package.dl-names]
 opt-level = 3
+[profile.release.package.dl-home]
+opt-level = 3
 [profile.release.package.openh264-sys2]
+opt-level = 3
+# Lily: doce imágenes WebP pequeñas por segundo.
+[profile.release.package.image-webp]
+opt-level = 3
+[profile.release.package.dl-music]
 opt-level = 3
 [profile.release.package.opusic-sys]
 opt-level = 3

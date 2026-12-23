@@ -160,8 +160,12 @@ pub(super) async fn run(
             }));
             return Ok(());
         }
-        SocialOp::Preview { seq, channel } => {
-            let r = inbox(rest, &ops::preview(channel), ops::PREVIEW_MESSAGES).await?;
+        SocialOp::Preview {
+            seq,
+            channel,
+            count,
+        } => {
+            let r = inbox(rest, &ops::preview(channel, count), count).await?;
             emit(UiUpdate::Social(SocialReply::Preview {
                 seq,
                 channel,

@@ -7,6 +7,7 @@ use std::io::{Read, Write};
 
 const APP: &str = "DisCol.exe";
 const HELPER: &str = "dl-video-helper.exe";
+const ENGINE: &str = "lily-engine.exe";
 const RESCUE: &str = "Volver.exe";
 const INDEX: &str = "copia.json";
 const SKIP: &str = "version-omitida.txt";
@@ -40,6 +41,9 @@ const SETTINGS: &[&str] = &[
     "video.ini",
     "visual.ini",
     "adjuntos.txt",
+    "espacio.ini",
+    "lilymusic.json",
+    "notas.txt",
 ];
 
 #[derive(Serialize, Deserialize)]
@@ -49,6 +53,9 @@ struct Snapshot {
     install: PathBuf,
     app: String,
     helper: String,
+    /// El motor de música. Sin él DisCol abre igual, así que puede faltar.
+    #[serde(default)]
+    engine: Option<String>,
     settings: Vec<Option<String>>,
 }
 
@@ -125,6 +132,12 @@ fn build(folder: &Path, install: &Path, prefs: &Path, target: &str) -> Result<St
             return Err(t!(BAD));
         }
     }
+    let engine = install.join(ENGINE);
+    let engine = if engine.try_exists().map_err(|_| t!(DISK))? {
+        Some(copy(&engine, &folder.join(ENGINE))?)
+    } else {
+        None
+    };
     let mut settings = Vec::new();
     for name in SETTINGS {
         let path = prefs.join(name);
@@ -141,6 +154,7 @@ fn build(folder: &Path, install: &Path, prefs: &Path, target: &str) -> Result<St
         install: install.into(),
         app,
         helper,
+        engine,
         settings,
     };
     let bytes = serde_json::to_vec(&manifest).map_err(|_| t!(DISK))?;
@@ -397,6 +411,11 @@ fn restore(folder: &Path) -> Result<bool> {
     let personal = super::for_everyone(&s.install);
     let _rescue = checked(&folder.join(RESCUE), &s.app)?;
     let _video = checked(&folder.join(HELPER), &s.helper)?;
+    let _engine = s
+        .engine
+        .as_ref()
+        .map(|hash| checked(&folder.join(ENGINE), hash))
+        .transpose()?;
     if personal && skipped(&s.target) {
         return Ok(true);
     }
@@ -410,6 +429,12 @@ fn restore(folder: &Path) -> Result<bool> {
             helper.clone(),
             Some((&folder.join(HELPER), &s.helper)),
         )?);
+        if let Some(hash) = &s.engine {
+            changes.push(Change::prepare(
+                s.install.join(ENGINE),
+                Some((&folder.join(ENGINE), hash)),
+            )?);
+        }
     }
     for (name, hash) in SETTINGS.iter().zip(&s.settings) {
         let backup = folder.join(name);
@@ -519,6 +544,7 @@ mod tests {
             install: "local".into(),
             app: "a".into(),
             helper: "h".into(),
+            engine: None,
             settings: vec![None; SETTINGS.len()],
         };
         let raw = serde_json::to_vec(&s).unwrap();

@@ -1,10 +1,16 @@
 [package]
 name = "dl-music"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-only"
+publish = false
 
 [dependencies]
+lily-proto = { path = "../lily-proto" }
 serde_json = "1"
-url = "2"
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+base64 = "0.22"
+# Los fotogramas de Lily y las carátulas (ya estaba en la app).
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }

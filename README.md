@@ -1,6 +1,6 @@
 # DisCol
 
-Cliente de Discord para Windows escrito en Rust, hecho para gastar muy poca RAM: unos 9 MB recién abierto y sin navegador dentro (solo DiscolFy abre el de Windows, si lo usas). La interfaz usa Slint y se dibuja sin GPU. Está en español, inglés y portugués.
+Cliente de Discord para Windows escrito en Rust, hecho para gastar muy poca RAM: unos 9 MB recién abierto y sin navegador dentro. La interfaz usa Slint y se dibuja sin GPU. Está en español, inglés y portugués.
 
 *Lightweight, unofficial Discord client for Windows, written in Rust. Around 9 MB of RAM when idle. Interface in Spanish, English and Portuguese.*
 
@@ -12,9 +12,19 @@ Descarga `DisCol-Instalador.exe` de la sección *Releases* y ábrelo. Necesita W
 
 Puedes entrar con correo y contraseña (en la página oficial de Discord, que se abre en una ventana aparte), con el código QR del móvil o con un token.
 
-## DiscolFy (YouTube Music)
+## LilyMusic
 
-DiscolFy abre la página oficial de YouTube Music en un panel de DisCol y le añade controles propios, letra sincronizada y modo karaoke. Los anuncios y Premium son los de tu cuenta. Usa WebView2, el motor web de Windows, que ocupa memoria aparte (unos 350–450 MB mientras suena) y se cierra solo tras unos minutos en pausa.
+LilyMusic es el reproductor propio de DisCol: sin anuncios, sin cuentas y sin navegador. Suena desde fuentes libres (Audius, Internet Archive, miles de emisoras de radio y, con una clave gratuita tuya, Jamendo) y desde tus propios archivos (MP3, M4A, FLAC, OGG, Opus y WAV). Mucha música comercial no está en esas fuentes: al importar una lista pública de Spotify, Deezer o Apple Music, DisCol te dice qué encontró y qué no.
+
+Tiene listas, letra sincronizada, karaoke, modo cine, ecualizador, resumen del mes, mini reproductor flotante y música con amigos. Lily, el personaje que baila con el ritmo, se puede vestir, dejar quieta o esconder.
+
+El sonido va en un proceso aparte, `lily-engine.exe`, que solo existe mientras usas la música y se cierra tras cinco minutos en silencio.
+
+## A tu manera
+
+- **Fondos en movimiento**: 14 vídeos en bucle incluidos, y puedes poner los tuyos.
+- **Inicio con widgets**: reloj, clima, música, amigos, menciones y notas.
+- **Cristal, barra lateral flotante, vista previa de chats y pantalla de bloqueo con PIN**. Cada cosa tiene su apartado en Ajustes y se puede apagar.
 
 ## Privacidad
 
@@ -23,8 +33,11 @@ DiscolFy abre la página oficial de YouTube Music en un panel de DisCol y le añ
 - Si un archivo pesa más de lo que Discord permite, DisCol pregunta si lo subes a [Litterbox](https://litterbox.catbox.moe), un servicio ajeno: cualquiera con el enlace puede verlo y se borra a las 72 horas.
 - Para avisar de versiones nuevas, DisCol mira en GitHub al abrirse y cada 6 horas. GitHub ve tu IP, como al visitar cualquier web; no se envía nada de tu cuenta. Se apaga en Ajustes > Actualizador. Solo se aceptan versiones firmadas y nada se instala sin que pulses «Actualizar».
 - Traducir un mensaje lo envía a un servicio externo; DisCol pide permiso antes.
-- DiscolFy es opcional: solo si lo abres, DisCol carga music.youtube.com y pide las letras a [LRCLIB](https://lrclib.net) y las carátulas a YouTube. La sesión de Google se guarda en el perfil de WebView2 de DisCol; «Cerrar sesión y borrar los datos» la elimina.
-- La tienda de plugins y la galería de fondos se descargan de este repositorio en GitHub, con catálogo firmado.
+- LilyMusic solo se conecta cuando la usas: a la fuente de cada canción (Audius, Internet Archive, Radio Browser y sus emisoras, Jamendo), a [LRCLIB](https://lrclib.net) para la letra, y a Spotify, Deezer o Apple Music solo si pegas el enlace de una lista. Ajustes > LilyMusic enseña con quién ha hablado. El historial se queda en tu equipo y se borra con un botón.
+- Compartir lo que escuchas viene apagado. Las tarjetas, listas y encuestas de música se preparan en el editor o al pulsar su botón: DisCol no envía nada por su cuenta.
+- El clima viene apagado. Si pones una ciudad, DisCol la pide a [Open-Meteo](https://open-meteo.com); no usa tu ubicación ni tu cuenta.
+- La pantalla de bloqueo tapa la ventana, pero no cifra nada en el equipo. Del PIN solo se guarda su huella.
+- La tienda de plugins se descarga de este repositorio en GitHub, con catálogo firmado. Los fondos vienen todos dentro de la app.
 
 ## Compilar
 
@@ -40,7 +53,7 @@ Hace falta:
 powershell -ExecutionPolicy Bypass -File tools\build-video-helper.ps1
 ```
 
-Quedan en `target\release`: `app.exe` (la app) y `dl-video-helper.exe` (vídeo y página de inicio de sesión). Tienen que ir juntos y ser de la misma compilación: la app solo abre el auxiliar cuya huella lleva dentro.
+Quedan en `target\release`: `app.exe` (la app), `dl-video-helper.exe` (vídeo y página de inicio de sesión) y `lily-engine.exe` (el motor de música). Tienen que ir juntos y ser de la misma compilación: la app solo abre el auxiliar cuya huella lleva dentro.
 
 Para crear el instalador (`dist\`), con Inno Setup 6 (`winget install JRSoftware.InnoSetup`):
 
@@ -63,6 +76,8 @@ Si cambias textos de la interfaz, `tools/idiomas/README.md` explica cómo manten
 |---|---|
 | `crates/core` | API, gateway y almacén de datos de Discord |
 | `crates/app` | Ventanas (`ui/*.slint`), red y lógica de la app |
+| `crates/lily-engine` | Motor de música, en su propio proceso |
+| `crates/lily-proto` | Lo que se dicen la app y el motor |
 | `crates/voice` | Voz y cifrado de llamadas |
 | `crates/video-helper` | Proceso aparte para vídeo, compartir pantalla e inicio de sesión |
 | `spikes/video` | Vídeos de prueba que usan los tests |

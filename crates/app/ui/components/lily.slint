@@ -1,0 +1,588 @@
+import { Theme } from "../theme.slint";
+import { KeyAction } from "common.slint";
+
+// Una canción o una emisora en cualquier lista. `art` llega cuando la fila se
+// ve y la pide con `Lily.need-art`.
+export struct LilySong {
+    title: string,
+    artist: string,
+    album: string,
+    length: string,
+    source: string,
+    // Aviso corto: una repetida, el verso que coincide, quién la puso.
+    mark: string,
+    art: image,
+    // Color de la portada mientras no hay imagen.
+    tint: color,
+    liked: bool,
+    current: bool,
+    picked: bool,
+}
+export struct LilyList { name: string, note: string, tint: color }
+export struct LilyHit { title: string, artist: string, line: string, mine: bool }
+export struct LilyFriend { name: string, initials: string, avatar: image, title: string, artist: string, mode: int, can-follow: bool, following: bool }
+export struct LilyBar { name: string, note: string, part: float }
+export struct LilyScore { name: string, points: int }
+// Un renglón de la línea que suena y el tramo (ms) en el que se colorea.
+export struct KaraokeRow { text: string, from: int, to: int }
+
+export global Lily {
+    // Lo que suena. También lo lee el widget del inicio.
+    in-out property <bool> active;
+    in-out property <bool> playing;
+    in-out property <bool> loading;
+    // Lleva un rato conectando.
+    in-out property <bool> slow;
+    // Una emisora: sin final ni avance.
+    in-out property <bool> live;
+    in-out property <string> title;
+    in-out property <string> artist;
+    in-out property <string> album;
+    in-out property <string> source;
+    in-out property <string> genre;
+    // Lo que dice la emisora que suena ahora.
+    in-out property <string> on-air;
+    // La segunda línea: quién canta, lo que dice la emisora o con quién se está
+    // conectando.
+    out property <string> under: root.loading ? (root.slow ? @tr("Tarda más de lo normal…") : root.source == "" ? @tr("Conectando…") : @tr("Conectando con {}…", root.source)) : root.on-air != "" ? root.on-air : root.artist;
+    in-out property <image> art;
+    in-out property <color> tint: #8f78f2;
+    in-out property <float> progress;
+    in-out property <string> elapsed: "0:00";
+    in-out property <string> total: "0:00";
+    in-out property <int> length-ms;
+    in-out property <bool> liked;
+    in-out property <bool> shuffle;
+    // 0 no, 1 la cola, 2 la canción.
+    in-out property <int> repeat;
+    in-out property <float> volume: 70;
+    // La canción se puede compartir: la del disco, no.
+    in-out property <bool> online;
+
+    // La ventana del reproductor.
+    in-out property <bool> opened;
+    in-out property <bool> docked;
+    // 0 inicio, 1 buscar, 2 biblioteca, 3 una lista, 4 importar, 5 cola,
+    // 6 sonando, 7 letra, 8 sonido, 9 resumen, 10 amigos.
+    in-out property <int> page;
+    in-out property <bool> cinema;
+    in-out property <bool> karaoke;
+    in-out property <bool> mini;
+    // La ventana se ve: ni en la bandeja, ni minimizada, ni bloqueada.
+    in-out property <bool> seen: true;
+    // 0 apagado, 1 abriendo, 2 listo, 3 falta el archivo, 4 no arranca.
+    in-out property <int> engine: 2;
+    in-out property <string> notice;
+    in-out property <bool> busy;
+
+    // Páginas.
+    in-out property <string> hello;
+    in-out property <[LilySong]> recent;
+    in-out property <[LilySong]> stations;
+    in-out property <[string]> genres;
+    in-out property <[LilyList]> lists;
+    in-out property <string> query;
+    // 0 canciones, 1 un trozo de letra.
+    in-out property <int> search-by;
+    in-out property <[string]> source-names: ["Audius", "Jamendo", "Internet Archive", @tr("Radios"), @tr("Tu música")];
+    in-out property <[bool]> source-on: [true, false, true, true, true];
+    // Fuente elegida al buscar; -1, todas.
+    in-out property <int> source-pick: -1;
+    in-out property <[LilySong]> results;
+    in-out property <[LilyHit]> hits;
+    in-out property <string> search-note;
+    // 0 favoritas, 1 historial, 2 tu música.
+    in-out property <int> shelf;
+    in-out property <[LilySong]> shelf-songs;
+    in-out property <int> shelf-total;
+    in-out property <[string]> folders;
+    in-out property <string> list-name;
+    in-out property <string> list-note;
+    in-out property <int> list-index: -1;
+    in-out property <[LilySong]> list-songs;
+    in-out property <int> list-total;
+    // -1 sin buscar; si no, cuántas sobran.
+    in-out property <int> repeated: -1;
+    in-out property <string> import-url;
+    in-out property <float> import-progress: -1;
+    // Qué parte de la lista importada apareció, de 0 a 1.
+    in-out property <float> import-part: 1;
+    in-out property <string> import-name;
+    in-out property <string> import-note;
+    in-out property <[LilySong]> import-found;
+    in-out property <[LilyHit]> import-missing;
+    in-out property <bool> import-saved;
+    in-out property <[LilySong]> queue;
+    in-out property <int> queue-index: -1;
+
+    // Letra. `clock` es la posición (ms) en el momento de `sync`.
+    in-out property <string> lyrics;
+    in-out property <string> lyrics-note;
+    in-out property <[string]> verses;
+    in-out property <[int]> verse-times;
+    in-out property <[KaraokeRow]> rows;
+    in-out property <int> line-index: -1;
+    in-out property <int> next-at: -1;
+    in-out property <bool> resting;
+    in-out property <int> clock;
+    in-out property <int> sync;
+    in-out property <float> speed: 1;
+    in-out property <int> offset;
+    in-out property <bool> reading;
+    // 16 bandas de graves a agudos, de 0 a 1.
+    in-out property <[float]> bands: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+
+    // Sonido.
+    in-out property <[float]> eq: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    in-out property <int> eq-preset;
+    in-out property <float> reverb;
+    in-out property <float> bass;
+    in-out property <float> crossfade;
+    in-out property <bool> normalize;
+    in-out property <[string]> devices;
+    in-out property <int> device;
+
+    // Resumen del mes.
+    in-out property <string> month;
+    in-out property <bool> month-last: true;
+    in-out property <string> month-time;
+    in-out property <string> month-note;
+    in-out property <[LilySong]> top-songs;
+    in-out property <[LilyBar]> top-artists;
+    in-out property <[LilyBar]> top-genres;
+    in-out property <[float]> hours;
+    in-out property <string> peak;
+
+    // Amigos.
+    in-out property <bool> sharing;
+    in-out property <bool> dj;
+    in-out property <[LilyFriend]> friends;
+    in-out property <string> following;
+    in-out property <string> chat-name;
+    in-out property <int> picked;
+    in-out property <bool> vote-ready;
+    in-out property <string> vote-note;
+    in-out property <string> my-code;
+    in-out property <string> their-code;
+    in-out property <int> match: -1;
+    in-out property <string> match-note;
+    // 0 sin juego, 1 lista, 2 suena el trozo, 3 se vio la respuesta, 4 fin.
+    in-out property <int> game;
+    in-out property <string> game-note;
+    in-out property <int> game-left;
+    in-out property <string> game-answer;
+    in-out property <[LilyScore]> scores;
+    // Reacciones de la tarjeta de esta canción, flotando sobre la carátula.
+    in-out property <[string]> reactions;
+    in-out property <int> reactions-turn;
+
+    // Lily. Un solo fotograma, del tamaño del último sitio donde sale.
+    in-out property <image> frame;
+    in-out property <bool> shown: true;
+    in-out property <bool> sitting;
+    in-out property <bool> asleep;
+    in-out property <bool> walks: true;
+    // Multiplica el alto de Lily en cada sitio.
+    in-out property <float> scale: 1;
+    in-out property <length> face-x;
+    in-out property <length> face-y;
+    // Visita de bienvenida y asomo desde la isla.
+    in-out property <bool> visiting;
+    in-out property <string> visit-text;
+    in-out property <bool> peeking;
+    // Sentada en el widget grande del inicio.
+    in-out property <bool> at-home;
+
+    callback command(string);
+    callback seek(float);
+    // Órdenes con datos: nombre, número y texto.
+    callback act(string, int, string);
+    // Una canción de una lista: qué lista, cuál y qué hacer con ella.
+    callback song(string, int, string);
+    callback need-art(string, int);
+    callback move-queue(int, int);
+    // Alto en píxeles reales al que se va a dibujar Lily.
+    callback size-lily(int);
+    callback poke();
+
+    public function send(name: string) { root.command(name); }
+    public function go(page: int) { root.page = page; root.act("page", page, ""); }
+    public function toggle-panel() {
+        root.opened = !root.opened;
+        root.command(root.opened ? "open" : "close");
+    }
+    public function find(q: string) {
+        root.query = q;
+        root.search-by = 0;
+        root.opened = true;
+        root.page = 1;
+        root.command("open");
+        root.act("search", 0, q);
+    }
+    public function sing(on: bool) {
+        root.karaoke = on;
+        root.cinema = on;
+        root.act("cinema", on ? 2 : 0, "");
+    }
+    public function show-cinema(on: bool) {
+        root.karaoke = false;
+        root.cinema = on;
+        root.act("cinema", on ? 1 : 0, "");
+    }
+    public function change-volume(n: int) {
+        root.volume = max(0, min(100, n));
+        root.act("volume", round(root.volume), "");
+    }
+}
+
+// Colores propios: violeta profundo, azul lavanda y coral, en oscuro y claro.
+export global LilyLook {
+    // Lo que cada página deja libre al final: la barra que la tapa y Lily paseando por encima.
+    out property <length> tail: 128px;
+    out property <color> base: Theme.light ? #f7f4ff : #130e28;
+    out property <color> deep: Theme.light ? #e7e0ff : #1f1646;
+    out property <color> ink: Theme.light ? #1d1538 : #f7f4ff;
+    out property <color> muted: Theme.light ? #584e7c : #c2b9e2;
+    out property <color> faint: Theme.light ? #6a6090 : #9b91c0;
+    out property <color> lavender: Theme.light ? #5641c8 : #b3bdff;
+    out property <color> coral: Theme.light ? #bd3c2a : #ff9c8a;
+    // El coral de los rellenos, igual en los dos modos.
+    out property <color> glow: #ff8a76;
+    out property <color> violet: #6c4ce0;
+    out property <color> violet-soft: #8d6bff;
+    out property <color> glass: Theme.light ? #ffffffc4 : #ffffff12;
+    out property <color> glass-hover: Theme.light ? #ffffff : #ffffff20;
+    out property <color> press: Theme.light ? #d9d0fa : #ffffff2e;
+    out property <color> line: Theme.contrast ? root.ink : Theme.light ? #5641c826 : #ffffff1c;
+    // Barra y menús: cristal casi opaco, que se lea sobre cualquier cosa.
+    out property <color> slab: Theme.light ? #fffffff2 : #241b4cf0;
+}
+
+export global LilyIcons {
+    out property <string> home: "M4 11.5L12 4.5l8 7V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.500A1.5 1.5 0 0 1 4 19z";
+    out property <string> search: "M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M20 20l-4.4-4.4";
+    out property <string> library: "M5 4.5v15 M9.500 4.5v15 M14 5l5 14.500";
+    out property <string> queue: "M4 6.500h16 M4 12h9 M4 17.500h9 M16.500 12.500v7l4.500-3.500z";
+    out property <string> words: "M4 6h16 M4 12h11 M4 18h7";
+    out property <string> sound: "M6 4v7 M6 15v5 M12 4v3 M12 11v9 M18 4v9 M18 17v3 M3.500 13h5 M9.500 9h5 M15.500 15h5";
+    out property <string> chart: "M5 20v-7 M10 20V9 M15 20v-4 M20 20V5";
+    out property <string> friends: "M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M2.5 19.5c.4-3.3 3-5.3 6.5-5.3s6.1 2 6.5 5.3 M15.8 4.9a3.5 3.5 0 0 1 0 6.2 M18 14.7c2 .8 3.2 2.5 3.5 4.8";
+    out property <string> import: "M12 4v10 M8 10.500l4 4 4-4 M5 16.500v2A1.500 1.500 0 0 0 6.500 20h11a1.500 1.500 0 0 0 1.500-1.500v-2";
+    out property <string> heart: "M12 19.800C5.500 15.600 3.500 12.400 3.500 9.300A4.500 4.500 0 0 1 12 7.200a4.500 4.500 0 0 1 8.500 2.100c0 3.100-2 6.300-8.500 10.500z";
+    out property <string> shuffle: "M4 7h3.500l9 10H20 M4 17h3.500l2.500-2.800 M13.800 10L16.500 7H20 M17.500 4.500L20 7l-2.500 2.500 M17.500 14.500L20 17l-2.500 2.500";
+    out property <string> repeat: "M4.500 12V10A3 3 0 0 1 7.500 7H19 M16.500 4.500L19 7l-2.500 2.500 M19.500 12v2a3 3 0 0 1-3 3H5 M7.500 14.500L5 17l2.500 2.500";
+    out property <string> more: "M5.500 10.300a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400z M12 10.300a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400z M18.500 10.300a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400z";
+    out property <string> cinema: "M4 9V6a1.500 1.500 0 0 1 1.500-1.500h3 M15.500 4.500h3A1.500 1.500 0 0 1 20 6v3 M20 15v3a1.500 1.500 0 0 1-1.500 1.500h-3 M8.500 19.500h-3A1.500 1.500 0 0 1 4 18v-3";
+    out property <string> mini: "M5 5h14a1.500 1.500 0 0 1 1.500 1.500v11A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 5 5z M12.500 12.500h5v4h-5z";
+    out property <string> dock: "M5 5h14a1.500 1.500 0 0 1 1.500 1.500v11A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 5 5z M14.500 5v14";
+    out property <string> grip: "M5 9h14 M5 15h14";
+    out property <string> trash: "M5 7h14 M9.500 7V5h5v2 M7 7l.8 12.500h8.400L17 7 M10.500 10.500v5.500 M13.500 10.500v5.500";
+    out property <string> plus: "M12 5.500v13 M5.500 12h13";
+    out property <string> close: "M6.5 6.5l11 11 M17.5 6.5l-11 11";
+    out property <string> back: "M14.500 6l-6 6 6 6";
+    out property <string> forward: "M9.500 6l6 6-6 6";
+    out property <string> mic: "M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z M5.5 11.5a6.5 6.5 0 0 0 13 0 M12 18v3";
+    out property <string> share: "M12 15V4 M8 7.500l4-4 4 4 M6 11.500v7A1.500 1.500 0 0 0 7.500 20h9a1.500 1.500 0 0 0 1.500-1.500v-7";
+    out property <string> speaker: "M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4z M15.5 9.2a4 4 0 0 1 0 5.6 M18.2 6.7a7.7 7.7 0 0 1 0 10.6";
+    out property <string> radio: "M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 15v6 M7.800 17.200a6 6 0 1 1 8.400 0 M5 20a10 10 0 1 1 14 0";
+    out property <string> check: "M5 12.5l4.5 4.5L19 7.5";
+    out property <string> copy: "M9 8.500h9.500V20H9z M15 8.500V4.500H5.500V16H9";
+    out property <string> gear: "M4 8h8 M17 8h3 M4 16h3 M12 16h8 M14.5 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M9.5 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z";
+    out property <string> note: "M9 17.5V6l10.5-2v11.5 M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z M19.5 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z";
+    out property <string> hanger: "M12 8.500V7.800a2 2 0 1 0-2-2 M12 8.500l8.500 6.500a1.200 1.200 0 0 1-.7 2.200H4.200a1.200 1.200 0 0 1-.7-2.200z";
+    // Rellenos.
+    out property <string> play: "M7 4.200c0-.9 1-1.500 1.800-1l12 7.800c.7.500.7 1.500 0 2l-12 7.800c-.8.500-1.800-.1-1.800-1z";
+    out property <string> pause: "M6 4.500A1.500 1.500 0 0 1 7.500 3h1A1.500 1.500 0 0 1 10 4.500v15A1.500 1.500 0 0 1 8.500 21h-1A1.500 1.500 0 0 1 6 19.500z M14 4.500A1.500 1.500 0 0 1 15.500 3h1A1.500 1.500 0 0 1 18 4.500v15a1.500 1.500 0 0 1-1.500 1.500h-1a1.500 1.500 0 0 1-1.500-1.500z";
+    out property <string> next: "M3 5.400c0-.9 1-1.400 1.700-.9L11.500 9.300V5.400c0-.9 1-1.400 1.700-.9l8.500 6.600c.6.500.6 1.300 0 1.800l-8.500 6.600c-.7.500-1.700 0-1.700-.9v-3.900l-6.800 4.800c-.7.500-1.700 0-1.700-.9z";
+    out property <string> prev: "M21 5.400c0-.9-1-1.400-1.700-.9l-6.800 4.800V5.400c0-.9-1-1.400-1.700-.9L2.300 11.100c-.6.500-.6 1.300 0 1.800l8.500 6.600c.7.500 1.700 0 1.700-.9v-3.900l6.800 4.800c.7.500 1.700 0 1.700-.9z";
+}
+
+export component LilyIcon inherits Path {
+    in property <string> line;
+    in property <string> solid;
+    in property <color> ink: LilyLook.muted;
+    in property <float> bold: 1.8;
+    width: 20px;
+    height: self.width;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.solid == "" ? root.ink : transparent;
+    stroke-width: root.solid == "" ? root.bold * self.width / 24 : 0px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: root.solid == "" ? transparent : root.ink;
+    commands: root.solid == "" ? root.line : root.solid;
+}
+
+// Un arco que gira mientras se conecta con una fuente. Quieto si se pidió
+// reducir el movimiento.
+export component LilySpinner inherits Path {
+    private property <angle> turn: Theme.reduce-motion ? 0deg : mod(animation-tick(), 1100ms) / 1100ms * 360deg;
+    viewbox-width: 40;
+    viewbox-height: 40;
+    stroke: LilyLook.glow;
+    stroke-width: 2.500px;
+    stroke-line-cap: round;
+    MoveTo { x: 20 + 18 * sin(root.turn); y: 20 - 18 * cos(root.turn); }
+    ArcTo { radius-x: 18; radius-y: 18; sweep: true; x: 20 + 18 * sin(root.turn + 110deg); y: 20 - 18 * cos(root.turn + 110deg); }
+}
+
+export component LilyText inherits Text {
+    color: LilyLook.ink;
+    font-size: Theme.font-size;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// Botón redondo con un dibujo.
+export component LilyKey inherits Rectangle {
+    in property <string> line;
+    in property <string> solid;
+    in property <string> name;
+    in property <color> ink: LilyLook.muted;
+    in property <color> fill: transparent;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <length> size: 34px;
+    in property <float> part: 0.55;
+    out property <bool> has-hover: touch.has-hover;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-enabled: root.enabled;
+    accessible-checked: root.on;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    width: root.size;
+    height: root.size;
+    horizontal-stretch: 0;
+    border-radius: root.size / 2;
+    opacity: root.enabled ? 1 : 0.38;
+    background: root.fill != transparent ? (touch.has-hover ? root.fill.mix(white, 0.9) : root.fill)
+        : touch.pressed ? LilyLook.press : touch.has-hover && root.enabled ? LilyLook.glass-hover : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    LilyIcon {
+        width: root.size * root.part;
+        y: (parent.height - self.height) / 2 + (touch.pressed && !Theme.reduce-motion ? 1px : 0px);
+        line: root.line;
+        solid: root.solid;
+        ink: root.on ? LilyLook.coral : root.ink;
+    }
+    if root.on && root.fill == transparent: Rectangle { y: parent.height - 5px; width: 4px; height: 4px; border-radius: 2px; background: LilyLook.coral; }
+    KeyAction { enabled: root.enabled; ring: root.size / 2; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: root.enabled ? pointer : default; clicked => { if root.enabled { root.clicked(); } } }
+}
+
+// Botón con texto. `main` es la acción principal de su bloque.
+export component LilyButton inherits Rectangle {
+    in property <string> text;
+    in property <string> line;
+    in property <string> solid;
+    in property <bool> main;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <string> name: root.text;
+    private property <color> ink: root.main ? white : root.on ? LilyLook.coral : LilyLook.ink;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    height: 34px * max(1, Theme.zoom);
+    min-width: 44px;
+    preferred-width: caption.preferred-width + 32px + (root.line != "" || root.solid != "" ? 22px : 0px);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    opacity: root.enabled ? 1 : 0.45;
+    background: root.main ? (touch.pressed ? LilyLook.violet.darker(0.15) : touch.has-hover ? #7a5aec : LilyLook.violet)
+        : touch.pressed ? LilyLook.press : touch.has-hover && root.enabled ? LilyLook.glass-hover : LilyLook.glass;
+    border-width: root.main ? 0px : 1px;
+    border-color: LilyLook.line;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    if root.line != "" || root.solid != "": LilyIcon { x: 14px; width: 17px; line: root.line; solid: root.solid; ink: root.ink; }
+    caption := Text {
+        x: root.line != "" || root.solid != "" ? 37px : 16px;
+        y: (parent.height - self.height) / 2 + (touch.pressed && !Theme.reduce-motion ? 1px : 0px);
+        width: max(0px, parent.width - self.x - 14px);
+        text: root.text;
+        color: root.ink;
+        font-size: Theme.type-label;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: root.line != "" || root.solid != "" ? left : center;
+        overflow: elide;
+    }
+    KeyAction { enabled: root.enabled; ring: root.height / 2; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: root.enabled ? pointer : default; clicked => { if root.enabled { root.clicked(); } } }
+}
+
+// Varias opciones en una pastilla de cristal.
+export component LilySegment inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    callback picked(int);
+    height: 34px * max(1, Theme.zoom);
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    background: LilyLook.glass;
+    border-width: 1px;
+    border-color: LilyLook.line;
+    row := HorizontalLayout {
+        padding: 3px;
+        for option[i] in root.options: Rectangle {
+            horizontal-stretch: 1;
+            min-width: 20px;
+            preferred-width: word.preferred-width + 26px;
+            border-radius: self.height / 2;
+            background: i == root.current ? LilyLook.violet : area.has-hover ? LilyLook.glass-hover : transparent;
+            animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+            accessible-role: tab;
+            accessible-label: option;
+            accessible-item-selected: i == root.current;
+            accessible-item-selectable: true;
+            accessible-action-default => { root.picked(i); }
+            word := Text {
+                x: 8px;
+                width: max(0px, parent.width - 16px);
+                text: option;
+                color: i == root.current ? white : LilyLook.muted;
+                font-size: Theme.type-label;
+                font-weight: Theme.weight-title;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            KeyAction { ring: parent.height / 2; activate => { root.picked(i); } }
+            area := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
+        }
+    }
+}
+
+// Carátula. Sin imagen, un degradado con el color de la fuente y una nota.
+export component LilyCover inherits Rectangle {
+    in property <image> art;
+    in property <length> radius: 8px;
+    in property <color> tint: LilyLook.violet-soft;
+    in property <bool> live;
+    border-radius: root.radius;
+    clip: true;
+    background: root.art.width > 0 ? LilyLook.deep : @linear-gradient(145deg, root.tint 0%, root.tint.mix(#2a1b66, 0.35) 100%);
+    if root.art.width == 0: LilyIcon {
+        width: min(root.width, root.height) * 0.42;
+        line: root.live ? LilyIcons.radio : LilyIcons.note;
+        ink: #ffffffd0;
+        bold: 1.6;
+    }
+    if root.art.width > 0: Image { source: root.art; width: 100%; height: 100%; image-fit: cover; }
+}
+
+// Tres barras que se mueven en la canción que suena.
+export component LilyPulse inherits Rectangle {
+    in property <color> ink: LilyLook.coral;
+    width: 16px;
+    height: 14px;
+    for i in 3: Rectangle {
+        property <float> tall: !Lily.playing || Theme.reduce-motion ? 0.35 : 0.25 + 0.75 * Lily.bands[i * 3 + 1];
+        animate tall { duration: Theme.reduce-motion ? 0ms : 110ms; }
+        x: i * 6px;
+        y: parent.height - self.height;
+        width: 3.500px;
+        height: max(3px, parent.height * min(1, self.tall));
+        border-radius: 1.700px;
+        background: root.ink;
+    }
+}
+
+// Deslizador fino con los colores de Lily.
+export component LilySlide inherits Rectangle {
+    in property <float> low: 0;
+    in property <float> high: 100;
+    in property <float> step: 1;
+    in property <string> name;
+    in property <string> said;
+    in-out property <float> value;
+    in property <bool> enabled: true;
+    callback moved(float);
+    callback released(float);
+    private property <float> part: root.high > root.low ? max(0, min(1, (root.value - root.low) / (root.high - root.low))) : 0;
+    private property <bool> live: area.has-hover || area.pressed || keys.has-focus;
+    function to(v: float) {
+        root.value = max(root.low, min(root.high, root.low + round((v - root.low) / root.step) * root.step));
+        root.moved(root.value);
+    }
+    height: 24px;
+    min-width: 50px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: slider;
+    accessible-label: root.name;
+    accessible-value: root.said == "" ? round(root.value) : root.said;
+    accessible-enabled: root.enabled;
+    accessible-action-increment => { root.to(root.value + root.step); root.released(root.value); }
+    accessible-action-decrement => { root.to(root.value - root.step); root.released(root.value); }
+    Rectangle { height: root.live ? 6px : 4px; border-radius: self.height / 2; background: LilyLook.ink.with-alpha(0.18); }
+    Rectangle { x: 0px; width: parent.width * root.part; height: root.live ? 6px : 4px; border-radius: self.height / 2; background: @linear-gradient(90deg, LilyLook.violet-soft 0%, LilyLook.glow 100%); }
+    if root.live: Rectangle {
+        x: max(0px, min(parent.width - self.width, parent.width * root.part - self.width / 2));
+        width: 14px; height: 14px; border-radius: 7px; background: white;
+        border-width: keys.has-focus ? 3px : 1px; border-color: keys.has-focus ? Theme.focus : LilyLook.violet;
+    }
+    keys := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.LeftArrow || e.text == Key.DownArrow { root.to(root.value - root.step); root.released(root.value); return accept; }
+            if e.text == Key.RightArrow || e.text == Key.UpArrow { root.to(root.value + root.step); root.released(root.value); return accept; }
+            return reject;
+        }
+    }
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        function drag() { root.to(root.low + max(0, min(1, self.mouse-x / max(1px, self.width))) * (root.high - root.low)); }
+        moved => { if self.pressed { self.drag(); } }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { self.drag(); }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { root.released(root.value); }
+        }
+    }
+}
+
+// Lily, recortada de su atlas. Quien la pone decide el alto; el ancho sale solo.
+export component LilyFigure inherits Rectangle {
+    in property <length> tall: 120px;
+    // Sin clics: solo está de adorno (la isla, el modo cine).
+    in property <bool> touchable: true;
+    private property <int> dots: round(root.tall / 1phx);
+    private property <length> px: root.absolute-position.x;
+    private property <length> py: root.absolute-position.y;
+    function place() {
+        Lily.face-x = root.px + root.width * 0.54;
+        Lily.face-y = root.py + root.height * 0.2;
+    }
+    changed dots => { Lily.size-lily(root.dots); }
+    changed px => { root.place(); }
+    changed py => { root.place(); }
+    init => { Lily.size-lily(root.dots); root.place(); }
+    width: root.tall * 2 / 3;
+    height: root.tall;
+    accessible-role: button;
+    accessible-label: "Lily";
+    accessible-action-default => { Lily.poke(); }
+    Image {
+        // A píxel entero: el fotograma llega ya al tamaño exacto.
+        x: round((root.absolute-position.x) / 1phx) * 1phx - root.absolute-position.x;
+        y: round((root.absolute-position.y) / 1phx) * 1phx - root.absolute-position.y;
+        width: 100%;
+        height: 100%;
+        source: Lily.frame;
+    }
+    if root.touchable: TouchArea {
+        x: parent.width * 0.26;
+        y: parent.height * (Lily.sitting ? 0.28 : 0.1);
+        width: parent.width * 0.5;
+        height: parent.height - self.y;
+        mouse-cursor: pointer;
+        clicked => { Lily.poke(); }
+    }
+}

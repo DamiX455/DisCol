@@ -5,6 +5,9 @@ import { Theme } from "../theme.slint";
 import { ServerItem, MiniServer } from "../types.slint";
 import { FadeImage, KeyAction, Glyphs, LineIcon } from "common.slint";
 import { ServerOps } from "add-server-dialog.slint";
+import { Liquid } from "glass.slint";
+import { Sidebar } from "sidebar.slint";
+import { HomeOps, HomeGlyphs } from "home.slint";
 
 component RailMark inherits Rectangle {
     in property <bool> selected;
@@ -14,11 +17,13 @@ component RailMark inherits Rectangle {
     property <length> resting: root.hovered ? 20px : root.unread ? 8px : 0px;
     animate progress { duration: Motion.enhanced ? Motion.normal : 0ms; easing: linear; }
     animate resting { duration: Motion.enhanced ? Motion.fast : 0ms; easing: linear; }
-    x: 0px;
-    width: 4px;
+    x: Sidebar.floating ? 3px : 0px;
+    width: Sidebar.floating ? 3px : 4px;
     height: root.resting + (36px - root.resting) * Motion.curve(root.progress);
-    border-top-right-radius: 4px;
-    border-bottom-right-radius: 4px;
+    border-top-left-radius: Sidebar.floating ? 1.5px : 0px;
+    border-bottom-left-radius: self.border-top-left-radius;
+    border-top-right-radius: Sidebar.floating ? 1.5px : 4px;
+    border-bottom-right-radius: self.border-top-right-radius;
     background: Motion.enhanced && root.selected ? Theme.accent-fill : Theme.text;
 }
 
@@ -39,7 +44,7 @@ component AddServerButton inherits Rectangle {
         y: 4px + root.press-inset;
         width: 48px - 2 * root.press-inset;
         height: 48px - 2 * root.press-inset;
-        border-radius: touch.has-hover ? Theme.corner(16px) : Theme.corner(24px);
+        border-radius: touch.has-hover ? Theme.corner(18px) : Theme.corner(15px);
         background: touch.has-hover ? Theme.voice-fill : Theme.fill;
         animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
         LineIcon {
@@ -59,6 +64,43 @@ component AddServerButton inherits Rectangle {
     }
 }
 
+// «Inicio»: el primer azulejo del carril.
+component HomeTile inherits Rectangle {
+    width: 72px;
+    height: 56px;
+    accessible-role: button;
+    accessible-label: @tr("Inicio");
+    accessible-checked: HomeOps.open;
+    accessible-action-default => { HomeOps.act("show", ""); }
+    RailMark { selected: HomeOps.open; hovered: touch.has-hover; }
+    property <length> press-inset: touch.pressed ? 2px : 0px;
+    animate press-inset { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    Rectangle {
+        x: 12px + root.press-inset;
+        y: 4px + root.press-inset;
+        width: 48px - 2 * root.press-inset;
+        height: 48px - 2 * root.press-inset;
+        border-radius: touch.has-hover && !HomeOps.open ? Theme.corner(18px) : Theme.corner(15px);
+        background: HomeOps.open ? Theme.accent-fill : touch.has-hover ? Theme.fill-hover : Theme.fill;
+        border-width: 1px;
+        border-color: HomeOps.open ? Theme.text.with-alpha(0.42) : Liquid.rim;
+        animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        LineIcon {
+            width: 23px;
+            height: 23px;
+            weight: 1.8px;
+            tint: HomeOps.open ? Theme.on-accent : Theme.text;
+            commands: HomeGlyphs.home;
+        }
+    }
+    callback reveal();
+    KeyAction { ring: Theme.radius-panel; activate => { HomeOps.act("show", ""); } reveal => { root.reveal(); } }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { HomeOps.act("show", ""); }
+    }
+}
+
 // Menciones sin leer, en la esquina del icono.
 component MentionBadge inherits Rectangle {
     in property <int> count;
@@ -68,8 +110,8 @@ component MentionBadge inherits Rectangle {
     height: 18px;
     border-radius: 9px;
     background: Theme.danger-fill;
-    border-width: 3px;
-    border-color: Theme.bg;
+    border-width: 2px;
+    border-color: Sidebar.floating || Liquid.on ? (Theme.light ? #ffffff : #0b0c10) : Theme.bg;
     opacity: 0;
     init => { self.opacity = 1; }
     animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -87,6 +129,8 @@ component MentionBadge inherits Rectangle {
 // el ratón o al seleccionarlo, y barra de estado a la izquierda.
 component ServerIcon inherits Rectangle {
     in property <ServerItem> item;
+    // Con el inicio delante, ningún servidor va marcado.
+    property <bool> selected: root.item.selected && !HomeOps.open;
     in property <bool> in-view;
     // Servidor silenciado: icono apagado.
     in property <bool> muted;
@@ -102,7 +146,7 @@ component ServerIcon inherits Rectangle {
     width: 72px;
     height: 56px;
 
-    RailMark { selected: root.item.selected; unread: root.item.unread; hovered: touch.has-hover; }
+    RailMark { selected: root.selected; unread: root.item.unread; hovered: touch.has-hover; }
 
     // Al pulsar se hunde 2 px por lado (respuesta táctil sin escalar
     // imágenes; 0 ms con reduce-motion).
@@ -114,8 +158,9 @@ component ServerIcon inherits Rectangle {
         y: 4px + root.press-inset;
         width: 48px - 2 * root.press-inset;
         height: 48px - 2 * root.press-inset;
-        border-radius: root.item.selected || touch.has-hover ? Theme.corner(16px) : Theme.corner(24px);
-        background: root.item.selected ? Theme.accent-fill : touch.has-hover ? Theme.fill-hover : Theme.fill;
+        // Azulejo, como un icono de inicio; al pasar el ratón se redondea.
+        border-radius: touch.has-hover && !root.selected ? Theme.corner(18px) : Theme.corner(15px);
+        background: root.selected ? Theme.accent-fill : touch.has-hover ? Theme.fill-hover : Theme.fill;
         animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
         // Iniciales mientras el icono carga (o si no tiene); luego el icono
@@ -125,7 +170,7 @@ component ServerIcon inherits Rectangle {
             width: 24px;
             height: 24px;
             weight: 1.8px;
-            tint: root.item.selected ? Theme.on-accent : Theme.text;
+            tint: root.selected ? Theme.on-accent : Theme.text;
             commands: Glyphs.message;
         }
         Text {
@@ -135,7 +180,7 @@ component ServerIcon inherits Rectangle {
             stroke-width: Theme.servers-outline == transparent ? 0px : 1px;
             opacity: icon.ready ? 0 : 1;
             animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
-            color: root.item.selected ? Theme.on-accent : root.muted ? Theme.text-faint : Theme.text;
+            color: root.selected ? Theme.on-accent : root.muted ? Theme.text-faint : Theme.text;
             font-size: 15px;
             font-weight: Theme.weight-title;
             horizontal-alignment: center;
@@ -150,8 +195,15 @@ component ServerIcon inherits Rectangle {
             source: touch.has-hover ? root.item.icon : self.gray;
         }
 
+        // El canto del azulejo recoge la misma luz que el cristal.
+        Rectangle {
+            border-radius: parent.border-radius;
+            border-width: 1px;
+            border-color: root.selected ? Theme.text.with-alpha(0.42) : Liquid.rim;
+        }
+
         // Silenciado: velo negro sobre el icono (sin capas de opacidad).
-        if root.muted && !root.item.selected && !touch.has-hover: Rectangle {
+        if root.muted && !root.selected && !touch.has-hover: Rectangle {
             border-radius: parent.border-radius;
             background: Theme.bg.with-alpha(0.55);
         }
@@ -160,7 +212,7 @@ component ServerIcon inherits Rectangle {
     if root.item.mentions > 0: MentionBadge { count: root.item.mentions; }
 
     callback reveal();
-    accessible-checked: root.item.selected;
+    accessible-checked: root.selected;
     KeyAction {
         ring: Theme.radius-panel;
         activate => { root.clicked(); }
@@ -300,12 +352,12 @@ export component ServerRail inherits Rectangle {
     width: 72px + root.offset;
     background: Theme.bg;
 
-    border-width: Theme.edge;
+    border-width: Sidebar.floating || Liquid.on ? 0px : Theme.edge;
     border-color: Theme.rim;
     // Un cambio de elección, nunca el avance del fotograma, renueva el acento.
-    property <int> photo-id: Theme.ultra ? -1 : Theme.auto-accent ? Backdrop.photo * 100 + (Backdrop.photo == 8 ? Backdrop.loop-index : 0) : 0;
+    property <int> photo-id: Theme.ultra ? -1 : Theme.auto-accent ? Backdrop.stamp : 0;
     changed photo-id => { Theme.apply-layers(true); }
-    property <bool> release-wall: Theme.ultra && (Backdrop.photo != 0 || Backdrop.active);
+    property <bool> release-wall: Theme.ultra && Backdrop.photo != 0;
     changed release-wall => { if self.release-wall { Theme.apply-layers(false); } }
     property <string> css: Settings.css;
     changed css => { Theme.apply-layers(false); }
@@ -319,6 +371,7 @@ export component ServerRail inherits Rectangle {
             padding-top: 8px;
             padding-bottom: 8px;
             alignment: start;
+            if HomeOps.enabled: HomeTile { reveal => { rail.content-y = 0px; } }
             for server[i] in root.servers: VerticalLayout {
                 row := Rectangle {
                     width: 72px;

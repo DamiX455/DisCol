@@ -1,5 +1,6 @@
 //! Enlace entre los atajos, Ajustes y las acciones existentes.
-use super::{Controller, ShareTarget, Shortcut, UiCommand, current, hide_main, show_channel};
+use super::space::{self, Act};
+use super::{Controller, ShareTarget, Shortcut, UiCommand, current, hide_main};
 use crate::hotkeys::{ALL, Action, Action::*, Binding, Config, Event, Gate, modifier, native};
 use crate::{HotkeyRow, Hotkeys, Settings};
 use slint::winit_030::winit::{
@@ -354,8 +355,24 @@ pub(super) fn input(c: &Controller, e: &WindowEvent) -> bool {
     handled
 }
 
+/// Lo que pide cada atajo, para la pantalla de bloqueo.
+fn asks(a: Action) -> Act {
+    match a {
+        Panic => Act::Panic,
+        Mute | Talk | Silence => Act::Mic,
+        Hang => Act::HangUp,
+        Answer => Act::Answer,
+        Main => Act::Show,
+        _ => Act::Other,
+    }
+}
+
 fn handle(c: &Controller, event: Event) {
     if crate::guard::hidden() && !matches!(&event, Event::Press(Panic | Main)) {
+        return;
+    }
+    // Soltar pasa siempre: hablar pulsando no se queda abierto.
+    if matches!(&event, Event::Press(a) if !space::allows(c, asks(*a))) {
         return;
     }
     let mut s = c.hotkeys.borrow_mut();
@@ -412,11 +429,8 @@ fn run(c: &Controller, a: Action) {
         Hang => c.hang_up(),
         Answer => {
             let ring = c.ringer.borrow().current();
-            if let Some(r) = ring
-                && c.show_window()
-            {
-                show_channel(r.channel);
-                c.join_voice(r.channel);
+            if let Some(r) = ring {
+                c.answer(r.channel);
             }
         }
         Camera | Screen => {
@@ -471,5 +485,24 @@ fn run(c: &Controller, a: Action) {
             }
         }
         Talk | Silence => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locked_shortcuts_only_touch_the_call_and_the_window() {
+        let pass: Vec<Action> = ALL
+            .into_iter()
+            .filter(|&a| dl_home::lock::allows(true, asks(a)))
+            .collect();
+        let mut short = vec![Talk, Silence, Mute, Hang, Answer, Panic, Main];
+        short.sort_by_key(|&a| ALL.iter().position(|&b| b == a));
+        assert_eq!(pass, short);
+        for a in [Camera, Screen, Deaf, Overlay, Game, Magnify] {
+            assert_eq!(asks(a), Act::Other);
+        }
     }
 }

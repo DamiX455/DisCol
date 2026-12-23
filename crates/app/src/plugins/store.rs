@@ -331,9 +331,6 @@ async fn fetch_bytes(client: &reqwest::Client, path: &str, max: usize) -> Result
     Ok(data)
 }
 
-#[path = "gallery.rs"]
-pub(super) mod gallery;
-
 enum Download {
     Catalog(String, String),
     File(Box<Item>, String),
@@ -532,6 +529,18 @@ mod tests {
             assert!(!cfg.enabled(p.name));
         }
         assert!(entries.iter().all(|x| x.supported()));
+    }
+    #[test]
+    fn only_the_right_key_signs() {
+        use ring::signature::{Ed25519KeyPair, KeyPair};
+        let key = Ed25519KeyPair::generate_pkcs8(&ring::rand::SystemRandom::new()).unwrap();
+        let pair = Ed25519KeyPair::from_pkcs8(key.as_ref()).unwrap();
+        let public = B64.encode(pair.public_key());
+        let sig = B64.encode(pair.sign(BODY.as_bytes()));
+        assert!(authenticate_with(BODY, &sig, &public).is_ok());
+        assert!(authenticate_with(&format!("{BODY} "), &sig, &public).is_err());
+        assert!(authenticate(BODY, &sig).is_err());
+        assert!(authenticate(BODY, SIG).is_ok());
     }
     #[test]
     fn rollback_and_damaged_cache() {

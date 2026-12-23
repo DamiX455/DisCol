@@ -1,8 +1,8 @@
 import { SystemUi } from "system-ui.slint";
-import { GalleryCard, ResourceCard } from "gallery.slint";
+import { Backgrounds, ResourceCard } from "gallery.slint";
 import { ScrollView, ComboBox } from "std-widgets.slint";
 import { Slider } from "slider.slint";
-import { Backdrop, BackdropFluency } from "backdrop.slint";
+import { Backdrop } from "backdrop.slint";
 import { Theme } from "../theme.slint";
 import { CallVideoSettings } from "call-video-settings.slint";
 import { Diagnostics, DiagnosticsPanel } from "diagnostics.slint";
@@ -16,7 +16,7 @@ import { HotkeyEditor } from "hotkeys.slint";
 import { Adjust, Visual } from "visual.slint";
 import { Panes } from "panes.slint";
 import { MotionSettings } from "motion-settings.slint";
-import { ThemesEditor, Backgrounds } from "themes-editor.slint";
+import { ThemesEditor } from "themes-editor.slint";
 import { Avatar, Glyphs, IconButton, KeyAction } from "common.slint";
 import { SpellCard } from "spell.slint";
 import { PrivacyCard, TrustCard } from "privacy.slint";
@@ -25,6 +25,8 @@ import { EqualizerCard, DuckCard, SoundsCard } from "sounds.slint";
 import { FontCard, MyNameCard } from "name-style.slint";
 import { Extras, SecretCover, StreamerCard, TranslatorCard, ActivityCard, MonitorCard } from "extras.slint";
 import { AttachmentSettings } from "attachment-options.slint";
+import { SpaceSettings } from "home-settings.slint";
+import { LilySettings } from "lily-settings.slint";
 
 component AppSection inherits VerticalLayout {
     // Punto de integración con las preferencias del agente app.
@@ -299,7 +301,6 @@ component AppSection inherits VerticalLayout {
             Toggle { label: @tr("Animaciones al pasar el ratón"); checked: Extras.hover; toggled => { Extras.toggle("hover"); } }
         }
         MotionSettings { }
-        BackdropFluency { }
     }
     if root.page == 6: Card {
         Toggle {
@@ -464,14 +465,14 @@ export component SettingsPanel inherits Rectangle {
     callback closed();
     property <[string]> sections: SystemUi.sections;
     // Orden visual independiente de los identificadores usados por Rust y los plugins.
-    property <[string]> icons: ["\u{E77B}", "\u{E8D4}", "\u{E72E}", "\u{E720}", "\u{E790}", "\u{E768}", "\u{EA8F}", "\u{E765}", "\u{E774}", "\u{E8A1}", "\u{E74C}", "\u{E771}", "\u{E895}", "\u{E896}"];
+    property <[string]> icons: ["\u{E77B}", "\u{E8D4}", "\u{E72E}", "\u{E720}", "\u{E790}", "\u{E768}", "\u{EA8F}", "\u{E765}", "\u{E774}", "\u{E8A1}", "\u{E74C}", "\u{E771}", "\u{E895}", "\u{E896}", "\u{E706}", "\u{E90C}", "\u{E80F}", "\u{E72E}", "\u{E890}", "\u{E9CA}", "\u{E8D6}"];
     property <[string]> keywords: [
         @tr("Configuración usuario correo cuenta"),
         @tr("Configuración actividad juego música perfil perfiles de ajustes modo trabajo noche"),
         @tr("Streamer traductor privacidad local analíticas datos difuminar imágenes foto GPS lugar EXIF limpiar caché confirmar antes de llamar enlace desconocido dominios confianza"),
-        @tr("Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones centro de pruebas diagnóstico red ping Discord altavoz códec vídeo auxiliar YouTube Music eco ganancia"),
+        @tr("Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones centro de pruebas diagnóstico red ping Discord altavoz códec vídeo auxiliar motor de música eco ganancia"),
         @tr("Diseño visual letras tipografía fuentes estilo nombre fondos OLED transparencia paneles servidores canales chat miembros cabecera editor llamada avatares forma tamaño redondeo esquinas grosor roles gris daltonismo protanopia deuteranopia tritanopia"),
-        @tr("Accesibilidad reducir movimiento fondo en movimiento fondo vivo galería descargar fondos efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre"),
+        @tr("Accesibilidad reducir movimiento fondos de pantalla galería vídeo en bucle imagen propia intensidad oscurecer desenfoque zoom fondo en movimiento fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre"),
         @tr("Configuración avisos escritorio sonido propio por servidor por amigo entrada a la llamada archivo wav ogg mp3 menciones silenciar"),
         @tr("Configuración teclas teclado combinaciones globales grabar quitar restablecer ratón pulsar para hablar pulsar para silenciar activar micrófono microfono ensordecer colgar contestar cámara camara compartir pantalla mostrar ocultar DisCol ventana flotante volumen llamada supresión de ruido retardo perfil juego trabajo noche"),
         @tr("Configuración español idiomas corrector ortográfico ortografía diccionario faltas"),
@@ -479,7 +480,14 @@ export component SettingsPanel inherits Rectangle {
         @tr("Diseño de la app extensiones complementos"),
         @tr("Diseño visual colores paleta acento QuickCSS"),
         @tr("Configuración actualizaciones versión"),
-        @tr("Configuración exportar importar JSON copia seguridad restaurar Vencord")
+        @tr("Configuración exportar importar JSON copia seguridad restaurar Vencord"),
+        @tr("Tu espacio cristal vidrio transparencia desenfoque brillo luz refracción Apple paneles isla menús"),
+        @tr("Tu espacio barra lateral flotante separada borde cápsula esquinas servidores canales"),
+        @tr("Tu espacio inicio widgets reloj clima música amigos menciones conversación notas"),
+        @tr("Tu espacio bloqueo bloquear PIN inactivo ausente avisos ocultar privacidad"),
+        @tr("Tu espacio vista previa mantener pulsado chat canal sin leer"),
+        @tr("Tu espacio clima tiempo ciudad temperatura lluvia nieve grados pronóstico"),
+        @tr("Configuración música reproductor Lily radio emisoras Audius Jamendo Internet Archive carpetas letra karaoke ecualizador mini flotante armario traje historial compartir lo que escuchas amigos")
     ];
     // Con poco ancho el índice queda en iconos y el contenido respira.
     property <bool> narrow: root.width < 720px;
@@ -513,17 +521,17 @@ export component SettingsPanel inherits Rectangle {
                         VerticalLayout {
                             alignment: start;
                             padding-right: root.narrow ? 0px : 10px;
-                            for i in [0, 1, 3, 6, 7, 8, 13, 12, 11, 4, 9, 10, 2, 5]: VerticalLayout {
+                            for i in [0, 1, 3, 20, 6, 7, 8, 13, 12, 14, 15, 16, 17, 18, 19, 11, 4, 9, 10, 2, 5]: VerticalLayout {
                                 padding-bottom: 2px;
-                                if root.narrow && (i == 11 || i == 9 || i == 2 || i == 5): Rectangle {
+                                if root.narrow && (i == 14 || i == 11 || i == 9 || i == 2 || i == 5): Rectangle {
                                     height: 13px;
                                     Rule { x: 8px; width: parent.width - 16px; }
                                 }
-                                if !root.narrow && (i == 0 || i == 11 || i == 9 || i == 2 || i == 5) && search.value == "": HorizontalLayout {
+                                if !root.narrow && (i == 0 || i == 14 || i == 11 || i == 9 || i == 2 || i == 5) && search.value == "": HorizontalLayout {
                                     padding-left: 10px;
                                     Text {
                                     height: i == 0 ? 26px : 40px;
-                                    text: i == 0 ? @tr("Configuración") : i == 11 ? @tr("Diseño visual") : i == 9 ? @tr("Diseño de la app") : i == 2 ? @tr("Privacidad") : @tr("Animaciones");
+                                    text: i == 0 ? @tr("Configuración") : i == 14 ? @tr("Tu espacio") : i == 11 ? @tr("Diseño visual") : i == 9 ? @tr("Diseño de la app") : i == 2 ? @tr("Privacidad") : @tr("Animaciones");
                                     color: Theme.text-muted;
                                     font-size: Theme.font-size-small;
                                     font-weight: Theme.weight-title;
@@ -694,13 +702,12 @@ export component SettingsPanel inherits Rectangle {
                             Hint { text: @tr("La dirección de correo se enmascara antes de mostrarla. Las preferencias de privacidad de la cuenta no están disponibles aquí."); }
                         }
                         if Settings.page == 7: HotkeyEditor {}
+                        if Settings.page == 5: Backgrounds {}
                         if Settings.page >= 3 && Settings.page <= 9: AppSection { page: Settings.page; }
                         if Settings.page == 8: SpellCard { }
                         if Settings.page == 3: EqualizerCard { }
                         if Settings.page == 3: DuckCard { }
                         if Settings.page == 6: SoundsCard { }
-                        if Settings.page == 5: Backgrounds {}
-                        if Settings.page == 5: GalleryCard {}
                         if Settings.page == 4: FontCard { }
                         if Settings.page == 4: MyNameCard { name: root.name; }
                         if Settings.page == 9: DisColPage {}
@@ -710,6 +717,8 @@ export component SettingsPanel inherits Rectangle {
                         if Settings.page == 10: PluginsList {}
                         if Settings.page == 11: ThemesEditor {}
                         if Settings.page == 12: UpdateCard { }
+                        if Settings.page >= 14 && Settings.page <= 19: SpaceSettings { page: Settings.page; }
+                        if Settings.page == 20: LilySettings { }
                         if Settings.page == 13: Card {
                             Heading { text: @tr("Copia de seguridad y restauración"); }
                             Hint { text: @tr("Exporta los ajustes de DisCol, los plugins y los colores. La copia no contiene credenciales."); }

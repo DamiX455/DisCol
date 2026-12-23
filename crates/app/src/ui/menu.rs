@@ -348,6 +348,10 @@ pub(super) fn mark_channels(c: &Controller, ids: impl IntoIterator<Item = u64>) 
 
 /// Esc: el canal abierto queda leído aunque no se haya bajado al final.
 fn mark_open_read(c: &Controller) {
+    // Bajo el inicio o la pantalla de bloqueo no se ve ningún chat.
+    if super::space::covering(c) {
+        return;
+    }
     let Some(ch) = c.state.borrow().open else {
         return;
     };
@@ -450,6 +454,7 @@ pub(super) fn go_to(c: &Controller, ch: u64) {
 
 /// Pasa a `sel` sin abrir nada: lo que se abra después lo eligió el usuario.
 pub(super) fn focus(c: &Controller, sel: Selection) {
+    super::space::leave(c);
     if c.state.borrow().selection != Some(sel) {
         c.select_context(sel);
     }

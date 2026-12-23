@@ -1,0 +1,95 @@
+// Mini reproductor: una ventana pequeña sin bordes, siempre encima. No coge
+// el foco, se arrastra por cualquier hueco y Rust recuerda dónde se dejó. Se
+// crea al mostrarla y se destruye al ocultarla.
+
+import { Theme } from "theme.slint";
+import { Lily, LilyLook, LilyIcons, LilyText, LilyKey, LilyCover, LilyFigure } from "components/lily.slint";
+import { LilyLine, LilyTransport } from "components/lily-player.slint";
+
+export component LilyMini inherits Window {
+    title: "LilyMusic";
+    width: 352px;
+    height: 128px;
+    no-frame: true;
+    always-on-top: true;
+    background: LilyLook.base;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.font-size;
+    default-font-weight: Theme.weight;
+    callback drag();
+
+    private property <length> lily: Lily.shown ? 76px : 0px;
+    private property <bool> near: area.has-hover || transport-area.has-hover || close.has-hover || open.has-hover;
+
+    Rectangle {
+        x: parent.width * 0.55 - self.width / 2;
+        y: -self.height * 0.66;
+        width: 420px;
+        height: 420px;
+        background: @radial-gradient(circle, Lily.tint.with-alpha(Theme.light ? 0.42 : 0.5) 0%, Lily.tint.with-alpha(0) 70%);
+    }
+    area := TouchArea {
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { root.drag(); }
+        }
+        double-clicked => { Lily.command("open"); }
+    }
+    LilyCover {
+        x: 14px;
+        y: 14px;
+        width: 70px;
+        height: 70px;
+        radius: 17px;
+        art: Lily.art;
+        tint: Lily.tint;
+        live: Lily.live;
+        accessible-role: button;
+        accessible-label: @tr("Abrir LilyMusic");
+        accessible-action-default => { Lily.command("open"); }
+    }
+    LilyText {
+        x: 98px;
+        y: 13px;
+        width: root.width - self.x - max(root.lily, 72px) - 4px;
+        height: 20px;
+        text: Lily.title == "" ? @tr("Elige una canción") : Lily.title;
+        font-weight: 800;
+    }
+    LilyText {
+        x: 98px;
+        y: 33px;
+        width: root.width - self.x - max(root.lily, 72px) - 4px;
+        height: 17px;
+        text: Lily.under;
+        color: LilyLook.muted;
+        font-size: Theme.font-size-small;
+    }
+    transport-area := TouchArea {
+        x: 90px;
+        y: 52px;
+        width: transport.preferred-width + 8px;
+        height: 38px;
+        transport := LilyTransport { x: 0px; height: 38px; width: self.preferred-width; size: 30px; extras: false; }
+    }
+    LilyLine { x: 14px; y: 92px; width: root.width - 28px; thick: 4px; }
+    if Lily.shown: LilyFigure {
+        tall: 100px;
+        x: root.width - self.width - 14px;
+        y: 101px - self.height * (Lily.sitting ? 0.655 : 0.955);
+    }
+    LilyText { x: 14px; y: 108px; height: 15px; text: Lily.live ? @tr("En directo") : Lily.elapsed; color: LilyLook.muted; font-size: Theme.type-micro; }
+    if !Lily.live: LilyText { x: root.width - self.width - 14px; y: 108px; height: 15px; visible: !Lily.sitting || !Lily.shown; text: Lily.total; color: LilyLook.muted; font-size: Theme.type-micro; }
+    // Aparecen al acercar el ratón.
+    Rectangle {
+        x: root.width - 66px;
+        y: 7px;
+        width: 60px;
+        height: 28px;
+        border-radius: 14px;
+        background: LilyLook.slab.with-alpha(1);
+        opacity: root.near ? 1 : 0;
+        animate opacity { duration: Theme.hover-duration; }
+        open := LilyKey { x: 2px; y: 1px; size: 26px; line: LilyIcons.cinema; name: @tr("Abrir LilyMusic"); clicked => { Lily.command("open"); } }
+        close := LilyKey { x: 32px; y: 1px; size: 26px; line: LilyIcons.close; name: @tr("Ocultar el mini reproductor"); clicked => { Lily.command("mini"); } }
+    }
+}

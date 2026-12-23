@@ -1,0 +1,357 @@
+// Pantalla de bloqueo: reloj grande, clima, música y avisos. Oculta la app; no
+// cifra nada, y lo dice. El PIN se comprueba en Rust (`ui/lock_screen.rs`) y
+// aquí solo existe mientras se escribe.
+import { Theme, FadeIn } from "../theme.slint";
+import { Glyphs, LineIcon } from "common.slint";
+import { Glass, Liquid } from "glass.slint";
+import { Weather, SkyFx, SkyIcon } from "weather.slint";
+import { HomeGlyphs, HomeOps, MusicArt, MusicKeys } from "home.slint";
+import { Lily } from "lily.slint";
+import { Backdrop } from "backdrop.slint";
+
+// Un aviso ya filtrado por Rust: sin texto, `title` es genérico y `body` "".
+export struct LockNotice { title: string, body: string, time: string }
+
+export global LockOps {
+    in-out property <bool> enabled: true;
+    in-out property <bool> shown;
+    in-out property <bool> has-pin;
+    in-out property <bool> checking;
+    // «PIN incorrecto», «Espera 30 s»…
+    in-out property <string> error;
+    in-out property <int> tries;
+    in-out property <bool> waiting;
+    in-out property <int> idle-index;
+    in-out property <bool> show-text;
+    in-out property <bool> show-music: true;
+    in-out property <[LockNotice]> notices;
+    in-out property <int> notice-count;
+    // Resultado de guardar el PIN en Ajustes.
+    in-out property <string> pin-note;
+    in-out property <bool> pin-ok;
+    // lock · unlock <pin> · enabled · idle <índice> · text · music
+    // · set-pin <pin> · clear-pin <pin> · forgot
+    callback act(string, string);
+}
+
+component PinKey inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    in property <string> label: root.text;
+    in property <bool> plain;
+    in property <length> side: 62px;
+    callback clicked();
+    width: root.side;
+    height: root.side;
+    border-radius: root.side / 2;
+    background: root.plain ? transparent : touch.pressed ? #ffffff52 : touch.has-hover ? #ffffff33 : #ffffff1f;
+    border-width: root.plain ? 0px : 1px;
+    border-color: #ffffff2e;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    if root.text != "": Text { text: root.text; color: #ffffff; font-size: root.side * 0.42; horizontal-alignment: center; vertical-alignment: center; }
+    if root.glyph != "": LineIcon { width: 24px; height: 24px; weight: 2px; tint: #ffffff; commands: root.glyph; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Chip inherits Rectangle {
+    in property <string> text;
+    width: chip-row.preferred-width;
+    height: 38px;
+    border-radius: 19px;
+    background: #ffffff1f;
+    border-width: 1px;
+    border-color: #ffffff2a;
+    chip-row := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 16px;
+        spacing: 8px;
+        @children
+        Text { text: root.text; color: #ffffff; font-size: Theme.font-size; font-weight: Theme.weight-title; vertical-alignment: center; }
+    }
+}
+
+// Botón redondo de la llamada: el micrófono o colgar.
+component CallKey inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> slashed;
+    in property <color> fill: #ffffff2e;
+    callback clicked();
+    width: 38px;
+    height: 38px;
+    border-radius: 19px;
+    background: touch.pressed ? root.fill.darker(0.2) : touch.has-hover ? root.fill.brighter(0.25) : root.fill;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Path { width: 18px; height: 18px; viewbox-width: 24; viewbox-height: 24; fill: #ffffff; commands: root.glyph; }
+    if root.slashed: Path { width: 18px; height: 18px; viewbox-width: 24; viewbox-height: 24; stroke: #ffffff; stroke-width: 2.4px; commands: Glyphs.slash; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component LockScreen inherits FocusScope {
+    // En una llamada: se calla el micrófono y se cuelga sin desbloquear. No
+    // dice con quién.
+    in property <bool> in-call;
+    in property <string> call-time;
+    in property <bool> muted;
+    callback toggle-mute();
+    callback hang-up();
+    // Detrás solo está el fondo de pantalla: se puede dejar ver.
+    in property <bool> clear;
+    property <bool> asking;
+    property <string> pin;
+    property <int> tries: LockOps.tries;
+    changed tries => { root.pin = ""; }
+    property <float> phase: 0;
+    animate phase { duration: Theme.slow; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => { root.focus(); root.phase = 1; }
+    // Si algo de detrás se queda con el teclado, vuelve aquí.
+    changed has-focus => { if !root.has-focus { root.focus(); } }
+    property <bool> low: root.height < 640px;
+    // Sin sitio para el reloj y el teclado, solo el teclado.
+    property <bool> split: root.asking && LockOps.has-pin && (root.width < 860px || root.height < 676px);
+    // Pie: «¿Olvidaste el PIN?» y que esto no cifra.
+    property <length> foot: 70px;
+    property <length> pad-top: root.split ? 14px : face.y + face.height - 6px;
+    property <length> key: max(30px, min(62px, (root.height - root.foot - root.pad-top - 96px) / 4));
+    accessible-role: groupbox;
+    accessible-label: @tr("Pantalla de bloqueo. {}", HomeOps.clock);
+
+    function press(digit: string) {
+        root.asking = true;
+        if root.pin.character-count < 12 && !LockOps.checking && !LockOps.waiting { root.pin += digit; LockOps.error = ""; }
+    }
+    function submit() {
+        if !LockOps.has-pin { LockOps.act("unlock", ""); }
+        else if !root.asking { root.asking = true; }
+        else if root.pin.character-count >= 4 && !LockOps.checking { LockOps.act("unlock", root.pin); }
+    }
+    capture-key-pressed(e) => {
+        if e.text == Key.Escape { root.asking = false; root.pin = ""; LockOps.error = ""; }
+        else if e.text == Key.Backspace { root.pin = root.pin.character-count > 1 ? root.shorter(root.pin) : ""; }
+        else if e.text == Key.Return || e.text == " " { root.submit(); }
+        else if LockOps.has-pin && e.text.is-float() && e.text.character-count == 1 { root.press(e.text); }
+        else if !LockOps.has-pin && e.text != Key.Shift && e.text != Key.Control && e.text != Key.Alt && e.text != Key.Meta && e.text != Key.Tab { root.submit(); }
+        // Nada llega a lo que hay debajo.
+        return accept;
+    }
+    pure function shorter(s: string) -> string { return LockPin.drop-last(s); }
+
+    // Se traga el ratón de todo lo que tapa.
+    TouchArea { clicked => { root.submit(); } scroll-event(e) => { return accept; } }
+
+    // Lo que tapa, tapa desde el primer fotograma; solo entra poco a poco lo
+    // que va encima.
+    if !root.clear: Rectangle { background: #05060a; }
+    if !root.clear && Liquid.on: Image {
+        width: parent.width;
+        height: parent.height;
+        image-fit: fill;
+        opacity: root.phase;
+        source: Liquid.pane(0px, 0px, root.width, root.height, 0px, #05060a, Liquid.tick);
+    }
+    property <color> glow: Weather.enabled && Weather.ready && Weather.effect ? Weather.low-tone(Weather.sky, Weather.day) : Theme.accent;
+    if !root.clear && Liquid.on && Backdrop.photo == 0: Rectangle {
+        x: root.width * (Liquid.lamp - 0.5);
+        y: -root.height * 0.5;
+        width: root.width;
+        height: root.height * 1.3;
+        opacity: root.phase;
+        background: @radial-gradient(ellipse, root.glow.with-alpha(0.46) 0%, root.glow.with-alpha(0.15) 36%, root.glow.with-alpha(0) 70%);
+    }
+    if root.clear: Rectangle { background: @linear-gradient(180deg, #00000099 0%, #00000052 45%, #000000a6 100%); }
+    if Weather.enabled && Weather.ready && Weather.effect: SkyFx { y: 0; height: min(root.height * 0.4, 300px); wide: true; }
+
+    // Reloj, fecha y clima.
+    face := Rectangle {
+        opacity: root.phase;
+        visible: !root.split;
+        y: root.low ? 26px : root.height * 0.09;
+        height: root.low ? 170px : 240px;
+        if !root.low: LineIcon { y: -30px; width: 20px; height: 20px; weight: 1.8px; tint: #ffffffd8; commands: HomeGlyphs.lock; }
+        Text {
+            y: 0;
+            text: HomeOps.date;
+            color: #ffffffe6;
+            font-size: root.low ? 17px : 21px;
+            font-weight: Theme.weight-title;
+        }
+        Text {
+            y: root.low ? 14px : 18px;
+            height: root.low ? 104px : 156px;
+            text: HomeOps.clock;
+            color: #ffffff;
+            font-size: root.low ? 88px : min(148px, root.width / 6);
+            font-weight: Theme.weight-bold;
+            letter-spacing: -2px;
+            vertical-alignment: center;
+        }
+        HorizontalLayout {
+            y: root.low ? 122px : 184px;
+            height: 38px;
+            x: (parent.width - self.preferred-width) / 2;
+            width: self.preferred-width;
+            spacing: 8px;
+            if Weather.enabled && Weather.ready: Chip {
+                text: Weather.temp + "  " + Weather.label;
+                VerticalLayout { alignment: center; SkyIcon { sky: Weather.sky; day: Weather.day; size: 20px; } }
+            }
+            if LockOps.notice-count > 0: Chip {
+                text: LockOps.notice-count == 1 ? @tr("1 aviso") : @tr("{} avisos", LockOps.notice-count);
+                VerticalLayout { alignment: center; LineIcon { width: 18px; height: 18px; tint: #ffffff; commands: Glyphs.message; } }
+            }
+        }
+    }
+
+    // Avisos y música, apilados desde abajo.
+    if !root.asking: VerticalLayout {
+        opacity: root.phase;
+        property <length> wide: min(420px, root.width - 48px);
+        x: (root.width - self.wide) / 2;
+        width: self.wide;
+        y: face.y + face.height + 12px;
+        height: root.height - self.y - 70px;
+        alignment: end;
+        spacing: 8px;
+        for n[i] in LockOps.notices: Rectangle {
+            // Con poca altura, solo caben los últimos.
+            visible: i < floor((root.height - face.y - face.height - 90px - (Lily.active && LockOps.show-music ? 104px : 0px) - (root.in-call ? 72px : 0px)) / 72px);
+            height: self.visible ? 64px : 0px;
+            if self.visible: Glass { radius: Theme.corner(20px); tint: #1b1e27; }
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 12px;
+                VerticalLayout { alignment: center; Rectangle { width: 36px; height: 36px; border-radius: 11px; background: Theme.accent-fill; LineIcon { tint: Theme.on-accent; commands: Glyphs.message; } } }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: n.title; color: #ffffff; font-weight: Theme.weight-title; overflow: elide; }
+                    if n.body != "": Text { text: n.body; color: #ffffffd0; font-size: Theme.type-label; overflow: elide; }
+                }
+                Text { text: n.time; color: #ffffffb8; font-size: Theme.font-size-small; vertical-alignment: center; }
+            }
+        }
+        if root.in-call: Rectangle {
+            height: 64px;
+            Glass { radius: Theme.corner(20px); tint: #1b1e27; }
+            TouchArea { }
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 11px;
+                        background: Theme.voice-fill;
+                        Path { width: 18px; height: 18px; viewbox-width: 24; viewbox-height: 24; fill: Theme.on-status; commands: Glyphs.phone; }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: @tr("En llamada"); color: #ffffff; font-weight: Theme.weight-title; overflow: elide; }
+                    Text { text: root.call-time; color: #ffffffd0; font-size: Theme.type-label; overflow: elide; }
+                }
+                VerticalLayout { alignment: center; CallKey { glyph: Glyphs.mic; slashed: root.muted; fill: root.muted ? Theme.danger-fill : #ffffff2e; label: root.muted ? @tr("Activar micrófono") : @tr("Silenciar"); clicked => { root.toggle-mute(); } } }
+                VerticalLayout { alignment: center; CallKey { glyph: Glyphs.hang-up; fill: Theme.danger-fill; label: @tr("Colgar"); clicked => { root.hang-up(); } } }
+            }
+        }
+        if LockOps.show-music && Lily.active: Rectangle {
+            height: 92px;
+            Glass { radius: Theme.corner(24px); tint: #1b1e27; }
+            TouchArea { }
+            HorizontalLayout {
+                padding: 14px;
+                spacing: 14px;
+                MusicArt { side: 64px; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: Lily.title; color: #ffffff; font-size: Theme.font-size-title; font-weight: Theme.weight-bold; overflow: elide; }
+                    Text { text: Lily.under; color: #ffffffc8; font-size: Theme.type-label; overflow: elide; }
+                }
+                MusicKeys { night: true; horizontal-stretch: 0; width: self.preferred-width; }
+            }
+        }
+    }
+
+    // El teclado del PIN crece desde el centro.
+    if root.asking && LockOps.has-pin: pad := Rectangle {
+        appear := FadeIn { }
+        opacity: appear.progress;
+        width: 250px;
+        height: 96px + 4 * root.key;
+        y: (root.split ? root.pad-top + max(0px, root.height - root.foot - root.pad-top - self.height) / 2
+            : max(root.pad-top, root.height - self.height - root.foot - 4px)) + (1 - appear.progress) * 14px;
+        TouchArea { }
+        VerticalLayout {
+            spacing: 10px;
+            alignment: start;
+            Text { height: 24px; vertical-alignment: center; text: LockOps.error != "" ? LockOps.error : LockOps.checking ? @tr("Comprobando…") : @tr("Escribe tu PIN"); color: LockOps.error != "" ? #ffb3b3 : #ffffff; font-size: Theme.font-size-title; font-weight: Theme.weight-title; horizontal-alignment: center; accessible-role: text; accessible-live-region: polite; accessible-label: self.text; }
+            HorizontalLayout {
+                height: 22px;
+                alignment: center;
+                spacing: 9px;
+                // Cuatro huecos; con un PIN más largo, los que hagan falta.
+                for i in max(4, root.pin.character-count): Rectangle {
+                    y: 5px;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    background: i < root.pin.character-count ? #ffffff : transparent;
+                    border-width: 1.5px;
+                    border-color: #ffffffc0;
+                }
+            }
+            for r in 4: HorizontalLayout {
+                alignment: center;
+                spacing: 16px;
+                for c in 3: PinKey {
+                    side: root.key;
+                    property <int> n: r * 3 + c + 1;
+                    text: r < 3 ? "\{self.n}" : c == 1 ? "0" : "";
+                    plain: r == 3 && c != 1;
+                    glyph: r == 3 && c == 0 ? "M9 6h11v12H9l-6-6z M12.5 9.5l5 5 M17.5 9.5l-5 5" : r == 3 && c == 2 ? "M5 12h14 M13 6l6 6-6 6" : "";
+                    label: r == 3 && c == 0 ? @tr("Borrar") : r == 3 && c == 2 ? @tr("Desbloquear") : self.text;
+                    clicked => {
+                        if r == 3 && c == 0 { root.pin = LockPin.drop-last(root.pin); }
+                        else if r == 3 && c == 2 { root.submit(); }
+                        else { root.press(self.text); }
+                    }
+                }
+            }
+        }
+    }
+    if root.asking && LockOps.has-pin && LockOps.tries >= 3: Rectangle {
+        y: root.height - 66px;
+        height: 24px;
+        width: forgot.preferred-width + 20px;
+        forgot := Text { text: @tr("¿Olvidaste el PIN? Cierra sesión y quítalo"); color: #ffffff; font-size: Theme.type-label; font-weight: Theme.weight-title; vertical-alignment: center; }
+        accessible-role: button;
+        accessible-label: forgot.text;
+        accessible-action-default => { LockOps.act("forgot", ""); }
+        TouchArea { mouse-cursor: pointer; clicked => { LockOps.act("forgot", ""); } }
+    }
+
+    VerticalLayout {
+        opacity: root.phase;
+        y: root.height - 46px;
+        height: 36px;
+        alignment: center;
+        spacing: 2px;
+        if !root.asking: Text { text: LockOps.has-pin ? @tr("Haz clic o pulsa Intro para escribir el PIN") : @tr("Haz clic o pulsa una tecla para volver"); color: #ffffffe0; font-size: Theme.type-label; horizontal-alignment: center; }
+        Text { text: @tr("Esto oculta DisCol. No cifra tus datos."); color: #ffffffa8; font-size: Theme.type-micro; horizontal-alignment: center; }
+    }
+}
+
+// Quita la última cifra: Slint no corta cadenas.
+export global LockPin {
+    pure callback drop-last(string) -> string;
+}

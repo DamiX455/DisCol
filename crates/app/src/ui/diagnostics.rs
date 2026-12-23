@@ -101,30 +101,17 @@ async fn run(index: usize) -> String {
     match index {
         0 | 1 => audio_test(index == 0).await.into(),
         2 => discord().await,
-        3 => music().await,
+        3 => music(),
         _ => video(index == 4).await.into(),
     }
 }
 
-/// Que el motor web esté instalado y que YouTube Music responda. Sin sesión.
-async fn music() -> String {
-    if !crate::music::available() {
-        return t!(
-            "Falla. Falta WebView2. Instálalo desde la página de Microsoft y vuelve a probar."
-        )
-        .into();
-    }
-    let Ok(http) = crate::tls::client()
-        .https_only(true)
-        .timeout(Duration::from_secs(6))
-        .build()
-    else {
-        return t!("Falla. No se pudo iniciar la conexión segura.").into();
-    };
-    crate::guard::contact("https://music.youtube.com", "YouTube Music");
-    match http.head("https://music.youtube.com/").send().await {
-        Ok(_) => t!("Correcto. YouTube Music responde y el motor web está instalado.").into(),
-        Err(_) => t!("Falla. YouTube Music no responde. Revisa la red y vuelve a probar.").into(),
+/// Que el motor de LilyMusic esté en su sitio. No lo abre ni usa la red.
+fn music() -> String {
+    if crate::music::available() {
+        t!("Correcto. El motor de música está instalado.").into()
+    } else {
+        t!("Falla. Falta lily-engine.exe junto a DisCol. Vuelve a instalar DisCol.").into()
     }
 }
 

@@ -135,6 +135,8 @@ mod social;
 mod soundboard;
 #[path = "ui/sounds_ui.rs"]
 mod sounds_ui;
+#[path = "ui/space.rs"]
+mod space;
 #[path = "ui/spell_ui.rs"]
 mod spell_ui;
 #[path = "ui/threads.rs"]
@@ -207,6 +209,10 @@ pub use soundboard::{BoardScript, board_script};
 #[cfg(feature = "mock")]
 #[allow(unused_imports)] // solo la app falsa
 pub use sounds_ui::sounds_script;
+use space::Act;
+#[cfg(feature = "mock")]
+#[allow(unused_imports)] // solo la app falsa
+pub use space::space_script;
 #[cfg(feature = "mock")]
 #[allow(unused_imports)] // solo la app falsa
 pub use spell_ui::spell_script;
@@ -1525,6 +1531,8 @@ pub struct RowData {
     pub controls: Vec<(&'static str, String)>,
     /// Invitaciones de su texto, con su tarjeta (`invites::dress`).
     pub invites: Vec<invites::InviteData>,
+    /// Canción o lista compartida desde LilyMusic.
+    pub music: Vec<rich::lily::Note>,
 }
 
 /// A reaction as the UI shows it. `key` is Discord's (unicode or
@@ -1828,6 +1836,12 @@ impl RowData {
                 ModelRc::default()
             } else {
                 let v: Vec<_> = self.invites.iter().map(|i| i.item(img)).collect();
+                ModelRc::new(VecModel::from(v))
+            },
+            music: if self.music.is_empty() {
+                ModelRc::default()
+            } else {
+                let v: Vec<_> = self.music.iter().map(|n| n.item(&self.id)).collect();
                 ModelRc::new(VecModel::from(v))
             },
         }
@@ -2267,6 +2281,7 @@ pub fn build_rows(
             earlier_unread: false,
             controls,
             invites: Vec::new(),
+            music: rich::lily::notes(&m.content),
             spans,
             edited: m.edited,
             reply_to,
@@ -2322,6 +2337,7 @@ pub fn build_rows(
             earlier_unread: false,
             controls: Vec::new(),
             invites: Vec::new(),
+            music: Vec::new(),
             spans,
             edited: false,
             reply_avatar: p.reply_to.and_then(|id| reply_avatar(id, None)),
@@ -3051,7 +3067,19 @@ thread_local! {
     static GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
+/// Crea una ventana pequeña que flota: ni roba el foco ni sale en la barra
+/// de tareas.
+pub(crate) fn floating<T>(make: impl FnOnce() -> T) -> T {
+    NO_ACTIVATE.set(true);
+    call_view::TOOL_WINDOW.set(true);
+    let made = make();
+    NO_ACTIVATE.set(false);
+    call_view::TOOL_WINDOW.set(false);
+    made
+}
+
 pub(crate) fn refresh_call_colors() {
+    crate::music::recolor();
     if let Some(c) = current() {
         if let Some(ring) = c.ring_window.borrow().as_ref() {
             crate::plugins::inherit(&c.window, &ring.global::<crate::Theme>());
@@ -3064,7 +3092,7 @@ fn current() -> Option<Rc<Controller>> {
     CURRENT.with(|c| c.borrow().clone())
 }
 
-/// Canción de muestra, sin red ni YouTube Music.
+/// LilyMusic con datos de muestra, sin motor ni red.
 #[cfg(feature = "mock")]
 #[allow(dead_code)] // solo la app falsa
 pub fn music_script(mode: &str) {
@@ -3110,13 +3138,25 @@ fn join_within(handle: JoinHandle<()>, limit: Duration) {
 /// event loop; run the loop with `slint::run_event_loop_until_quit`, since
 /// closing the window only hides it.
 pub fn install_tray() {
-    let installed = tray::install(|event| match event {
-        TrayEvent::Open => show_main(),
-        TrayEvent::Settings => settings::open_from_tray(),
-        TrayEvent::Quit => quit_app(),
-        TrayEvent::Logout => {
-            if let Some(c) = current() {
-                c.logout();
+    let installed = tray::install(|event| {
+        // Bloqueada, el menú solo enseña la pantalla o cierra DisCol. Otra
+        // copia que se abre llega como `Open`.
+        let asks = match event {
+            TrayEvent::Open => Act::Show,
+            TrayEvent::Quit => Act::Quit,
+            TrayEvent::Settings | TrayEvent::Logout => Act::Other,
+        };
+        if current().is_some_and(|c| !space::allows(&c, asks)) {
+            return show_main();
+        }
+        match event {
+            TrayEvent::Open => show_main(),
+            TrayEvent::Settings => settings::open_from_tray(),
+            TrayEvent::Quit => quit_app(),
+            TrayEvent::Logout => {
+                if let Some(c) = current() {
+                    c.logout();
+                }
             }
         }
     });
@@ -3164,7 +3204,7 @@ pub fn settings_script(page: i32) {
     if let Some(c) = current() {
         let settings = c.window.global::<crate::Settings>();
         settings.set_shown(true);
-        settings.invoke_go(page.clamp(0, 13));
+        settings.invoke_go(page.clamp(0, 20));
     }
 }
 
@@ -3195,8 +3235,14 @@ pub fn show_channel(ch: u64) {
         show_main();
         return;
     };
+    // Un aviso pulsado, o «volver» en la flotante: bloqueada no abre nada.
+    if !space::allows(&c, Act::Other) {
+        c.show_window();
+        return;
+    }
     let sel = channel_selection(&lock(&c.store), ch);
     if let Some(sel) = sel {
+        space::leave(&c);
         if c.state.borrow().selection != Some(sel) {
             c.select_context(sel);
         }
@@ -3389,8 +3435,7 @@ pub fn voice_script(action: VoiceScript) {
         VoiceScript::Accept => {
             let ring = c.ringer.borrow().current();
             if let Some(ring) = ring {
-                show_channel(ring.channel);
-                c.join_voice(ring.channel);
+                c.answer(ring.channel);
             }
         }
         VoiceScript::ShowPrivacy => {
@@ -3870,6 +3915,7 @@ pub fn open_app(spawner: Spawner, token: Token) -> Result<(), slint::PlatformErr
     let start_hidden = settings::take_start_hidden();
     if start_hidden {
         ctrl.visible.set(false);
+        crate::music::window(None);
     } else {
         ctrl.window.show()?;
         crate::season::shown(&ctrl.window);
@@ -4179,6 +4225,9 @@ impl Controller {
             let Some(c) = weak_c.upgrade() else {
                 return EventResult::Propagate;
             };
+            if space::input(&c, event) {
+                return EventResult::Propagate;
+            }
             if pinch.input(&c.window, event) {
                 return EventResult::PreventDefault;
             }
@@ -4201,9 +4250,11 @@ impl Controller {
                     c.keys.borrow_mut().focus(*focused);
                     crate::animated_bg::set_focused(*focused);
                     call_view::main_focus(&c, *focused);
+                    space::focus(&c, *focused);
                     extras::focus(&c, *focused);
                     selector::focus(&c, *focused);
                     chat_gif::focus(&c, *focused);
+                    crate::music::focus(*focused);
                     if !*focused {
                         return EventResult::Propagate;
                     }
@@ -4223,6 +4274,12 @@ impl Controller {
                         && crate::plugins::enabled("NoF1") =>
                 {
                     return EventResult::PreventDefault;
+                }
+                // Lily sigue al ratón con la mirada.
+                WindowEvent::CursorMoved { position, .. } => {
+                    let scale = f64::from(c.window.window().scale_factor());
+                    let (x, y) = (position.x / scale, position.y / scale);
+                    crate::music::cursor(x as f32, y as f32);
                 }
                 WindowEvent::ModifiersChanged(m) => {
                     let m = m.state();
@@ -4311,6 +4368,7 @@ impl Controller {
         spell_ui::connect(self);
         sidebar::connect(self);
         panes::connect(self);
+        space::connect(self);
     }
 
     /// C4: hidden, nothing is captured or watched (see [`hide_commands`]).
@@ -4331,12 +4389,12 @@ impl Controller {
     fn release_rows(&self) {
         panes::hide_float(self);
         crate::season::hidden(&self.window);
+        space::hidden(self);
         hotkeys::focus(self, false);
         crate::system::remember_window(self.window.window());
         self.visible.set(false);
         self.window.global::<crate::Sidebar>().set_awake(false);
         crate::animated_bg::hidden();
-        self.window.global::<crate::Gallery>().invoke_close();
         names::hidden(self);
         chat_video::stop(self);
         crate::music::window(None);
@@ -4402,6 +4460,7 @@ impl Controller {
             self.refresh_channels();
             self.refresh_messages();
             members::refresh_images(self);
+            space::shown(self);
         }
         true
     }
@@ -4409,6 +4468,10 @@ impl Controller {
     /// `ch` is in front of the user: open in the focused window, in either
     /// side when both fit.
     fn watching(&self, ch: u64) -> bool {
+        // Bajo el inicio o la pantalla de bloqueo no se lee nada.
+        if space::covering(self) && !panes::float_focused(self) {
+            return false;
+        }
         if self.focused() == Some(ch) {
             return !panes::visiting(self) || self.window.get_dual();
         }
@@ -4425,7 +4488,8 @@ impl Controller {
 
     fn focused(&self) -> Option<u64> {
         let visible = self.visible.get();
-        let focus = self.focused_window() || (!panes::visiting(self) && panes::float_focused(self));
+        let main = self.focused_window() && !space::covering(self);
+        let focus = main || (!panes::visiting(self) && panes::float_focused(self));
         focused_channel(visible, focus, self.state.borrow().open)
     }
 
@@ -4522,6 +4586,7 @@ impl Controller {
             return;
         }
         let (title, body) = extras::balloon(self, title, body);
+        let (title, body) = space::balloon(self, title, body);
         let destination = tray::Destination {
             generation: self.generation,
             channel,
@@ -4535,6 +4600,7 @@ impl Controller {
     }
 
     fn on_update(&self, update: UiUpdate) {
+        space::on_update(self, &update);
         if matches!(
             &update,
             UiUpdate::Ready | UiUpdate::Social(crate::bridge::SocialReply::Changed)
@@ -4663,6 +4729,7 @@ impl Controller {
                 if self.state.borrow().open != Some(ch) && panes::idle_side(self, ch).is_none() {
                     rich::wrote(self, ch);
                 }
+                rich::lily::messages_changed(self, ch);
                 self.names.borrow_mut().clear();
                 self.release_emptied();
                 panes::on_channel(self, ch, || {
@@ -4925,11 +4992,16 @@ impl Controller {
             UiUpdate::LoggedOut {
                 requested,
                 token_deleted,
-            } => self.logged_out(match (requested, token_deleted) {
-                (_, false) => t!(LOGOUT_NOT_DELETED),
-                (true, true) => t!(LOGOUT_DONE),
-                (false, true) => t!(LOGGED_OUT_NOTICE),
-            }),
+            } => {
+                if token_deleted {
+                    space::signed_out();
+                }
+                self.logged_out(match (requested, token_deleted) {
+                    (_, false) => t!(LOGOUT_NOT_DELETED),
+                    (true, true) => t!(LOGOUT_DONE),
+                    (false, true) => t!(LOGGED_OUT_NOTICE),
+                });
+            }
             UiUpdate::NetStopped => {
                 self.net_stopped.set(true);
                 self.show_error(t!(NET_STOPPED));
@@ -4956,6 +5028,9 @@ impl Controller {
             let deleted = token::forget();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(c) = current().filter(|c| c.generation == generation) {
+                    if deleted {
+                        space::signed_out();
+                    }
                     c.logged_out(if deleted {
                         t!(LOGOUT_DONE)
                     } else {
@@ -5450,6 +5525,10 @@ impl Controller {
         if on && !connected || !on && !toggle {
             return;
         }
+        // Bloqueada no se enciende nada; ni la cámara al contestar.
+        if on && !space::allows(self, Act::Other) {
+            return;
+        }
         // A screen share asks for the screen and quality first.
         if on && toggle && target == ShareTarget::Screen {
             self.open_share_dialog();
@@ -5782,17 +5861,10 @@ impl Controller {
                 // Before showing: the window animates nothing with reduce-motion.
                 w.set_reduce_motion(self.window.global::<crate::Theme>().get_reduce_motion());
                 crate::plugins::inherit(&self.window, &w.global::<crate::Theme>());
-                w.set_caller(name.into());
-                w.set_subtitle(call_view::ring_subtitle(&lock(&self.store), channel).into());
                 let generation = self.generation;
                 w.on_accept(move || {
                     if let Some(c) = current().filter(|c| c.generation == generation) {
-                        // C4: a call never runs without its controls.
-                        if c.show_window() {
-                            // Como Discord: se abre la conversación de la llamada.
-                            show_channel(channel);
-                            c.join_voice(channel);
-                        }
+                        c.answer(channel);
                     }
                 });
                 // Decline and the close button always hide their own window,
@@ -5847,6 +5919,22 @@ impl Controller {
             });
     }
 
+    /// «Aceptar» en el timbre, o su atajo. Bloqueada se contesta como en un
+    /// teléfono: solo la voz, con la cámara apagada (`share` no la enciende) y
+    /// sin abrir la conversación ni quitar la pantalla, que tiene los botones
+    /// de la llamada.
+    fn answer(&self, channel: u64) {
+        // C4: a call never runs without its controls.
+        if !space::allows(self, Act::Answer) || !self.show_window() {
+            return;
+        }
+        if !space::locked(self) {
+            // Como Discord: se abre la conversación de la llamada.
+            show_channel(channel);
+        }
+        self.join_voice(channel);
+    }
+
     /// «Rechazar» or the ring window's X: stop the ring for us only.
     fn decline(&self, channel: u64) {
         let me = lock(&self.store).me().id;
@@ -5863,7 +5951,9 @@ impl Controller {
             .unwrap_or_else(|| t!("Alguien").into())
     }
 
-    /// The caller's avatar in the ring window, once it is loaded.
+    /// Who calls, in the ring window; the avatar comes once it is loaded.
+    /// Under the lock screen, and in streamer mode, it says neither who nor
+    /// shows a face.
     fn refresh_ring_window(&self) {
         let Some(ring) = self.ringer.borrow().current() else {
             return;
@@ -5872,7 +5962,25 @@ impl Controller {
         let Some(w) = window.as_ref() else {
             return;
         };
+        let private = space::private(self);
+        w.set_nameless(private);
+        if private {
+            w.set_caller(t!("Llamada entrante").into());
+            w.set_subtitle(
+                if extras::streamer_on(self) {
+                    t!("Oculta por el modo streamer.")
+                } else {
+                    t!("DisCol está bloqueado")
+                }
+                .into(),
+            );
+            w.set_initials("".into());
+            w.set_avatar(slint::Image::default());
+            return;
+        }
         let name = self.caller_name(ring.channel, ring.from);
+        w.set_caller(name.as_str().into());
+        w.set_subtitle(call_view::ring_subtitle(&lock(&self.store), ring.channel).into());
         let hash = {
             let s = lock(&self.store);
             let user = ring.from.or_else(|| {
@@ -6024,6 +6132,7 @@ impl Controller {
                 privacy_ui::conversation_changed();
             }
             voice_notes::conversation_changed(self, open);
+            rich::lily::chat_changed();
             self.clear_suggestions();
         }
         {
@@ -7261,6 +7370,7 @@ mod tests {
             earlier_unread: false,
             controls: Vec::new(),
             invites: Vec::new(),
+            music: Vec::new(),
         }
     }
 

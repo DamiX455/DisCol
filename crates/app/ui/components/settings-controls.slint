@@ -1,5 +1,5 @@
 import { SpringTrack } from "spring.slint";
-import { Glass } from "glass.slint";
+import { Liquid } from "glass.slint";
 import { Feedback } from "feedback.slint";
 import { Theme } from "../theme.slint";
 
@@ -336,9 +336,9 @@ export component Heading inherits Text {
 }
 export component Card inherits Rectangle {
     border-radius: Theme.radius-card;
-    background: Theme.glass ? transparent : Theme.card;
-    border-width: Theme.glass ? 0px : Theme.border-size < 0 ? 1px : Theme.edge;
-    border-color: Theme.hairline;
-    if Theme.glass: Glass { tint: Theme.card; radius: Theme.radius-card; }
+    // Sobre el cristal del panel, un velo: se desplaza sin volver a pintarse.
+    background: Liquid.on ? Liquid.veil : Theme.card;
+    border-width: Theme.border-size < 0 ? 1px : Theme.edge;
+    border-color: Liquid.on ? Liquid.rim.with-alpha(0.10) : Theme.hairline;
     VerticalLayout { padding: 16px; padding-top: 14px; spacing: 8px; @children }
 }

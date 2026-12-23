@@ -1,0 +1,186 @@
+// Vista previa de un chat: se mantiene pulsada su fila y una hoja crece desde
+// ella con los últimos mensajes. No marca nada como leído.
+import { Theme } from "../theme.slint";
+import { Avatar, Glyphs, KeyAction, LineIcon } from "common.slint";
+import { Glass, Liquid, Slab } from "glass.slint";
+import { SecretCover } from "extras.slint";
+
+export struct PeekLine { author: string, text: string, time: string, avatar: image, initials: string, mine: bool, start: bool }
+
+export global PeekOps {
+    in-out property <bool> enabled: true;
+    in-out property <duration> hold: 450ms;
+    in-out property <int> hold-index: 1;
+    in-out property <bool> open;
+    in-out property <string> id;
+    in-out property <string> name;
+    in-out property <string> place;
+    in-out property <bool> dm;
+    in-out property <image> avatar;
+    in-out property <string> initials;
+    in-out property <bool> unread;
+    in-out property <bool> muted;
+    in-out property <bool> loading;
+    in-out property <string> error;
+    in-out property <[PeekLine]> lines;
+    // La fila de la que sale la hoja.
+    in-out property <length> from-x;
+    in-out property <length> from-y;
+    in-out property <length> from-width;
+    in-out property <length> from-height;
+    // show <id> · open <id> · aside <id> · read <id> · mute <id> · close
+    // · enabled · hold <índice>
+    callback act(string, string);
+}
+
+component PeekAction inherits Rectangle {
+    in property <string> glyph;
+    in property <string> text;
+    in property <bool> strong;
+    in property <bool> enabled: true;
+    callback clicked();
+    horizontal-stretch: 1;
+    preferred-width: 60px;
+    height: 54px;
+    border-radius: Theme.corner(15px);
+    background: root.strong ? (touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill) : touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    property <color> ink: root.strong ? Theme.on-accent : root.enabled ? Theme.text : Theme.text-faint;
+    VerticalLayout {
+        alignment: center;
+        spacing: 3px;
+        HorizontalLayout { alignment: center; LineIcon { width: 18px; height: 18px; tint: root.ink; commands: root.glyph; } }
+        Text { text: root.text; color: root.ink; font-size: Theme.type-micro; font-weight: Theme.weight-title; horizontal-alignment: center; overflow: elide; }
+    }
+    KeyAction { ring: root.border-radius; enabled: root.enabled; activate => { root.clicked(); } }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component PeekSheet inherits FocusScope {
+    // Columna a la derecha de la barra lateral.
+    in property <length> beside;
+    in property <length> top;
+    property <float> phase: 0;
+    animate phase { duration: Theme.reduce-motion ? 0ms : 200ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => { root.focus(); root.phase = 1; }
+    capture-key-pressed(e) => {
+        if e.text == Key.Escape { PeekOps.act("close", ""); return accept; }
+        if e.text == Key.Return { PeekOps.act("open", PeekOps.id); return accept; }
+        return reject;
+    }
+    property <length> full-width: min(400px, root.width - 24px);
+    // La hoja mide lo que sus mensajes, hasta un tope.
+    property <length> want: min(520px, root.height - root.top - 24px, 146px + (PeekOps.lines.length == 0 ? 96px : messages.preferred-height));
+    property <length> full-height: root.want;
+    animate full-height { duration: root.phase < 1 ? 0ms : Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    property <bool> settled: root.phase == 1 && root.full-height == root.want;
+    property <length> to-x: min(root.beside, root.width - root.full-width - 12px);
+    property <length> to-y: clamp(PeekOps.from-y - 40px, root.top + 4px, root.height - root.full-height - 12px);
+    pure function mix(a: length, b: length) -> length { return a + (b - a) * root.phase; }
+
+    TouchArea { clicked => { PeekOps.act("close", ""); } }
+    Rectangle { background: Theme.light ? #24334a.with-alpha(0.18 * root.phase) : #000000.with-alpha(0.46 * root.phase); }
+
+    sheet := Rectangle {
+        x: root.mix(PeekOps.from-x, root.to-x);
+        y: root.mix(PeekOps.from-y, root.to-y);
+        width: root.mix(PeekOps.from-width, root.full-width);
+        height: root.mix(PeekOps.from-height, root.full-height);
+        accessible-role: groupbox;
+        accessible-label: @tr("Vista previa de {}", PeekOps.name);
+        property <length> round: Theme.corner(root.mix(10px, 26px));
+        // El cristal se pinta una vez, a su tamaño final: mientras crece, liso.
+        if root.settled: Slab { radius: sheet.round; tint: Theme.raised; solid: Theme.raised; }
+        if !root.settled: Rectangle { border-radius: sheet.round; background: Theme.raised; border-width: 1px; border-color: Theme.raised-rim; }
+        TouchArea { }
+        // El contenido no se estira: la hoja lo va descubriendo.
+        Rectangle {
+            clip: true;
+            opacity: clamp(root.phase * 1.6 - 0.6, 0, 1);
+            Rectangle {
+                x: 0;
+                y: 0;
+                width: root.full-width;
+                height: root.full-height;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        height: 44px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            if PeekOps.dm: Avatar { size: 40px; source: PeekOps.avatar; initials: PeekOps.initials; }
+                            if !PeekOps.dm: Rectangle { width: 40px; height: 40px; border-radius: 12px; background: Theme.fill; LineIcon { tint: Theme.accent; commands: Glyphs.hash; } }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: PeekOps.name; color: Theme.text; font-size: Theme.font-size-title * 1.12; font-weight: Theme.weight-bold; overflow: elide; }
+                            Text { text: PeekOps.unread ? @tr("{} · sigue sin leer", PeekOps.place) : PeekOps.place; color: Theme.text-muted; font-size: Theme.font-size-small; overflow: elide; }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        clip: true;
+                        if PeekOps.lines.length == 0: Text {
+                            width: parent.width - 32px;
+                            text: PeekOps.error != "" ? PeekOps.error : PeekOps.loading ? @tr("Cargando los últimos mensajes…") : @tr("Aquí no hay mensajes todavía.");
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        // Anclado abajo: lo más nuevo siempre se ve.
+                        messages := VerticalLayout {
+                            y: parent.height - self.preferred-height;
+                            height: self.preferred-height;
+                            for l in PeekOps.lines: Rectangle {
+                                height: body.preferred-height;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    VerticalLayout {
+                                        padding-top: l.start ? 10px : 0px;
+                                        alignment: start;
+                                        width: 32px;
+                                        if l.start: Avatar { size: 32px; source: l.avatar; initials: l.initials; }
+                                    }
+                                    body := VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        padding-top: l.start ? 10px : 0px;
+                                        spacing: 1px;
+                                        if l.start: HorizontalLayout {
+                                            alignment: start;
+                                            spacing: 8px;
+                                            Text { text: l.author; color: Theme.text; font-weight: Theme.weight-title; font-size: Theme.type-label; overflow: elide; }
+                                            Text { text: l.time; color: Theme.text-muted; font-size: Theme.type-micro; vertical-alignment: center; }
+                                        }
+                                        line := Text {
+                                            width: root.full-width - 70px;
+                                            text: l.text;
+                                            color: Theme.text;
+                                            font-size: Theme.type-label;
+                                            wrap: word-wrap;
+                                            SecretCover { text: l.text; }
+                                        }
+                                        Rectangle { height: 3px; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        PeekAction { strong: true; glyph: Glyphs.message; text: @tr("Abrir"); clicked => { PeekOps.act("open", PeekOps.id); } }
+                        PeekAction { glyph: Glyphs.popout; text: @tr("Al lado"); clicked => { PeekOps.act("aside", PeekOps.id); } }
+                        PeekAction { enabled: PeekOps.unread; glyph: "M5 12.5l4.5 4.5L19 7.5"; text: @tr("Leído"); clicked => { PeekOps.act("read", PeekOps.id); } }
+                        PeekAction { glyph: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5h4" + (PeekOps.muted ? "" : " M4 4l16 16"); text: PeekOps.muted ? @tr("Con sonido") : @tr("Silenciar"); clicked => { PeekOps.act("mute", PeekOps.id); } }
+                    }
+                }
+            }
+        }
+    }
+}

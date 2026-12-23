@@ -17,8 +17,8 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, Vec
 use super::*;
 use crate::{Activity as Ui, FriendItem, FriendsOps, RichItem};
 
-#[path = "../music/card.rs"]
-mod song;
+#[path = "../music/friends.rs"]
+pub(super) mod lily;
 
 /// Lado de la carátula en la ficha, en «Activos ahora» y en la tira propia.
 pub(super) const CARD_SIDE: u32 = 56;
@@ -49,7 +49,7 @@ thread_local! {
 }
 
 pub(super) fn connect(ctrl: &Rc<Controller>) {
-    song::connect(ctrl);
+    lily::connect(ctrl);
     BASE.set(now_ms());
     let g = ctrl.window.global::<Ui>();
     STATE.with_borrow(|s| {
@@ -272,6 +272,7 @@ pub(super) fn images_changed(c: &Controller) {
     if shown || page_open(c) {
         later();
     }
+    lily::refresh(c);
 }
 
 // -------------------------------------------------------------------- MD
@@ -336,6 +337,7 @@ pub(super) fn presences_changed(c: &Controller) {
     if page_open(c) || card::is_open(c) {
         later();
     }
+    lily::refresh(c);
 }
 
 /// Alguien escribe en un MD: se dice en su fila de la lista.
@@ -479,6 +481,7 @@ mod tests {
             start_ms: 0,
             end_ms: 0,
             image: "".into(),
+            party: "".into(),
         }
     }
 

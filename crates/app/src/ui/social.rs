@@ -435,7 +435,7 @@ fn activity_line(p: &dl_core::rich::Presence, now: u64, offset: i32) -> String {
     tf!("Jugando a {} · Desde {}", name, start)
 }
 
-fn friend_row(c: &Controller, id: u64) -> FriendRow {
+pub(super) fn friend_row(c: &Controller, id: u64) -> FriendRow {
     let s = lock(&c.store);
     let Some(r) = s.relations().get(id) else {
         return FriendRow::default();
@@ -488,6 +488,7 @@ pub(super) fn refresh_images(c: &Controller) {
         m.touch();
     }
     inbox::refresh_images(c);
+    super::space::refresh_images(c);
 }
 
 fn friends_action(c: &Controller, what: &str, arg: &str) {
@@ -562,7 +563,7 @@ fn add_friend(c: &Controller) {
 }
 
 /// Abre (o crea) el MD con alguien y, si se pide, le llama.
-fn message(c: &Controller, user: u64, call: bool) {
+pub(super) fn message(c: &Controller, user: u64, call: bool) {
     let existing = lock(&c.store).dm_with(user);
     STATE.with(|s| s.borrow_mut().call_to = None);
     match existing {
@@ -1091,7 +1092,9 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
     inbox::on_update(c, u);
     match u {
         UiUpdate::Social(r) => {
-            reply(c, r);
+            if !super::space::reply(c, r) {
+                reply(c, r);
+            }
             return true;
         }
         // Un bloqueado no «está escribiendo».

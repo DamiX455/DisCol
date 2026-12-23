@@ -101,7 +101,7 @@ pub(super) fn wheel() {
     });
 }
 
-fn clock(hour: u16, minute: u16, mode: i32) -> String {
+pub(crate) fn clock(hour: u16, minute: u16, mode: i32) -> String {
     if mode == 0 {
         return format!("{hour:02}:{minute:02}");
     }
@@ -143,7 +143,7 @@ fn date(day: u16, weekday: u16, month: u16) -> String {
     format!("{d} {day} {m}")
 }
 
-fn greeting(hour: u16) -> &'static str {
+pub(crate) fn greeting(hour: u16) -> &'static str {
     match hour {
         5..=11 => t!("Buenos días"),
         12..=18 => t!("Buenas tardes"),

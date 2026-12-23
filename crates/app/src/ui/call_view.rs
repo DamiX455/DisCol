@@ -20,7 +20,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, Vec
 use super::call_cards::{self, Mode, Prefs};
 use super::{
     Controller, Focus, Selection, auto_camera, avatar_tint, call_popout, current, initials, lock,
-    panes, show_channel, sync_model, user_info, voice_avatar_req,
+    panes, show_channel, space, sync_model, user_info, voice_avatar_req,
 };
 use crate::call::Shortcut;
 use crate::call_stats;
@@ -259,7 +259,7 @@ impl Default for CallView {
 thread_local! {
     static VIEW: RefCell<CallView> = RefCell::default();
     /// La próxima ventana es la flotante: sin botón en la barra de tareas.
-    static TOOL_WINDOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub(super) static TOOL_WINDOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 fn enabled() -> bool {
@@ -456,7 +456,7 @@ fn open_video(ctrl: &Controller, user: u64, stream: bool) {
 // ------------------------------------------------- ventana aparte del vídeo
 
 pub(super) fn detach(ctrl: &Controller) {
-    if ctrl.video.borrow().focus.is_none() || call_popout::open() {
+    if ctrl.video.borrow().focus.is_none() || call_popout::open() || space::locked(ctrl) {
         return;
     }
     ctrl.set_video_full(false);
@@ -1147,12 +1147,7 @@ pub(super) fn refresh_colors(ctrl: &Controller) {
 }
 
 fn open_overlay(ctrl: &Controller) {
-    super::NO_ACTIVATE.set(true);
-    TOOL_WINDOW.set(true);
-    let made = CallOverlay::new();
-    super::NO_ACTIVATE.set(false);
-    TOOL_WINDOW.set(false);
-    let o = match made {
+    let o = match super::floating(CallOverlay::new) {
         Ok(o) => o,
         Err(e) => {
             eprintln!("ui: no se pudo crear la ventana flotante: {e}");
@@ -1162,7 +1157,7 @@ fn open_overlay(ctrl: &Controller) {
     crate::plugins::inherit(&ctrl.window, &o.global::<crate::Theme>());
     let game = prefs(|p| p.game_overlay);
     o.set_game(game);
-    if !game {
+    if !game && !space::private(ctrl) {
         o.set_people(VIEW.with_borrow(|v| ModelRc::from(Rc::clone(&v.tiles))));
     }
     let generation = ctrl.generation;
@@ -1298,12 +1293,14 @@ fn game_line(ctrl: &Controller, muted: bool) -> Option<String> {
 
 fn fill_overlay(ctrl: &Controller) {
     let muted = ctrl.panel.borrow().mic_off();
+    // Bloqueada, ni caras ni nombres.
+    let private = space::private(ctrl);
     VIEW.with_borrow(|v| {
         let Some(o) = &v.overlay else {
             return;
         };
         if o.get_game() {
-            let line = game_line(ctrl, muted);
+            let line = game_line(ctrl, muted).filter(|_| !private);
             let speaking = line.is_some();
             o.set_line(line.unwrap_or_default().into());
             if speaking != o.get_speaking() && game_alpha(o, speaking) {
@@ -1320,8 +1317,17 @@ fn fill_overlay(ctrl: &Controller) {
             talking = tiles.iter().filter(|t| t.speaking).collect();
         }
         let names: Vec<String> = talking.iter().map(|t| t.name.to_string()).collect();
-        let line = speaker_line(&names).unwrap_or_else(|| ctrl.window.get_voice_title().into());
+        let line = if private {
+            t!("En llamada").into()
+        } else {
+            speaker_line(&names).unwrap_or_else(|| ctrl.window.get_voice_title().into())
+        };
         o.set_line(line.into());
+        o.set_people(if private {
+            ModelRc::default()
+        } else {
+            ModelRc::from(Rc::clone(&v.tiles))
+        });
         let speaking = !talking.is_empty();
         if speaking != o.get_speaking() {
             paint_border(o, speaking);

@@ -1,0 +1,10 @@
+[package]
+name = "dl-home"
+version = "0.1.0"
+edition = "2024"
+
+# Cristal, clima, widgets y PIN: lógica sin ventana ni red. Las dos
+# dependencias ya estaban en el binario.
+[dependencies]
+ring = { version = "0.17.14", default-features = false }
+serde_json = "1.0.157"

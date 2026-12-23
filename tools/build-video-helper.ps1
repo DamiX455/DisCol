@@ -50,6 +50,15 @@ Copy-Item -Force $origen $destino
 $auxiliar = Join-Path $destino "dl-video-helper.exe"
 "Copiado: {0}" -f $auxiliar
 
+# LilyMusic: el motor de musica, un proceso aparte que la app abre al usarla.
+$args_lily = @("build", "--manifest-path", (Join-Path $raiz "Cargo.toml"), "-p", "lily-engine")
+if ($Perfil -eq "release") { $args_lily += "--release" }
+& cargo @args_lily
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "No se pudo compilar lily-engine."
+    exit $LASTEXITCODE
+}
+
 # E11: app.exe solo lanza el auxiliar cuya huella SHA-256 lleva dentro.
 # build.rs la lee de este archivo; se recompila la app para embeberla.
 $huella = (Get-FileHash -Algorithm SHA256 $auxiliar).Hash.ToLowerInvariant()

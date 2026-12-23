@@ -1,208 +1,75 @@
-//! El primer formato de los `.bucle`, para vídeos: cada fotograma comprimido
-//! aparte y un índice, para tener en memoria uno solo. Lo crea
-//! `tools/bucles.py`. El otro formato es `escena.rs`.
+//! Los `.bucle` de las versiones anteriores, que siguen siendo del usuario:
+//! un vídeo como JPEG sueltos y una imagen por tiras. De los fondos con
+//! efectos solo queda su imagen. Lo que se importa ahora es un MP4
+//! (`import.rs`); las imágenes siguen usando el segundo formato, que se pinta
+//! por tiras y nunca está entero en memoria.
 //!
-//! Enteros en little endian: «DCBUCLE1» · u16 ancho · u16 alto · u16
+//! Enteros en little endian. Vídeo: «DCBUCLE1» · u16 ancho · u16 alto · u16
 //! fotogramas · u8 fps · u8 0 · (fotogramas + 1) × u32 con el inicio de cada
 //! JPEG RGB (el último es el tamaño del archivo) · los JPEG.
 //!
+//! Imagen: «DCBUCLE2» · u16 ancho · u16 alto · u16 filas por tira · u8 sin
+//! color · u8 mapas · u8 efectos · u8 0 · u16 y u16 de los mapas · u32 bytes
+//! de los mapas · un u32 por tira con sus bytes · los efectos (68 bytes cada
+//! uno) · los mapas · las tiras, cada una un JPEG RGB o gris.
+//!
 //! El archivo puede ser de cualquiera: todo se comprueba contra los topes de
 //! abajo antes de pedir memoria.
+
+use super::reel::Sink;
 use image::ImageDecoder;
 use std::fs::File;
-use std::io::{self, Cursor, Read, Seek, SeekFrom};
+use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
 
-pub const MAGIC: &[u8; 8] = b"DCBUCLE1";
-const HEAD: usize = 16;
-/// Con 3 bytes por píxel, el búfer no pasa de 2,8 MB.
-const MAX_PIXELS: u32 = 1280 * 720;
-const MAX_SIDE: u32 = 1280;
-const MAX_FRAMES: usize = 1800;
-const MAX_FPS: u8 = 60;
-const MAX_JPEG: u32 = 512 << 10;
-
-pub enum Source {
-    Built(&'static [u8]),
-    File(File),
-}
-
-impl Source {
-    pub fn len(&self) -> io::Result<u64> {
-        match self {
-            Source::Built(data) => Ok(data.len() as u64),
-            Source::File(file) => Ok(file.metadata()?.len()),
-        }
-    }
-
-    /// `len` bytes desde `at`; los de un archivo pasan por `buffer`.
-    pub fn read<'a>(&self, at: u64, len: usize, buffer: &'a mut Vec<u8>) -> io::Result<&'a [u8]>
-    where
-        'static: 'a,
-    {
-        match self {
-            Source::Built(data) => {
-                let at = usize::try_from(at).map_err(|_| bad())?;
-                let end = at.checked_add(len).ok_or_else(bad)?;
-                data.get(at..end).ok_or_else(bad)
-            }
-            Source::File(file) => {
-                buffer.resize(len, 0);
-                let mut file = file;
-                file.seek(SeekFrom::Start(at))?;
-                file.read_exact(buffer)?;
-                Ok(buffer)
-            }
-        }
-    }
-
-    /// Los primeros 8 bytes, que dicen el formato.
-    pub fn magic(&self) -> io::Result<[u8; 8]> {
-        let mut buffer = Vec::new();
-        self.read(0, 8, &mut buffer)?.try_into().map_err(|_| bad())
-    }
-}
-
-pub struct Bucle {
-    source: Source,
-    index: Vec<u32>,
-    /// Los bytes comprimidos del fotograma; se reutiliza.
-    packed: Vec<u8>,
-    pub width: u32,
-    pub height: u32,
-    pub fps: u8,
-}
+pub const LOOP: &[u8; 8] = b"DCBUCLE1";
+pub const STILL: &[u8; 8] = b"DCBUCLE2";
+/// 2560×1440, o la misma cantidad de píxeles con otra forma.
+pub const MAX_PIXELS: usize = 2560 * 1440;
+pub const MAX_SIDE: usize = 4096;
+/// Filas de cada tira de las imágenes que guarda la app.
+const STRIP: u32 = 64;
 
 pub fn bad() -> io::Error {
     io::ErrorKind::InvalidData.into()
 }
 
-impl Bucle {
-    pub fn open(source: Source) -> io::Result<Bucle> {
-        let len = source.len()?;
-        let mut buffer = Vec::new();
-        let head: [u8; HEAD] = source
-            .read(0, HEAD, &mut buffer)?
-            .try_into()
-            .map_err(|_| bad())?;
-        let word = |i: usize| u16::from_le_bytes([head[i], head[i + 1]]);
-        let (width, height) = (u32::from(word(8)), u32::from(word(10)));
-        let (frames, fps) = (usize::from(word(12)), head[14]);
-        if &head[..8] != MAGIC
-            || width == 0
-            || height == 0
-            || width.max(height) > MAX_SIDE
-            || width * height > MAX_PIXELS
-            || !(1..=MAX_FRAMES).contains(&frames)
-            || !(1..=MAX_FPS).contains(&fps)
-        {
-            return Err(bad());
-        }
-        let raw = source.read(HEAD as u64, (frames + 1) * 4, &mut buffer)?;
-        let index: Vec<u32> = raw
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|b| u32::from_le_bytes(*b))
-            .collect();
-        let sizes = index
-            .windows(2)
-            .all(|w| w[1] > w[0] && w[1] - w[0] <= MAX_JPEG);
-        if !sizes || index[0] as usize != HEAD + raw.len() || u64::from(index[frames]) != len {
-            return Err(bad());
-        }
-        Ok(Bucle {
-            source,
-            index,
-            packed: Vec::new(),
-            width,
-            height,
-            fps,
-        })
-    }
-
-    /// Desenfoque de área por reducción y posterior ampliación bilineal.
-    /// Solo se ejecuta al aplicar el ajuste. El archivo derivado conserva
-    /// los tiempos y se borra al soltar el último handle.
-    #[cfg(windows)]
-    pub fn softened(mut self, level: u8, alive: impl Fn() -> bool) -> io::Result<Self> {
-        use std::io::Write;
-        use std::os::windows::fs::OpenOptionsExt;
-        use std::sync::atomic::{AtomicU32, Ordering};
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let path = std::env::temp_dir().join(format!(
-            "discol-suave-{}-{}.tmp",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let mut out = File::options()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .share_mode(0)
-            .custom_flags(0x0400_0000) // FILE_FLAG_DELETE_ON_CLOSE
-            .open(path)?;
-        let divisor = self
-            .width
-            .max(self.height)
-            .div_ceil(if level == 4 { 192 } else { 80 })
-            .max(2);
-        let (w, h) = (
-            (self.width / divisor).max(2),
-            (self.height / divisor).max(2),
-        );
-        let count = self.frames();
-        out.write_all(MAGIC)?;
-        for n in [w as u16, h as u16, count as u16] {
-            out.write_all(&n.to_le_bytes())?;
-        }
-        out.write_all(&[self.fps, 0])?;
-        let mut offsets = Vec::with_capacity(count + 1);
-        out.seek(SeekFrom::Start((HEAD + 4 * (count + 1)) as u64))?;
-        let mut image = image::RgbImage::new(self.width, self.height);
-        for i in 0..count {
-            if !alive() {
-                return Err(io::ErrorKind::Interrupted.into());
-            }
-            offsets.push(out.stream_position()? as u32);
-            self.frame(i, image.as_mut())?;
-            let small = image::imageops::thumbnail(&image, w, h);
-            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 82)
-                .encode_image(&small)
-                .map_err(|_| bad())?;
-            if out.stream_position()? > 32 << 20 {
-                return Err(bad());
-            }
-        }
-        offsets.push(out.stream_position()? as u32);
-        out.seek(SeekFrom::Start(HEAD as u64))?;
-        for n in offsets {
-            out.write_all(&n.to_le_bytes())?;
-        }
-        Bucle::open(Source::File(out))
-    }
-
-    pub fn frames(&self) -> usize {
-        self.index.len() - 1
-    }
-
-    /// Descomprime el fotograma `i` en `out` (ancho × alto × 3 bytes).
-    pub fn frame(&mut self, i: usize, out: &mut [u8]) -> io::Result<()> {
-        let (a, b) = (self.index[i], self.index[i + 1]);
-        let packed = self
-            .source
-            .read(a.into(), (b - a) as usize, &mut self.packed)?;
-        let size = (self.width, self.height);
-        jpeg(packed, size, out)
-    }
+fn read(mut file: &File, at: u64, len: usize) -> io::Result<Vec<u8>> {
+    let mut out = vec![0; len];
+    file.seek(SeekFrom::Start(at))?;
+    file.read_exact(&mut out)?;
+    Ok(out)
 }
 
-/// Descomprime un JPEG RGB que tiene que medir `size`. Un fallo con un
-/// archivo ajeno es un error: no cierra la app.
-fn jpeg(packed: &[u8], size: (u32, u32), out: &mut [u8]) -> io::Result<()> {
+/// Los primeros 8 bytes, que dicen el formato.
+pub fn magic(file: &File) -> io::Result<[u8; 8]> {
+    read(file, 0, 8)?.try_into().map_err(|_| bad())
+}
+
+fn word(head: &[u8], i: usize) -> usize {
+    usize::from(u16::from_le_bytes([head[i], head[i + 1]]))
+}
+
+fn words(raw: &[u8]) -> Vec<u32> {
+    raw.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| u32::from_le_bytes(*b))
+        .collect()
+}
+
+/// Descomprime un JPEG que tiene que medir `size`. Un fallo con un archivo
+/// ajeno es un error: no cierra la app.
+fn jpeg(
+    packed: &[u8],
+    size: (usize, usize),
+    color: image::ColorType,
+    out: &mut [u8],
+) -> io::Result<()> {
     crate::images::catch_decode(|| {
         let jpeg = image::codecs::jpeg::JpegDecoder::new(Cursor::new(packed)).map_err(|_| bad())?;
-        if jpeg.dimensions() != size
-            || jpeg.color_type() != image::ColorType::Rgb8
+        let (w, h) = jpeg.dimensions();
+        if (w as usize, h as usize) != size
+            || jpeg.color_type() != color
             || out.len() as u64 != jpeg.total_bytes()
         {
             return Err(bad());
@@ -212,142 +79,226 @@ fn jpeg(packed: &[u8], size: (u32, u32), out: &mut [u8]) -> io::Result<()> {
     .unwrap_or_else(|_| Err(bad()))
 }
 
+pub struct Bucle {
+    file: File,
+    index: Vec<u32>,
+    pub size: (usize, usize),
+    pub fps: u8,
+}
+
+impl Bucle {
+    pub fn open(file: File) -> io::Result<Bucle> {
+        let len = file.metadata()?.len();
+        let head = read(&file, 0, 16)?;
+        let size = (word(&head, 8), word(&head, 10));
+        let (frames, fps) = (word(&head, 12), head[14]);
+        if &head[..8] != LOOP
+            || size.0.min(size.1) == 0
+            || size.0.max(size.1) > 1280
+            || size.0 * size.1 > 1280 * 720
+            || !(1..=1800).contains(&frames)
+            || !(1..=60).contains(&fps)
+        {
+            return Err(bad());
+        }
+        let index = words(&read(&file, 16, (frames + 1) * 4)?);
+        let sizes = index
+            .windows(2)
+            .all(|w| w[1] > w[0] && w[1] - w[0] <= 512 << 10);
+        if !sizes || index[0] as usize != 16 + index.len() * 4 || u64::from(index[frames]) != len {
+            return Err(bad());
+        }
+        Ok(Bucle {
+            file,
+            index,
+            size,
+            fps,
+        })
+    }
+
+    pub fn frames(&self) -> usize {
+        self.index.len() - 1
+    }
+
+    /// Descomprime el fotograma `i` en `out` (ancho × alto × 3 bytes).
+    pub fn frame(&mut self, i: usize, out: &mut [u8]) -> io::Result<()> {
+        let (a, b) = (self.index[i], self.index[i + 1]);
+        let packed = read(&self.file, a.into(), (b - a) as usize)?;
+        jpeg(&packed, self.size, image::ColorType::Rgb8, out)
+    }
+}
+
+pub struct Still {
+    file: File,
+    pub size: (usize, usize),
+    strip: usize,
+    gray: bool,
+    /// Dónde está cada tira: inicio y bytes.
+    strips: Vec<(u64, u32)>,
+}
+
+impl Still {
+    pub fn open(file: File) -> io::Result<Still> {
+        let head = read(&file, 0, 26)?;
+        let (size, strip) = ((word(&head, 8), word(&head, 10)), word(&head, 12));
+        let effects = usize::from(head[16]);
+        let maps = u32::from_le_bytes([head[22], head[23], head[24], head[25]]);
+        if &head[..8] != STILL
+            || size.0.min(size.1) < 2
+            || size.0.max(size.1) > MAX_SIDE
+            || size.0 * size.1 > MAX_PIXELS
+            || !(8..=256).contains(&strip)
+        {
+            return Err(bad());
+        }
+        let sizes = words(&read(&file, 26, size.1.div_ceil(strip) * 4)?);
+        let mut at = 26 + sizes.len() as u64 * 4 + effects as u64 * 68 + u64::from(maps);
+        let strips: Vec<(u64, u32)> = sizes
+            .iter()
+            .map(|&n| {
+                at += u64::from(n);
+                (at - u64::from(n), n)
+            })
+            .collect();
+        if at != file.metadata()?.len() || sizes.iter().any(|n| !(1..=1 << 20).contains(n)) {
+            return Err(bad());
+        }
+        Ok(Still {
+            file,
+            size,
+            strip,
+            gray: head[14] != 0,
+            strips,
+        })
+    }
+
+    pub fn paint(&self, sink: &mut Sink) -> io::Result<()> {
+        let (w, h) = self.size;
+        let mut rgb = Vec::new();
+        for (i, &(at, len)) in self.strips.iter().enumerate() {
+            let rows = self.strip.min(h - i * self.strip);
+            let packed = read(&self.file, at, len as usize)?;
+            if self.gray {
+                let mut gray = vec![0; w * rows];
+                jpeg(&packed, (w, rows), image::ColorType::L8, &mut gray)?;
+                rgb.clear();
+                rgb.extend(gray.iter().flat_map(|v| [*v; 3]));
+            } else {
+                rgb.resize(w * rows * 3, 0);
+                jpeg(&packed, (w, rows), image::ColorType::Rgb8, &mut rgb)?;
+            }
+            sink.rgb(&rgb, w, i * self.strip);
+        }
+        Ok(())
+    }
+}
+
+/// Guarda una imagen del usuario en el segundo formato, sin efectos.
+pub fn write_still(mut out: impl Write, image: &image::RgbImage) -> io::Result<()> {
+    let (w, h) = image.dimensions();
+    let mut strips = Vec::new();
+    for y in (0..h).step_by(STRIP as usize) {
+        let rows = STRIP.min(h - y);
+        let part = image::imageops::crop_imm(image, 0, y, w, rows).to_image();
+        let mut jpeg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 92)
+            .encode_image(&part)
+            .map_err(|_| bad())?;
+        strips.push(jpeg);
+    }
+    out.write_all(STILL)?;
+    for n in [w as u16, h as u16, STRIP as u16] {
+        out.write_all(&n.to_le_bytes())?;
+    }
+    out.write_all(&[0; 12])?;
+    for s in &strips {
+        out.write_all(&(s.len() as u32).to_le_bytes())?;
+    }
+    strips.iter().try_for_each(|s| out.write_all(s))?;
+    out.flush()
+}
+
 #[cfg(test)]
 pub mod tests {
+    use super::super::reel::band;
     use super::*;
-    use std::io::Write;
-
-    /// Una imagen fija, como bucle de un solo fotograma.
-    fn write_still(mut out: impl Write, rgb: &image::RgbImage) -> io::Result<()> {
-        let mut jpeg = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 88)
-            .encode_image(rgb)
-            .map_err(|_| bad())?;
-        let start = HEAD as u32 + 8;
-        out.write_all(MAGIC)?;
-        for n in [rgb.width() as u16, rgb.height() as u16, 1] {
-            out.write_all(&n.to_le_bytes())?;
-        }
-        out.write_all(&[1, 0])?;
-        out.write_all(&start.to_le_bytes())?;
-        out.write_all(&(start + jpeg.len() as u32).to_le_bytes())?;
-        out.write_all(&jpeg)
-    }
+    use dl_pixels::film::Area;
 
     /// Un bucle pequeño con un fotograma liso por cada gris.
     pub fn sample(w: u32, h: u32, grays: &[u8]) -> Vec<u8> {
-        let jpegs: Vec<Vec<u8>> = grays
+        let frames: Vec<Vec<u8>> = grays
             .iter()
             .map(|&g| {
                 let mut one = Vec::new();
-                let rgb = image::RgbImage::from_pixel(w, h, image::Rgb([g; 3]));
-                write_still(&mut one, &rgb).unwrap();
-                one.split_off(HEAD + 8)
+                image::codecs::jpeg::JpegEncoder::new_with_quality(&mut one, 90)
+                    .encode_image(&image::RgbImage::from_pixel(w, h, image::Rgb([g; 3])))
+                    .unwrap();
+                one
             })
             .collect();
-        let mut out = MAGIC.to_vec();
+        let mut out = LOOP.to_vec();
         for n in [w as u16, h as u16, grays.len() as u16] {
             out.extend(n.to_le_bytes());
         }
-        out.extend([10, 0]);
-        let mut at = (HEAD + 4 * (grays.len() + 1)) as u32;
-        out.extend(at.to_le_bytes());
-        for j in &jpegs {
-            at += j.len() as u32;
+        out.extend([15, 0]);
+        let mut at = 16 + 4 * (frames.len() as u32 + 1);
+        for f in &frames {
             out.extend(at.to_le_bytes());
+            at += f.len() as u32;
         }
-        out.extend(jpegs.concat());
+        out.extend(at.to_le_bytes());
+        frames.iter().for_each(|f| out.extend(f));
         out
     }
 
-    fn open(data: Vec<u8>) -> io::Result<Bucle> {
-        Bucle::open(Source::Built(data.leak()))
+    fn file(name: &str, data: &[u8]) -> File {
+        let path = std::env::temp_dir().join(format!("discol-{name}-{}", std::process::id()));
+        std::fs::write(&path, data).unwrap();
+        File::open(path).unwrap()
     }
 
     #[test]
-    #[cfg(windows)]
-    fn softened_loop_preserves_timing_and_cancels() {
-        let data = sample(32, 16, &[10, 100, 220]);
-        assert!(open(data.clone()).unwrap().softened(4, || false).is_err());
-        let mut blurred = open(data).unwrap().softened(12, || true).unwrap();
-        assert_eq!(
-            (blurred.frames(), blurred.fps, blurred.width, blurred.height),
-            (3, 10, 16, 8)
-        );
-        let mut pixels = [0; 16 * 8 * 3];
-        blurred.frame(2, &mut pixels).unwrap();
-        assert!(pixels.iter().all(|v| v.abs_diff(220) < 4));
-    }
+    fn old_loops_and_stills_still_open() {
+        let mut b = Bucle::open(file("bucle", &sample(8, 6, &[20, 200]))).unwrap();
+        assert_eq!((b.size, b.fps, b.frames()), ((8, 6), 15, 2));
+        let mut rgb = vec![0; 8 * 6 * 3];
+        b.frame(1, &mut rgb).unwrap();
+        assert!(rgb.iter().all(|v| v.abs_diff(200) < 4));
 
-    #[test]
-    fn reads_frames_one_by_one_from_disk() {
-        let path = std::env::temp_dir().join(format!("discol-bucle-{}", std::process::id()));
-        std::fs::write(&path, sample(16, 8, &[10, 120, 240])).unwrap();
-        let mut b = Bucle::open(Source::File(File::open(&path).unwrap())).unwrap();
-        assert_eq!((b.frames(), b.width, b.height, b.fps), (3, 16, 8, 10));
-        let mut out = vec![0; 16 * 8 * 3];
-        for (i, gray) in [(2, 240u8), (0, 10), (1, 120)] {
-            b.frame(i, &mut out).unwrap();
-            assert!(out.iter().all(|v| v.abs_diff(gray) <= 2), "{i}");
-        }
-        // Solo guarda el fotograma comprimido que acaba de leer.
-        assert!(b.packed.len() < 2048);
-        drop(b);
-        std::fs::remove_file(path).unwrap();
-    }
-
-    #[test]
-    fn broken_or_foreign_files_are_refused() {
-        let good = sample(16, 8, &[10, 120]);
-        assert!(open(good.clone()).is_ok());
-        // Cortado en cualquier punto.
-        for n in 0..good.len() {
-            assert!(open(good[..n].to_vec()).is_err(), "{n}");
-        }
-        let with = |at: usize, bytes: &[u8]| {
-            let mut v = good.clone();
-            v[at..at + bytes.len()].copy_from_slice(bytes);
-            v
+        let mut data = Vec::new();
+        let picture = image::RgbImage::from_fn(30, 150, |_, y| image::Rgb([y as u8, 0, 0]));
+        write_still(&mut data, &picture).unwrap();
+        let still = Still::open(file("imagen", &data)).unwrap();
+        assert_eq!(still.size, (30, 150));
+        let mut rows = 0;
+        let mut out = |a: Area, px: &[u32]| {
+            assert_eq!((a.x, a.y, a.w), (0, rows, 30));
+            assert!((px[0] >> 16 & 255).abs_diff(a.y as u32) < 12);
+            rows += a.h;
         };
-        for (at, bytes) in [
-            (0, &b"RIFF"[..]),
-            (8, &[0, 0]),
-            (8, &[255, 255]),
-            (10, &[255, 255]),
-            (12, &[0, 0]),
-            (12, &[255, 255]),
-            (14, &[0]),
-            (14, &[61]),
-            // Índice que retrocede, se sale o no empieza donde debe.
-            (16, &[0, 0, 0, 0]),
-            (20, &[1, 0, 0, 0]),
-            (20, &[255; 4]),
-            (24, &[255; 4]),
-        ] {
-            assert!(open(with(at, bytes)).is_err(), "{at} {bytes:?}");
-        }
+        still
+            .paint(&mut Sink {
+                band: &mut band(30),
+                out: &mut out,
+            })
+            .unwrap();
+        assert_eq!(rows, 150);
     }
 
     #[test]
-    fn a_bad_frame_is_an_error_not_a_crash() {
-        let mut out = vec![0; 16 * 8 * 3];
-        let good = sample(16, 8, &[10]);
-        // El tamaño declarado no es el del JPEG.
-        let mut other = good.clone();
-        other[8] = 8;
-        let half = &mut out[..8 * 8 * 3];
-        assert!(open(other).unwrap().frame(0, half).is_err());
-        assert!(open(good.clone()).unwrap().frame(0, &mut [0; 9]).is_err());
-        // Basura en cada byte: nunca entra en pánico.
-        for at in HEAD + 8..good.len() {
-            for v in [0, 0x55, 0xff] {
-                let mut data = good.clone();
-                data[at] = v;
-                let _ = open(data).unwrap().frame(0, &mut out);
+    fn whatever_is_broken_is_an_error() {
+        let good = sample(8, 6, &[20, 200]);
+        let mut still = Vec::new();
+        write_still(&mut still, &image::RgbImage::new(20, 90)).unwrap();
+        for (i, data) in [&good, &still].into_iter().enumerate() {
+            for cut in [0, 7, 15, 25, 40, data.len() - 1] {
+                let f = file(&format!("roto{i}-{cut}"), &data[..cut]);
+                assert!(Bucle::open(f.try_clone().unwrap()).is_err() && Still::open(f).is_err());
             }
+            let mut huge = data.clone();
+            huge[8..12].fill(255);
+            let f = file(&format!("grande{i}"), &huge);
+            assert!(Bucle::open(f.try_clone().unwrap()).is_err() && Still::open(f).is_err());
         }
-        let mut junk = good;
-        junk[HEAD + 8..].fill(0x41);
-        assert!(open(junk).unwrap().frame(0, &mut out).is_err());
     }
 }

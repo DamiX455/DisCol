@@ -153,7 +153,8 @@ export component CallOverlay inherits Window {
     VerticalLayout {
         visible: !root.game;
         opacity: window-fade.progress;
-        x: 18px + (root.people.length > 3 ? 88px : max(1, root.faces) * 26px + 10px);
+        // Con DisCol bloqueado no hay caras.
+        x: 18px + (root.people.length > 3 ? 88px : root.people.length == 0 ? 0px : root.faces * 26px + 10px);
         width: root.width - self.x - (root.near ? 122px : 12px);
         alignment: center;
         spacing: 1px;

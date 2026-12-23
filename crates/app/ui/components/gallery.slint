@@ -1,68 +1,206 @@
-import { Action, Hint, Heading, Card, Toggle } from "settings-controls.slint";
+import { Action, AppPrefs, Card, ChipSet, Heading, Hint, Segmented, Toggle } from "settings-controls.slint";
+import { Backdrop } from "backdrop.slint";
+import { Glyphs, KeyAction, LineIcon } from "common.slint";
 import { Theme } from "../theme.slint";
 
-export struct GalleryRow { number: int, preview: image, sizes: [string] }
-
-export global Gallery {
-    in-out property <[GalleryRow]> rows;
-    in-out property <string> status;
-    in-out property <bool> busy;
-    in-out property <bool> downloading;
-    in-out property <bool> animate-previews: true;
-    in-out property <int> playing;
-    in-out property <image> frame;
-    callback hover(int, bool);
-    callback enable-previews(bool);
-    in-out property <int> choice;
-    callback request(int, int);
-    callback close();
+// Un fondo de la galería: su imagen, que se mueve bajo el puntero, y su nombre.
+component Tile inherits Rectangle {
+    in property <string> name;
+    in property <string> note;
+    // El número de `Backdrop.photo`.
+    in property <int> photo;
+    in property <image> picture;
+    // Sin imagen: qué dibujo lleva.
+    in property <string> glyph;
+    in property <bool> busy;
+    callback picked();
+    property <bool> chosen: Backdrop.chosen == root.photo;
+    property <bool> over: touch.has-hover;
+    changed over => { if root.photo != 0 { Backdrop.hover(root.photo, root.over); } }
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.picked(); }
+    frame := Rectangle {
+        y: 0px;
+        height: parent.height - 30px;
+        border-radius: Theme.radius-control;
+        background: Theme.fill;
+        clip: true;
+        if root.picture.width > 0: Image { width: 100%; height: 100%; image-fit: cover; source: root.picture; }
+        if Backdrop.playing == root.photo && root.photo != 0: Image { width: 100%; height: 100%; image-fit: cover; source: Backdrop.moving(Backdrop.step); }
+        if root.picture.width == 0: LineIcon { width: 28px; height: 28px; commands: root.glyph; }
+        if root.busy: Rectangle {
+            background: Theme.scrim;
+            Text { width: parent.width - 16px; text: @tr("Preparando el vídeo…"); color: Theme.text; font-size: Theme.type-label; horizontal-alignment: center; wrap: word-wrap; }
+        }
+        if root.chosen: Rectangle {
+            x: parent.width - 30px;
+            y: 8px;
+            width: 22px;
+            height: 22px;
+            border-radius: 11px;
+            background: Theme.accent-fill;
+            LineIcon { width: 14px; height: 14px; weight: 2.4px; tint: Theme.on-accent; commands: Glyphs.check; }
+        }
+    }
+    // El borde va encima: por dentro lo taparía la imagen.
+    Rectangle {
+        y: 0px;
+        height: frame.height;
+        border-radius: Theme.radius-control;
+        border-width: root.chosen ? 3px : 1px;
+        border-color: root.chosen ? Theme.accent : root.over ? Theme.text-muted : Theme.hairline;
+        animate border-color { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+    HorizontalLayout {
+        y: parent.height - 26px;
+        height: 22px;
+        padding-left: 2px;
+        padding-right: 2px;
+        spacing: 6px;
+        Text { horizontal-stretch: 1; min-width: 0px; text: root.name; color: Theme.text; font-size: Theme.type-label; font-weight: root.chosen ? Theme.weight-title : Theme.weight; vertical-alignment: center; overflow: elide; }
+        if root.note != "": Text { text: root.note; color: Theme.text-muted; font-size: Theme.font-size-small; vertical-alignment: center; }
+    }
+    KeyAction { ring: Theme.radius-control; activate => { root.picked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
 }
 
-export component GalleryCard inherits Card {
-    Heading { text: @tr("Galería de fondos"); }
-    Hint { text: @tr("Elige la fluidez antes de descargar. Los fondos se guardan en tu carpeta de fondos."); }
-    HorizontalLayout {
-        spacing: 6px;
-        Action {
-            label: Gallery.busy ? @tr("Cancelar") : Gallery.rows.length == 0 ? @tr("Ver galería") : @tr("Actualizar");
-            clicked => {
-                if Gallery.busy { Gallery.close(); } else { Gallery.request(0, 0); }
-            }
-        }
-        for rate[i] in [15, 30, 60]: Action {
-            label: @tr("{} fps", rate);
-            active: Gallery.choice == i;
-            clicked => { if !Gallery.busy { Gallery.choice = i; } }
-        }
+component Row inherits Rectangle {
+    in property <string> label;
+    in property <[string]> options;
+    in property <int> current;
+    callback picked(int);
+    private property <length> lead: min(200px, root.width * 0.42);
+    height: 40px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    Text { x: 0px; width: root.lead - 10px; text: root.label; color: Theme.text; font-size: Theme.font-size; vertical-alignment: center; overflow: elide; }
+    Segmented {
+        x: root.lead;
+        width: root.width - self.x;
+        label: root.label;
+        options: root.options;
+        current: root.current;
+        picked(i) => { root.picked(i); }
     }
-    if Gallery.status != "": Hint { text: Gallery.status; }
-    Toggle {
-        label: @tr("Animar el fondo bajo el puntero a 15 fps");
-        checked: Gallery.animate-previews;
-        toggled => { Gallery.enable-previews(!Gallery.animate-previews); }
-    }
-    if Gallery.animate-previews: Hint { text: @tr("Cada vista previa descarga un archivo temporal de hasta 48 MB."); }
-    for row in Gallery.rows: TouchArea {
-        min-height: 81px;
-        property <bool> previewing: self.has-hover && Gallery.animate-previews && !Gallery.busy
-            && !Theme.reduce-motion && !Theme.low-power;
-        changed previewing => { Gallery.hover(row.number, self.previewing); }
-        HorizontalLayout {
-            spacing: 10px;
-            Image {
-                source: Gallery.playing == row.number ? Gallery.frame : row.preview;
-                width: 144px; height: 81px; image-fit: cover;
+}
+
+// Ajustes › Fondos.
+export component Backgrounds inherits VerticalLayout {
+    spacing: 14px;
+    init => { Backdrop.wallpaper-action("list", 0); }
+    Card {
+        Heading { text: @tr("Fondo de la ventana"); }
+        Hint {
+            text: AppPrefs.reduce-motion ? @tr("Quieto por «Reducir movimiento» (Animaciones).")
+                : AppPrefs.system-reduce-motion && !Backdrop.force-motion ? @tr("Quieto: Windows tiene apagadas las animaciones.")
+                : @tr("Vienen todos con DisCol. Pasa el puntero por uno para verlo en movimiento.");
+        }
+        grid := Rectangle {
+            property <int> across: self.width < 480px ? 2 : 3;
+            property <int> rows: ceil((Backdrop.scenes.length + 2) / self.across);
+            property <length> slot: (self.width - (self.across - 1) * 12px) / self.across;
+            property <length> tall: self.slot * 9 / 16 + 30px;
+            height: self.rows * (self.tall + 12px) - 12px;
+            Tile {
+                x: 0px;
+                y: 0px;
+                width: grid.slot;
+                height: grid.tall;
+                name: @tr("Ninguno");
+                glyph: "M5 5l14 14 M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z";
+                photo: 0;
+                picked => { Backdrop.wallpaper-action("none", 0); }
             }
-            VerticalLayout {
-                alignment: center;
-                spacing: 4px;
-                Hint { text: @tr("Fondo {} · {}", row.number, row.sizes[Gallery.choice]); }
-                Action {
-                    label: @tr("Descargar y aplicar");
-                    clicked => { if !Gallery.busy { Gallery.request(row.number, Gallery.choice); } }
-                }
+            Tile {
+                x: grid.slot + 12px;
+                y: 0px;
+                width: grid.slot;
+                height: grid.tall;
+                name: Backdrop.own ? @tr("Mi vídeo") : @tr("Usar mi vídeo o imagen");
+                glyph: Glyphs.plus;
+                picture: Backdrop.thumb(100, Backdrop.stamp + (Backdrop.own ? 1 : 0));
+                busy: Backdrop.importing;
+                photo: 100;
+                picked => { Backdrop.wallpaper-action("own", 0); }
+            }
+            for scene[i] in Backdrop.scenes: Tile {
+                x: mod(i + 2, grid.across) * (grid.slot + 12px);
+                y: floor((i + 2) / grid.across) * (grid.tall + 12px);
+                width: grid.slot;
+                height: grid.tall;
+                name: scene.name;
+                note: scene.pale ? @tr("Claro") : "";
+                picture: Backdrop.thumb(i + 1, 0);
+                photo: i + 1;
+                picked => { Backdrop.wallpaper-action("built", i); }
             }
         }
+        if Backdrop.loops.length > 0: Hint { text: @tr("De tu carpeta «fondos»"); }
+        if Backdrop.loops.length > 0: ChipSet {
+            options: Backdrop.loops;
+            current: Backdrop.chosen == 101 ? Backdrop.loop-index : -1;
+            picked(i) => { Backdrop.wallpaper-action("loop", i); }
+        }
+        // Sin nada suyo, lo pide su propia casilla.
+        if Backdrop.own: Action {
+            label: @tr("Elegir archivo…");
+            enabled: !Backdrop.importing;
+            clicked => { Backdrop.wallpaper-action("pick", 0); }
+        }
+        Hint { text: @tr("Un vídeo MP4 o MOV de hasta 512 MB, un GIF o una imagen. Del vídeo se repiten los primeros 20 segundos, sin sonido. El original no se toca y nada sale de tu PC."); }
+    }
+    if Backdrop.chosen != 0: Card {
+        Heading { text: @tr("Cómo se ve el fondo"); }
+        Row {
+            label: @tr("Movimiento");
+            options: [@tr("Quieto"), @tr("{} fps", 15), @tr("{} fps", 30)];
+            current: Backdrop.rate == 0 ? 0 : Backdrop.rate == 15 ? 1 : 2;
+            picked(i) => { Backdrop.wallpaper-action("rate", i * 15); }
+        }
+        if AppPrefs.system-reduce-motion && !AppPrefs.reduce-motion: Toggle {
+            label: @tr("Moverlo aunque Windows no anime");
+            checked: Backdrop.force-motion;
+            toggled => { Backdrop.wallpaper-action("force", Backdrop.force-motion ? 0 : 1); }
+        }
+        Row {
+            label: @tr("Intensidad");
+            options: [@tr("Suave"), @tr("Media"), @tr("Completa")];
+            current: Backdrop.strength;
+            picked(i) => { Backdrop.wallpaper-action("strength", i); }
+        }
+        Row {
+            label: Theme.light ? @tr("Aclarar tras el texto") : @tr("Oscurecer tras el texto");
+            options: [@tr("Poco"), @tr("Normal"), @tr("Mucho")];
+            current: Backdrop.shade;
+            picked(i) => { Backdrop.wallpaper-action("shade", i); }
+        }
+        Row {
+            label: @tr("Zoom");
+            options: ["100 %", "125 %", "150 %", "200 %"];
+            current: Backdrop.enlarge == 100 ? 0 : Backdrop.enlarge == 125 ? 1 : Backdrop.enlarge == 150 ? 2 : Backdrop.enlarge == 200 ? 3 : -1;
+            picked(i) => { Backdrop.wallpaper-action("zoom", i == 0 ? 100 : i == 1 ? 125 : i == 2 ? 150 : 200); }
+        }
+        Row {
+            label: @tr("Horizontal");
+            options: [@tr("Izquierda"), @tr("Centro"), @tr("Derecha")];
+            current: Backdrop.anchor-x;
+            picked(i) => { Backdrop.wallpaper-action("x", i); }
+        }
+        Row {
+            label: @tr("Vertical");
+            options: [@tr("Arriba"), @tr("Centro"), @tr("Abajo")];
+            current: Backdrop.anchor-y;
+            picked(i) => { Backdrop.wallpaper-action("y", i); }
+        }
+        Row {
+            label: @tr("Desenfoque");
+            options: [@tr("Ninguno"), @tr("Suave"), @tr("Intenso")];
+            current: Backdrop.softness == 0 ? 0 : Backdrop.softness == 4 ? 1 : 2;
+            picked(i) => { Backdrop.wallpaper-action("blur", i == 0 ? 0 : i == 1 ? 4 : 12); }
+        }
+        Hint { text: @tr("Los paneles se ajustan solos para que el chat se lea sobre cualquier fondo. El vídeo se para cuando la ventana está tapada, minimizada o en la bandeja."); }
     }
 }
 

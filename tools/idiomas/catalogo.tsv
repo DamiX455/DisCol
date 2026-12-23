@@ -1,5 +1,12 @@
 # Textos de la interfaz: español (el original), inglés y portugués de Brasil,
 # separados por tabuladores. \n es un salto de línea. Ver README.md.
+#canal	#channel	#canal
+#{} abre la lectura del canal.	#{} makes the channel readable.	#{} abre a leitura do canal.
+#{} concede permisos de gestión.	#{} grants management permissions.	#{} concede permissões de gestão.
+#{} permite enviar mensajes.	#{} allows sending messages.	#{} permite enviar mensagens.
+#{} tiene una excepción individual. Permisos añadidos: {}. Retirados: {}.	#{} has an individual override. Permissions added: {}. Removed: {}.	#{} tem uma exceção individual. Permissões adicionadas: {}. Retiradas: {}.
+#{} tiene una excepción individual. Permisos concedidos: {}. Denegados: {}. Faltan roles para calcular el resultado.	#{} has an individual override. Permissions granted: {}. Denied: {}. Some roles are missing to work out the result.	#{} tem uma exceção individual. Permissões concedidas: {}. Negadas: {}. Faltam cargos para calcular o resultado.
+#{} · {} s	#{} · {} s	#{} · {} s
       Vídeo: 	      Video: 	      Vídeo: 
    ·   en pausa	   ·   paused	   ·   em pausa
  (Esta opción requiere Discord Nitro.)	 (This option requires Discord Nitro.)	 (Esta opção exige o Discord Nitro.)
@@ -18,7 +25,6 @@
  · con imágenes	 · with images	 · com imagens
  · la sigues	 · following	 · seguindo
  · {} mensajes	 · {} messages	 · {} mensagens
-#canal	#channel	#canal
 (Ctrl+Mayús+D)	(Ctrl+Shift+D)	(Ctrl+Shift+D)
 (Ctrl+Mayús+M)	(Ctrl+Shift+M)	(Ctrl+Shift+M)
 (archivo adjunto)	(attachment)	(anexo)
@@ -109,8 +115,6 @@ Actualizar a {}	Update to {}	Atualizar para {}
 Adjuntar archivos	Attach files	Anexar arquivos
 Administrador	Administrator	Administrador
 Administrador (todos los permisos)	Administrator (all permissions)	Administrador (todas as permissões)
-Agua nocturna	Night water	Água noturna
-Agujero negro	Black hole	Buraco negro
 Ahora: {}	Now: {}	Agora: {}
 Ahorro de batería	Battery saver	Economia de bateria
 Aislado hasta	Timed out until	De castigo até
@@ -374,7 +378,6 @@ Con Nitro Basic, Discord limita Go Live a 1080p y 60 fps	With Nitro Basic, Disco
 Con tu correo y contraseña, en la página oficial de Discord. DisCol no ve tu contraseña.	With your email and password, on Discord's official page. DisCol never sees your password.	Com seu e-mail e senha, na página oficial do Discord. O DisCol não vê sua senha.
 Con un enlace discord.gg o el código de invitación	With a discord.gg link or the invite code	Com um link discord.gg ou o código do convite
 Con «Pulsar para hablar» el micrófono permanece cerrado hasta que mantienes pulsado el atajo. El silencio manual tiene prioridad.	With “Push to Talk” the microphone stays closed until you hold the keybind. Manual mute takes priority.	Com “Pressione para falar”, o microfone fica fechado até você segurar o atalho. O silêncio manual tem prioridade.
-Con «Reducir movimiento» (Animaciones) el fondo se queda quieto.	With “Reduce motion” (Animations) the background stays still.	Com “Reduzir movimento” (Animações), o fundo fica parado.
 Conectado	Connected	Conectado
 Conectado · {} ms	Connected · {} ms	Conectado · {} ms
 Conectando con el vídeo…	Connecting to the video…	Conectando ao vídeo…
@@ -527,7 +530,6 @@ Durante 24 horas	For 24 hours	Por 24 horas
 Durante 8 horas	For 8 hours	Por 8 horas
 Durante una llamada queda encima de las demás ventanas: quién habla, la duración y los botones de silenciar, colgar y volver. Arrástrala a donde quieras.	During a call it stays on top of other windows: who's speaking, the duration and the buttons to mute, disconnect and go back. Drag it wherever you like.	Durante uma chamada, fica por cima das outras janelas: quem fala, a duração e os botões de silenciar, desconectar e voltar. Arraste para onde quiser.
 Días sin conectarse: {}	Days offline: {}	Dias sem conectar: {}
-Dónde se ve	Where it shows	Onde aparece
 EN DIRECTO	LIVE	AO VIVO
 Edita el mensaje	Edit the message	Edite a mensagem
 Editando mensaje (Esc para cancelar)	Editing message (Esc to cancel)	Editando mensagem (Esc para cancelar)
@@ -537,7 +539,6 @@ Editar grupo	Edit group	Editar grupo
 Editar perfil	Edit profile	Editar perfil
 Editar servidor	Edit server	Editar servidor
 Editor	Composer	Editor
-Efecto detrás del chat	Effect behind the chat	Efeito atrás do chat
 El 0 % desactiva la pausa. Solo se aplica al usar la batería.	0% disables the pause. Only applies on battery power.	0% desativa a pausa. Só se aplica ao usar a bateria.
 El aislamiento puede durar como mucho 4 semanas.	A timeout can last 4 weeks at most.	O castigo pode durar no máximo 4 semanas.
 El apodo admite 32 caracteres como máximo.	The nickname allows 32 characters at most.	O apelido aceita no máximo 32 caracteres.
@@ -620,10 +621,7 @@ En el servidor «	In the server “	No servidor “
 En las listas	In lists	Nas listas
 En llamada	In a call	Em chamada
 En línea	Online	Online
-En ninguna	Nowhere	Em nenhum lugar
-En pausa mientras la ventana tenga un fondo.	Paused while the window has a background.	Em pausa enquanto a janela tiver um fundo.
 En su ventana	In its window	Na janela dele
-En todas partes	Everywhere	Em todo lugar
 En «	In “	Em “
 En «{}» no podrá escribir, reaccionar ni hablar por voz durante este tiempo.	In “{}” they won't be able to write, react or speak during this time.	Em “{}”, não poderá escrever, reagir nem falar por voz durante esse tempo.
 En «{}». Cada cambio se guarda al momento.	In “{}”. Each change is saved instantly.	Em “{}”. Cada mudança é salva na hora.
@@ -756,7 +754,6 @@ Filtrar por acción	Filter by action	Filtrar por ação
 Filtrar por usuario: nombre o ID	Filter by user: name or ID	Filtrar por usuário: nome ou ID
 Filtro de contenido	Content filter	Filtro de conteúdo
 Filtro de contenido explícito	Explicit content filter	Filtro de conteúdo explícito
-Fondo vivo de la ventana	Live window background	Fundo vivo da janela
 Fondos	Backgrounds	Fundos
 Forma	Shape	Forma
 Formato	Format	Formato
@@ -815,7 +812,6 @@ Hilos de este canal	Threads in this channel	Tópicos deste canal
 Hora	Time	Hora
 Hora a la izquierda, sin avatares y menos espacio entre mensajes.	Time on the left, no avatars and less space between messages.	Hora à esquerda, sem avatares e menos espaço entre as mensagens.
 Hoy	Today	Hoje
-Humo	Smoke	Fumaça
 HypeSquad Events	HypeSquad Events	HypeSquad Events
 HypeSquad, casa Balance	HypeSquad Balance	HypeSquad, casa Balance
 HypeSquad, casa Bravery	HypeSquad Bravery	HypeSquad, casa Bravery
@@ -851,7 +847,6 @@ Insultos y ofensas	Insults and slurs	Insultos e ofensas
 Integración borrada	Integration deleted	Integração excluída
 Integración creada	Integration created	Integração criada
 Integración editada	Integration edited	Integração editada
-Intensa	Strong	Intensa
 Intensidad	Intensity	Intensidade
 Intercepta la tecla de ayuda F1 en la ventana principal.	Intercepts the F1 help key in the main window.	Intercepta a tecla de ajuda F1 na janela principal.
 Interfaz y texto	Interface and text	Interface e texto
@@ -906,7 +901,6 @@ League of Legends	League of Legends	League of Legends
 Leer el historial	Read history	Ler o histórico
 Leer el historial de mensajes	Read message history	Ler o histórico de mensagens
 Leer enlace	Read link	Ler link
-Lenta	Slow	Lenta
 Letra de la app	App font	Fonte do app
 Leyendo el tema…	Reading the theme…	Lendo o tema…
 Leyendo tu perfil…	Reading your profile…	Lendo seu perfil…
@@ -1043,7 +1037,6 @@ Nadie coincide con la búsqueda.	Nobody matches the search.	Ninguém corresponde
 Nadie coincide. Prueba con otro nombre.	Nobody matches. Try another name.	Ninguém corresponde. Tente outro nome.
 Nadie más en la llamada.	Nobody else in the call.	Mais ninguém na chamada.
 Nadie te ha mencionado últimamente.	Nobody has mentioned you lately.	Ninguém mencionou você ultimamente.
-Nebulosa	Nebula	Nebulosa
 Necesita Nitro	Requires Nitro	Precisa de Nitro
 Negro puro para pantallas OLED. Cambia los colores en Temas.	Pure black for OLED screens. Change the colors in Themes.	Preto puro para telas OLED. Mude as cores em Temas.
 Neón	Neon	Neon
@@ -1196,7 +1189,6 @@ No se pudo leer el registro de auditoría	Couldn't read the audit log	Não foi p
 No se pudo leer el tema.	Couldn't read the theme.	Não foi possível ler o tema.
 No se pudo leer la imagen (usa PNG, JPG, WEBP o GIF).	Couldn't read the image (use PNG, JPG, WEBP or GIF).	Não foi possível ler a imagem (use PNG, JPG, WEBP ou GIF).
 No se pudo leer la invitación	Couldn't read the invite	Não foi possível ler o convite
-No se pudo leer o guardar el fondo. Usa una imagen de hasta 20 MB o un archivo .bucle.	Couldn't read or save the background. Use an image up to 20 MB or a .bucle file.	Não foi possível ler ou salvar o fundo. Use uma imagem de até 20 MB ou um arquivo .bucle.
 No se pudo leer tu perfil en el servidor	Couldn't read your server profile	Não foi possível ler seu perfil no servidor
 No se pudo leer tu perfil: la respuesta de Discord no se pudo leer.	Couldn't read your profile: Discord's response couldn't be read.	Não foi possível ler seu perfil: a resposta do Discord não pôde ser lida.
 No se pudo leer tu perfil: {}	Couldn't read your profile: {}	Não foi possível ler seu perfil: {}
@@ -1362,7 +1354,6 @@ Página {} · del {} al {}	Page {} · {} to {}	Página {} · do {} ao {}
 Quedan {} caracteres	{} characters left	Restam {} caracteres
 Quien tenga permiso de gestionar el servidor nunca pasa por AutoMod.	Anyone with permission to manage the server bypasses AutoMod.	Quem tem permissão para gerenciar o servidor nunca passa pelo AutoMod.
 Quiere ser tu amigo en Discord	Wants to be your friend on Discord	Quer ser seu amigo no Discord
-Quieta	Still	Parada
 Quieto por «Reducir movimiento» (Animaciones).	Still because of “Reduce motion” (Animations).	Parado por “Reduzir movimento” (Animações).
 Quieto: Windows tiene apagadas las animaciones.	Still: Windows has animations turned off.	Parado: as animações do Windows estão desligadas.
 Quita la sangría común al leer bloques de código.	Removes the common indentation when reading code blocks.	Remove o recuo comum ao ler blocos de código.
@@ -1445,7 +1436,6 @@ Roles exentos	Exempt roles	Cargos isentos
 Roles quitados	Roles removed	Cargos removidos
 Roles y permisos	Roles and permissions	Cargos e permissões
 Ruso	Russian	Russo
-Rápida	Fast	Rápida
 Rápido	Fast	Rápido
 SPOILER	SPOILER	SPOILER
 Sala de voz	Voice room	Sala de voz
@@ -1471,13 +1461,11 @@ Se desactivaron las medidas de seguridad del servidor.	The server's security mea
 Se guarda en el registro de auditoría	Saved in the audit log	Fica salvo no registro de auditoria
 Se informó de spam en el servidor.	Spam was reported in the server.	Foi denunciado spam no servidor.
 Se informó de una incursión en el servidor.	A raid was reported in the server.	Foi denunciado um ataque no servidor.
-Se mueve despacio y se para sin foco, minimizado o en la bandeja.	Moves slowly and stops when unfocused, minimized or in the tray.	Move-se devagar e para sem foco, minimizado ou na bandeja.
 Se necesita un enlace directo al CSS.	A direct link to the CSS is required.	É necessário um link direto para o CSS.
 Se perdió el hilo de red. Cierra sesión o reinicia la aplicación.	The network thread was lost. Log out or restart the app.	A thread de rede foi perdida. Saia da conta ou reinicie o app.
 Se puede elegir más de una respuesta	More than one answer can be chosen	É possível escolher mais de uma resposta
 Se puede mencionar	Can be mentioned	Pode ser mencionado
 Se salta la verificación	Bypasses verification	Ignora a verificação
-Se ve detrás del chat. Se detiene sin foco, minimizado o en la bandeja.	Shown behind the chat. Stops when unfocused, minimized or in the tray.	Aparece atrás do chat. Para sem foco, minimizado ou na bandeja.
 Segoe UI (la de Windows)	Segoe UI (the Windows one)	Segoe UI (a do Windows)
 Segoe UI Symbol	Segoe UI Symbol	Segoe UI Symbol
 Selección inválida.	Invalid selection.	Seleção inválida.
@@ -1508,7 +1496,6 @@ Sin audio: no se captura ningún sonido.	No audio: no sound is captured.	Sem áu
 Sin color	No color	Sem cor
 Sin conexión con Discord; se reintenta…	No connection to Discord; retrying…	Sem conexão com o Discord; tentando de novo…
 Sin estilo	No style	Sem estilo
-Sin fondo	No background	Sem fundo
 Sin motivo	No reason	Sem motivo
 Sin opciones adicionales.	No additional options.	Sem opções adicionais.
 Sin resultados	No results	Sem resultados
@@ -1523,7 +1510,6 @@ Solicitud de amistad recibida	Friend request received	Pedido de amizade recebido
 Solicitud enviada a {}.	Request sent to {}.	Pedido enviado para {}.
 Solicitud retirada.	Request withdrawn.	Pedido cancelado.
 Solo @menciones	Only @mentions	Somente @menções
-Solo MD	DMs only	Só MDs
 Solo adultos	Age-restricted	Só para adultos
 Solo al pulsar «Traducir», el texto del mensaje va a {}, sin tu cuenta, nombres, enlaces ni identificadores. Es gratuito: 5000 caracteres al día.	Only when you click “Translate”, the message text goes to {}, without your account, names, links or identifiers. It's free: 5000 characters a day.	Só ao clicar em “Traduzir”, o texto da mensagem vai para {}, sem sua conta, nomes, links nem identificadores. É grátis: 5000 caracteres por dia.
 Solo con la ventana de DisCol activa.	Only while the DisCol window is active.	Só com a janela do DisCol ativa.
@@ -2070,7 +2056,6 @@ Se perdió el micrófono. Puedes seguir escuchando la llamada.	The microphone wa
  y 	 and 	 e 
 Abrir al lado	Open side by side	Abrir ao lado
 Abrir de todas formas	Open anyway	Abrir mesmo assim
-Ahorro (15)	Saver (15)	Economia (15)
 Ajustar	Adjust	Ajustar
 Al entrar en la llamada: {}	On joining the call: {}	Ao entrar na chamada: {}
 Alguien que ya no ves	Someone you no longer see	Alguém que você não vê mais
@@ -2106,7 +2091,6 @@ Configuración teclas teclado combinaciones globales grabar quitar restablecer r
 Confirmar antes de llamar	Confirm before calling	Confirmar antes de ligar
 Corrector ortográfico	Spell checker	Corretor ortográfico
 Cuando entra en tu llamada	When they join your call	Quando entra na sua chamada
-Cuántas veces por segundo se mueve el fondo de la ventana. Si tu PC va justo, baja sola y vuelve a subir.	How many times per second the window background moves. If your PC struggles, it drops on its own and goes back up.	Quantas vezes por segundo o fundo da janela se move. Se o PC não der conta, baixa sozinha e volta a subir.
 Cuánto se baja	How much to lower	Quanto baixar
 Cuánto se bajan las demás aplicaciones	How much other apps are lowered	Quanto baixar os outros apps
 Dejar de silenciar	Unmute	Reativar som
@@ -2134,7 +2118,6 @@ Esconder sola la lista de miembros	Auto-hide the member list	Ocultar a lista de 
 Esconder solos los servidores y canales	Auto-hide servers and channels	Ocultar servidores e canais sozinhos
 Escuchar	Listen	Ouvir
 Este enlace parece peligroso	This link looks dangerous	Este link parece perigoso
-Fluidez del fondo	Background smoothness	Fluidez do fundo
 Fondo en movimiento	Moving background	Fundo em movimento
 Idioma del corrector	Spell checker language	Idioma do corretor
 Ignorar por ahora	Ignore for now	Ignorar por enquanto
@@ -2145,7 +2128,6 @@ Juego	Game	Jogo
 Limpiar la caché al cerrar	Clear the cache on exit	Limpar o cache ao fechar
 Lleva a una dirección numérica, sin nombre.	It leads to a numeric address with no name.	Leva a um endereço numérico, sem nome.
 Lo que hay delante de la @ no es la web: solo está para confundir.	What comes before the @ isn't the site: it's only there to mislead.	O que vem antes do @ não é o site: só está ali para confundir.
-Media (30)	Medium (30)	Média (30)
 Menos graves	Less bass	Menos graves
 Mezcla letras de varios alfabetos para parecer otra dirección.	It mixes letters from several alphabets to look like another address.	Mistura letras de vários alfabetos para parecer outro endereço.
 Moverlo aunque Windows no anime	Move it even if Windows doesn't animate	Mover mesmo sem animações no Windows
@@ -2192,7 +2174,6 @@ Sonido de sus avisos	Notification sound	Som das notificações
 Sonidos	Sounds	Sons
 Sonidos y voz…	Sounds and voice…	Sons e voz…
 Streamer traductor privacidad local analíticas datos difuminar imágenes foto GPS lugar EXIF limpiar caché confirmar antes de llamar enlace desconocido dominios confianza	Streamer translator local privacy analytics data blur images photo GPS location EXIF clear cache confirm before calling unknown link trusted domains	Streamer tradutor privacidade local análises dados desfocar imagens foto GPS local EXIF limpar cache confirmar antes de ligar link desconhecido domínios confiança
-Suave (60)	Smooth (60)	Suave (60)
 Subrayar las palabras mal escritas	Underline misspelled words	Sublinhar palavras com erro
 Sugerencias de ortografía	Spelling suggestions	Sugestões de ortografia
 Todas las aplicaciones	All apps	Todos os apps
@@ -2210,7 +2191,6 @@ Ver el otro chat	Show the other chat	Ver o outro chat
 Volver a lo de antes	Restore what I had	Voltar ao que era
 Voz clara	Clear voice	Voz clara
 Windows no tiene diccionarios de español, inglés ni portugués. Instálalos en Configuración > Hora e idioma.	Windows has no Spanish, English or Portuguese dictionaries. Install them in Settings > Time & language.	O Windows não tem dicionários de espanhol, inglês nem português. Instale em Configurações > Hora e idioma.
-Windows tiene apagadas las animaciones, pero este fondo se mueve. Para pararlo, usa la velocidad «Quieta».	Windows has animations turned off, but this background moves. To stop it, use the “Still” speed.	As animações do Windows estão desligadas, mas este fundo se move. Para pará-lo, use a velocidade “Parada”.
 Windows tiene apagadas las animaciones: DisCol tampoco se anima.	Windows has animations turned off: DisCol doesn't animate either.	As animações do Windows estão desligadas: o DisCol também não anima.
 «Como siempre» es el sonido de Windows, o el de entrada de la llamada.	“Default” is the Windows sound, or the call's join sound.	“Padrão” é o som do Windows, ou o de entrada da chamada.
 ¿Llamar ahora?	Call now?	Ligar agora?
@@ -2241,7 +2221,6 @@ Actualizar catálogo	Update catalog	Atualizar catálogo
 Ajustar la tasa de vídeo a la conexión	Adjust video bitrate to the connection	Ajustar a taxa de bits do vídeo à conexão
 Ajustes	Settings	Configurações
 Amigos desde el {}	Friends since {}	Amigos desde {}
-Anuncio	Ad	Anúncio
 Automático	Automatic	Automático
 Avisa cuando cambia el número de amigos o llegan solicitudes.	Notifies you when your friend count changes or you get a friend request.	Avisa quando o número de amigos muda ou chegam pedidos de amizade.
 Avisar de nuevas solicitudes	Notify me of new requests	Avisar sobre novos pedidos
@@ -2271,7 +2250,6 @@ Elemento desconocido.	Unknown item.	Item desconhecido.
 Enlace copiado	Link copied	Link copiado
 Escribe un nombre de archivo válido sin rutas.	Enter a valid file name without a path.	Digite um nome de arquivo válido sem caminho.
 Etiquetar mensajes visibles	Label visible messages	Marcar mensagens visíveis
-Falta la carpeta de datos.	Data folder missing.	Pasta de dados ausente.
 Firma de catálogo inválida.	Invalid catalog signature.	Assinatura do catálogo inválida.
 Google Lens	Google Lens	Google Lens
 Guardar como…	Save as…	Salvar como…
@@ -2304,7 +2282,6 @@ Muestra tus permisos de escritura y gestión en el canal abierto.	Shows your mes
 Móvil	Mobile	Celular
 Música	Music	Música
 Nativos	Native	Nativos
-No hay letra disponible.	No lyrics available.	Letra indisponível.
 No se encontró texto en la imagen.	No text found in the image.	Nenhum texto encontrado na imagem.
 No se pudo consultar la reacción	Couldn't check the reaction	Não foi possível consultar a reação
 No se pudo copiar el enlace.	Couldn't copy the link.	Não foi possível copiar o link.
@@ -2312,7 +2289,6 @@ No se pudo copiar la imagen.	Couldn't copy the image.	Não foi possível copiar 
 No se pudo descargar el archivo de GitHub.	Couldn't download the file from GitHub.	Não foi possível baixar o arquivo do GitHub.
 No se pudo guardar el adjunto. Elige un archivo nuevo.	Couldn't save the attachment. Choose a new file.	Não foi possível salvar o anexo. Escolha um novo arquivo.
 No se pudo guardar el catálogo.	Couldn't save the catalog.	Não foi possível salvar o catálogo.
-No se pudo iniciar la conexión segura.	Couldn't establish a secure connection.	Não foi possível iniciar uma conexão segura.
 No se pudo leer la imagen. Comprueba el idioma de OCR instalado en Windows.	Couldn't read the image. Check the OCR language installed in Windows.	Não foi possível ler a imagem. Confira o idioma de OCR instalado no Windows.
 No se pudo leer la lista de reacciones.	Couldn't load the reaction list.	Não foi possível carregar a lista de reações.
 Nombre del archivo	File name	Nome do arquivo
@@ -2354,10 +2330,6 @@ Web	Web	Web
 Ya no hay reacciones.	No reactions left.	Não há mais reações.
 enlace, imagen, vídeo, archivo, embed o sticker	link, image, video, file, embed or sticker	link, imagem, vídeo, arquivo, conteúdo incorporado ou figurinha
 hardware	hardware	hardware
-no está WebView2	WebView2 is missing	WebView2 ausente
-no se pudo abrir WebView2	couldn't open WebView2	não foi possível abrir o WebView2
-sin controlador de WebView2	no WebView2 controller	sem controlador do WebView2
-sin entorno de WebView2	no WebView2 environment	sem ambiente do WebView2
 software	software	software
 {} · Versión {} · Autor {}	{} · Version {} · Author {}	{} · Versão {} · Autor {}
 {} · {}×{} · {} fps · {} · {}\n{} kb/s · objetivo {} kb/s · pérdida {}	{} · {}×{} · {} fps · {} · {}\n{} kb/s · target {} kb/s · loss {}	{} · {}×{} · {} fps · {} · {}\n{} kb/s · meta {} kb/s · perda {}
@@ -2369,10 +2341,7 @@ software	software	software
 12 horas sin AM/PM	12-hour without AM/PM	12 horas sem AM/PM
 24 horas	24-hour	24 horas
 Abajo	Bottom	Embaixo
-Abre el chat de la llamada mientras escuchas una canción.	Open the call chat while listening to a song.	Abra o chat da chamada enquanto ouve uma música.
-Accesibilidad reducir movimiento fondo en movimiento fondo vivo galería descargar fondos efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre	Accessibility reduce motion animated background live wallpaper gallery download backgrounds effects smoothness fps speed GIF animated avatars banner mouse hover smooth fast elastic messages transitions channels windows menus dialogs reactions scrolling snow December battery welcome greeting name	Acessibilidade reduzir movimento fundo animado plano de fundo dinâmico galeria baixar fundos efeitos fluidez fps velocidade GIF avatares animados banner mouse passar o cursor suave rápido elástico mensagens transição canais janelas menus diálogos reações rolagem neve dezembro bateria boas-vindas saudação nome
 Activar vista previa	Enable preview	Ativar prévia
-Actualizar vista previa	Refresh preview	Atualizar prévia
 Ahorrar al desconectar el cargador	Save power when unplugged	Economizar energia ao desconectar o carregador
 Al alcanzar el límite se descartan primero las imágenes que llevan más tiempo sin usarse. Cambiarlo vacía la caché de píxeles.	When the cache is full, the least recently used images are removed first. Changing the limit clears the pixel cache.	Quando o cache atinge o limite, as imagens que estão há mais tempo sem uso são removidas primeiro. Alterar o limite limpa o cache de pixels.
 Alto contraste	High contrast	Alto contraste
@@ -2389,16 +2358,12 @@ Ayer	Yesterday	Ontem
 Barra de título de DisCol	DisCol title bar	Barra de título do DisCol
 Bienvenida	Welcome	Boas-vindas
 Bienvenida y estadísticas	Welcome and stats	Boas-vindas e estatísticas
-Brillo	Brightness	Brilho
 Buenas noches	Good evening	Boa noite
 Buenas tardes	Good afternoon	Boa tarde
 Buenos días	Good morning	Bom dia
 Caché de imágenes	Image cache	Cache de imagens
 Caché incluida en DisCol	Cache included in DisCol	Cache incluído no DisCol
 Calidad reducida por la red	Lower quality due to network conditions	Qualidade reduzida devido à conexão
-Canción enviada.	Song sent.	Música enviada.
-Catálogo de fondos inválido.	Invalid background catalog.	Catálogo de planos de fundo inválido.
-Ceniza	Ash	Cinza
 Centro	Center	Centro
 Completar con Tab	Complete with Tab	Completar com Tab
 Conectando… · 	Connecting… · 	Conectando… · 
@@ -2406,25 +2371,18 @@ Consumo	Resource usage	Uso de recursos
 Contenido oculto por el modo streamer.	Content hidden by Streamer Mode.	Conteúdo oculto pelo modo streamer.
 Crear emoji	Create emoji	Criar emoji
 Derecha	Right	Direita
-Descargando y verificando…	Downloading and verifying…	Baixando e verificando…
-Descargar y aplicar	Download and apply	Baixar e aplicar
 Desenfoque	Blur	Desfoque
 Deslizar al cambiar de servidor	Slide when switching servers	Usar transição deslizante ao trocar de servidor
 Desmarca la fuente para volver a la elegida en Estilo de nombres.	Deselect the font to go back to the one you chose under Name Style.	Desmarque a fonte para voltar à que você escolheu em Estilo do nome.
 Detener la prueba	Stop test	Parar teste
 Dirección completa oculta por el modo streamer.	Full address hidden by Streamer Mode.	Endereço completo oculto pelo modo streamer.
-DiscolFy está ocupado.	DiscolFy is busy.	O DiscolFy está ocupado.
-DiscolFy · Cajón	DiscolFy · Drawer	DiscolFy · Gaveta
-DiscolFy · Reproductor	DiscolFy · Player	DiscolFy · Player
 Diseño de la app barra de título sistema densidad tamaño texto zoom compacto burbujas mensajes columnas canales miembros ancho arrastrar esconder barra lateral borde retardo dos chats paralelo al lado dividir bandeja inicio Windows RAM CPU monitor consumo caché MB optimización carpeta reiniciar adjuntos pegar imagen OCR spoiler	App layout title bar system density text size zoom compact bubbles messages columns channels members width drag hide sidebar edge delay two chats parallel side by side split tray startup Windows RAM CPU monitor usage cache MB optimization folder restart attachments paste image OCR spoiler	Layout do aplicativo barra de título sistema densidade tamanho do texto zoom compacto balões mensagens colunas canais membros largura arrastar ocultar barra lateral borda atraso dois chats paralelos lado a lado dividir bandeja inicialização Windows RAM CPU monitor consumo cache MB otimização pasta reiniciar anexos colar imagem OCR spoiler
 Dom	Sun	Dom
 Duración en esta sesión	Duration this session	Duração nesta sessão
 El 0 desactiva el reloj grande. Mueve el ratón o pulsa una tecla para volver.	Set to 0 to disable the large clock. Move the mouse or press any key to return.	Use 0 para desativar o relógio grande. Mova o mouse ou pressione uma tecla para voltar.
 El archivo .discoltema incluye colores y fondos integrados. Las imágenes personales y los bucles locales se excluyen.	The .discoltema file includes colors and built-in backgrounds. Personal images and local loops are excluded.	O arquivo .discoltema inclui cores e planos de fundo integrados. Imagens pessoais e loops locais ficam de fora.
-El tamaño o la huella del fondo no coincide.	The background's file size or checksum doesn't match.	O tamanho ou a soma de verificação do arquivo de fundo não confere.
 Elegir imagen	Choose image	Escolher imagem
 Elegir imagen para un emoji estático	Choose an image for a static emoji	Escolher uma imagem para um emoji estático
-Elige la fluidez antes de descargar. Los fondos se guardan en tu carpeta de fondos.	Choose a frame rate before downloading. Backgrounds are saved in your backgrounds folder.	Escolha a taxa de quadros antes de baixar. Os planos de fundo são salvos na sua pasta de planos de fundo.
 Elige un emoji para cambiar su nombre en este servidor.	Choose an emoji to rename it on this server.	Escolha um emoji para renomeá-lo neste servidor.
 Elige una imagen y usa de 2 a 32 letras sin tildes, números o guiones bajos.	Choose an image and enter 2 to 32 characters using only unaccented letters, numbers or underscores.	Escolha uma imagem e digite de 2 a 32 caracteres usando apenas letras sem acento, números ou sublinhados.
 Elige una ventana o pantalla	Choose a window or screen	Escolha uma janela ou tela
@@ -2437,23 +2395,17 @@ En pausa	Paused	Em pausa
 En pausa · 	Paused · 	Em pausa · 
 Envía los archivos por separado de la encuesta.	Send files separately from the poll.	Envie os arquivos separadamente da enquete.
 Escucha tu voz. El micrófono ya está cerrado.	Listen to your voice. The microphone is already off.	Ouça sua voz. O microfone já está desligado.
-Escuchar juntos	Listen along	Ouvir juntos
 Este dominio figura en la lista local de phishing.	This domain is on the local phishing list.	Este domínio está na lista local de phishing.
-Estrellas	Stars	Estrelas
 Estático	Static	Estático
 Estéreo · 128 kb/s	Stereo · 128 kb/s	Estéreo · 128 kb/s
 Estéreo · 192 kb/s	Stereo · 192 kb/s	Estéreo · 192 kb/s
 Exportar tema	Export theme	Exportar tema
 Filtrar GIF cargados	Filter loaded GIFs	Filtrar GIFs carregados
-Firma y miniaturas verificadas.	Signature and thumbnails verified.	Assinatura e miniaturas verificadas.
-Fondo verificado y aplicado.	Background verified and applied.	Plano de fundo verificado e aplicado.
-Fondo {} · {}	Background {} · {}	Plano de fundo {} · {}
 Fondos y animaciones	Backgrounds and animations	Planos de fundo e animações
 Formato de hora	Time format	Formato de hora
 Frase propia en lugar del saludo (hasta 48 caracteres)	Custom message instead of the greeting (up to 48 characters)	Mensagem personalizada no lugar da saudação (até 48 caracteres)
 Frecuentes y recientes	Frequently and recently used	Frequentes e recentes
 Fuentes instaladas	Installed fonts	Fontes instaladas
-Galería de fondos	Background gallery	Galeria de planos de fundo
 Guardar nombre	Save name	Salvar nome
 Habla ahora. Te escucharás en tres segundos.	Speak now. You'll hear yourself in three seconds.	Fale agora. Você vai ouvir sua voz em três segundos.
 Habla durante tres segundos. Escucharás la grabación solo en este equipo.	Speak for three seconds. The recording will only play on this computer.	Fale por três segundos. A gravação só será reproduzida neste computador.
@@ -2461,7 +2413,6 @@ Hola	Hello	Olá
 Horizontal	Horizontal	Horizontal
 Idioma de la aplicación	App language	Idioma do aplicativo
 Importar tema	Import theme	Importar tema
-Imágenes, vídeos y bucles	Images, videos and loops	Imagens, vídeos e loops
 Inactivo	Idle	Ausente
 Intenso	Intense	Intenso
 Ir al primer mensaje sin leer	Go to first unread message	Ir para a primeira mensagem não lida
@@ -2469,17 +2420,13 @@ Izquierda	Left	Esquerda
 Jue	Thu	Qui
 Jugando a {} · Desde {}	Playing {} · Since {}	Jogando {} · Desde {}
 La imagen se recorta al centro y se publica como PNG estático al pulsar «Crear emoji».	When you select “Create emoji”, the image is cropped around the center and uploaded as a static PNG.	Ao clicar em “Criar emoji”, a imagem é recortada a partir do centro e publicada como PNG estático.
-La invitación caducó	Invite expired	O convite expirou
-La versión de la galería es anterior a la instalada.	The gallery version is older than the installed version.	A versão da galeria é anterior à versão instalada.
 Las invitaciones están ocultas por el modo streamer.	Invites are hidden by Streamer Mode.	O modo streamer oculta os convites.
 Lun	Mon	Seg
-MP4 y GIF de hasta 1280 × 720 y 64 MB. Se repiten los primeros 12 segundos a 15 fps, sin sonido.	MP4 and GIF files up to 1280 × 720 and 64 MB. The first 12 seconds loop at 15 fps without sound.	Arquivos MP4 e GIF de até 1280 × 720 e 64 MB. Os primeiros 12 segundos se repetem a 15 fps, sem som.
 Mar	Tue	Ter
 Medir de nuevo	Measure again	Medir novamente
 Memoria privada y porcentaje de CPU del equipo. La segunda lectura muestra la CPU.	Private memory and percentage of total CPU usage. CPU usage appears on the second reading.	Memória privada e porcentagem de uso da CPU do computador. O uso da CPU aparece na segunda medição.
 Mensajes en memoria · {}	Messages in memory · {}	Mensagens na memória · {}
 Miembros ≈ {} · En línea ≈ {}. Discord no proporcionó los valores marcados con —. La actividad refleja solo los mensajes en memoria.	Members ≈ {} · Online ≈ {}. Discord didn't provide the values marked with —. Activity only reflects messages in memory.	Membros ≈ {} · Online ≈ {}. O Discord não forneceu os valores marcados com —. A atividade considera apenas as mensagens na memória.
-Miniatura dañada.	Corrupted thumbnail.	Miniatura corrompida.
 Mié	Wed	Qua
 Modo ultraligero	Ultralight mode	Modo ultraleve
 No hay canales recomendados visibles.	No recommended channels are visible.	Nenhum canal recomendado está visível.
@@ -2489,20 +2436,13 @@ No hay ventanas disponibles. Restaura la ventana y vuelve a intentarlo.	No windo
 No se encontró un mensaje sin leer en esa página.	No unread messages found on that page.	Nenhuma mensagem não lida foi encontrada nessa página.
 No se pudieron leer los recuentos	Couldn't retrieve the counts	Não foi possível obter as contagens
 No se pudo abrir o guardar el tema de DisCol. Comprueba el archivo y sus permisos.	Couldn't open or save the DisCol theme. Check the file and its permissions.	Não foi possível abrir ou salvar o tema do DisCol. Verifique o arquivo e as permissões.
-No se pudo aplicar el fondo.	Couldn't apply the background.	Não foi possível aplicar o plano de fundo.
 No se pudo aplicar el silencio local.	Couldn't mute locally.	Não foi possível silenciar localmente.
 No se pudo cambiar el nombre del emoji	Couldn't rename the emoji	Não foi possível renomear o emoji
 No se pudo cargar el primer mensaje sin leer	Couldn't load the first unread message	Não foi possível carregar a primeira mensagem não lida
 No se pudo crear el emoji	Couldn't create the emoji	Não foi possível criar o emoji
-No se pudo descargar el fondo.	Couldn't download the background.	Não foi possível baixar o plano de fundo.
 No se pudo eliminar el emoji	Couldn't delete the emoji	Não foi possível excluir o emoji
-No se pudo enviar al canal actual.	Couldn't send to the current channel.	Não foi possível enviar para o canal atual.
 No se pudo guardar el apodo en este equipo.	Couldn't save the nickname on this computer.	Não foi possível salvar o apelido neste computador.
-No se pudo guardar el fondo.	Couldn't save the background.	Não foi possível salvar o plano de fundo.
-No se pudo importar el vídeo. Usa un MP4 o GIF de hasta 1280 × 720 y 64 MB.	Couldn't import the video. Use an MP4 or GIF up to 1280 × 720 and 64 MB.	Não foi possível importar o vídeo. Use um MP4 ou GIF de até 1280 × 720 e 64 MB.
-No se pudo iniciar DiscolFy.	Couldn't start DiscolFy.	Não foi possível iniciar o DiscolFy.
 No se pudo leer la bienvenida. Puede estar desactivada	Couldn't load the welcome screen. It may be disabled	Não foi possível carregar a tela de boas-vindas. Ela pode estar desativada
-No se pudo preparar el desenfoque. Se conserva el vídeo original.	Couldn't set up blur. The original video will be used.	Não foi possível configurar o desfoque. O vídeo original será mantido.
 No se pudo reproducir la prueba.	Couldn't play the test recording.	Não foi possível reproduzir a gravação de teste.
 Nombre del emoji	Emoji name	Nome do emoji
 Ocultar la barra al dejar de desplazar	Hide the scrollbar when scrolling stops	Ocultar a barra de rolagem ao parar de rolar
@@ -2517,8 +2457,6 @@ Reacciones	Reactions	Reações
 Reanudar	Resume	Retomar
 Recuentos de Discord no disponibles. La actividad refleja solo los mensajes en memoria.	Discord counts unavailable. Activity only reflects messages in memory.	Contagens do Discord indisponíveis. A atividade considera apenas as mensagens na memória.
 Reloj en reposo	Idle clock	Relógio em repouso
-Retira los archivos pendientes antes de compartir música.	Remove pending files before sharing music.	Remova os arquivos pendentes antes de compartilhar músicas.
-Sakura	Sakura	Sakura
 Salir (Esc)	Exit (Esc)	Sair (Esc)
 Se comprueba en este equipo, incluso para dominios de confianza. La lista se actualiza con el catálogo firmado de la tienda.	Checks run locally, even for trusted domains. The list is updated with the store's signed catalog.	A verificação é feita neste computador, mesmo para domínios confiáveis. A lista é atualizada junto com o catálogo assinado da loja.
 Se eliminará del servidor de forma permanente.	It will be permanently deleted from the server.	O emoji será excluído permanentemente do servidor.
@@ -2529,7 +2467,6 @@ Silenciar directo	Mute stream	Silenciar transmissão
 Silenciar {} en esta sesión	Mute {} for this session	Silenciar {} nesta sessão
 Sin coincidencias en los GIF cargados. Abre Favoritos o Tendencias antes de filtrar.	No matches in the loaded GIFs. Open Favorites or Trending before filtering.	Nenhum resultado nos GIFs carregados. Abra Favoritos ou Em alta antes de filtrar.
 Sin datos	No data	Sem dados
-Sincronizar	Sync	Sincronizar
 Solo puedes asignar apodos a tus amigos.	You can only give nicknames to friends.	Você só pode dar apelidos aos seus amigos.
 Superposición para juegos	Game overlay	Sobreposição em jogos
 Sustituye la ventana flotante por los nombres de quienes hablan. Los clics pasan al juego. Usa el modo ventana o sin bordes.	Replaces the floating window with the names of people speaking. Clicks go through to the game. Use windowed or borderless mode.	Substitui a janela flutuante pelos nomes de quem está falando. Os cliques vão direto para o jogo. Use o modo janela ou sem bordas.
@@ -2540,11 +2477,9 @@ Usa /encuesta Pregunta | Opción 1 | Opción 2. Admite de 2 a 10 opciones de has
 Usa de 2 a 32 letras sin tildes, números o guiones bajos.	Use 2 to 32 characters consisting of unaccented letters, numbers or underscores.	Use de 2 a 32 caracteres, apenas letras sem acento, números ou sublinhados.
 Usa la barra propia de DisCol. Para ver RAM y CPU, activa también el monitor en Distribución y DisCol.	Use DisCol's own title bar. To see RAM and CPU usage, also enable the monitor under Layout and DisCol.	Use a barra de título do DisCol. Para ver o uso de RAM e CPU, ative também o monitor em Layout e DisCol.
 Varias respuestas · 24 h	Multiple answers · 24 h	Várias respostas · 24 h
-Ver galería	View gallery	Ver galeria
 Vertical	Vertical	Vertical
 Vie	Fri	Sex
 Vista previa · Ágil, pingüino 0123456789	Preview · Quick, nimble penguin 0123456789	Prévia · Ágil, pinguim 0123456789
-Vuelve a abrir la galería.	Reopen the gallery.	Abra a galeria novamente.
 Ya no puedes crear emojis en este servidor.	You can no longer create emojis on this server.	Você não pode mais criar emojis neste servidor.
 Ya no puedes editar ese emoji.	You can no longer edit that emoji.	Você não pode mais editar esse emoji.
 Ya tienes 256 apodos. Quita uno para añadir otro.	You already have 256 nicknames. Remove one to add another.	Você já tem 256 apelidos. Remova um para adicionar outro.
@@ -2555,18 +2490,9 @@ sep	Sep	set
 {} horas	{} hours	{} horas
 ¡{}, {}!	{}, {}!	{}, {}!
 ¿Eliminar el emoji «{}»?	Delete the emoji “{}”?	Excluir o emoji “{}”?
-#{} abre la lectura del canal.	#{} makes the channel readable.	#{} abre a leitura do canal.
-#{} concede permisos de gestión.	#{} grants management permissions.	#{} concede permissões de gestão.
-#{} permite enviar mensajes.	#{} allows sending messages.	#{} permite enviar mensagens.
-#{} tiene una excepción individual. Permisos añadidos: {}. Retirados: {}.	#{} has an individual override. Permissions added: {}. Removed: {}.	#{} tem uma exceção individual. Permissões adicionadas: {}. Retiradas: {}.
-#{} tiene una excepción individual. Permisos concedidos: {}. Denegados: {}. Faltan roles para calcular el resultado.	#{} has an individual override. Permissions granted: {}. Denied: {}. Some roles are missing to work out the result.	#{} tem uma exceção individual. Permissões concedidas: {}. Negadas: {}. Faltam cargos para calcular o resultado.
-#{} · {} s	#{} · {} s	#{} · {} s
 @everyone concede permisos peligrosos a todos.	@everyone grants dangerous permissions to everybody.	@everyone concede permissões perigosas a todos.
-Abriendo YouTube Music…	Opening YouTube Music…	Abrindo o YouTube Music…
 Abrir el chat activo en una ventana flotante	Open the active chat in a floating window	Abrir o chat ativo em uma janela flutuante
-Abrir en YouTube Music	Open in YouTube Music	Abrir no YouTube Music
 Abrir incidencia	Open an issue	Abrir uma issue
-Abrir o cerrar DiscolFy. {} de {}	Open or close DiscolFy. {} by {}	Abrir ou fechar o DiscolFy. {} de {}
 Acción	Action	Ação
 Activar	Turn on	Ativar
 Activar el micrófono	Unmute microphone	Ativar o microfone
@@ -2589,7 +2515,6 @@ Altavoz	Speaker	Alto-falante
 Alternar No molestar	Toggle Do Not Disturb	Alternar Não perturbe
 Ampliar el avatar de {}	Enlarge {}'s avatar	Ampliar o avatar de {}
 Ancho del tercer chat	Third chat width	Largura do terceiro chat
-Animar el fondo bajo el puntero a 15 fps	Animate the background under the pointer at 15 fps	Animar o fundo sob o ponteiro a 15 fps
 Anunciar mensajes nuevos al lector de pantalla	Announce new messages to the screen reader	Anunciar mensagens novas ao leitor de tela
 Apagados	Off	Desligados
 Archivos temporales	Temporary files	Arquivos temporários
@@ -2613,8 +2538,6 @@ Bordes	Borders	Bordas
 Bot · {}	Bot · {}	Bot · {}
 Buscando la letra…	Looking for the lyrics…	Procurando a letra…
 Buscar canales, personas, ajustes, acciones o cálculos	Search channels, people, settings, actions or calculations	Buscar canais, pessoas, configurações, ações ou cálculos
-Buscar en YouTube Music	Search YouTube Music	Buscar no YouTube Music
-Cada vista previa descarga un archivo temporal de hasta 48 MB.	Each preview downloads a temporary file of up to 48 MB.	Cada prévia baixa um arquivo temporário de até 48 MB.
 Cambiar fondo	Change background	Trocar fundo
 Cambios completados: {}. Fallidos o sin intentar: {}. Omitidos por cambios externos: {}. {}	Changes completed: {}. Failed or not attempted: {}. Skipped because of outside changes: {}. {}	Mudanças concluídas: {}. Com falha ou não tentadas: {}. Ignoradas por mudanças externas: {}. {}
 Canal {}: {}	Channel {}: {}	Canal {}: {}
@@ -2624,77 +2547,56 @@ Cancelación de eco desactivada.	Echo cancellation is off.	Cancelamento de eco d
 Cancelación local seleccionada. Se adapta al sonido de los altavoces mientras hablas.	Local cancellation selected. It adapts to the speaker sound while you talk.	Cancelamento local selecionado. Ele se adapta ao som dos alto-falantes enquanto você fala.
 Cancelar el eco en llamadas	Cancel echo in calls	Cancelar o eco nas chamadas
 Canción anterior	Previous song	Música anterior
-Canción de YouTube Music	YouTube Music song	Música do YouTube Music
 Canción siguiente	Next song	Próxima música
-Carátulas de YouTube	YouTube cover art	Capas do YouTube
 Centro de control	Control center	Central de controle
 Centro de pruebas	Test center	Central de testes
-Cerrando la sesión…	Signing out…	Encerrando a sessão…
 Cerrar chat flotante	Close floating chat	Fechar chat flutuante
-Cerrar el karaoke	Close karaoke	Fechar o karaokê
 Cerrar el resumen de la llamada	Close the call summary	Fechar o resumo da chamada
 Cerrar la vista ampliada del avatar de {}	Close the enlarged view of {}'s avatar	Fechar a visualização ampliada do avatar de {}
-Cerrar sesión y borrar los datos de YouTube Music	Sign out and delete YouTube Music data	Sair e apagar os dados do YouTube Music
 Cerrar y restaurar	Close and restore	Fechar e restaurar
 Claro	Light	Claro
 Clic	Click	Clique
-Colores de la carátula	Cover art colors	Cores da capa
 Como Windows	Same as Windows	Igual ao Windows
 Complementos	Plugins	Complementos
 Conexiones de esta sesión	Connections in this session	Conexões desta sessão
 Configuración actividad juego música perfil perfiles de ajustes modo trabajo noche	Settings activity game music profile setting profiles work mode night	Configurações atividade jogo música perfil perfis de configurações modo trabalho noite
-Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones centro de pruebas diagnóstico red ping Discord altavoz códec vídeo auxiliar YouTube Music eco ganancia	Settings audio input output microphone mic test playback speakers volume noise suppression threshold devices camera call floating window overlay games sound equalizer bass clear voice lower the game when someone talks volume of other apps test center diagnostics network ping Discord speaker codec video helper echo gain	Configurações áudio entrada saída microfone testar teste retorno alto-falantes volume supressão de ruído limiar dispositivos câmera chamada janela flutuante sobreposição jogos som equalizador graves voz clara baixar o jogo quando alguém fala volume de outros aplicativos central de testes diagnóstico rede ping Discord alto-falante codec vídeo auxiliar eco ganho
-Consultando YouTube Music…	Checking YouTube Music…	Consultando o YouTube Music…
 Contar solicitudes por dominio en memoria	Count requests per domain in memory	Contar solicitações por domínio na memória
 Contenido oculto	Hidden content	Conteúdo oculto
 Control e Intro abre el canal al lado. Mayús y F10 abre el menú.	Ctrl+Enter opens the channel on the side. Shift+F10 opens the menu.	Ctrl e Enter abre o canal ao lado. Shift e F10 abre o menu.
 Copiar código	Copy code	Copiar código
-Correcto. YouTube Music responde y el motor web está instalado.	All good. YouTube Music responds and the web engine is installed.	Tudo certo. O YouTube Music responde e o motor web está instalado.
 Crítica	Critical	Crítica
 Cuelga la llamada antes de restaurar.	Hang up before restoring.	Desligue a chamada antes de restaurar.
 Códec de vídeo	Video codec	Codec de vídeo
 Dejar de mantener encima	Stop keeping on top	Parar de manter por cima
-Descargando fondo	Downloading background	Baixando fundo
 Descargas	Downloads	Downloads
 DisCol {}\nSistema: {}\nFallo interno de {}\nLínea de código: {}	DisCol {}\nSystem: {}\nInternal failure in {}\nLine of code: {}	DisCol {}\nSistema: {}\nFalha interna de {}\nLinha de código: {}
 Discord no devolvió todos los datos necesarios.	Discord did not return all the data needed.	O Discord não devolveu todos os dados necessários.
-El acento y el fondo siguen a la canción.	The accent and the background follow the song.	A cor de destaque e o fundo acompanham a música.
 El bot tiene permisos de gestión o moderación.	The bot has management or moderation permissions.	O bot tem permissões de gestão ou moderação.
-El disco asoma de la funda y gira mientras suena.	The record peeks out of the sleeve and spins while it plays.	O disco aparece fora da capa e gira enquanto toca.
 Elige al menos un canal de texto.	Choose at least one text channel.	Escolha pelo menos um canal de texto.
-Elige una canción en Explorar	Pick a song in Explore	Escolha uma música em Explorar
 Elige una prueba. El micrófono solo mide el nivel y el altavoz reproduce un tono suave. No se graba ni se envía audio.	Choose a test. The microphone only measures the level and the speaker plays a soft tone. No audio is recorded or sent.	Escolha um teste. O microfone só mede o nível e o alto-falante toca um tom suave. Nenhum áudio é gravado ou enviado.
 En Atajos puedes asignar una tecla global de pánico. Al volver, activa tú el micrófono, la cámara o el directo.	In Shortcuts you can assign a global panic key. When you come back, turn the microphone, camera or stream on yourself.	Em Atalhos você pode definir uma tecla global de pânico. Ao voltar, ative você mesmo o microfone, a câmera ou a transmissão.
-En el cajón usa Ctrl + Espacio para pausar, Ctrl + ← o → para cambiar y Ctrl + ↑ o ↓ para el volumen.	In the drawer, use Ctrl + Space to pause, Ctrl + ← or → to change songs and Ctrl + ↑ or ↓ for the volume.	Na gaveta, use Ctrl + Espaço para pausar, Ctrl + ← ou → para trocar e Ctrl + ↑ ou ↓ para o volume.
 Entrar al canal de voz	Join the voice channel	Entrar no canal de voz
 Entrar en la llamada	Join the call	Entrar na chamada
 Error	Error	Erro
 Es de confianza	Is trusted	É de confiança
 Esa versión se omitió al restaurar. Se avisará de la siguiente.	That version was skipped when restoring. You will be told about the next one.	Essa versão foi ignorada ao restaurar. Você será avisado da próxima.
 Escucha el tono de prueba.	Listen to the test tone.	Ouça o tom de teste.
-Escuchando YouTube Music: {} · {}	Listening to YouTube Music: {} · {}	Ouvindo YouTube Music: {} · {}
-Escuchar juntos en YouTube Music	Listen together on YouTube Music	Ouvir juntos no YouTube Music
 Escuchar mi voz	Hear my voice	Ouvir minha voz
 Escuchar {}	Listen to {}	Ouvir {}
 Este es el informe completo. GitHub se abre sin adjuntar nada. Tú decides qué publicar.	This is the full report. GitHub opens without attaching anything. You decide what to post.	Este é o relatório completo. O GitHub abre sem anexar nada. Você decide o que publicar.
 Eventos y voz	Events and voice	Eventos e voz
 Expandir categoría	Expand category	Expandir categoria
-Explorar	Explore	Explorar
 Falla. El auxiliar no respondió correctamente. Reinstala la versión incluida con DisCol.	Failed. The helper did not reply correctly. Reinstall the version included with DisCol.	Falha. O auxiliar não respondeu corretamente. Reinstale a versão incluída no DisCol.
 Falla. El códec elegido no generó vídeo. Usa H.264 o actualiza el controlador gráfico.	Failed. The chosen codec produced no video. Use H.264 or update the graphics driver.	Falha. O codec escolhido não gerou vídeo. Use H.264 ou atualize o driver gráfico.
 Falla. El dispositivo no mantuvo el flujo de audio. Reconéctalo o elige otro.	Failed. The device did not keep the audio flowing. Reconnect it or choose another.	Falha. O dispositivo não manteve o fluxo de áudio. Reconecte-o ou escolha outro.
-Falla. Falta WebView2. Instálalo desde la página de Microsoft y vuelve a probar.	Failed. WebView2 is missing. Install it from Microsoft's page and try again.	Falha. Falta o WebView2. Instale-o pela página da Microsoft e teste de novo.
 Falla. La prueba se interrumpió. Reinicia DisCol y reintenta.	Failed. The test was interrupted. Restart DisCol and try again.	Falha. O teste foi interrompido. Reinicie o DisCol e tente de novo.
 Falla. No se pudo abrir el altavoz. Conecta el dispositivo o elige otra salida.	Failed. The speaker could not be opened. Connect the device or choose another output.	Falha. Não foi possível abrir o alto-falante. Conecte o dispositivo ou escolha outra saída.
 Falla. No se pudo abrir el auxiliar de vídeo. Reinstala DisCol con su auxiliar original.	Failed. The video helper could not be opened. Reinstall DisCol with its original helper.	Falha. Não foi possível abrir o auxiliar de vídeo. Reinstale o DisCol com o auxiliar original.
 Falla. No se pudo abrir el micrófono. Revisa el permiso de Windows y la entrada seleccionada.	Failed. The microphone could not be opened. Check the Windows permission and the selected input.	Falha. Não foi possível abrir o microfone. Confira a permissão do Windows e a entrada selecionada.
 Falla. No se pudo conectar con Discord. Revisa la red, el reloj y el cortafuegos.	Failed. Could not connect to Discord. Check the network, the clock and the firewall.	Falha. Não foi possível conectar ao Discord. Confira a rede, o relógio e o firewall.
 Falla. No se pudo iniciar HTTPS. Reinicia DisCol.	Failed. HTTPS could not be started. Restart DisCol.	Falha. Não foi possível iniciar o HTTPS. Reinicie o DisCol.
-Falla. No se pudo iniciar la conexión segura.	Failed. The secure connection could not be started.	Falha. Não foi possível iniciar a conexão segura.
 Falla. No se pudo iniciar la prueba. Cierra otras aplicaciones y reintenta.	Failed. The test could not be started. Close other applications and try again.	Falha. Não foi possível iniciar o teste. Feche outros aplicativos e tente de novo.
 Falla. Se agotó el tiempo. Vuelve a probar en unos segundos.	Failed. Time ran out. Try again in a few seconds.	Falha. O tempo acabou. Teste de novo em alguns segundos.
-Falla. YouTube Music no responde. Revisa la red y vuelve a probar.	Failed. YouTube Music does not respond. Check the network and try again.	Falha. O YouTube Music não responde. Confira a rede e teste de novo.
-Falta WebView2. Instálalo desde Microsoft y vuelve a abrir DiscolFy.	WebView2 is missing. Install it from Microsoft and open DiscolFy again.	Falta o WebView2. Instale-o pela Microsoft e abra o DiscolFy de novo.
 Fecha	Date	Data
 Fija	Fixed	Fixa
 Filtrar por {}	Filter by {}	Filtrar por {}
@@ -2717,22 +2619,15 @@ Invitaciones: {}	Invites: {}	Convites: {}
 Isla	Island	Ilha
 Karaoke	Karaoke	Karaokê
 La copia anterior falta o fue modificada. No se restauró.	The previous copy is missing or was modified. Nothing was restored.	A cópia anterior está faltando ou foi modificada. Nada foi restaurado.
-La música solo está disponible en Windows.	Music is only available on Windows.	A música só está disponível no Windows.
-La parte escuchada se dibuja como una onda.	The part you have heard is drawn as a wave.	A parte ouvida é desenhada como uma onda.
 La supresión de ruido está desactivada.	Noise suppression is off.	A supressão de ruído está desativada.
 La temporada cubre los colores de tu tema. Apágala para ver los cambios que guardes.	The season covers your theme's colors. Turn it off to see the changes you save.	A temporada cobre as cores do seu tema. Desligue-a para ver as mudanças que você salvar.
 Las invitaciones ya están pausadas y los canales ya tienen suficiente espera.	Invites are already paused and the channels already have enough slowmode.	Os convites já estão pausados e os canais já têm espera suficiente.
 Letra	Lyrics	Letra
-Letra más grande	Larger lyrics	Letra maior
-Letra más pequeña	Smaller lyrics	Letra menor
-Letras de canciones	Song lyrics	Letras de músicas
 Limpiar	Clear	Limpar
 Llamada de {} · 1 participante	{}'s call · 1 participant	Chamada de {} · 1 participante
 Llamada de {} · Más de {} participantes	{}'s call · More than {} participants	Chamada de {} · Mais de {} participantes
 Llamada de {} · {} participantes	{}'s call · {} participants	Chamada de {} · {} participantes
 Llamada saliente	Outgoing call	Chamada realizada
-Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. La música es la de YouTube Music dentro de DisCol. En «Invisible» no se publica nada.	Anyone who can see your status sees it. Games are recognised only by the program name, every 20 seconds. Music is the one from YouTube Music inside DisCol. While “Invisible”, nothing is published.	Vê quem pode ver seu status. Os jogos são reconhecidos só pelo nome do programa, a cada 20 segundos. A música é a do YouTube Music dentro do DisCol. Em «Invisível» nada é publicado.
-Los anuncios y Premium son los de tu cuenta. Letras de LRCLIB.	Ads and Premium are those of your account. Lyrics from LRCLIB.	Os anúncios e o Premium são os da sua conta. Letras do LRCLIB.
 Los cambios se guardan para el modo claro.	Changes are saved for light mode.	As mudanças são salvas para o modo claro.
 Los cambios se guardan para el modo oscuro.	Changes are saved for dark mode.	As mudanças são salvas para o modo escuro.
 Los roles combinados con @everyone conceden gestión o moderación.	The roles combined with @everyone grant management or moderation.	Os cargos combinados com @everyone concedem gestão ou moderação.
@@ -2754,16 +2649,13 @@ Modo o temporada inválidos.	Invalid mode or season.	Modo ou temporada inválido
 Monitor de recursos	Resource monitor	Monitor de recursos
 Mostrar contenido oculto	Show hidden content	Mostrar conteúdo oculto
 Mostrar desconectados	Show offline	Mostrar offline
-Mostrar lo que suena en DiscolFy	Show what is playing in DiscolFy	Mostrar o que toca no DiscolFy
 Mostrar mi música	Show my music	Mostrar minha música
 Navegación ampliada y detalles de llamada	Extended navigation and call details	Navegação ampliada e detalhes da chamada
 Navegar entre canales con Alt y las flechas o los botones laterales	Move between channels with Alt and the arrows or the side buttons	Navegar entre canais com Alt e as setas ou os botões laterais
 Navidad	Christmas	Natal
-No hay conexión con el servicio. Revisa la red y vuelve a intentarlo.	No connection to the service. Check the network and try again.	Sem conexão com o serviço. Confira a rede e tente de novo.
 No hay informes guardados.	There are no saved reports.	Não há relatórios salvos.
 No hay recuentos de miembros disponibles.	No member counts are available.	Não há contagens de membros disponíveis.
 No se detectaron riesgos en los permisos revisados.	No risks were found in the permissions reviewed.	Nenhum risco foi encontrado nas permissões revisadas.
-No se pudieron borrar todos los datos. Cierra DisCol y vuelve a intentarlo.	Not all data could be deleted. Close DisCol and try again.	Não foi possível apagar todos os dados. Feche o DisCol e tente de novo.
 No se pudo abrir el chat flotante.	The floating chat could not be opened.	Não foi possível abrir o chat flutuante.
 No se pudo borrar el informe.	The report could not be deleted.	Não foi possível apagar o relatório.
 No se pudo completar la operación de seguridad	The security operation could not be completed	Não foi possível concluir a operação de segurança
@@ -2783,7 +2675,6 @@ Pantalla completa. {}	Full screen. {}	Tela cheia. {}
 Pausa las invitaciones una hora y aplica al menos 30 segundos entre mensajes. La espera se mantiene hasta restaurar. Necesitas gestionar los canales elegidos.	Pauses invites for one hour and sets at least 30 seconds between messages. The slowmode stays until you restore. You need to be able to manage the chosen channels.	Pausa os convites por uma hora e aplica pelo menos 30 segundos entre mensagens. A espera se mantém até restaurar. Você precisa poder gerenciar os canais escolhidos.
 Plegar categoría	Collapse category	Recolher categoria
 Pon una canción para cantar.	Play a song to sing along.	Coloque uma música para cantar.
-Pon una canción para ver su letra.	Play a song to see its lyrics.	Coloque uma música para ver a letra.
 Por fecha	By date	Por data
 Por fecha se activa verano de junio a agosto, Halloween en octubre y Navidad en diciembre. Al terminar vuelve tu tema.	By date, summer runs from June to August, Halloween in October and Christmas in December. Your theme comes back afterwards.	Por data, o verão vai de junho a agosto, o Halloween em outubro e o Natal em dezembro. Ao terminar, seu tema volta.
 Posición de la canción	Song position	Posição da música
@@ -2791,7 +2682,6 @@ Posición del mensaje de voz	Voice message position	Posição da mensagem de voz
 Posición del vídeo	Video position	Posição do vídeo
 Privacidad activa. Las miniaturas se ocultan hasta emitir.	Privacy on. Thumbnails stay hidden until you stream.	Privacidade ativa. As miniaturas ficam ocultas até transmitir.
 Probar	Test	Testar
-Progreso ondulado	Wavy progress	Progresso ondulado
 Prueba cancelada.	Test cancelled.	Teste cancelado.
 Puede gestionar roles.	Can manage roles.	Pode gerenciar cargos.
 Puede gestionar webhooks.	Can manage webhooks.	Pode gerenciar webhooks.
@@ -2817,12 +2707,10 @@ Seguir cursor	Follow cursor	Seguir cursor
 Seguridad	Security	Segurança
 Seguridad del servidor	Server security	Segurança do servidor
 Separación	Spacing	Espaçamento
-Sesión cerrada y datos de YouTube Music borrados.	Signed out and YouTube Music data deleted.	Sessão encerrada e dados do YouTube Music apagados.
 Si una actualización no arranca, cierra DisCol y ejecuta %LOCALAPPDATA%\\DiscordLigero\\Rescate\\Volver.exe desde Windows.	If an update doesn't start, close DisCol and run %LOCALAPPDATA%\\DiscordLigero\\Rescate\\Volver.exe from Windows.	Se uma atualização não iniciar, feche o DisCol e execute %LOCALAPPDATA%\\DiscordLigero\\Rescate\\Volver.exe pelo Windows.
 Silenciar el micrófono	Mute microphone	Silenciar o microfone
 Sin conexiones registradas.	No connections recorded.	Nenhuma conexão registrada.
 Sin lupa	No magnifier	Sem lupa
-Solo en tu llamada. Vuelve sola a su volumen.	Only in your call. It returns to its volume by itself.	Só na sua chamada. Volta sozinha ao volume dela.
 Solo lectura. Se combinan los roles de los bots y miembros en memoria y se revisan excepciones de canal por rol y por persona. Fuera de la lista solo se conocen los roles propios de los bots y las excepciones explícitas. Un rol es amplio desde 10 miembros.	Read-only. The roles of bots and of members in memory are combined, and channel overrides per role and per person are checked. Outside the list, only bots' own roles and explicit overrides are known. A role is broad from 10 members.	Somente leitura. Os cargos dos bots e dos membros em memória são combinados, e as exceções de canal por cargo e por pessoa são revisadas. Fora da lista só se conhecem os cargos próprios dos bots e as exceções explícitas. Um cargo é amplo a partir de 10 membros.
 Solo se comparan nombres y fotos en memoria. Una coincidencia puede ser casual.	Only names and photos in memory are compared. A match may be a coincidence.	Só são comparados nomes e fotos na memória. Uma coincidência pode ser casual.
 Sonando	Playing	Tocando
@@ -2847,12 +2735,9 @@ Ver el perfil del autor	View the author's profile	Ver o perfil do autor
 Ver licencias MIT de las paletas	See the palettes' MIT licences	Ver licenças MIT das paletas
 Ver permisos	See permissions	Ver permissões
 Verano	Summer	Verão
-Vinilo que gira	Spinning vinyl	Vinil girando
-Vista previa de YouTube Music	YouTube Music preview	Prévia do YouTube Music
 Vista previa en vivo en Ajustes	Live preview in Settings	Prévia ao vivo em Configurações
 Visto hace <1 min	Seen <1 min ago	Visto há <1 min
 Visto hace {} min	Seen {} min ago	Visto há {} min
-Volumen de DiscolFy	DiscolFy volume	Volume do DiscolFy
 Volumen de voz	Voice volume	Volume da voz
 Volumen del vídeo	Video volume	Volume do vídeo
 Volver a la revisión	Back to the review	Voltar à revisão
@@ -2862,9 +2747,6 @@ Vídeos	Videos	Vídeos
 Windows confirma que la cancelación de eco está activa.	Windows confirms that echo cancellation is active.	O Windows confirma que o cancelamento de eco está ativo.
 Ya hay una operación de seguridad en curso. Vuelve a abrir esta sección cuando termine.	A security operation is already in progress. Open this section again when it finishes.	Já há uma operação de segurança em andamento. Abra esta seção de novo quando terminar.
 Ya no puedes gestionar el servidor.	You can no longer manage the server.	Você não pode mais gerenciar o servidor.
-YouTube Music	YouTube Music	YouTube Music
-YouTube Music funciona con el motor web de Windows, fuera de la memoria de DisCol. Suele ocupar entre 350 y 450 MB mientras suena. Tras unos minutos en pausa y con el cajón cerrado, se cierra solo y recuerda por dónde ibas.	YouTube Music runs on Windows' web engine, outside DisCol's memory. It usually takes 350 to 450 MB while playing. After a few minutes paused with the drawer closed, it shuts down by itself and remembers where you were.	O YouTube Music funciona com o motor web do Windows, fora da memória do DisCol. Costuma ocupar entre 350 e 450 MB enquanto toca. Depois de alguns minutos em pausa e com a gaveta fechada, ele se fecha sozinho e lembra onde você parou.
-YouTube Music se cerró. Comprueba WebView2 y la conexión, y vuelve a intentarlo.	YouTube Music closed. Check WebView2 and the connection, and try again.	O YouTube Music se fechou. Confira o WebView2 e a conexão e tente de novo.
 aplicación	application	aplicativo
 imágenes	images	imagens
 {} · ID {}\n{}\nPermisos revisados: {}	{} · ID {}\n{}\nPermissions reviewed: {}	{} · ID {}\n{}\nPermissões revisadas: {}
@@ -2905,3 +2787,565 @@ Activado	On	Ativado
 Menciones distintas por mensaje (de 1 a 50)	Unique mentions per message (1 to 50)	Menções diferentes por mensagem (de 1 a 50)
 Color del banner (sin imagen)	Banner color (no image)	Cor do banner (sem imagem)
 Voz	Voice	Voz
+1 canción	1 song	1 música
+1 canción en la cola	1 song in the queue	1 música na fila
+1 vez	once	1 vez
+A la cola	Add to queue	Pôr na fila
+Abre antes el chat al que quieres enviarlo.	Open the chat you want to send it to first.	Abra antes o chat para onde você quer enviar.
+Abre el chat de la encuesta para poder leer los votos.	Open the poll's chat so the votes can be read.	Abra o chat da enquete para ler os votos.
+Abre un chat para enviarla	Open a chat to send it	Abra um chat para enviar
+Abril	April	Abril
+Abrir Amigos	Open Friends	Abrir Amigos
+Abrir LilyMusic	Open LilyMusic	Abrir LilyMusic
+Abrir Sonido	Open Sound	Abrir Som
+Abrir la lista	Open the playlist	Abrir a playlist
+Abrir lo que suena. {} de {}	Open what's playing. {} by {}	Abrir o que está tocando. {} de {}
+Abrir o cerrar LilyMusic. {} de {}	Open or close LilyMusic. {} by {}	Abrir ou fechar LilyMusic. {} de {}
+Abrir un archivo	Open a file	Abrir um arquivo
+Activa antes «Compartir lo que escucho»: sin eso, nadie puede seguirte.	Turn on “Share what I'm listening to” first: without it, nobody can follow you.	Ative antes “Compartilhar o que eu ouço”: sem isso, ninguém pode seguir você.
+Adivina la canción	Guess the song	Adivinhe a música
+Agosto	August	Agosto
+Ahora mismo ningún amigo comparte su música. Aquí salen los que usan DisCol y lo tienen encendido, y también quien escucha en otro sitio.	No friend is sharing their music right now. Friends who use DisCol with sharing on show up here, and so does anyone listening elsewhere.	Nenhum amigo está compartilhando música agora. Aqui aparecem os que usam o DisCol com isso ligado e também quem ouve em outro lugar.
+Ajustes de LilyMusic	LilyMusic settings	Ajustes do LilyMusic
+Al abrir y al parar	On opening and stopping	Ao abrir e ao parar
+Algo falló en el motor.	Something failed in the engine.	Algo falhou no motor.
+Ambiente	Ambient	Ambiente
+Apagado de fábrica. Publica título, artista y un código para que otro DisCol pueda seguirte. En «Invisible» no se publica nada.	Off by default. Publishes title, artist and a code so another DisCol can follow you. Nothing is published while “Invisible”.	Desligado de fábrica. Publica título, artista e um código para que outro DisCol possa seguir você. Em “Invisível” nada é publicado.
+Aquí no hay nada que compartir: la música de tu disco solo la oyes tú.	Nothing to share here: only you can hear the music on your drive.	Não há nada para compartilhar aqui: só você ouve a música do seu disco.
+Aquí sale la letra	Lyrics show up here	A letra aparece aqui
+Armario	Wardrobe	Guarda-roupa
+Arrastra de las dos rayas para cambiar el orden.	Drag the two lines to change the order.	Arraste pelas duas linhas para mudar a ordem.
+Artistas	Artists	Artistas
+Artistas independientes que suben su propia música.	Independent artists who upload their own music.	Artistas independentes que enviam a própria música.
+Asomarse por la isla con cada canción nueva	Peek out of the island with each new song	Aparecer na ilha a cada música nova
+Auriculares	Headphones	Fones de ouvido
+Añade canciones desde el menú de cualquiera de ellas.	Add songs from any song's menu.	Adicione músicas pelo menu de qualquer uma delas.
+Añade tu música	Add your music	Adicione sua música
+Añadida a la cola.	Added to the queue.	Adicionada à fila.
+Añadida a «{}».	Added to “{}”.	Adicionada a “{}”.
+Añadidas: {}.	Added: {}.	Adicionadas: {}.
+Añadidas: {}. No se pudieron leer: {}.	Added: {}. Couldn't be read: {}.	Adicionadas: {}. Não foi possível ler: {}.
+Añadir a la cola	Add to queue	Adicionar à fila
+Añadir a una lista	Add to a playlist	Adicionar a uma playlist
+Añadir carpeta	Add folder	Adicionar pasta
+Añadir la que suena	Add the current song	Adicionar a que está tocando
+Añadir una carpeta	Add a folder	Adicionar uma pasta
+Aún no has escuchado nada	You haven't listened to anything yet	Você ainda não ouviu nada
+Aún no hay bastante historial tuyo para comparar.	There isn't enough of your history to compare yet.	Ainda não há histórico seu suficiente para comparar.
+Aún no hay favoritas	No favorites yet	Ainda não há favoritas
+Baila con el ritmo de la canción, se sienta en la carátula si la pausas y se duerme si pasan 5 minutos sin música. Tócala: tiene tres reacciones.	She dances to the song's beat, sits on the cover when you pause and falls asleep after 5 minutes without music. Click her: she has three reactions.	Ela dança no ritmo da música, senta na capa quando você pausa e dorme depois de 5 minutos sem música. Clique nela: tem três reações.
+Bailar al ritmo	Dance to the beat	Dançar no ritmo
+Bajar un puesto	Move down	Descer uma posição
+Banda sonora	Soundtrack	Trilha sonora
+Biblioteca	Library	Biblioteca
+Borrar el historial	Delete history	Apagar o histórico
+Borrar el texto	Clear the text	Apagar o texto
+Botones y enlaces toman el color de la canción mientras suena.	Buttons and links take on the song's color while it plays.	Botões e links assumem a cor da música enquanto ela toca.
+Busca por un trozo de letra	Search by a bit of the lyrics	Busque por um trecho da letra
+Buscando cada canción…	Looking for each song…	Procurando cada música…
+Buscando emisoras…	Looking for stations…	Procurando rádios…
+Buscando las canciones de la lista…	Looking for the playlist's songs…	Procurando as músicas da playlist…
+Buscar en LilyMusic	Search LilyMusic	Buscar no LilyMusic
+Buscar repetidas	Find duplicates	Procurar repetidas
+Buscarla	Look for it	Procurar
+CANCIÓN	SONG	MÚSICA
+Caben {} de {} en un mensaje. La música de tu disco no se comparte.	{} of {} fit in one message. Music on your drive isn't shared.	Cabem {} de {} em uma mensagem. A música do seu disco não é compartilhada.
+Cambia de postura, pero no se anima. También con «Reducir movimiento» y con la ventana sin foco.	She changes pose but isn't animated. Also with “Reduce motion” and when the window isn't focused.	Ela muda de pose, mas não se anima. Também com “Reduzir movimento” e com a janela sem foco.
+Cambiar el nombre	Rename	Renomear
+Cambiarse según el género de la canción	Change outfit by song genre	Trocar de roupa conforme o gênero da música
+Canciones	Songs	Músicas
+Canción sin título	Untitled song	Música sem título
+Canción {} de {}	Song {} of {}	Música {} de {}
+Canción, artista o emisora	Song, artist or station	Música, artista ou rádio
+Carpetas de tu música	Your music folders	Pastas da sua música
+Catálogo con licencia libre. Pide una clave gratuita, la tuya.	Freely licensed catalog. It needs a free key of your own.	Catálogo com licença livre. Pede uma chave gratuita, a sua.
+Cerrar el motor tras 5 minutos parado	Close the engine after 5 idle minutes	Fechar o motor após 5 minutos parado
+Clave de cliente de Jamendo (client_id)	Jamendo client key (client_id)	Chave de cliente do Jamendo (client_id)
+Clave guardada en Windows	Key saved in Windows	Chave salva no Windows
+Clásica	Classical	Clássica
+Cola	Queue	Fila
+Coleta	Ponytail	Rabo de cavalo
+Compartir lo que escuchas en tu perfil de Discord	Share what you listen to on your Discord profile	Compartilhar o que você ouve no seu perfil do Discord
+Compartir lo que escucho	Share what I'm listening to	Compartilhar o que eu ouço
+Compatibilidad	Compatibility	Compatibilidade
+Con quién habla el motor	Who the engine talks to	Com quem o motor se comunica
+Conectando con {}…	Connecting to {}…	Conectando com {}…
+Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones centro de pruebas diagnóstico red ping Discord altavoz códec vídeo auxiliar motor de música eco ganancia	Settings audio input output microphone mic test check loopback speakers volume noise suppression threshold devices camera call floating window overlay games sound equalizer bass clear voice lower the game when someone talks volume of other apps test center diagnostics network ping Discord speaker codec video helper music engine echo gain	Configuração áudio entrada saída microfone testar teste retorno alto-falantes volume supressão de ruído limite dispositivos câmera chamada janela flutuante sobreposição jogos som equalizador graves voz clara baixar o jogo quando alguém fala volume de outros aplicativos central de testes diagnóstico rede ping Discord alto-falante codec vídeo auxiliar motor de música eco ganho
+Configuración música reproductor Lily radio emisoras Audius Jamendo Internet Archive carpetas letra karaoke ecualizador mini flotante armario traje historial compartir lo que escuchas amigos	Settings music player Lily radio stations Audius Jamendo Internet Archive folders lyrics karaoke equalizer mini floating wardrobe outfit history share what you listen to friends	Configuração música reprodutor Lily rádio estações Audius Jamendo Internet Archive pastas letra karaokê equalizador mini flutuante guarda-roupa roupa histórico compartilhar o que você ouve amigos
+Copia tu código y pásaselo a un amigo; pega aquí el suyo. Resume tus artistas y géneros más escuchados, sin nombres a la vista.	Copy your code and give it to a friend; paste theirs here. It sums up your most played artists and genres, with no names in plain sight.	Copie seu código e passe para um amigo; cole o dele aqui. Ele resume seus artistas e gêneros mais ouvidos, sem nomes à vista.
+Copiar el enlace	Copy link	Copiar o link
+Copiar mi código	Copy my code	Copiar meu código
+Correcto. El motor de música está instalado.	OK. The music engine is installed.	Certo. O motor de música está instalado.
+Cuatro como mucho.	Four at most.	Quatro no máximo.
+Código copiado.	Code copied.	Código copiado.
+DJ	DJ	DJ
+Datos no válidos.	Invalid data.	Dados inválidos.
+De casa	House	De casa
+De diario	Everyday	Do dia a dia
+De dónde sale la música	Where the music comes from	De onde vem a música
+Dejar de seguir	Stop following	Parar de seguir
+Devuelve su memoria a Windows. Al dar a reproducir tarda un instante en volver.	Gives its memory back to Windows. It takes a moment to return when you press play.	Devolve a memória ao Windows. Ao tocar, demora um instante para voltar.
+Diciembre	December	Dezembro
+Diez bandas, graves, eco y velocidad están en «Sonido», dentro del reproductor, para oír el cambio mientras lo haces.	Ten bands, bass, echo and speed are in “Sound”, inside the player, so you hear each change as you make it.	Dez bandas, graves, eco e velocidade ficam em “Som”, dentro do reprodutor, para ouvir a mudança enquanto você a faz.
+Eco	Echo	Eco
+Ecualizador	Equalizer	Equalizador
+Ecualizador y efectos	Equalizer and effects	Equalizador e efeitos
+Efectos	Effects	Efeitos
+El motor de música no arranca	The music engine won't start	O motor de música não inicia
+El motor de música no está disponible.	The music engine isn't available.	O motor de música não está disponível.
+El motor de música se cerró. Vuelve en un momento.	The music engine closed. It will be back in a moment.	O motor de música fechou. Volta em um instante.
+El motor de música se cierra una y otra vez.	The music engine keeps closing.	O motor de música fecha sem parar.
+El motor usa {} MB ahora.	The engine is using {} MB now.	O motor usa {} MB agora.
+El resumen sale de tu historial, que solo está en este equipo.	The summary comes from your history, which stays on this computer only.	O resumo vem do seu histórico, que só fica neste computador.
+El servicio pide esperar un momento.	The service asks to wait a moment.	O serviço pede para esperar um pouco.
+El servicio tardó demasiado.	The service took too long.	O serviço demorou demais.
+Electrónica	Electronic	Eletrônica
+Elige de 2 a 4 canciones de la cola. Se envía una encuesta de Discord al chat abierto.	Pick 2 to 4 songs from the queue. A Discord poll is sent to the open chat.	Escolha de 2 a 4 músicas da fila. Uma enquete do Discord é enviada ao chat aberto.
+Elige de 2 a 4 canciones distintas.	Pick 2 to 4 different songs.	Escolha de 2 a 4 músicas diferentes.
+Elige una canción	Pick a song	Escolha uma música
+Elige una carpeta con FLAC, MP3, OGG, WAV o M4A. Los archivos no se mueven ni se tocan.	Pick a folder with FLAC, MP3, OGG, WAV or M4A. Files are never moved or changed.	Escolha uma pasta com FLAC, MP3, OGG, WAV ou M4A. Os arquivos não são movidos nem alterados.
+Eliminar la lista	Delete playlist	Excluir a playlist
+Emisoras en directo de todo el mundo. No se pueden adelantar.	Live stations from all over the world. They can't be skipped forward.	Rádios ao vivo do mundo todo. Não dá para adiantar.
+Empezar con mi cola	Start with my queue	Começar com a minha fila
+En común: {}.	In common: {}.	Em comum: {}.
+En esta sesión: {}	This session: {}	Nesta sessão: {}
+En las llamadas	During calls	Nas chamadas
+Enciende alguna fuente en Ajustes › LilyMusic.	Turn on a source in Settings › LilyMusic.	Ligue alguma fonte em Ajustes › LilyMusic.
+Encontradas	Found	Encontradas
+Encontradas ({})	Found ({})	Encontradas ({})
+Encontradas: {} de {}.	Found: {} of {}.	Encontradas: {} de {}.
+Encuesta enviada a {}. Cuando hayan votado, pon aquí la ganadora.	Poll sent to {}. Once people have voted, play the winner from here.	Enquete enviada a {}. Quando tiverem votado, toque a vencedora aqui.
+Enero	January	Janeiro
+Enlace copiado.	Link copied.	Link copiado.
+Entre canciones	Between songs	Entre músicas
+Enviar encuesta a {}	Send poll to {}	Enviar enquete para {}
+Es instrumental: solo música.	It's instrumental: music only.	É instrumental: só música.
+Es lo normal con música comercial: las fuentes libres casi no la tienen, y de una lista así suele aparecer una de cada diez. Si tienes esas canciones en archivos, añade la carpeta y saldrán en «Tu música».	That's normal with commercial music: free sources hardly carry it, and about one in ten turns up from a playlist like this. If you have those songs as files, add the folder and they'll show up in “Your music”.	É normal com música comercial: as fontes livres quase não a têm, e de uma playlist assim costuma aparecer uma em cada dez. Se você tem essas músicas em arquivos, adicione a pasta e elas aparecerão em “Sua música”.
+Esa canción no se pudo abrir: esta ronda no cuenta.	That song couldn't be opened: this round doesn't count.	Não foi possível abrir essa música: esta rodada não conta.
+Esa canción no se puede abrir aquí. Se probará con la siguiente.	That song can't be opened here. The next one will be tried.	Essa música não abre aqui. A próxima será tentada.
+Esa clave no vale: son letras y números, sin espacios.	That key isn't valid: it's letters and numbers, no spaces.	Essa chave não vale: são letras e números, sem espaços.
+Esa fuente está desactivada.	That source is off.	Essa fonte está desativada.
+Esa fuente no da enlace: se copió el título.	That source has no link: the title was copied.	Essa fonte não dá link: o título foi copiado.
+Esa página solo enseña en público {} de sus {} canciones.	That page only shows {} of its {} songs publicly.	Essa página só mostra em público {} das suas {} músicas.
+Escuchando LilyMusic: {}	Listening to LilyMusic: {}	Ouvindo LilyMusic: {}
+Escuchando LilyMusic: {} · {}	Listening to LilyMusic: {} · {}	Ouvindo LilyMusic: {} · {}
+Escuchando ahora	Listening now	Ouvindo agora
+Escuchar a la vez	Listen along	Ouvir junto
+Escuchas a la vez que {}	You're listening along with {}	Você está ouvindo junto com {}
+Ese código no está completo. Pídeselo otra vez.	That code isn't complete. Ask for it again.	Esse código não está completo. Peça de novo.
+Ese formato no se puede reproducir.	This format can't be played.	Este formato não pode ser reproduzido.
+Esta lista está vacía	This playlist is empty	Esta playlist está vazia
+Esta vez no acertó nadie	Nobody got it this time	Desta vez ninguém acertou
+Este mes está en silencio	This month is silent	Este mês está em silêncio
+Estás escuchando a la vez que otra persona: sal antes.	You're listening along with someone: leave first.	Você está ouvindo junto com outra pessoa: saia antes.
+Exportar en CSV	Export as CSV	Exportar em CSV
+Exportar en JSON	Export as JSON	Exportar em JSON
+Exportar en M3U8	Export as M3U8	Exportar em M3U8
+Falla. Falta lily-engine.exe junto a DisCol. Vuelve a instalar DisCol.	Failed. lily-engine.exe is missing next to DisCol. Reinstall DisCol.	Falha. Falta lily-engine.exe junto ao DisCol. Reinstale o DisCol.
+Falta el motor de música	The music engine is missing	Falta o motor de música
+Falta la clave de Jamendo: sin ella no responde.	The Jamendo key is missing: it won't answer without it.	Falta a chave do Jamendo: sem ela não responde.
+Favoritas	Favorites	Favoritas
+Febrero	February	Fevereiro
+Fin de la partida	Game over	Fim da partida
+Fuentes	Sources	Fontes
+Fuentes libres y la música de tu disco. Parte de la música comercial no está.	Free sources and the music on your drive. Some commercial music isn't here.	Fontes livres e a música do seu disco. Parte da música comercial não está.
+Funciona con los trozos que llevan el título de la canción y con cualquier verso de las letras que ya hayas abierto aquí. Si la canción no está en tus fuentes, se dice.	Works with bits that contain the song's title and with any line from lyrics you've already opened here. If the song isn't in your sources, you'll be told.	Funciona com trechos que têm o título da música e com qualquer verso das letras que você já abriu aqui. Se a música não estiver nas suas fontes, isso é avisado.
+Fundido	Crossfade	Transição
+Fundido entre canciones	Crossfade between songs	Transição entre músicas
+Gafas	Glasses	Óculos
+Gana {}	{} wins	{} venceu
+Gorro	Beanie	Gorro
+Grabaciones con permiso: sellos libres, conciertos y música clásica.	Recordings shared with permission: free labels, concerts and classical music.	Gravações com permissão: selos livres, shows e música clássica.
+Graves	Bass	Graves
+Guardada	Saved	Salva
+Guardada en favoritas.	Saved to favorites.	Salva nas favoritas.
+Guardada en «{}».	Saved to “{}”.	Salva em “{}”.
+Guardar en favoritas	Save to favorites	Salvar nas favoritas
+Guardar lista	Save playlist	Salvar playlist
+Guardar lo que escuchas en este PC	Keep what you listen to on this PC	Guardar o que você ouve neste PC
+Géneros	Genres	Gêneros
+Hace rato que no pone música: ya no la sigues.	They haven't played music for a while: you no longer follow them.	Faz tempo que não toca música: você não segue mais essa pessoa.
+Hacen falta 3 canciones con título en la cola. Las emisoras no valen.	You need 3 titled songs in the queue. Stations don't count.	São necessárias 3 músicas com título na fila. Rádios não valem.
+Hacen falta 3 canciones en la cola	You need 3 songs in the queue	São necessárias 3 músicas na fila
+Hacer una lista	Make a playlist	Fazer uma playlist
+Historial	History	Histórico
+Historial y resumen borrados.	History and summary deleted.	Histórico e resumo apagados.
+Hoy toca: {}	Today's pick: {}	Hoje é dia de: {}
+Igualar el volumen de las canciones	Even out song volume	Igualar o volume das músicas
+Importar	Import	Importar
+Importar una lista	Import a playlist	Importar uma playlist
+JSON, M3U8 o CSV	JSON, M3U8 or CSV	JSON, M3U8 ou CSV
+Jugando	Playing	Jogando
+Julio	July	Julho
+Junio	June	Junho
+LISTA COMPARTIDA	SHARED PLAYLIST	PLAYLIST COMPARTILHADA
+La cola está vacía	The queue is empty	A fila está vazia
+La letra sale cuando acabe la adivinanza.	Lyrics show once the guessing ends.	A letra aparece quando a adivinhação acabar.
+La que use Windows	Whichever Windows uses	A que o Windows usar
+Las que reciba en el chat la tarjeta de la canción que suena.	The ones the current song's card gets in the chat.	As que o cartão da música atual receber no chat.
+Latina	Latin	Latina
+Lazo	Bow	Laço
+Leyendo la carpeta…	Reading the folder…	Lendo a pasta…
+Lily está oculta.	Lily is hidden.	A Lily está oculta.
+LilyMusic deja siempre un velo detrás del texto para que se lea.	LilyMusic always keeps a veil behind the text so it stays readable.	O LilyMusic sempre deixa um véu atrás do texto para dar leitura.
+LilyMusic usa fuentes abiertas y tu propia música: sin anuncios y sin cuenta. Por eso la mayoría de los éxitos comerciales no están.	LilyMusic uses open sources and your own music: no ads and no account. That's why most commercial hits aren't here.	O LilyMusic usa fontes abertas e a sua própria música: sem anúncios e sem conta. Por isso a maioria dos sucessos comerciais não está.
+LilyMusic · Barra	LilyMusic · Bar	LilyMusic · Barra
+LilyMusic · Ventana	LilyMusic · Window	LilyMusic · Janela
+Lista guardada: {}.	Playlist saved: {}.	Playlist salva: {}.
+Lista importada	Imported playlist	Playlist importada
+Lista nueva	New playlist	Nova playlist
+Listas	Playlists	Playlists
+Lo mejor de {}	Best of {}	O melhor de {}
+Lo más escuchado	Most played	Mais ouvidas
+Lo que cada uno publica en su perfil de Discord.	What each person publishes on their Discord profile.	O que cada um publica no próprio perfil do Discord.
+Lo que pongas saldrá aquí. Se puede apagar en Ajustes.	What you play shows up here. You can turn it off in Settings.	O que você tocar aparece aqui. Dá para desligar em Ajustes.
+Lo que ven los demás	What others see	O que os outros veem
+Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. La música sale con su título, su artista y un código para que otro DisCol pueda seguirla. En «Invisible» no se publica nada.	Visible to anyone who can see your status. Games are recognized only by program name, every 20 seconds. Music shows its title, its artist and a code so another DisCol can follow it. Nothing is published while “Invisible”.	Vê quem pode ver seu status. Os jogos são reconhecidos só pelo nome do programa, a cada 20 segundos. A música sai com título, artista e um código para que outro DisCol possa segui-la. Em “Invisível” nada é publicado.
+Lo-fi	Lo-fi	Lo-fi
+Los archivos de tus carpetas: MP3, FLAC, OGG, Opus, WAV y M4A.	The files in your folders: MP3, FLAC, OGG, Opus, WAV and M4A.	Os arquivos das suas pastas: MP3, FLAC, OGG, Opus, WAV e M4A.
+Los peinados y accesorios van con la ropa de casa y en las poses principales; con otro traje se guardan hasta que vuelva a la suya.	Hairstyles and accessories go with her house outfit and the main poses; with another outfit they wait until she's back in it.	Penteados e acessórios vão com a roupa de casa e nas poses principais; com outra roupa ficam guardados até ela voltar à dela.
+Marcador al chat	Score to chat	Placar no chat
+Marzo	March	Março
+Mayo	May	Maio
+Mes anterior	Previous month	Mês anterior
+Mes siguiente	Next month	Próximo mês
+Mezclar	Shuffle	Embaralhar
+Mini reproductor	Mini player	Minirreprodutor
+Mini reproductor flotante	Floating mini player	Minirreprodutor flutuante
+Modo DJ	DJ mode	Modo DJ
+Modo cine	Cinema mode	Modo cinema
+Modo quieta	Still mode	Modo parada
+Mostrar a Lily	Show Lily	Mostrar a Lily
+Mostrar lo que suena en LilyMusic	Show what's playing in LilyMusic	Mostrar o que está tocando no LilyMusic
+Motor de música	Music engine	Motor de música
+Música con amigos	Music with friends	Música com amigos
+Nada con esas palabras. Prueba con las del estribillo o las del título.	Nothing with those words. Try the chorus or the title.	Nada com essas palavras. Tente as do refrão ou as do título.
+Nada por aquí	Nothing here	Nada por aqui
+Nadie ha escrito la letra de esta canción todavía.	Nobody has written this song's lyrics yet.	Ninguém escreveu a letra desta música ainda.
+Nadie ha votado todavía.	Nobody has voted yet.	Ninguém votou ainda.
+Ningún artista ni género en común: hay mucho por descubrir.	No artists or genres in common: plenty to discover.	Nenhum artista ou gênero em comum: há muito para descobrir.
+No está lily-engine.exe junto a DisCol.exe. Vuelve a instalar DisCol para recuperarlo.	lily-engine.exe isn't next to DisCol.exe. Reinstall DisCol to get it back.	O lily-engine.exe não está junto ao DisCol.exe. Reinstale o DisCol para recuperá-lo.
+No están en tus fuentes ({})	Not in your sources ({})	Não estão nas suas fontes ({})
+No hay emisoras ahora. Revisa la conexión o enciende la fuente en Ajustes.	No stations right now. Check your connection or turn the source on in Settings.	Sem rádios agora. Confira a conexão ou ligue a fonte em Ajustes.
+No hay salida de sonido.	No audio output.	Sem saída de som.
+No hay servidor propio: todo va por Discord y nada se envía sin que lo pulses.	There's no server of our own: everything goes through Discord and nothing is sent unless you click it.	Não há servidor próprio: tudo passa pelo Discord e nada é enviado sem você clicar.
+No se encontró.	Not found.	Não encontrado.
+No se pudo abrir esa canción.	That song couldn't be opened.	Não foi possível abrir essa música.
+No se pudo copiar.	Couldn't copy.	Não foi possível copiar.
+No se pudo dibujar la tarjeta.	The card couldn't be drawn.	Não foi possível desenhar o cartão.
+No se pudo leer o guardar en el disco.	Couldn't read or write to disk.	Não foi possível ler ou gravar no disco.
+Nombre de la lista	Playlist name	Nome da playlist
+Noviembre	November	Novembro
+Octubre	October	Outubro
+Ocultar el mini reproductor	Hide the mini player	Ocultar o minirreprodutor
+Olvidar la carpeta {}	Forget folder {}	Esquecer a pasta {}
+Orden aleatorio	Shuffle	Ordem aleatória
+PARA LA LISTA	FOR THE PLAYLIST	PARA A PLAYLIST
+Para que te sigan, comparte lo que escuchas en «Privacidad». Funciona con canciones en línea: tu música guardada en el disco no la tiene nadie más. Cada uno la oye desde su propio DisCol, con un desfase de un segundo o dos.	To be followed, share what you listen to in “Privacy”. It works with online songs: nobody else has the music on your drive. Everyone hears it from their own DisCol, a second or two apart.	Para que sigam você, compartilhe o que ouve em “Privacidade”. Funciona com músicas on-line: ninguém mais tem a música salva no seu disco. Cada um ouve no próprio DisCol, com um ou dois segundos de diferença.
+Pasear por la línea de la canción	Stroll along the song's progress line	Passear pela linha da música
+Pega el enlace de una lista pública de Deezer, Spotify o Apple Music. Solo se leen los títulos: cada canción se busca en tus fuentes libres y las que no estén salen aparte. Spotify solo enseña en público las 30 primeras de cada lista.	Paste the link of a public Deezer, Spotify or Apple Music playlist. Only titles are read: each song is looked up in your free sources and the missing ones are listed apart. Spotify only shows the first 30 of each playlist publicly.	Cole o link de uma playlist pública do Deezer, Spotify ou Apple Music. Só os títulos são lidos: cada música é procurada nas suas fontes livres e as que não estiverem aparecem à parte. O Spotify só mostra em público as 30 primeiras de cada playlist.
+Pega el enlace entero, con https://.	Paste the whole link, including https://.	Cole o link inteiro, com https://.
+Peinado y accesorios	Hair and accessories	Cabelo e acessórios
+Plano	Flat	Plano
+Pon al menos dos canciones en la cola para votar.	Put at least two songs in the queue to vote.	Ponha pelo menos duas músicas na fila para votar.
+Pon antes una canción que no sea de tu disco: se añade la que suena.	Play a song that isn't on your drive first: the current one gets added.	Toque antes uma música que não seja do seu disco: a que estiver tocando é adicionada.
+Pon una canción y las siguientes esperan aquí.	Play a song and the next ones wait here.	Toque uma música e as próximas esperam aqui.
+Pon una canción.	Play a song.	Toque uma música.
+Poner	Play	Tocar
+Poner LilyMusic junto al chat	Dock LilyMusic beside the chat	Pôr o LilyMusic ao lado do chat
+Poner junto al chat	Dock beside the chat	Pôr ao lado do chat
+Poner la más votada	Play the top vote	Tocar a mais votada
+Poner todo	Play all	Tocar tudo
+Por dónde suena	Output device	Por onde toca
+Por género	By genre	Por gênero
+Por la letra	By lyrics	Pela letra
+Preparando la tarjeta…	Preparing the card…	Preparando o cartão…
+Preparar la lista para el chat	Prepare the playlist for the chat	Preparar a playlist para o chat
+Preparar tarjeta con este trozo	Prepare a card with these lines	Preparar cartão com este trecho
+Preparar tarjeta para el chat	Prepare a card for the chat	Preparar cartão para o chat
+Preparar un mensaje que añade la canción que suena	Prepare a message that adds the current song	Preparar uma mensagem que adiciona a música atual
+Prueba con menos palabras o con otra fuente.	Try fewer words or another source.	Tente com menos palavras ou com outra fonte.
+Pulsa otra vez para borrarlo	Click again to delete it	Clique de novo para apagar
+Que ninguna canción suene mucho más fuerte que otra.	So no song plays much louder than another.	Para nenhuma música tocar muito mais alto que outra.
+Quitada de favoritas.	Removed from favorites.	Removida das favoritas.
+Quitadas de la lista: {}.	Removed from the playlist: {}.	Removidas da playlist: {}.
+Quitar 1 repetida	Remove 1 duplicate	Remover 1 repetida
+Quitar de favoritas	Remove from favorites	Remover das favoritas
+Quitar de la cola	Remove from queue	Remover da fila
+Quitar de la lista	Remove from playlist	Remover da playlist
+Quitar la carpeta {}	Remove folder {}	Remover a pasta {}
+Quitar {} repetidas	Remove {} duplicates	Remover {} repetidas
+Radios	Radio	Rádios
+Radios en directo	Live radio	Rádios ao vivo
+Reacciones flotando sobre la carátula	Reactions floating over the cover	Reações flutuando sobre a capa
+Recordar la cola al cerrar DisCol	Remember the queue when DisCol closes	Lembrar a fila ao fechar o DisCol
+Repetida	Duplicate	Repetida
+Repetir: esta canción	Repeat: this song	Repetir: esta música
+Repetir: la cola	Repeat: the queue	Repetir: a fila
+Repetir: no	Repeat: off	Repetir: não
+Reproductor	Player	Reprodutor
+Rock	Rock	Rock
+Salen los trozos que llevan el título y los de las letras que ya abriste aquí.	Finds bits that contain the title and lines from lyrics you've already opened here.	Aparecem trechos que têm o título e os das letras que você já abriu aqui.
+Salir del modo cine	Leave cinema mode	Sair do modo cinema
+Saludar al abrir DisCol	Say hello when DisCol opens	Cumprimentar ao abrir o DisCol
+Se busca a la vez en tus fuentes. Muchas canciones comerciales no están: son catálogos libres.	All your sources are searched at once. Many commercial songs aren't there: these are free catalogs.	A busca é feita em todas as suas fontes de uma vez. Muitas músicas comerciais não estão: são catálogos livres.
+Se cerró varias veces seguidas. Puedes intentarlo otra vez.	It closed several times in a row. You can try again.	Fechou várias vezes seguidas. Você pode tentar de novo.
+Se saca en devportal.jamendo.com. Se guarda en el Administrador de credenciales de Windows.	You get it at devportal.jamendo.com. It's stored in Windows Credential Manager.	Obtida em devportal.jamendo.com. Fica no Gerenciador de Credenciais do Windows.
+Seguir escuchando	Keep listening	Continuar ouvindo
+Seguirte con la mirada	Follow you with her eyes	Seguir você com o olhar
+Septiembre	September	Setembro
+Si coinciden los dos, manda la temporada.	If both apply, the season wins.	Se os dois coincidirem, vale a estação.
+Si la ventana es estrecha, ocupa todo el sitio.	If the window is narrow, it takes the whole space.	Se a janela for estreita, ocupa todo o espaço.
+Si tienes en archivos las que faltan, añade la carpeta y saldrán en «Tu música».	If you have the missing ones as files, add the folder and they'll show up in “Your music”.	Se você tem em arquivos as que faltam, adicione a pasta e elas aparecerão em “Sua música”.
+Siempre a la vista, encima de las demás ventanas. No quita el foco a lo que estés haciendo y recuerda dónde lo dejas.	Always in view, on top of other windows. It doesn't steal focus from what you're doing and remembers where you leave it.	Sempre à vista, por cima das outras janelas. Não tira o foco do que você está fazendo e lembra onde você o deixou.
+Sin conexión con el servicio.	Can't reach the service.	Sem conexão com o serviço.
+Sin hueco	Gapless	Sem pausa
+Sin repetidas	No duplicates	Sem repetidas
+Sirve para «Seguir escuchando», el resumen del mes y tu código de gustos. No sale de aquí.	Used for “Keep listening”, the monthly summary and your taste code. It never leaves here.	Serve para “Continuar ouvindo”, o resumo do mês e o seu código de gostos. Não sai daqui.
+Sobre todo, a las {} h	Mostly around {}:00	Principalmente às {} h
+Solo con las fuentes activas, con LRCLIB para la letra y con el servicio de la lista que importes. Sin analíticas.	Only the sources that are on, LRCLIB for lyrics and the service of any playlist you import. No analytics.	Só com as fontes ativas, com o LRCLIB para a letra e com o serviço da playlist que você importar. Sem análises de uso.
+Solo mientras estás en una llamada. Vuelve sola a su volumen.	Only while you're in a call. It returns to its volume by itself.	Só enquanto você está em uma chamada. Volta sozinha ao volume dela.
+Solo para verlo	View only	Só para ver
+Solo {}	Only {}	Só {}
+Sonar	Play	Tocar
+Sonar a continuación	Play next	Tocar a seguir
+Sonido	Sound	Som
+Sonrisa	Smile	Sorriso
+Sorpréndeme	Surprise me	Surpreenda-me
+Subir un puesto	Move up	Subir uma posição
+Suena a continuación.	Plays next.	Toca a seguir.
+Suena desde {}	Playing from {}	Tocando de {}
+Suena un trozo de 30 segundos de tu cola y la gente responde en el chat de la llamada. Quien use DisCol lo oye con «Escuchar a la vez», sin ver el título; los demás, si compartes el sonido de la pantalla. DisCol suma los puntos.	A 30-second clip from your queue plays and people answer in the call's chat. DisCol users hear it with “Listen along”, without seeing the title; everyone else hears it if you share your screen's sound. DisCol adds up the points.	Toca um trecho de 30 segundos da sua fila e as pessoas respondem no chat da chamada. Quem usa o DisCol ouve com “Ouvir junto”, sem ver o título; os demais, se você compartilhar o som da tela. O DisCol soma os pontos.
+Tamaño	Size	Tamanho
+Tarda más de lo normal…	Taking longer than usual…	Está demorando mais que o normal…
+Tarjetas de LilyMusic en el chat	LilyMusic cards in the chat	Cartões do LilyMusic no chat
+Termina antes la adivinanza.	Finish the guessing game first.	Termine antes a adivinhação.
+Terminar	Finish	Terminar
+Teñir DisCol con el color de la carátula	Tint DisCol with the cover's color	Tingir o DisCol com a cor da capa
+Toca el corazón de una canción y la tendrás aquí.	Tap a song's heart and you'll have it here.	Toque no coração de uma música e ela ficará aqui.
+Todavía no hay ninguna. Los archivos no se mueven ni se copian.	None yet. Files are never moved or copied.	Ainda não há nenhuma. Os arquivos não são movidos nem copiados.
+Traje	Outfit	Roupa
+Trajes de temporada: Navidad, Halloween y verano	Seasonal outfits: Christmas, Halloween and summer	Roupas de temporada: Natal, Halloween e verão
+Trenzas	Braids	Tranças
+Tu mes	Your month	Seu mês
+Tu música	Your music	Sua música
+Tus amigos ven la canción en tu perfil y pueden oírla a la vez. La música de tu disco se ve, pero no se puede seguir.	Your friends see the song on your profile and can listen along. Music on your drive is shown but can't be followed.	Seus amigos veem a música no seu perfil e podem ouvir junto. A música do seu disco aparece, mas não dá para seguir.
+Tus horas	Your hours	Suas horas
+Tus listas	Your playlists	Suas playlists
+Tú pones la música y quien se una va a tu ritmo: pausas, saltos y canciones.	You play the music and whoever joins follows along: pauses, skips and songs.	Você põe a música e quem entrar vai no seu ritmo: pausas, saltos e músicas.
+Un trozo que lleve el título	A bit that contains the title	Um trecho que tenha o título
+Una canción o una lista compartida se ve con carátula y botones. Apagado, queda el texto del mensaje.	A shared song or playlist shows with its cover and buttons. When off, only the message text remains.	Uma música ou playlist compartilhada aparece com capa e botões. Desligado, fica só o texto da mensagem.
+Una canción que ya no está en su fuente	A song that's no longer at its source	Uma música que não está mais na fonte
+Una emisora no trae letra.	A station has no lyrics.	Uma rádio não traz letra.
+Usar mis archivos	Use my files	Usar meus arquivos
+Usar toda la ventana	Use the whole window	Usar a janela inteira
+Va ganando «{}», con {} de {} votos. Suena a continuación.	“{}” is winning, with {} of {} votes. It plays next.	“{}” está ganhando, com {} de {} votos. Toca a seguir.
+Vaciar	Clear	Esvaziar
+Ventana	Window	Janela
+Ver la respuesta	Show the answer	Ver a resposta
+Ver qué escuchan tus amigos	See what your friends are listening to	Ver o que seus amigos estão ouvindo
+Voces	Vocals	Vozes
+Volumen igualado	Evened volume	Volume igualado
+Votar la siguiente	Vote for the next one	Votar na próxima
+Vuelve en pausa, donde la dejaste.	It comes back paused, where you left it.	Volta pausada, onde você a deixou.
+auriculares	headphones	fones de ouvido
+coleta	ponytail	rabo de cavalo
+gafas	glasses	óculos
+gorro	beanie	gorro
+lazo	bow	laço
+trenzas	braids	tranças
+{} %	{}%	{}%
+{} % en tus fuentes	{}% in your sources	{}% nas suas fontes
+{} canciones	{} songs	{} músicas
+{} canciones a la cola.	{} songs added to the queue.	{} músicas na fila.
+{} canciones en la cola	{} songs in the queue	{} músicas na fila
+{} canciones. Las respuestas se leen en «{}»: 3 puntos para quien acierte primero, 2 y 1 para los siguientes, y 1 por decir el artista.	{} songs. Answers are read in “{}”: 3 points for the first to get it, 2 and 1 for the next, and 1 for naming the artist.	{} músicas. As respostas são lidas em “{}”: 3 pontos para quem acertar primeiro, 2 e 1 para os seguintes, e 1 por dizer o artista.
+{} de {} artistas, en {} días.	{} by {} artists, over {} days.	{} de {} artistas, em {} dias.
+{} está apagada	{} is off	{} está desligada
+{} hercios	{} hertz	{} hertz
+{} s	{} s	{} s
+{} veces	{} times	{} vezes
+{} ×	{}×	{}×
+¡Buenas noches! ¿Algo tranquilo?	Good evening! Something mellow?	Boa noite! Algo tranquilo?
+¡Buenas tardes! ¿Qué te apetece oír?	Good afternoon! What would you like to hear?	Boa tarde! O que você quer ouvir?
+¡Buenos días! ¿Ponemos música?	Good morning! Shall we play some music?	Bom dia! Vamos pôr uma música?
+¿Cuál es?	Which one is it?	Qual é?
+¿Eliminar esta lista? Las canciones no se borran.	Delete this playlist? The songs aren't deleted.	Excluir esta playlist? As músicas não são apagadas.
+¿Listos?	Ready?	Prontos?
+¿Qué canción suena ahora?	What song is playing now?	Que música está tocando agora?
+¿Qué te apetece?	What are you in the mood for?	O que você quer ouvir?
+1 aviso	1 notice	1 aviso
+1 conectado	1 online	1 online
+1 min	1 min	1 min
+10 min	10 min	10 min
+5 min	5 min	5 min
+Abre el reproductor y pon una canción	Open the player and play a song	Abra o player e toque uma música
+Abrir DisCol en el inicio	Open DisCol on the home screen	Abrir o DisCol na tela inicial
+Abrir Distribución	Open Layout	Abrir Layout
+Abrir música	Open music	Abrir música
+Actualizado ahora mismo	Updated just now	Atualizado agora mesmo
+Actualizado hace {} h	Updated {} h ago	Atualizado há {} h
+Actualizado hace {} min	Updated {} min ago	Atualizado há {} min
+Actívalo y escribe tu ciudad en Ajustes.	Turn it on and type your city in Settings.	Ative e digite sua cidade em Configurações.
+Ahora se usan paneles lisos: están activos el contraste alto o el ahorro de batería.	Solid panels are in use right now: high contrast or battery saver is on.	Agora são usados painéis lisos: o alto contraste ou a economia de bateria está ativo.
+Al lado	Side by side	Ao lado
+Algo de nubes	Partly cloudy	Algumas nuvens
+Amigos conectados	Friends online	Amigos online
+Ancho, plegar y esconder	Width, collapse and hide	Largura, recolher e ocultar
+Aquí no hay mensajes todavía.	No messages here yet.	Ainda não há mensagens aqui.
+Aquí verás el último chat que tuviste.	Your latest chat will show here.	Aqui você verá sua última conversa.
+Arrastra el borde de la barra para cambiar su ancho. El resto está en «Distribución y DisCol».	Drag the edge of the bar to change its width. The rest is in “Layout and DisCol”.	Arraste a borda da barra para mudar a largura. O resto está em “Layout e DisCol”.
+Arrastra un widget para moverlo. El botón de las flechas cambia su tamaño.	Drag a widget to move it. The arrows button changes its size.	Arraste um widget para movê-lo. O botão das setas muda o tamanho.
+Añadir {}	Add {}	Adicionar {}
+Barra lateral	Sidebar	Barra lateral
+Barra lateral flotante	Floating sidebar	Barra lateral flutuante
+Bastante	Long	Bastante
+Bloquear DisCol	Lock DisCol	Bloquear o DisCol
+Bloquear ahora	Lock now	Bloquear agora
+Bloquear tras un rato sin usar el equipo	Lock after the computer has been idle	Bloquear após um tempo sem usar o computador
+Cambiar el tamaño de {}	Resize {}	Mudar o tamanho de {}
+Cargando los últimos mensajes…	Loading the latest messages…	Carregando as últimas mensagens…
+Ciudad: {}	City: {}	Cidade: {}
+Clima	Weather	Clima
+Clima de tu ciudad	Weather in your city	Clima da sua cidade
+Con la pantalla bloqueada	While locked	Com a tela bloqueada
+Con sonido	Unmute	Reativar som
+Cuánto hay que mantener	How long to hold	Quanto tempo segurar
+Cómo se ve	Appearance	Aparência
+Datos de Open-Meteo.com, con licencia CC BY 4.0. Se le envía solo la ciudad: al buscarla y, después, como mucho una vez cada 30 minutos.	Data from Open-Meteo.com, licensed under CC BY 4.0. Only the city is sent: when you search for it and, after that, at most once every 30 minutes.	Dados do Open-Meteo.com, com licença CC BY 4.0. Só a cidade é enviada: ao buscá-la e, depois, no máximo uma vez a cada 30 minutos.
+Demasiados intentos. Espera {} s.	Too many attempts. Wait {} s.	Muitas tentativas. Aguarde {} s.
+Despejado	Clear	Céu limpo
+Editar el inicio	Edit home	Editar a tela inicial
+Efecto ambiental: lluvia, nieve, sol o noche	Ambient effect: rain, snow, sun or night	Efeito ambiente: chuva, neve, sol ou noite
+El PIN lleva entre 4 y 12 números.	The PIN must have 4 to 12 digits.	O PIN deve ter de 4 a 12 números.
+El cristal se pinta una vez y se reutiliza. Con un fondo en vídeo se renueva dos veces por segundo.	The glass is painted once and reused. With a video background it refreshes twice per second.	O vidro é pintado uma vez e reutilizado. Com um fundo em vídeo, ele se renova duas vezes por segundo.
+Enseñar el texto de los avisos	Show notification text	Mostrar o texto das notificações
+Enseñar la música	Show the music	Mostrar a música
+Escribe al menos dos letras de la ciudad.	Type at least two letters of the city.	Digite pelo menos duas letras da cidade.
+Escribe algo. Se queda en este PC.	Write something. It stays on this PC.	Escreva algo. Fica neste PC.
+Escribe tu PIN	Enter your PIN	Digite seu PIN
+Escribe tu ciudad en Ajustes.	Type your city in Settings.	Digite sua cidade em Configurações.
+Ese no es el PIN.	That is not the PIN.	Esse não é o PIN.
+Esto oculta DisCol. No cifra tus datos.	This hides DisCol. It does not encrypt your data.	Isto oculta o DisCol. Não criptografa seus dados.
+Flotante	Floating	Flutuante
+Guardar PIN	Save PIN	Salvar PIN
+Hay un PIN puesto. Escríbelo para quitarlo.	A PIN is set. Enter it to remove it.	Há um PIN definido. Digite-o para removê-lo.
+Haz clic o pulsa Intro para escribir el PIN	Click or press Enter to type the PIN	Clique ou pressione Enter para digitar o PIN
+Haz clic o pulsa una tecla para volver	Click or press any key to return	Clique ou pressione uma tecla para voltar
+Inicio y widgets	Home and widgets	Tela inicial e widgets
+Ir al inicio	Go home	Ir para a tela inicial
+La barra lateral, la isla, los menús, el editor y las tarjetas se ven como cristal: toman el color del fondo, doblan la luz en el borde y brillan hacia una sola lámpara.	The sidebar, the island, menus, the editor and cards look like glass: they take the background color, bend light at the edge and shine toward a single lamp.	A barra lateral, a ilha, os menus, o editor e os cartões parecem vidro: pegam a cor do fundo, curvam a luz na borda e brilham em direção a uma única lâmpada.
+La luz sigue la hora del día	Light follows the time of day	A luz segue a hora do dia
+Leído	Mark read	Lido
+Liquid Glass	Liquid Glass	Liquid Glass
+Llovizna	Drizzle	Garoa
+Luz	Light	Luz
+Luz del color de acento sin fondo de pantalla	Accent-colored light when there is no wallpaper	Luz na cor de destaque sem papel de parede
+Mantén pulsado un canal o un mensaje directo: sus últimos mensajes crecen desde la fila, con acciones rápidas. No marca nada como leído.	Press and hold a channel or direct message: its latest messages grow out of the row, with quick actions. Nothing is marked as read.	Segure um canal ou mensagem direta: as últimas mensagens crescem a partir da linha, com ações rápidas. Nada é marcado como lido.
+Menciones sin leer	Unread mentions	Menções não lidas
+Nada sonando	Nothing playing	Nada tocando
+Nadie conectado ahora mismo.	Nobody online right now.	Ninguém online agora.
+Ninguna ciudad se llama así.	No city has that name.	Nenhuma cidade tem esse nome.
+No se pudieron pedir los mensajes.	The messages could not be requested.	Não foi possível pedir as mensagens.
+No se pudo buscar la ciudad. Comprueba la conexión.	Could not search for the city. Check your connection.	Não foi possível buscar a cidade. Verifique a conexão.
+No se pudo comprobar el PIN. Inténtalo otra vez.	The PIN could not be checked. Try again.	Não foi possível verificar o PIN. Tente de novo.
+No se pudo consultar el clima. Se vuelve a intentar en media hora.	Could not get the weather. It will try again in half an hour.	Não foi possível consultar o clima. Nova tentativa em meia hora.
+Nombre de la ciudad	City name	Nome da cidade
+Notas	Notes	Notas
+Notas, solo en este PC	Notes, only on this PC	Notas, só neste PC
+Nublado	Cloudy	Nublado
+Olvidar la ciudad	Forget the city	Esquecer a cidade
+Opcional, de 4 a 12 cifras. Se guarda una huella con sal en el Administrador de credenciales de Windows, nunca el PIN.	Optional, 4 to 12 digits. A salted hash is kept in Windows Credential Manager, never the PIN.	Opcional, de 4 a 12 dígitos. Um hash com sal é guardado no Gerenciador de Credenciais do Windows, nunca o PIN.
+Ordenar en el inicio	Arrange on home	Organizar na tela inicial
+PIN	PIN	PIN
+PIN actual	Current PIN	PIN atual
+PIN guardado en este equipo.	PIN saved on this computer.	PIN salvo neste computador.
+PIN nuevo	New PIN	Novo PIN
+PIN quitado.	PIN removed.	PIN removido.
+Pantalla de bloqueo	Lock screen	Tela de bloqueio
+Pantalla de bloqueo. {}	Lock screen. {}	Tela de bloqueio. {}
+Pantalla de inicio	Home screen	Tela inicial
+Pegada al borde	Docked to the edge	Presa à borda
+Poco	Short	Pouco
+Pon una canción	Play a song	Toque uma música
+Por la mañana los brillos quedan a la izquierda; por la tarde, a la derecha.	In the morning highlights sit on the left; in the afternoon, on the right.	De manhã os brilhos ficam à esquerda; à tarde, à direita.
+Progreso de la canción	Song progress	Progresso da música
+Pulsa uno para ponerlo o quitarlo. El orden y el tamaño se cambian en el propio inicio, arrastrando.	Click one to add or remove it. Order and size are changed on the home screen itself, by dragging.	Clique em um para adicionar ou remover. A ordem e o tamanho mudam na própria tela inicial, arrastando.
+Pulsa «Editar» para añadir widgets.	Click “Edit” to add widgets.	Clique em “Editar” para adicionar widgets.
+Quitar PIN	Remove PIN	Remover PIN
+Sale en el inicio y en la pantalla de bloqueo. DisCol no busca dónde estás: usa la ciudad que escribas.	Shown on the home and lock screens. DisCol does not look up where you are: it uses the city you type.	Aparece na tela inicial e na de bloqueio. O DisCol não procura onde você está: usa a cidade que você digitar.
+Sensación {}	Feels like {}	Sensação de {}
+Servidores y canales van juntos en una cápsula separada del borde. También flota la lista de miembros.	Servers and channels share one capsule away from the edge. The member list floats too.	Servidores e canais ficam juntos em uma cápsula separada da borda. A lista de membros também flutua.
+Solo se mueve en el inicio y en la pantalla de bloqueo, con la ventana a la vista.	It only moves on the home and lock screens, while the window is visible.	Só se move na tela inicial e na de bloqueio, com a janela visível.
+Sutil	Subtle	Sutil
+Tapa DisCol con el reloj, la música y los avisos. Solo oculta la app: no cifra nada, y quien use tu sesión de Windows puede abrir sus archivos.	Covers DisCol with the clock, music and notices. It only hides the app: nothing is encrypted, and anyone using your Windows session can open its files.	Cobre o DisCol com o relógio, a música e os avisos. Só oculta o app: não criptografa nada, e quem usar sua sessão do Windows pode abrir os arquivos dele.
+Todo leído	All read	Tudo lido
+Todo leído. Nadie te ha mencionado.	All read. Nobody has mentioned you.	Tudo lido. Ninguém mencionou você.
+Tormenta	Thunderstorm	Tempestade
+Tu espacio	Your space	Seu espaço
+Tu espacio barra lateral flotante separada borde cápsula esquinas servidores canales	Your space sidebar floating detached edge capsule corners servers channels	Seu espaço barra lateral flutuante separada borda cápsula cantos servidores canais
+Tu espacio bloqueo bloquear PIN inactivo ausente avisos ocultar privacidad	Your space lock PIN idle away notices hide privacy	Seu espaço bloqueio bloquear PIN inativo ausente avisos ocultar privacidade
+Tu espacio clima tiempo ciudad temperatura lluvia nieve grados pronóstico	Your space weather city temperature rain snow degrees forecast	Seu espaço clima tempo cidade temperatura chuva neve graus previsão
+Tu espacio cristal vidrio transparencia desenfoque brillo luz refracción Apple paneles isla menús	Your space glass transparency blur shine light refraction Apple panels island menus	Seu espaço vidro transparência desfoque brilho luz refração Apple painéis ilha menus
+Tu espacio inicio widgets reloj clima música amigos menciones conversación notas	Your space home widgets clock weather music friends mentions chat notes	Seu espaço tela inicial widgets relógio clima música amigos menções conversa notas
+Tu espacio vista previa mantener pulsado chat canal sin leer	Your space preview press and hold chat channel unread	Seu espaço prévia segurar chat canal não lido
+Tu inicio está vacío	Your home is empty	Sua tela inicial está vazia
+Tú: {}	You: {}	Você: {}
+Un sitio con tus widgets, en el primer botón de la barra lateral.	A place for your widgets, on the first button of the sidebar.	Um lugar com seus widgets, no primeiro botão da barra lateral.
+Unidades	Units	Unidades
+Usar {}, {}	Use {}, {}	Usar {}, {}
+Vista previa al mantener pulsado	Preview on press and hold	Prévia ao segurar
+Vista previa de chats	Chat preview	Prévia de conversas
+Vista previa de {}	Preview of {}	Prévia de {}
+Volver al diseño original	Restore the original layout	Voltar ao layout original
+Widgets	Widgets	Widgets
+Windows no deja leer el PIN guardado. Inténtalo otra vez.	Windows will not read the saved PIN. Try again.	O Windows não deixa ler o PIN salvo. Tente de novo.
+Windows no dejó guardar el PIN.	Windows did not let the PIN be saved.	O Windows não deixou salvar o PIN.
+Windows no dejó quitar el PIN.	Windows did not let the PIN be removed.	O Windows não deixou remover o PIN.
+sin leer	unread	não lido
+{} avisos	{} notices	{} avisos
+{} conectados	{} online	{} online
+{} km/h	{} km/h	{} km/h
+{} máx. · {} mín.	{} high · {} low	{} máx. · {} mín.
+{} · sigue sin leer	{} · still unread	{} · continua não lido
+{}, {}	{}, {}	{}, {}
+{}, {} de {}	{}, {} {}	{}, {} de {}
+{}, {} menciones	{}, {} mentions	{}, {} menções
+°C	°C	°C
+¿Olvidaste el PIN? Cierra sesión y quítalo	Forgot the PIN? Sign out and remove it	Esqueceu o PIN? Saia da conta e remova-o
+¿Qué ciudad?	Which city?	Qual cidade?
+Última conversación	Latest chat	Última conversa
+Se ve quién escribe o llama y qué dice, también en los avisos de Windows.	Shows who writes or calls and what they say, in Windows notifications too.	Mostra quem escreve ou liga e o que diz, também nos avisos do Windows.
+Solo se ve que hay un mensaje o una llamada, sin nombres ni texto.	Only shows that there is a message or a call, with no names or text.	Mostra apenas que há uma mensagem ou uma chamada, sem nomes nem texto.
+DisCol está bloqueado	DisCol is locked	O DisCol está bloqueado
+{} está en {}	{} is in {}	{} está em {}
+{} y {} están en {}	{} and {} are in {}	{} e {} estão em {}
+{} y {} amigos más están en {}	{} and {} more friends are in {}	{} e mais {} amigos estão em {}
+Estás al día	You're all caught up	Você está em dia
+Accesibilidad reducir movimiento fondos de pantalla galería vídeo en bucle imagen propia intensidad oscurecer desenfoque zoom fondo en movimiento fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre	Accessibility reduce motion wallpapers gallery looping video own image intensity darken blur zoom moving background fps speed GIF animated avatars banner mouse hover smooth fast elastic messages transitions channels windows menus dialogs reactions scrolling snow December battery welcome greeting name	Acessibilidade reduzir movimento planos de fundo galeria vídeo em loop imagem própria intensidade escurecer desfoque zoom fundo em movimento fps velocidade GIF avatares animados banner mouse passar o cursor suave rápido elástico mensagens transição canais janelas menus diálogos reações rolagem neve dezembro bateria boas-vindas saudação nome
+Aclarar tras el texto	Lighten behind text	Clarear atrás do texto
+Azotea	Rooftop	Terraço
+Cometa	Kite	Pipa
+Completa	Full	Completa
+Cómo se ve el fondo	How the background looks	Aparência do fundo
+Dragón	Dragon	Dragão
+Eclipse	Eclipse	Eclipse
+Fondo de la ventana	Window background	Fundo da janela
+Horizonte	Horizon	Horizonte
+Lluvia de neón	Neon rain	Chuva de neon
+Los paneles se ajustan solos para que el chat se lea sobre cualquier fondo. El vídeo se para cuando la ventana está tapada, minimizada o en la bandeja.	Panels adjust on their own so the chat stays readable over any background. The video stops while the window is covered, minimized or in the tray.	Os painéis se ajustam sozinhos para que o chat fique legível sobre qualquer fundo. O vídeo para quando a janela está coberta, minimizada ou na bandeja.
+Medusas	Jellyfish	Águas-vivas
+Mi vídeo	My video	Meu vídeo
+Mirada	Gaze	Olhar
+Mucho	A lot	Muito
+No se pudo usar ese archivo. Vale un vídeo MP4 o MOV de hasta 512 MB, un GIF de hasta 1280 × 720 o una imagen de hasta 20 MB.	That file couldn't be used. Use an MP4 or MOV video up to 512 MB, a GIF up to 1280 × 720 or an image up to 20 MB.	Não foi possível usar esse arquivo. Use um vídeo MP4 ou MOV de até 512 MB, um GIF de até 1280 × 720 ou uma imagem de até 20 MB.
+Oscurecer tras el texto	Darken behind text	Escurecer atrás do texto
+Papel	Paper	Papel
+Pétalos	Petals	Pétalas
+Quieto	Still	Parado
+Santuario	Shrine	Santuário
+Un vídeo MP4 o MOV de hasta 512 MB, un GIF o una imagen. Del vídeo se repiten los primeros 20 segundos, sin sonido. El original no se toca y nada sale de tu PC.	An MP4 or MOV video up to 512 MB, a GIF or an image. The first 20 seconds of the video repeat, without sound. The original isn't changed and nothing leaves your PC.	Um vídeo MP4 ou MOV de até 512 MB, um GIF ou uma imagem. Os primeiros 20 segundos do vídeo se repetem, sem som. O original não é alterado e nada sai do seu PC.
+Usar mi vídeo o imagen	Use my video or image	Usar meu vídeo ou imagem
+Vienen todos con DisCol. Pasa el puntero por uno para verlo en movimiento.	They all come with DisCol. Hover over one to see it move.	Todos vêm com o DisCol. Passe o mouse sobre um para vê-lo em movimento.
+Vídeos e imágenes	Videos and images	Vídeos e imagens
+Último tren	Last train	Último trem

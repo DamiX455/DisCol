@@ -16,12 +16,17 @@ Cambios frente al original:
   15 s sin pintar, o al ocultarse la ventana, todos, más las letras dibujadas
   (`SoftwareRenderer::trim_caches`). Se rehacen al volver a dibujarse.
 - `lib.rs`: elige ese archivo en Windows.
-- `live.rs` (nuevo): un fondo vivo detrás de toda la interfaz de una ventana.
-  Con uno puesto (`set_backdrop`), la interfaz se pinta sobre transparente y
-  por baldosas enteras de 64×16; cada banda pasa por `Backdrop::compose`
-  antes de copiarse a la ventana. `step` pinta un paso del fondo: solo las
-  baldosas que el propio fondo entrega, sin volver a pintar la interfaz.
-  `render_offscreen` pinta lo mismo en memoria, para `crates/app/tests/live_backdrop.rs`.
+- `live.rs` y `renderer/strips.rs` (nuevos): un fondo vivo detrás de toda la
+  interfaz de una ventana. Con uno puesto (`set_backdrop`), la interfaz se
+  pinta sobre transparente y va a una pila de ventanas hijas por capas de 48
+  líneas, que comparten un único mapa de bits de esa altura (la banda). Windows
+  las compone sobre lo que el fondo ponga detrás (en DisCol, un vídeo,
+  `crates/app/src/animated_bg/stage.rs`), así que un fotograma nuevo no vuelve
+  a pintar la interfaz. Las ventanas hijas por capas piden declarar Windows 10
+  en el manifiesto (`crates/app/res/discol.manifest`); ratón y teclado las
+  atraviesan. `Backdrop::resize` avisa del tamaño tras cada pintado y `base` es
+  el color de la propia ventana. Si Windows no deja crear las tiras, `refused`
+  avisa y la ventana sigue sin fondo, opaca.
 - `Cargo.toml`: sin `svg` en `i-slint-core`. La app no tiene imágenes SVG y
   resvg ocupa más de 1 MB del ejecutable.
 

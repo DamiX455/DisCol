@@ -1,0 +1,338 @@
+// Ajustes de «Tu espacio»: una página por función, cada una con su
+// interruptor. Rust guarda lo elegido (`ui/space.rs`).
+import { Theme } from "../theme.slint";
+import { Action, Card, Field, Heading, Hint, Rule, Segmented, Settings, Toggle } from "settings-controls.slint";
+import { Avatar, Glyphs, KeyAction, LineIcon } from "common.slint";
+import { Glass, Liquid } from "glass.slint";
+import { Sidebar } from "sidebar.slint";
+import { HomeGlyphs, HomeOps } from "home.slint";
+import { LockOps } from "lock.slint";
+import { PeekOps } from "peek.slint";
+import { SkyCard, SkyIcon, Weather } from "weather.slint";
+
+// Lo que se ve de cada función antes de tocar nada.
+component Stage inherits Rectangle {
+    height: 148px;
+    border-radius: Theme.corner(16px);
+    clip: true;
+    background: Theme.light ? @linear-gradient(150deg, #a9c4f5 0%, #d6c5f2 48%, #f3cdbd 100%) : @linear-gradient(150deg, #17315f 0%, #46307a 48%, #8a4a55 100%);
+    @children
+}
+
+component Bar inherits Rectangle {
+    in property <float> strength: 0.5;
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.text.with-alpha(root.strength);
+}
+
+component GlassPage inherits VerticalLayout {
+    spacing: 14px;
+    Card {
+        Toggle { prominent: true; label: @tr("Liquid Glass"); checked: Theme.glass; toggled => { Theme.glass = !Theme.glass; Liquid.act("enabled", ""); } }
+        Hint { text: @tr("La barra lateral, la isla, los menús, el editor y las tarjetas se ven como cristal: toman el color del fondo, doblan la luz en el borde y brillan hacia una sola lámpara."); }
+        if Theme.glass: Heading { text: @tr("Intensidad"); }
+        if Theme.glass: Segmented { label: @tr("Intensidad"); options: [@tr("Sutil"), @tr("Normal"), @tr("Intenso")]; current: Liquid.level; picked(i) => { Liquid.level = i; Liquid.act("level", "\{i}"); } }
+        if Theme.glass && !Liquid.on: Hint { text: @tr("Ahora se usan paneles lisos: están activos el contraste alto o el ahorro de batería."); }
+    }
+    if Theme.glass: Card {
+        Heading { text: @tr("Luz"); }
+        Toggle { label: @tr("La luz sigue la hora del día"); checked: Liquid.sun; toggled => { Liquid.sun = !Liquid.sun; Liquid.act("sun", ""); } }
+        Hint { text: @tr("Por la mañana los brillos quedan a la izquierda; por la tarde, a la derecha."); }
+        Toggle { label: @tr("Luz del color de acento sin fondo de pantalla"); checked: Liquid.ambient; toggled => { Liquid.ambient = !Liquid.ambient; Liquid.act("ambient", ""); } }
+        Hint { text: @tr("El cristal se pinta una vez y se reutiliza. Con un fondo en vídeo se renueva dos veces por segundo."); }
+    }
+}
+
+component BarChoice inherits Rectangle {
+    in property <bool> floating;
+    in property <bool> chosen;
+    in property <string> label;
+    callback clicked();
+    height: 142px;
+    horizontal-stretch: 1;
+    preferred-width: 120px;
+    border-radius: Theme.corner(16px);
+    background: touch.has-hover ? Theme.fill-hover : Theme.fill;
+    border-width: root.chosen ? 2px : 1px;
+    border-color: root.chosen ? Theme.accent : Theme.hairline;
+    accessible-role: radio-button;
+    accessible-label: root.label;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    shot := Rectangle {
+        x: 12px;
+        y: 12px;
+        width: parent.width - 24px;
+        height: 90px;
+        border-radius: Theme.corner(10px);
+        background: Theme.surface-2;
+        clip: true;
+        side := Rectangle {
+            property <length> gap: root.floating ? 6px : 0px;
+            x: self.gap;
+            y: self.gap;
+            width: 38%;
+            height: parent.height - 2 * self.gap;
+            border-radius: root.floating ? Theme.corner(9px) : 0px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.raised-rim;
+            for i in 3: Rectangle { x: 6px; y: 8px + i * 17px; width: 12px; height: 12px; border-radius: 4px; background: i == 0 ? Theme.accent-fill : Theme.fill-hover; }
+            for i in 4: Bar { x: 25px; y: 11px + i * 15px; width: parent.width - 34px - mod(i, 2) * 8px; strength: i == 1 ? 0.6 : 0.22; }
+        }
+        for i in 3: Bar { x: side.x + side.width + 12px; y: 18px + i * 22px; width: (parent.width - self.x - 12px) * (i == 1 ? 1 : 0.7); strength: 0.24; }
+    }
+    Text { y: 112px; text: root.label; color: Theme.text; font-weight: root.chosen ? Theme.weight-title : Theme.weight; font-size: Theme.type-label; }
+    KeyAction { ring: root.border-radius; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component BarPage inherits VerticalLayout {
+    spacing: 14px;
+    function put(on: bool) { if Sidebar.floating != on { Sidebar.floating = on; Liquid.act("floating", ""); } }
+    Card {
+        Toggle { prominent: true; label: @tr("Barra lateral flotante"); checked: Sidebar.floating; toggled => { root.put(!Sidebar.floating); } }
+        Hint { text: @tr("Servidores y canales van juntos en una cápsula separada del borde. También flota la lista de miembros."); }
+        HorizontalLayout {
+            spacing: 12px;
+            BarChoice { floating: true; chosen: Sidebar.floating; label: @tr("Flotante"); clicked => { root.put(true); } }
+            BarChoice { chosen: !Sidebar.floating; label: @tr("Pegada al borde"); clicked => { root.put(false); } }
+        }
+    }
+    Card {
+        Heading { text: @tr("Ancho, plegar y esconder"); }
+        Hint { text: @tr("Arrastra el borde de la barra para cambiar su ancho. El resto está en «Distribución y DisCol»."); }
+        Action { label: @tr("Abrir Distribución"); clicked => { Settings.go(9); } }
+    }
+}
+
+component WidgetChip inherits Rectangle {
+    in property <string> id;
+    in property <bool> added;
+    callback clicked();
+    width: row.preferred-width;
+    height: 38px;
+    border-radius: 19px;
+    background: root.added ? Theme.accent.with-alpha(touch.has-hover ? 0.26 : 0.18) : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    border-width: root.added ? 1px : 0px;
+    border-color: Theme.accent.with-alpha(0.6);
+    accessible-role: checkbox;
+    accessible-label: HomeOps.title(root.id);
+    accessible-checked: root.added;
+    accessible-action-default => { root.clicked(); }
+    row := HorizontalLayout {
+        padding-left: 13px;
+        padding-right: 15px;
+        spacing: 8px;
+        VerticalLayout { alignment: center; LineIcon { width: 17px; height: 17px; tint: root.added ? Theme.accent : Theme.text-muted; commands: HomeGlyphs.of(root.id); } }
+        Text { text: HomeOps.title(root.id); color: Theme.text; font-size: Theme.type-label; vertical-alignment: center; }
+        VerticalLayout { alignment: center; LineIcon { width: 13px; height: 13px; weight: 2.4px; tint: root.added ? Theme.accent : Theme.text-muted; commands: root.added ? "M5 12.5l4.5 4.5L19 7.5" : Glyphs.plus; } }
+    }
+    KeyAction { ring: 19px; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component HomePageSettings inherits VerticalLayout {
+    spacing: 14px;
+    function leave(edit: bool) {
+        Settings.shown = false;
+        Settings.action("dismiss", "", "");
+        HomeOps.act("show", "");
+        if edit { HomeOps.act("edit", ""); }
+    }
+    Card {
+        Toggle { prominent: true; label: @tr("Pantalla de inicio"); checked: HomeOps.enabled; toggled => { HomeOps.act("enabled", ""); } }
+        Hint { text: @tr("Un sitio con tus widgets, en el primer botón de la barra lateral."); }
+        if HomeOps.enabled: Toggle { label: @tr("Abrir DisCol en el inicio"); checked: HomeOps.first; toggled => { HomeOps.act("first", ""); } }
+    }
+    if HomeOps.enabled: Card {
+        Heading { text: @tr("Widgets"); }
+        Hint { text: @tr("Pulsa uno para ponerlo o quitarlo. El orden y el tamaño se cambian en el propio inicio, arrastrando."); }
+        FlexboxLayout {
+            flex-direction: row;
+            flex-wrap: wrap;
+            spacing: 8px;
+            for w in HomeOps.widgets: WidgetChip { id: w.id; added: true; clicked => { HomeOps.act("remove", self.id); } }
+            for id in HomeOps.missing: WidgetChip { id: id; clicked => { HomeOps.act("add", self.id); } }
+        }
+        Rectangle { height: 2px; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Action { width: self.preferred-width; label: @tr("Ordenar en el inicio"); primary: true; clicked => { root.leave(true); } }
+            Action { width: self.preferred-width; label: @tr("Volver al diseño original"); clicked => { HomeOps.act("reset", ""); } }
+        }
+    }
+}
+
+// El PIN no se ve ni se guarda: Rust hace la huella y vacía el campo.
+component PinField inherits Rectangle {
+    in property <string> hint;
+    out property <bool> long-enough: input.text.character-count >= 4;
+    callback accepted(string);
+    public function take() { let typed = input.text; input.text = ""; root.accepted(typed); }
+    height: 36px;
+    border-radius: Theme.radius-control;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.divider;
+    background: Theme.light ? Theme.surface-2 : Theme.fill;
+    clip: true;
+    if input.text == "": Text { x: 12px; width: parent.width - 24px; text: root.hint; vertical-alignment: center; color: Theme.text-muted; overflow: elide; font-size: Theme.type-label; }
+    input := TextInput {
+        x: 12px;
+        width: parent.width - 24px;
+        color: Theme.text;
+        single-line: true;
+        input-type: password;
+        vertical-alignment: center;
+        accessible-label: root.hint;
+        accepted => { if root.long-enough { root.take(); } }
+    }
+}
+
+component LockPage inherits VerticalLayout {
+    spacing: 14px;
+    Card {
+        Toggle { prominent: true; label: @tr("Pantalla de bloqueo"); checked: LockOps.enabled; toggled => { LockOps.act("enabled", ""); } }
+        Hint { text: @tr("Tapa DisCol con el reloj, la música y los avisos. Solo oculta la app: no cifra nada, y quien use tu sesión de Windows puede abrir sus archivos."); }
+        if LockOps.enabled: Heading { text: @tr("Bloquear tras un rato sin usar el equipo"); }
+        if LockOps.enabled: Segmented { label: @tr("Bloquear tras un rato sin usar el equipo"); options: [@tr("Nunca"), @tr("1 min"), @tr("5 min"), @tr("10 min"), @tr("30 min"), @tr("1 hora")]; current: LockOps.idle-index; picked(i) => { LockOps.idle-index = i; LockOps.act("idle", "\{i}"); } }
+        if LockOps.enabled: Rectangle { height: 2px; }
+        if LockOps.enabled: Action { label: @tr("Bloquear ahora"); primary: true; clicked => { Settings.shown = false; Settings.action("dismiss", "", ""); LockOps.act("lock", ""); } }
+    }
+    if LockOps.enabled: Card {
+        Heading { text: @tr("PIN"); }
+        Hint { text: LockOps.has-pin ? @tr("Hay un PIN puesto. Escríbelo para quitarlo.") : @tr("Opcional, de 4 a 12 cifras. Se guarda una huella con sal en el Administrador de credenciales de Windows, nunca el PIN."); }
+        HorizontalLayout {
+            spacing: 8px;
+            pin := PinField {
+                horizontal-stretch: 1;
+                hint: LockOps.has-pin ? @tr("PIN actual") : @tr("PIN nuevo");
+                accepted(typed) => { LockOps.act(LockOps.has-pin ? "clear-pin" : "set-pin", typed); }
+            }
+            Action { width: self.preferred-width; enabled: pin.long-enough && !LockOps.checking; danger: LockOps.has-pin; label: LockOps.checking ? @tr("Un momento…") : LockOps.has-pin ? @tr("Quitar PIN") : @tr("Guardar PIN"); clicked => { pin.take(); } }
+        }
+        if LockOps.pin-note != "": Hint { text: LockOps.pin-note; color: LockOps.pin-ok ? Theme.voice : Theme.danger; }
+    }
+    if LockOps.enabled: Card {
+        Heading { text: @tr("Con la pantalla bloqueada"); }
+        Toggle { label: @tr("Enseñar el texto de los avisos"); checked: LockOps.show-text; toggled => { LockOps.act("text", ""); } }
+        Hint { text: LockOps.show-text ? @tr("Se ve quién escribe o llama y qué dice, también en los avisos de Windows.") : @tr("Solo se ve que hay un mensaje o una llamada, sin nombres ni texto."); }
+        Toggle { label: @tr("Enseñar la música"); checked: LockOps.show-music; toggled => { LockOps.act("music", ""); } }
+    }
+}
+
+component PeekPage inherits VerticalLayout {
+    spacing: 14px;
+    Card {
+        Toggle { prominent: true; label: @tr("Vista previa al mantener pulsado"); checked: PeekOps.enabled; toggled => { PeekOps.act("enabled", ""); } }
+        Hint { text: @tr("Mantén pulsado un canal o un mensaje directo: sus últimos mensajes crecen desde la fila, con acciones rápidas. No marca nada como leído."); }
+        if PeekOps.enabled: Heading { text: @tr("Cuánto hay que mantener"); }
+        if PeekOps.enabled: Segmented { label: @tr("Cuánto hay que mantener"); options: [@tr("Poco"), @tr("Normal"), @tr("Bastante")]; current: PeekOps.hold-index; picked(i) => { PeekOps.act("hold", "\{i}"); } }
+    }
+    if PeekOps.enabled: Stage {
+        Rectangle {
+            x: 18px;
+            y: 54px;
+            width: 128px;
+            height: 38px;
+            border-radius: Theme.corner(12px);
+            background: Theme.light ? #ffffffc0 : #ffffff2e;
+            LineIcon { x: 10px; tint: Theme.accent; commands: Glyphs.hash; }
+            Bar { x: 38px; width: 70px; strength: 0.7; }
+        }
+        Rectangle {
+            x: 160px;
+            y: 14px;
+            width: min(250px, parent.width - 178px);
+            height: 120px;
+            border-radius: Theme.corner(18px);
+            background: Theme.light ? #fffffff0 : #1d2130f2;
+            border-width: 1px;
+            border-color: Liquid.rim;
+            for i in 3: Rectangle {
+                x: 14px;
+                y: 14px + i * 24px;
+                width: parent.width - 28px;
+                height: 18px;
+                Rectangle { x: 0; width: 18px; height: 18px; border-radius: 9px; background: i == 1 ? Theme.voice : Theme.accent; }
+                Bar { x: 26px; width: (parent.width - 26px) * (i == 0 ? 0.8 : i == 1 ? 0.55 : 0.7); strength: 0.45; }
+            }
+            for i in 4: Rectangle { x: 14px + i * (parent.width - 28px + 6px) / 4; y: 90px; width: (parent.width - 28px - 18px) / 4; height: 18px; border-radius: 7px; background: i == 0 ? Theme.accent-fill : Theme.fill-hover; }
+        }
+    }
+}
+
+component PlaceRow inherits Rectangle {
+    in property <string> name;
+    in property <string> region;
+    callback clicked();
+    height: 48px;
+    border-radius: Theme.radius-control;
+    background: touch.has-hover ? Theme.fill-hover : Theme.fill;
+    accessible-role: button;
+    accessible-label: @tr("Usar {}, {}", root.name, root.region);
+    accessible-action-default => { root.clicked(); }
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        alignment: center;
+        Text { text: root.name; color: Theme.text; font-weight: Theme.weight-title; overflow: elide; }
+        Text { text: root.region; color: Theme.text-muted; font-size: Theme.font-size-small; overflow: elide; }
+    }
+    KeyAction { ring: Theme.radius-control; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component WeatherPage inherits VerticalLayout {
+    spacing: 14px;
+    Card {
+        Toggle { prominent: true; label: @tr("Clima de tu ciudad"); checked: Weather.enabled; toggled => { Weather.act("enabled", ""); } }
+        Hint { text: @tr("Sale en el inicio y en la pantalla de bloqueo. DisCol no busca dónde estás: usa la ciudad que escribas."); }
+    }
+    if Weather.enabled && Weather.ready: SkyCard {
+        height: 104px;
+        HorizontalLayout {
+            padding: 18px;
+            spacing: 16px;
+            VerticalLayout { alignment: center; SkyIcon { sky: Weather.sky; day: Weather.day; size: 48px; } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: Weather.place; color: #ffffff; font-size: Theme.type-heading; font-weight: Theme.weight-bold; overflow: elide; }
+                Text { text: Weather.label + " · " + Weather.note; color: #ffffffe0; font-size: Theme.type-label; overflow: elide; }
+            }
+            Text { text: Weather.temp; color: #ffffff; font-size: 38px; font-weight: Theme.weight-bold; vertical-alignment: center; }
+        }
+    }
+    if Weather.enabled: Card {
+        Heading { text: Weather.place == "" ? @tr("¿Qué ciudad?") : @tr("Ciudad: {}", Weather.place); }
+        HorizontalLayout {
+            spacing: 8px;
+            city := Field { horizontal-stretch: 1; hint: @tr("Nombre de la ciudad"); accepted => { Weather.act("search", self.value); } }
+            Action { width: self.preferred-width; enabled: city.value != "" && !Weather.searching; label: Weather.searching ? @tr("Buscando…") : @tr("Buscar"); primary: true; clicked => { Weather.act("search", city.value); } }
+        }
+        if Weather.error != "": Hint { text: Weather.error; color: Theme.danger; }
+        for p[i] in Weather.places: PlaceRow { name: p.name; region: p.region; clicked => { city.value = ""; Weather.act("pick", "\{i}"); } }
+        if Weather.place != "": Action { label: @tr("Olvidar la ciudad"); clicked => { Weather.act("forget", ""); } }
+    }
+    if Weather.enabled: Card {
+        Heading { text: @tr("Cómo se ve"); }
+        Segmented { label: @tr("Unidades"); options: [@tr("°C"), "°F"]; current: Weather.fahrenheit ? 1 : 0; picked(i) => { if (i == 1) != Weather.fahrenheit { Weather.act("units", ""); } } }
+        Toggle { label: @tr("Efecto ambiental: lluvia, nieve, sol o noche"); checked: Weather.effect; toggled => { Weather.act("effect", ""); } }
+        Hint { text: @tr("Solo se mueve en el inicio y en la pantalla de bloqueo, con la ventana a la vista."); }
+    }
+    if Weather.enabled: Hint { text: @tr("Datos de Open-Meteo.com, con licencia CC BY 4.0. Se le envía solo la ciudad: al buscarla y, después, como mucho una vez cada 30 minutos."); }
+}
+
+// Páginas 14 a 19 de Ajustes.
+export component SpaceSettings inherits VerticalLayout {
+    in property <int> page;
+    if root.page == 14: GlassPage { }
+    if root.page == 15: BarPage { }
+    if root.page == 16: HomePageSettings { }
+    if root.page == 17: LockPage { }
+    if root.page == 18: PeekPage { }
+    if root.page == 19: WeatherPage { }
+}
