@@ -1,0 +1,26 @@
+import { Theme } from "../theme.slint";
+
+// Cada curva llega a la recta con curvatura cero. Slint conserva la geometría
+// mientras no cambien las dimensiones ni el radio.
+export component Glass inherits Rectangle {
+    in property <color> tint: Theme.surface;
+    in property <length> radius: Theme.corner(12px);
+    private property <float> w: self.width / 1px;
+    private property <float> h: self.height / 1px;
+    private property <float> r: min(self.radius / 1px * 1.6, min(self.w, self.h) / 2);
+    Path {
+        width: parent.width;
+        height: parent.height;
+        fill: root.tint;
+        stroke: Theme.rim;
+        stroke-width: Theme.edge;
+        commands: "M \{root.r} 0 H \{root.w - root.r} C \{root.w} 0 \{root.w} 0 \{root.w} \{root.r} V \{root.h - root.r} C \{root.w} \{root.h} \{root.w} \{root.h} \{root.w - root.r} \{root.h} H \{root.r} C 0 \{root.h} 0 \{root.h} 0 \{root.h - root.r} V \{root.r} C 0 0 0 0 \{root.r} 0 Z";
+    }
+    if Theme.edge > 0px: Rectangle {
+        x: root.r * 1px;
+        y: 0px;
+        height: 1px;
+        width: max(0px, parent.width - 2 * self.x);
+        background: @linear-gradient(90deg, #ffffff00 0%, #ffffffad 32%, #ffffff45 77%, #ffffff00 100%);
+    }
+}

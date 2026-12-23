@@ -19,6 +19,12 @@ use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::{AppWindow, Updates};
 
+#[path = "updater/rollback.rs"]
+mod rollback;
+#[cfg(windows)]
+#[allow(unused_imports)] // la app falsa no rescata
+pub(crate) use rollback::rescue;
+
 const REPO: &str = "https://github.com/DamiX455/DisCol/releases";
 const PUBLIC_KEY: &[u8] = include_bytes!("../res/actualizaciones.pub");
 const FIRST: Duration = Duration::from_secs(20);
@@ -84,6 +90,7 @@ fn client(timeout: Duration) -> Result<reqwest::Client> {
 
 async fn latest() -> Result<Release> {
     const DOWN: &str = "No se pudo comprobar si hay una versión nueva.";
+    crate::guard::contact(REPO, t!("Actualizaciones"));
     let mut r = client(Duration::from_secs(30))?
         .get(format!("{REPO}/latest/download/version.txt"))
         .send()
@@ -107,6 +114,7 @@ async fn download(r: &Release, to: &Path, progress: impl Fn(u8)) -> Result<()> {
     const DOWN: &str = "La descarga se cortó. Inténtalo otra vez.";
     const DISK: &str = "No se pudo guardar el instalador.";
     let url = format!("{REPO}/download/v{}/DisCol-Instalador.exe", r.version);
+    crate::guard::contact(REPO, t!("Actualizaciones"));
     let mut answer = client(Duration::from_secs(30 * 60))?
         .get(url)
         .send()
@@ -248,10 +256,19 @@ fn check(w: &AppWindow, asked: bool) {
         // El instalador de la versión que ya está en marcha sobra.
         let _ = std::fs::remove_file(installer_path(env!("CARGO_PKG_VERSION")));
         let found = latest().await;
+        let skipped = found.as_ref().is_ok_and(|r| rollback::skipped(&r.version));
         let _ = weak.upgrade_in_event_loop(move |w| {
             let g = w.global::<Updates>();
             g.set_busy(false);
             match found {
+                Ok(_) if skipped => {
+                    if asked {
+                        g.set_status(
+                            t!("Esa versión se omitió al restaurar. Se avisará de la siguiente.")
+                                .into(),
+                        );
+                    }
+                }
                 Ok(r) if newer(env!("CARGO_PKG_VERSION"), &r.version) => {
                     // «Más tarde» vale hasta la siguiente versión.
                     if g.get_version() != r.version.as_str() || asked {
@@ -297,13 +314,14 @@ fn install(w: &AppWindow) {
     let started = in_background(async move {
         let file = installer_path(&release.version);
         let bar = weak.clone();
-        let mut done = download(&release, &file, move |p| {
+        let downloaded = download(&release, &file, move |p| {
             let _ = bar.upgrade_in_event_loop(move |w| w.global::<Updates>().set_percent(p.into()));
         })
         .await;
-        if done.is_err() {
+        if downloaded.is_err() {
             let _ = std::fs::remove_file(&file);
         }
+        let mut done = downloaded.and_then(|_| rollback::save(&dir, &release.version));
         let _ = weak.upgrade_in_event_loop(move |w| {
             let g = w.global::<Updates>();
             g.set_busy(false);
@@ -312,7 +330,9 @@ fn install(w: &AppWindow) {
                     "Ha empezado una llamada. Cuelga y vuelve a pulsar Actualizar."
                 ));
             }
-            match done.and_then(|()| launch(&file, &release, for_everyone(&dir))) {
+            match done.and_then(|pending| {
+                rollback::activate(pending, || launch(&file, &release, for_everyone(&dir)))
+            }) {
                 // El instalador espera a que salgamos y nos vuelve a abrir.
                 Ok(()) => crate::ui::quit_app(),
                 Err(e) => g.set_status(e.into()),
@@ -348,6 +368,35 @@ pub fn automatic(w: &AppWindow, on: bool) {
 
 pub fn connect(w: &AppWindow) {
     let g = w.global::<Updates>();
+    g.set_previous(rollback::previous().unwrap_or_default().into());
+    let weak = w.as_weak();
+    g.on_restore(move || {
+        let Some(w) = weak.upgrade() else { return };
+        let g = w.global::<Updates>();
+        if g.get_busy() {
+            return;
+        }
+        if crate::ui::in_call() {
+            g.set_status(t!("Cuelga la llamada antes de restaurar.").into());
+            return;
+        }
+        g.set_busy(true);
+        let weak = w.as_weak();
+        if let Err(e) = in_background(async move {
+            let result = rollback::launch();
+            let _ = weak.upgrade_in_event_loop(move |w| match result {
+                Ok(()) => crate::ui::quit_app(),
+                Err(e) => {
+                    let g = w.global::<Updates>();
+                    g.set_busy(false);
+                    g.set_status(e.into());
+                }
+            });
+        }) {
+            g.set_busy(false);
+            g.set_status(e.into());
+        }
+    });
     let weak = w.as_weak();
     g.on_check(move || {
         if let Some(w) = weak.upgrade() {

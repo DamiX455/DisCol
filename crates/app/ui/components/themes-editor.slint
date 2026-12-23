@@ -1,6 +1,8 @@
 import { TextEdit } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Settings, AppPrefs, Action, Field, Card, Heading, Hint } from "settings-controls.slint";
+import { Settings, AppPrefs, Action, ChipSet, Field, Card, Heading, Hint, Rule, Segmented } from "settings-controls.slint";
+import { Choice } from "visual.slint";
+import { Glyphs, KeyAction, LineIcon } from "common.slint";
 import { ColorPicker } from "color-picker.slint";
 import { Backdrop, WallpaperTools } from "backdrop.slint";
 
@@ -13,48 +15,31 @@ component BackdropPicker inherits Card {
             : AppPrefs.system-reduce-motion && Backdrop.kind != 0 ? @tr("Windows tiene apagadas las animaciones, pero este fondo se mueve. Para pararlo, usa la velocidad «Quieta».")
             : @tr("Se ve detrás del chat. Se detiene sin foco, minimizado o en la bandeja.");
     }
-    HorizontalLayout {
-        spacing: 8px;
-        for name[i] in [@tr("Ninguno"), @tr("Agujero negro"), @tr("Nebulosa"), @tr("Lluvia"), @tr("Aurora")]: Action {
-            label: name;
-            active: Backdrop.kind == i;
-            clicked => { Backdrop.choose(i, Backdrop.intensity, Backdrop.speed, Backdrop.scope); }
-        }
+    ChipSet {
+        options: [@tr("Ninguno"), @tr("Agujero negro"), @tr("Nebulosa"), @tr("Lluvia"), @tr("Aurora"), @tr("Nieve"), @tr("Sakura"), @tr("Estrellas"), @tr("Ceniza")];
+        current: Backdrop.kind;
+        picked(i) => { Backdrop.choose(i, Backdrop.intensity, Backdrop.speed, Backdrop.scope); }
     }
-    HorizontalLayout {
-        spacing: 8px;
-        for name[i] in [@tr("Nieve"), @tr("Sakura"), @tr("Estrellas"), @tr("Ceniza")]: Action {
-            label: name;
-            active: Backdrop.kind == i + 5;
-            clicked => { Backdrop.choose(i + 5, Backdrop.intensity, Backdrop.speed, Backdrop.scope); }
-        }
+    Choice {
+        few: true;
+        label: @tr("Dónde se ve");
+        options: [@tr("Solo MD"), @tr("En todas partes"), @tr("En ninguna")];
+        current: Backdrop.scope;
+        picked(i) => { Backdrop.choose(Backdrop.kind, Backdrop.intensity, Backdrop.speed, i); }
     }
-    HorizontalLayout {
-        spacing: 8px;
-        Hint { text: @tr("Dónde se ve"); vertical-alignment: center; width: 96px; }
-        for name[i] in [@tr("Solo MD"), @tr("En todas partes"), @tr("En ninguna")]: Action {
-            label: name;
-            active: Backdrop.scope == i;
-            clicked => { Backdrop.choose(Backdrop.kind, Backdrop.intensity, Backdrop.speed, i); }
-        }
+    if Backdrop.kind != 0: Choice {
+        few: true;
+        label: @tr("Intensidad");
+        options: [@tr("Suave"), @tr("Media"), @tr("Intensa")];
+        current: Backdrop.intensity;
+        picked(i) => { Backdrop.choose(Backdrop.kind, i, Backdrop.speed, Backdrop.scope); }
     }
-    if Backdrop.kind != 0: HorizontalLayout {
-        spacing: 8px;
-        Hint { text: @tr("Intensidad"); vertical-alignment: center; width: 84px; }
-        for name[i] in [@tr("Suave"), @tr("Media"), @tr("Intensa")]: Action {
-            label: name;
-            active: Backdrop.intensity == i;
-            clicked => { Backdrop.choose(Backdrop.kind, i, Backdrop.speed, Backdrop.scope); }
-        }
-    }
-    if Backdrop.kind != 0: HorizontalLayout {
-        spacing: 8px;
-        Hint { text: @tr("Velocidad"); vertical-alignment: center; width: 84px; }
-        for name[i] in [@tr("Quieta"), @tr("Lenta"), @tr("Normal"), @tr("Rápida")]: Action {
-            label: name;
-            active: Backdrop.speed == i;
-            clicked => { Backdrop.choose(Backdrop.kind, Backdrop.intensity, i, Backdrop.scope); }
-        }
+    if Backdrop.kind != 0: Choice {
+        few: true;
+        label: @tr("Velocidad");
+        options: [@tr("Quieta"), @tr("Lenta"), @tr("Normal"), @tr("Rápida")];
+        current: Backdrop.speed;
+        picked(i) => { Backdrop.choose(Backdrop.kind, Backdrop.intensity, i, Backdrop.scope); }
     }
 }
 
@@ -72,24 +57,17 @@ export component Backgrounds inherits VerticalLayout {
             active: Backdrop.force-motion;
             clicked => { Backdrop.wallpaper-action("force", Backdrop.force-motion ? 0 : 1); }
         }
-        for row in [0, 3]: HorizontalLayout {
-            spacing: 8px;
-            for col in [0, 1, 2]: Action {
-                property <[string]> names: [@tr("Agujero negro"), @tr("Agua nocturna"), @tr("Humo"), @tr("Brasas"), @tr("Niebla"), @tr("Aurora")];
-                label: self.names[row + col];
-                active: Backdrop.photo == row + col + 1;
-                clicked => { Backdrop.wallpaper-action("built", row + col); }
-            }
+        ChipSet {
+            options: [@tr("Agujero negro"), @tr("Agua nocturna"), @tr("Humo"), @tr("Brasas"), @tr("Niebla"), @tr("Aurora")];
+            current: Backdrop.photo >= 1 && Backdrop.photo <= 6 ? Backdrop.photo - 1 : -1;
+            picked(i) => { Backdrop.wallpaper-action("built", i); }
         }
         init => { Backdrop.wallpaper-action("list", 0); }
         if Backdrop.loops.length > 0: Hint { text: @tr("De tu carpeta «fondos»"); }
-        for row in ceil(Backdrop.loops.length / 3): HorizontalLayout {
-            spacing: 8px;
-            for col in min(3, Backdrop.loops.length - row * 3): Action {
-                label: Backdrop.loops[row * 3 + col];
-                active: Backdrop.photo == 8 && Backdrop.loop-index == row * 3 + col;
-                clicked => { Backdrop.wallpaper-action("loop", row * 3 + col); }
-            }
+        if Backdrop.loops.length > 0: ChipSet {
+            options: Backdrop.loops;
+            current: Backdrop.photo == 8 ? Backdrop.loop-index : -1;
+            picked(i) => { Backdrop.wallpaper-action("loop", i); }
         }
         HorizontalLayout {
             spacing: 8px;
@@ -105,49 +83,93 @@ export component Backgrounds inherits VerticalLayout {
             Action { label: @tr("Sin fondo"); active: Backdrop.photo == 0; clicked => { Backdrop.wallpaper-action("none", 0); } }
         }
         Hint { text: Backdrop.importing ? @tr("Preparando el vídeo…") : @tr("MP4 y GIF de hasta 1280 × 720 y 64 MB. Se repiten los primeros 12 segundos a 15 fps, sin sonido."); }
-        if Backdrop.photo != 0: HorizontalLayout {
-            spacing: 8px;
-            Hint { text: @tr("Brillo"); vertical-alignment: center; }
-            for level in [10, 20, 30, 40, 50]: Action {
-                label: level + " %";
-                active: Backdrop.dim == 100 - level;
-                clicked => { Backdrop.wallpaper-action("dim", 100 - level); }
-            }
+        if Backdrop.photo != 0: Choice {
+            few: true;
+            label: @tr("Brillo");
+            options: ["10 %", "20 %", "30 %", "40 %", "50 %"];
+            current: mod(Backdrop.dim, 10) == 0 ? (90 - Backdrop.dim) / 10 : -1;
+            picked(i) => { Backdrop.wallpaper-action("dim", 90 - i * 10); }
         }
         if Backdrop.photo != 0: WallpaperTools { }
     }
     BackdropPicker { }
 }
 
-export component ThemesEditor inherits VerticalLayout {
-    HorizontalLayout {
-        spacing: 8px;
-        Action { label: @tr("Exportar tema"); clicked => { Theme.share-theme(false); } }
-        Action { label: @tr("Importar tema"); clicked => { Theme.share-theme(true); } }
+// Una paleta: su color en un punto y el nombre. Todas miden lo mismo.
+component PaletteTile inherits Rectangle {
+    in property <string> name;
+    in property <color> tint;
+    in property <bool> active;
+    callback clicked();
+    height: 44px;
+    border-radius: Theme.radius-control;
+    background: touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    border-width: root.active ? 2px : 0px;
+    border-color: Theme.accent;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 12px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: root.tint;
+        if root.active: LineIcon { width: 14px; height: 14px; weight: 2px; tint: Theme.on-status; commands: Glyphs.check; }
     }
-    Hint { text: @tr("El archivo .discoltema incluye colores y fondos integrados. Las imágenes personales y los bucles locales se excluyen."); }
-    spacing: 14px;
+    Text { x: 40px; width: parent.width - 48px; text: root.name; color: Theme.text; font-size: Theme.type-label; font-weight: Theme.weight-title; vertical-alignment: center; overflow: elide; }
+    KeyAction { ring: root.border-radius; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component ThemesEditor inherits VerticalLayout {
     Card {
+        Heading { text: @tr("Apariencia"); }
+        Segmented {
+            label: @tr("Apariencia");
+            options: [@tr("Oscuro"), @tr("Claro"), @tr("Como Windows")];
+            current: Theme.appearance-mode;
+            picked(i) => { Settings.action("appearance", "" + i, ""); }
+        }
+        Hint { text: Theme.light-slot ? @tr("Los cambios se guardan para el modo claro.") : @tr("Los cambios se guardan para el modo oscuro."); }
+    }
+    Card {
+        Heading { text: @tr("Temas de temporada"); }
+        ChipSet {
+            options: [@tr("Apagados"), @tr("Halloween"), @tr("Navidad"), @tr("Verano"), @tr("Por fecha")];
+            current: Theme.season-choice;
+            picked(i) => { Settings.action("season", "" + i, ""); }
+        }
+        Hint { text: @tr("Por fecha se activa verano de junio a agosto, Halloween en octubre y Navidad en diciembre. Al terminar vuelve tu tema."); }
+        if Theme.active-season != 0: Hint { text: @tr("La temporada cubre los colores de tu tema. Apágala para ver los cambios que guardes."); }
+    }
+    spacing: 14px;
+    palettes := Card {
         Heading { text: @tr("Temas oscuros"); }
-        for row in [0, 3]: HorizontalLayout {
-            spacing: 8px;
-            for col in [0, 1, 2]: Action {
-                property <int> idx: row + col;
-                property <[string]> names: [@tr("Medianoche"), @tr("Gótico rojo"), @tr("Aurora"), @tr("Cereza"), @tr("Bosque"), @tr("Neón")];
-                label: self.names[self.idx];
-                height: 46px;
-                active: Theme.accent-fill == Settings.sample(self.idx);
-                clicked => { Settings.action("css", Settings.palette(self.idx), ""); }
-                Rectangle {
-                    x: 8px;
-                    y: parent.height - 7px;
-                    width: parent.width - 16px;
-                    height: 3px;
-                    border-radius: 2px;
-                    background: Settings.sample(parent.idx);
-                }
+        // La 6 es la paleta clara: se restablece abajo, no se elige aquí.
+        property <[string]> names: [@tr("Medianoche"), @tr("Gótico rojo"), @tr("Aurora"), @tr("Cereza"), @tr("Bosque"), @tr("Neón"), "", "Catppuccin", "Nord", "Gruvbox", "Tokyo Night", "Rosé Pine"];
+        property <int> across: self.width < 420px ? 2 : 4;
+        palettes-grid := Rectangle {
+            property <length> slot: (self.width - (palettes.across - 1) * 8px) / palettes.across;
+            height: ceil(11 / palettes.across) * 52px - 8px;
+            for idx[n] in [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11]: PaletteTile {
+                x: mod(n, palettes.across) * (palettes-grid.slot + 8px);
+                y: floor(n / palettes.across) * 52px;
+                width: palettes-grid.slot;
+                name: palettes.names[idx];
+                tint: Settings.sample(idx);
+                active: Theme.accent-fill == Settings.sample(idx);
+                clicked => { Settings.action("css", Settings.palette(idx), ""); }
             }
         }
+        property <bool> show-credits;
+        Action {
+            label: palettes.show-credits ? @tr("Ocultar licencias MIT") : @tr("Ver licencias MIT de las paletas");
+            clicked => { palettes.show-credits = !palettes.show-credits; }
+        }
+        if palettes.show-credits: Hint { text: Theme.palette-credits; }
         picker := ColorPicker {
             label: @tr("Color de acento");
             allow-none: false;
@@ -158,21 +180,36 @@ export component ThemesEditor inherits VerticalLayout {
         property <string> current: Settings.accent-hex(Theme.accent-fill);
         init => { picker.value = self.current; }
         changed current => { picker.value = self.current; }
-        HorizontalLayout {
+        FlexboxLayout {
+            flex-direction: row;
+            flex-wrap: wrap;
             spacing: 8px;
-            Action { label: @tr("Guardar acento"); primary: true; clicked => { Settings.action("css", Settings.css, ""); } }
-            Action { label: @tr("Restablecer acento"); clicked => { Settings.action("accent", "", ""); } }
+            Action { width: self.preferred-width; label: @tr("Guardar acento"); primary: true; clicked => { Settings.action("css", Settings.css, ""); } }
+            Action { width: self.preferred-width; label: @tr("Restablecer acento"); clicked => { Settings.action("accent", "", ""); } }
         }
         Hint { text: @tr("El tema se guarda al elegirlo. Prueba el acento antes de guardarlo."); }
     }
+    Card {
+    Heading { text: @tr("Importar tema"); }
+    FlexboxLayout {
+        flex-direction: row;
+        flex-wrap: wrap;
+        spacing: 8px;
+        Action { width: self.preferred-width; label: @tr("Importar tema"); clicked => { Theme.share-theme(true); } }
+        Action { width: self.preferred-width; label: @tr("Exportar tema"); clicked => { Theme.share-theme(false); } }
+    }
+    Hint { text: @tr("El archivo .discoltema incluye colores y fondos integrados. Las imágenes personales y los bucles locales se excluyen."); }
+    Rule { }
     Hint { text: @tr("Importa colores de Vencord o BetterDiscord. Solo se leen variables de color HEX, RGB y HSL. Se ignoran reglas, imágenes, fuentes e importaciones."); }
     HorizontalLayout {
         spacing: 8px;
         link := Field { hint: @tr("Enlace HTTPS al CSS"); horizontal-stretch: 1; }
-        Action { width: 108px; label: Settings.loading ? @tr("Leyendo…") : @tr("Leer enlace"); clicked => { Settings.action("url",link.value,""); } }
-        Action { width: 94px; label: @tr("Abrir .css"); clicked => { Settings.action("file","",""); } }
+        Action { label: Settings.loading ? @tr("Leyendo…") : @tr("Leer enlace"); clicked => { Settings.action("url",link.value,""); } }
+        Action { label: @tr("Abrir .css"); clicked => { Settings.action("file","",""); } }
     }
     for url in Settings.links: Action { label: url; clicked => { link.value = url; } }
+    }
+    Card {
     Heading { text: "QuickCSS"; }
     Hint { text: @tr("Prueba --background-primary: #142332; o --brand-experiment: #3469cd;"); }
     TextEdit {
@@ -180,14 +217,16 @@ export component ThemesEditor inherits VerticalLayout {
         text <=> Settings.css;
         accessible-label: @tr("Variables de color");
     }
-    HorizontalLayout {
+    FlexboxLayout {
+        flex-direction: row;
+        flex-wrap: wrap;
         spacing: 8px;
-        Action { label: @tr("Vista previa"); clicked => { Settings.action("preview",Settings.css,""); } }
-        Action { label: @tr("Guardar colores"); primary: true; clicked => { Settings.action("css",Settings.css,""); } }
-        Action { label: @tr("Restablecer OLED"); clicked => { Settings.action("css","",""); } }
+        Action { width: self.preferred-width; label: @tr("Vista previa"); clicked => { Settings.action("preview",Settings.css,""); } }
+        Action { width: self.preferred-width; label: @tr("Guardar colores"); primary: true; clicked => { Settings.action("css",Settings.css,""); } }
+        Action { width: self.preferred-width; label: Theme.light-slot ? @tr("Restablecer claro") : @tr("Restablecer OLED"); clicked => { Settings.action("css", Theme.light-slot ? Settings.palette(6) : "", ""); } }
+    }
     }
     Card {
-        background: Theme.surface-2;
         Heading { text: @tr("Vista previa"); }
         Hint { text: @tr("Así se verá el chat. Al salir de Temas se descartan los cambios sin guardar."); }
         HorizontalLayout {
@@ -195,9 +234,9 @@ export component ThemesEditor inherits VerticalLayout {
             for c in [Theme.bg, Theme.surface, Theme.surface-3, Theme.text, Theme.text-muted, Theme.accent, Theme.accent-fill]: Rectangle {
                 background: c;
                 height: 26px;
-                border-radius: 5px;
+                border-radius: Theme.corner(6px);
                 border-width: 1px;
-                border-color: Theme.divider;
+                border-color: Theme.hairline;
             }
         }
     }

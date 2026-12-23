@@ -302,6 +302,8 @@ pub(super) fn close(c: &Controller) {
         .global::<crate::PluginShop>()
         .set_friend_date("".into());
     g.set_full(false);
+    g.set_zoomed(false);
+    g.set_portrait(Image::default());
     g.set_avatar(Image::default());
     g.set_banner(Image::default());
     g.set_decoration(Image::default());
@@ -488,6 +490,11 @@ fn fill(c: &Controller) {
         e.name.clone()
     };
     let username = first([text(|p| &p.username), e.username.clone(), String::new()]);
+    let privacy = c.window.global::<crate::Privacy>();
+    let avatar = p.and_then(|p| p.avatar.as_deref()).or(e.avatar.as_deref());
+    privacy.set_card_warning(super::privacy_ui::warning(
+        c, e.id, &name, &username, avatar,
+    ));
     let mut wanted = Vec::new();
     let mut keys = Vec::new();
     let mut ask = |req: Option<ImageReq>| {
@@ -565,6 +572,15 @@ fn fill(c: &Controller) {
     g.set_secondary(slint_color(secondary));
     g.set_themed(theme.is_some());
 
+    if g.get_zoomed() {
+        let req = portrait_req(avatar, e.id, scale);
+        g.set_portrait(ask(req));
+    } else if g.get_portrait().size().width > 0 {
+        g.set_portrait(Image::default());
+        if let Some(req) = portrait_req(avatar, e.id, scale) {
+            c.images.borrow_mut().remove(&req.key);
+        }
+    }
     let [avatar_req, banner_req] = big_reqs(e, p, scale);
     let moving = [avatar_req.as_ref(), banner_req.as_ref()].map(clip_req);
     let avatar = ask(avatar_req);
@@ -652,7 +668,7 @@ fn fill(c: &Controller) {
     let total = p.map_or(0, |p| p.friends_total);
     g.set_common(common(guilds.len(), total).into());
     g.set_friends_text(if total > 0 {
-        tf!("AMIGOS EN COMÚN — {}", total).into()
+        tf!("Amigos en común — {}", total).into()
     } else {
         SharedString::new()
     });
@@ -709,6 +725,11 @@ fn fill(c: &Controller) {
     let list = e.rich.as_deref().unwrap_or(&[]);
     rich::fill_card(c, Some((e.id, list, e.platform)));
     c.request(wanted);
+}
+
+// El tamaño máximo de un avatar en la caché compartida es de 256 px.
+fn portrait_req(hash: Option<&str>, user: u64, scale: f32) -> Option<ImageReq> {
+    voice_avatar_req(user, hash?, 256, scale)
 }
 
 /// Avatar y banner de la ficha. El avatar propio del servidor sale aunque el
@@ -1136,6 +1157,13 @@ mod tests {
             }
         }
         out.into()
+    }
+
+    #[test]
+    fn portrait_is_optional_and_capped() {
+        assert!(portrait_req(None, 1, 1.).is_none());
+        let req = portrait_req(Some("0123456789abcdef0123456789abcdef"), 1, 3.).unwrap();
+        assert_eq!((req.w, req.h), (256, 256));
     }
 
     #[test]

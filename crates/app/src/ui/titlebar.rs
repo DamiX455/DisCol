@@ -10,7 +10,33 @@ thread_local! {
     static CURSOR: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((-1., -1.)) };
 }
 
+// Windows 11 admite los colores de la barra nativa por ventana. Versiones
+// anteriores pueden ignorar estos atributos y conservar la barra del sistema.
+#[cfg(windows)]
+pub(crate) fn palette(window: &slint::Window, theme: &Theme<'_>) {
+    use windows_sys::Win32::Graphics::Dwm::{
+        DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DwmSetWindowAttribute,
+    };
+    let Some(hwnd) = crate::system::native_hwnd(window) else {
+        return;
+    };
+    for (attribute, color) in [
+        (DWMWA_CAPTION_COLOR, theme.get_bg()),
+        (DWMWA_TEXT_COLOR, theme.get_text()),
+    ] {
+        let value = u32::from_le_bytes([color.red(), color.green(), color.blue(), 0]);
+        // SAFETY: HWND propio y COLORREF válido durante la llamada síncrona.
+        unsafe {
+            DwmSetWindowAttribute(hwnd as _, attribute as u32, (&raw const value).cast(), 4);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn palette(_: &slint::Window, _: &Theme<'_>) {}
+
 pub(super) fn attach(w: &AppWindow) {
+    palette(w.window(), &w.global::<Theme>());
     WINDOW.with_borrow_mut(|slot| *slot = Some(w.as_weak()));
     let weak = w.as_weak();
     w.global::<Theme>().on_sync_clock(move || {
@@ -205,6 +231,7 @@ pub(super) fn hide(w: &AppWindow) {
     WINDOW.with_borrow_mut(|slot| *slot = None);
     IDLE.with(Timer::stop);
     MINUTE.with(Timer::stop);
+    w.global::<crate::SystemUi>().set_controls(false);
     let t = w.global::<Theme>();
     t.set_idle_clock(false);
     t.set_title_near(false);
@@ -212,9 +239,32 @@ pub(super) fn hide(w: &AppWindow) {
 
 pub(super) fn input(w: &AppWindow, event: &WindowEvent) -> bool {
     let t = w.global::<Theme>();
+    // Congelar el origen al pulsar. Mover el ratón no desvía una entrada en curso.
+    let scale = w.window().scale_factor();
+    let origin = match event {
+        WindowEvent::MouseInput {
+            state: super::ElementState::Pressed,
+            ..
+        } => Some(CURSOR.get()),
+        WindowEvent::Touch(touch) if touch.phase == super::TouchPhase::Started => Some((
+            touch.location.x as f32 / scale,
+            touch.location.y as f32 / scale,
+        )),
+        WindowEvent::KeyboardInput { event, .. } if event.state == super::ElementState::Pressed => {
+            let size = w.window().size();
+            Some((
+                size.width as f32 / (2. * scale),
+                size.height as f32 / (2. * scale),
+            ))
+        }
+        _ => None,
+    };
+    if let Some((x, y)) = origin {
+        t.set_origin_x(x);
+        t.set_origin_y(y);
+    }
     match event {
         WindowEvent::CursorMoved { position, .. } => {
-            let scale = w.window().scale_factor();
             CURSOR.set((position.x as f32 / scale, position.y as f32 / scale));
             if t.get_hide_title() {
                 let near =

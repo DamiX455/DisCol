@@ -208,18 +208,17 @@ pub fn install_base_panic_hook() {
     BASE_HOOK.call_once(|| {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
-            previous(info);
             if panic_action(crate::images::in_decode()) == PanicAction::RemoveIconAndAbort {
-                #[cfg(windows)]
-                crate::music::recover();
+                crate::guard::crash(info);
                 std::process::abort();
             }
+            previous(info);
         }));
     });
 }
 
 #[cfg(windows)]
-pub use imp::{active, balloon_for, install, remove, signal_running_instance};
+pub use imp::{active, balloon_for, dismiss_balloons, install, remove, signal_running_instance};
 
 #[cfg(not(windows))]
 pub fn install(_on_event: impl Fn(TrayEvent) + 'static) -> bool {
@@ -736,7 +735,9 @@ mod imp {
                     BALLOON_IDS.forget(id);
                     if event == NIN_BALLOONUSERCLICK {
                         Timer::single_shot(Duration::ZERO, move || {
-                            crate::system::open_from_balloon(click);
+                            if !crate::guard::hidden() {
+                                crate::system::open_from_balloon(click);
+                            }
                         });
                     }
                 }
@@ -1250,6 +1251,21 @@ mod imp {
         nid.uID = id;
         // SAFETY: nid is initialized and remains live throughout the call.
         unsafe { Shell_NotifyIconW(NIM_DELETE, &nid) };
+    }
+
+    pub fn dismiss_balloons() {
+        let active = TRAY.with(|t| {
+            let tray = t.borrow();
+            let inner = tray.as_ref()?;
+            let live = std::mem::take(&mut inner.balloons.borrow_mut().live);
+            Some((inner.hwnd, live))
+        });
+        if let Some((hwnd, live)) = active {
+            for (id, _) in live {
+                delete_icon(hwnd, id);
+                BALLOON_IDS.forget(id);
+            }
+        }
     }
 
     /// The shell identifies the icon, not the text of a balloon. A distinct

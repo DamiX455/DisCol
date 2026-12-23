@@ -890,7 +890,7 @@ impl Scene {
                 if flags & ADDS != 0 {
                     let add = spread(&a.add[c], &b.add[c]);
                     for x in 0..TW {
-                        px[x] += (add[x] * 64.).clamp(0., 16320.) as i32 as u16;
+                        px[x] = px[x].saturating_add((add[x] * 64.).clamp(0., 16320.) as u16);
                     }
                 }
                 for v in px.iter_mut() {
@@ -1335,6 +1335,25 @@ mod tests {
         ),
         (SWEEP, &[0.8, 0.2, 0.2]),
     ];
+
+    #[test]
+    fn bright_pulse_and_glow_saturate_without_wrapping() {
+        let mut s = scene(
+            &[
+                (PULSE, &[4., 0., 1.]),
+                (GLOW, &[0., 0., 0., 0., 0., 255., 255., 255.]),
+            ],
+            0,
+        );
+        let mut planes = vec![128; still::planes_len(SIZE.0, SIZE.1)];
+        planes[..SIZE.0 * SIZE.1].fill(255);
+        s.set_still(SIZE, 0, Box::new(planes));
+        s.set_time(0.25);
+        let mut out = Block::default();
+        s.tile(0, 0, &mut out);
+        s.tile_slow(0, 0, &mut out);
+        assert!(values(&out).all(|v| v == 255 * 64));
+    }
 
     #[test]
     fn the_fast_path_matches_the_slow_one() {

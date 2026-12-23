@@ -1,6 +1,7 @@
 import { Theme, FadeIn } from "../theme.slint";
 import { FileChip, SuggestItem } from "../types.slint";
-import { AccentButton, GhostButton, Glyphs, Avatar, FadeImage } from "common.slint";
+import { Motion } from "motion.slint";
+import { KeyAction, AccentButton, GhostButton, Glyphs, Avatar, FadeImage } from "common.slint";
 import { VoiceNotes, RecorderBar } from "media.slint";
 import { Spell, SpellMarks, SpellMenu } from "spell.slint";
 import { AttachmentOptions } from "attachment-options.slint";
@@ -163,6 +164,7 @@ component Chip inherits Rectangle {
                     overflow: elide;
                 }
                 if AttachmentOptions.enabled: GhostButton {
+                    height: 28px;
                     text: root.file.spoiler ? @tr("✓ Spoiler") : @tr("Spoiler");
                     accessible-checked: root.file.spoiler;
                     clicked => {
@@ -176,6 +178,8 @@ component Chip inherits Rectangle {
         VerticalLayout {
             alignment: center;
             GhostButton {
+                height: 28px;
+                width: 28px;
                 text: "×";
                 accessible-label: @tr("Quitar {}", root.file.name);
                 clicked => { root.remove(); }
@@ -302,7 +306,10 @@ export component Composer inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     GhostButton {
+                        height: 28px;
+                        width: 28px;
                         text: "×";
+                        accessible-label: @tr("Cancelar");
                         clicked => { root.cancel(); }
                     }
                 }
@@ -312,7 +319,7 @@ export component Composer inherits Rectangle {
         // Estado de la subida: barra fija de acento y texto. Entra con un
         // fundido corto (0 ms con reduce-motion); nada se mueve en bucle.
         if root.upload-status != "": Rectangle {
-            height: 26px;
+            height: 28px;
             opacity: 0;
             init => { self.opacity = 1; }
             animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -339,6 +346,7 @@ export component Composer inherits Rectangle {
                     overflow: elide;
                 }
                 if BigFiles.cancellable: GhostButton {
+                    height: 28px;
                     text: @tr("Cancelar");
                     clicked => { BigFiles.cancel(); }
                 }
@@ -366,6 +374,7 @@ export component Composer inherits Rectangle {
                     alignment: end;
                     spacing: 8px;
                     GhostButton {
+                        height: 28px;
                         text: @tr("No subir");
                         clicked => { BigFiles.offer = false; }
                     }
@@ -400,6 +409,7 @@ export component Composer inherits Rectangle {
                     alignment: end;
                     spacing: 8px;
                     GhostButton {
+                        height: 28px;
                         text: @tr("No enviar");
                         clicked => { BigFiles.photo-offer = false; }
                     }
@@ -491,13 +501,16 @@ export component Composer inherits Rectangle {
 
         box := Rectangle {
             visible: !root.locked;
+            property <bool> recording: VoiceNotes.phase > 0 && root.active;
             max-height: root.locked ? 0px : 100000px;
             min-height: root.locked ? 0px : 44px;
             preferred-height: min(200px, input.preferred-height + 24px);
-            border-radius: Theme.corner(8px);
+            border-radius: Theme.corner(22px);
+            drop-shadow-offset-y: 3px;
+            drop-shadow-color: Theme.shadow.with-alpha(0.22);
             background: Theme.panel-color(Theme.surface-3, Theme.editor-alpha);
             border-width: 1px;
-            border-color: root.too-long ? Theme.danger : input.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
+            border-color: root.too-long ? Theme.danger : input.has-focus ? Theme.accent : transparent;
             animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
 
             // «+»: adjuntar archivos.
@@ -507,11 +520,12 @@ export component Composer inherits Rectangle {
                 width: 28px;
                 height: 28px;
                 border-radius: 14px;
-                background: attach-touch.has-hover ? Theme.hover : transparent;
+                background: attach-touch.pressed ? Theme.selected : attach-touch.has-hover ? Theme.hover : transparent;
                 animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
                 accessible-role: button;
                 accessible-label: @tr("Adjuntar archivos");
-                accessible-action-default => { root.pick-files(); }
+                accessible-enabled: !root.locked && !box.recording;
+                accessible-action-default => { if !root.locked && !box.recording { root.pick-files(); } }
                 Path {
                     width: 18px;
                     height: 18px;
@@ -521,6 +535,7 @@ export component Composer inherits Rectangle {
                     stroke-width: 2px;
                     commands: Glyphs.plus;
                 }
+                KeyAction { enabled: !root.locked && !box.recording; activate => { root.pick-files(); } }
                 attach-touch := TouchArea {
                     mouse-cursor: pointer;
                     clicked => { root.pick-files(); }
@@ -529,68 +544,13 @@ export component Composer inherits Rectangle {
 
             placeholder := Text {
                 x: 44px;
-                width: parent.width - 116px;
+                width: max(1px, parent.width - 150px);
                 text: root.editing ? @tr("Edita el mensaje") : root.files.length > 0 ? @tr("Añade un comentario (opcional)") : root.channel-name == "" ? @tr("Enviar mensaje") : root.group || root.thread ? @tr("Enviar mensaje a {}", root.channel-name) : root.dm ? @tr("Enviar mensaje a @{}", root.channel-name) : @tr("Enviar mensaje a #{}", root.channel-name);
                 color: Theme.text-faint;
                 font-size: Theme.font-size;
                 vertical-alignment: center;
                 overflow: elide;
                 visible: input.text == "" && input.preedit-text == "";
-            }
-
-            // Más de ~9 líneas: la caja deja de crecer y el texto se desplaza
-            // dentro, siguiendo al cursor.
-            // Emojis: abre el selector.
-            emoji-btn := Rectangle {
-                x: parent.width - self.width - 8px;
-                y: (parent.height - self.height) / 2;
-                width: 28px;
-                height: 28px;
-                border-radius: 14px;
-                background: emoji-touch.has-hover ? Theme.hover : transparent;
-                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-                accessible-role: button;
-                accessible-label: @tr("GIF, stickers y emojis");
-                accessible-action-default => { root.open-emoji(); }
-                Path {
-                    width: 20px;
-                    height: 20px;
-                    viewbox-width: 24;
-                    viewbox-height: 24;
-                    stroke: emoji-touch.has-hover ? Theme.text : Theme.text-muted;
-                    stroke-width: 1.8px;
-                    commands: Glyphs.smile;
-                }
-                emoji-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.open-emoji(); }
-                }
-            }
-
-            // Micrófono: grabar un mensaje de voz.
-            mic-btn := Rectangle {
-                x: parent.width - self.width - 38px;
-                y: (parent.height - self.height) / 2;
-                width: 28px;
-                height: 28px;
-                border-radius: 14px;
-                background: mic-touch.has-hover ? Theme.hover : transparent;
-                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-                accessible-role: button;
-                accessible-label: @tr("Grabar un mensaje de voz");
-                accessible-action-default => { VoiceNotes.start(); }
-                Path {
-                    width: 18px;
-                    height: 18px;
-                    viewbox-width: 24;
-                    viewbox-height: 24;
-                    fill: mic-touch.has-hover ? Theme.text : Theme.text-muted;
-                    commands: Glyphs.mic;
-                }
-                mic-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { VoiceNotes.start(); }
-                }
             }
 
             // TextInput no ofrece trazo. El velo queda detrás de la zona de texto.
@@ -605,7 +565,7 @@ export component Composer inherits Rectangle {
             scroller := Flickable {
                 x: 44px;
                 y: 12px;
-                width: parent.width - 116px - (root.near-limit ? 72px : 0px);
+                width: max(1px, parent.width - 150px - (root.near-limit ? 72px : 0px));
                 height: parent.height - 24px;
                 content-height: max(self.height, input.preferred-height);
 
@@ -620,6 +580,9 @@ export component Composer inherits Rectangle {
                 }
                 if root.active: SpellMarks { }
                 input := TextInput {
+                    enabled: !root.locked && !box.recording;
+                    accessible-role: text-input;
+                    accessible-label: placeholder.text;
                     property <bool> checking: root.active;
                     // Al pasar a este lado, el corrector mira su texto.
                     changed checking => { if self.checking { Spell.changed(self.text, self.cursor-position-byte-offset); } }
@@ -703,7 +666,7 @@ export component Composer inherits Rectangle {
 
             // Caracteres que quedan (en negativo y en rojo si se pasa).
             if root.near-limit: Text {
-                x: parent.width - self.width - 76px;
+                x: parent.width - self.width - 110px;
                 width: 64px;
                 text: root.max-chars - root.length;
                 accessible-role: AccessibleRole.text;
@@ -715,13 +678,98 @@ export component Composer inherits Rectangle {
                 vertical-alignment: center;
             }
 
-            if VoiceNotes.phase > 0 && root.active: RecorderBar {
+            // El orden de declaración sigue el recorrido con Tab.
+            mic-btn := Rectangle {
+                x: parent.width - self.width - 72px;
+                y: (parent.height - self.height) / 2;
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: mic-touch.pressed ? Theme.selected : mic-touch.has-hover ? Theme.hover : transparent;
+                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                accessible-role: button;
+                accessible-label: @tr("Grabar un mensaje de voz");
+                accessible-enabled: !root.locked && !box.recording;
+                accessible-action-default => { if !root.locked && !box.recording { VoiceNotes.start(); } }
+                Path {
+                    width: 18px;
+                    height: 18px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    fill: mic-touch.has-hover ? Theme.text : Theme.text-muted;
+                    commands: Glyphs.mic;
+                }
+                KeyAction { enabled: !root.locked && !box.recording; activate => { VoiceNotes.start(); } }
+                mic-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { VoiceNotes.start(); }
+                }
+            }
+
+            // Emojis: abre el selector.
+            emoji-btn := Rectangle {
+                x: parent.width - self.width - 42px;
+                y: (parent.height - self.height) / 2;
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: emoji-touch.pressed ? Theme.selected : emoji-touch.has-hover ? Theme.hover : transparent;
+                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                accessible-role: button;
+                accessible-label: @tr("GIF, stickers y emojis");
+                accessible-enabled: !root.locked && !box.recording;
+                accessible-action-default => { if !root.locked && !box.recording { root.open-emoji(); } }
+                Path {
+                    width: 20px;
+                    height: 20px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: emoji-touch.has-hover ? Theme.text : Theme.text-muted;
+                    stroke-width: 1.8px;
+                    commands: Glyphs.smile;
+                }
+                KeyAction { enabled: !root.locked && !box.recording; activate => { root.open-emoji(); } }
+                emoji-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-emoji(); }
+                }
+            }
+
+            send-button := Rectangle {
+                x: parent.width - 38px;
+                y: (parent.height - self.height) / 2;
+                width: 32px; height: 32px;
+                border-radius: 16px;
+                property <bool> ready: !root.locked && !box.recording && !root.too-long && (root.text != "" || root.files.length > 0);
+                background: !self.ready ? Theme.card : send-hit.pressed ? Theme.accent-fill-pressed : send-hit.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
+                animate background { duration: Motion.fast; }
+                accessible-role: button;
+                accessible-enabled: self.ready;
+                accessible-label: root.editing ? @tr("Guardar cambios") : @tr("Enviar mensaje");
+                accessible-action-default => { if self.ready { root.submit(root.text); } }
+                Path {
+                    width: 18px; height: 18px;
+                    viewbox-width: 24; viewbox-height: 24;
+                    stroke-width: 2px;
+                    stroke: send-button.ready ? Theme.on-accent : Theme.text-muted;
+                    commands: root.editing ? "M4 12L10 18L21 6" : "M12 21V4M4 12L12 4L20 12";
+                }
+                KeyAction { enabled: send-button.ready; activate => { root.submit(root.text); } }
+                send-hit := TouchArea {
+                    enabled: send-button.ready;
+                    mouse-cursor: pointer;
+                    clicked => { root.submit(root.text); }
+                }
+            }
+
+            if box.recording: RecorderBar {
                 send => { root.send-note(); }
             }
         }
 
         if root.too-long: Text {
             text: @tr("El mensaje pasa de {} caracteres: acórtalo para enviarlo.", root.max-chars);
+            wrap: word-wrap;
             color: Theme.danger;
             font-size: Theme.font-size-small;
         }

@@ -1,9 +1,26 @@
+import { Motion } from "motion.slint";
 import { Backdrop } from "backdrop.slint";
 import { Settings } from "settings-controls.slint";
 import { Theme } from "../theme.slint";
 import { ServerItem, MiniServer } from "../types.slint";
-import { FadeImage } from "common.slint";
+import { FadeImage, KeyAction, Glyphs, LineIcon } from "common.slint";
 import { ServerOps } from "add-server-dialog.slint";
+
+component RailMark inherits Rectangle {
+    in property <bool> selected;
+    in property <bool> hovered;
+    in property <bool> unread;
+    property <float> progress: root.selected ? 1 : 0;
+    property <length> resting: root.hovered ? 20px : root.unread ? 8px : 0px;
+    animate progress { duration: Motion.enhanced ? Motion.normal : 0ms; easing: linear; }
+    animate resting { duration: Motion.enhanced ? Motion.fast : 0ms; easing: linear; }
+    x: 0px;
+    width: 4px;
+    height: root.resting + (36px - root.resting) * Motion.curve(root.progress);
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+    background: Motion.enhanced && root.selected ? Theme.accent-fill : Theme.text;
+}
 
 // «+» al final del carril: abre «Añade un servidor», como en Discord. Verde
 // al pasar el ratón; el círculo se redondea a 16 px como los servidores.
@@ -23,19 +40,19 @@ component AddServerButton inherits Rectangle {
         width: 48px - 2 * root.press-inset;
         height: 48px - 2 * root.press-inset;
         border-radius: touch.has-hover ? Theme.corner(16px) : Theme.corner(24px);
-        background: touch.has-hover ? Theme.voice-fill : Theme.surface-3;
+        background: touch.has-hover ? Theme.voice-fill : Theme.fill;
         animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
-        Path {
-            width: 20px;
-            height: 20px;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            stroke: touch.has-hover ? Theme.on-accent : Theme.voice;
-            stroke-width: 2.5px;
-            commands: "M12 5v14 M5 12h14";
+        LineIcon {
+            width: 22px;
+            height: 22px;
+            weight: 2px;
+            tint: touch.has-hover ? Theme.on-status : Theme.voice;
+            commands: Glyphs.plus;
         }
     }
 
+    callback reveal();
+    KeyAction { ring: Theme.radius-panel; activate => { ServerOps.action("add", ""); } reveal => { root.reveal(); } }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { ServerOps.action("add", ""); }
@@ -58,7 +75,7 @@ component MentionBadge inherits Rectangle {
     animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
     badge-text := Text {
         text: root.count > 99 ? "99+" : "\{root.count}";
-        color: Theme.on-accent;
+        color: Theme.on-status;
         font-size: 11px;
         font-weight: Theme.weight-bold;
         horizontal-alignment: center;
@@ -78,22 +95,14 @@ component ServerIcon inherits Rectangle {
     callback context(length, length);
 
     accessible-role: button;
-    accessible-label: root.item.name + (root.muted ? @tr(", silenciado") : "");
+    accessible-label: root.item.name + (root.muted ? @tr(", silenciado") : "")
+        + (root.item.mentions > 0 ? @tr(", {} menciones", root.item.mentions) : root.item.unread ? @tr(", sin leer") : "");
     accessible-action-default => { root.clicked(); }
 
     width: 72px;
     height: 56px;
 
-    pill := Rectangle {
-        x: 0px;
-        y: (parent.height - self.height) / 2;
-        width: 4px;
-        height: root.item.selected ? 40px : touch.has-hover ? 20px : root.item.unread ? 8px : 0px;
-        border-top-right-radius: 4px;
-        border-bottom-right-radius: 4px;
-        background: Theme.text;
-        animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
-    }
+    RailMark { selected: root.item.selected; unread: root.item.unread; hovered: touch.has-hover; }
 
     // Al pulsar se hunde 2 px por lado (respuesta táctil sin escalar
     // imágenes; 0 ms con reduce-motion).
@@ -106,12 +115,21 @@ component ServerIcon inherits Rectangle {
         width: 48px - 2 * root.press-inset;
         height: 48px - 2 * root.press-inset;
         border-radius: root.item.selected || touch.has-hover ? Theme.corner(16px) : Theme.corner(24px);
-        background: root.item.selected ? Theme.accent-fill : touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+        background: root.item.selected ? Theme.accent-fill : touch.has-hover ? Theme.fill-hover : Theme.fill;
         animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
         // Iniciales mientras el icono carga (o si no tiene); luego el icono
         // entra con un fundido y sigue la forma del círculo.
+        // Mensajes directos: un bocadillo, no unas siglas.
+        if root.item.id == "@me" && !icon.ready: LineIcon {
+            width: 24px;
+            height: 24px;
+            weight: 1.8px;
+            tint: root.item.selected ? Theme.on-accent : Theme.text;
+            commands: Glyphs.message;
+        }
         Text {
+            visible: root.item.id != "@me";
             text: root.item.initials;
             stroke: Theme.servers-outline;
             stroke-width: Theme.servers-outline == transparent ? 0px : 1px;
@@ -141,6 +159,15 @@ component ServerIcon inherits Rectangle {
 
     if root.item.mentions > 0: MentionBadge { count: root.item.mentions; }
 
+    callback reveal();
+    accessible-checked: root.item.selected;
+    KeyAction {
+        ring: Theme.radius-panel;
+        activate => { root.clicked(); }
+        reveal => { root.reveal(); }
+        with-menu: true;
+        context-menu => { root.context(root.absolute-position.x + 36px, root.absolute-position.y + 28px); }
+    }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -161,7 +188,7 @@ component MiniIcon inherits Rectangle {
     height: 18px;
     border-radius: 9px;
     visible: root.item.initials != "";
-    background: icon.ready ? transparent : Theme.surface-3-hover;
+    background: icon.ready ? transparent : Theme.fill-hover;
     if !icon.ready: Text {
         text: root.item.initials;
         stroke: Theme.servers-outline;
@@ -198,16 +225,7 @@ component FolderIcon inherits Rectangle {
 
     property <color> tint: root.item.has-tint ? root.item.tint : Theme.accent;
 
-    Rectangle {
-        x: 0px;
-        y: (parent.height - self.height) / 2;
-        width: 4px;
-        height: root.item.selected ? 40px : touch.has-hover ? 20px : root.item.unread ? 8px : 0px;
-        border-top-right-radius: 4px;
-        border-bottom-right-radius: 4px;
-        background: Theme.text;
-        animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
-    }
+    RailMark { selected: root.item.selected; unread: root.item.unread; hovered: touch.has-hover; }
 
     Rectangle {
         x: 12px;
@@ -219,7 +237,7 @@ component FolderIcon inherits Rectangle {
         border-bottom-left-radius: root.item.open ? 0px : 16px;
         border-bottom-right-radius: root.item.open ? 0px : 16px;
         background: root.tint.with-alpha(touch.has-hover ? 0.36 : 0.22);
-        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     }
     if root.item.open: Path {
         x: 24px;
@@ -244,6 +262,13 @@ component FolderIcon inherits Rectangle {
 
     if root.item.mentions > 0: MentionBadge { count: root.item.mentions; }
 
+    callback reveal();
+    accessible-checked: root.item.selected;
+    KeyAction {
+        ring: Theme.radius-panel;
+        activate => { root.clicked(); }
+        reveal => { root.reveal(); }
+    }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -271,7 +296,7 @@ export component ServerRail inherits Rectangle {
         self.sliding = true;
         self.offset = 0px;
     }
-    animate offset { duration: root.sliding ? Theme.normal : 0ms; easing: ease-out; }
+    animate offset { duration: root.sliding ? Theme.normal : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     width: 72px + root.offset;
     background: Theme.bg;
 
@@ -284,6 +309,10 @@ export component ServerRail inherits Rectangle {
     changed release-wall => { if self.release-wall { Theme.apply-layers(false); } }
     property <string> css: Settings.css;
     changed css => { Theme.apply-layers(false); }
+    function reveal-row(top: length) {
+        rail.content-y = min(0px, max(rail.height - rail.content-height,
+            rail.content-y - (top < 0px ? top : max(0px, top + 56px - rail.height))));
+    }
     rail := Flickable {
         content-height: column.preferred-height;
         column := VerticalLayout {
@@ -309,12 +338,14 @@ export component ServerRail inherits Rectangle {
                         background: (server.has-tint ? server.tint : Theme.accent).with-alpha(0.22);
                     }
                     if server.folder: FolderIcon {
+                        reveal => { root.reveal-row(row.top); }
                         y: 0;
                         item: server;
                         in-view: row.on-screen;
                         clicked => { root.select-server(server.id); }
                     }
                     if !server.folder && row.height > 0px: ServerIcon {
+                        reveal => { root.reveal-row(row.top); }
                         y: 0;
                         item: server;
                         in-view: row.on-screen;
@@ -329,11 +360,11 @@ export component ServerRail inherits Rectangle {
                         width: 32px;
                         height: 2px;
                         border-radius: 1px;
-                        background: Theme.surface-3;
+                        background: Theme.fill-hover;
                     }
                 }
             }
-            AddServerButton { }
+            AddServerButton { reveal => { rail.content-y = min(0px, rail.height - rail.content-height); } }
         }
     }
     if Theme.thin-scroll && Theme.scrolling && rail.content-height > rail.height: Rectangle {

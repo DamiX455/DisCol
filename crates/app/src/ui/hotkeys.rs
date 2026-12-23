@@ -195,6 +195,12 @@ pub(super) fn focus(c: &Controller, on: bool) {
     }
 }
 
+pub(super) fn lock_mic(c: &Controller) {
+    let mut s = c.hotkeys.borrow_mut();
+    s.cancel();
+    s.gate.panic_lock();
+}
+
 // Se llama también antes de enviar JoinVoice, para entrar ya en silencio.
 pub(super) fn sync(c: &Controller) -> bool {
     let mut s = c.hotkeys.borrow_mut();
@@ -304,7 +310,7 @@ pub(super) fn input(c: &Controller, e: &WindowEvent) -> bool {
         let b = Binding {
             key,
             mods: s.mods,
-            global: s.config.keys[a as usize].global,
+            global: a == Panic || s.config.keys[a as usize].global,
         };
         if key != 27 && !b.valid(a) {
             c.window.global::<Hotkeys>().set_invalid(true);
@@ -326,7 +332,11 @@ pub(super) fn input(c: &Controller, e: &WindowEvent) -> bool {
         let Some(b) = s.config.active(a) else {
             continue;
         };
-        if b.global || b.key != key || (a.hold() && s.call.is_none()) {
+        if b.global
+            || b.key != key
+            || (a.hold() && s.call.is_none())
+            || (a == Magnify && !c.video.borrow().screen)
+        {
             continue;
         }
         if matches!(a, Mute | Deaf) && Some(b) == Config::default().active(a) {
@@ -345,6 +355,9 @@ pub(super) fn input(c: &Controller, e: &WindowEvent) -> bool {
 }
 
 fn handle(c: &Controller, event: Event) {
+    if crate::guard::hidden() && !matches!(&event, Event::Press(Panic | Main)) {
+        return;
+    }
     let mut s = c.hotkeys.borrow_mut();
     match event {
         Event::Lost => s.cancel(),
@@ -393,6 +406,7 @@ fn handle(c: &Controller, event: Event) {
 fn run(c: &Controller, a: Action) {
     let audio = c.window.global::<crate::AudioSettings>();
     match a {
+        Panic => super::privacy_ui::panic_key(c),
         Mute => c.shortcut(Shortcut::Mute),
         Deaf => c.shortcut(Shortcut::Deaf),
         Hang => c.hang_up(),
@@ -449,6 +463,13 @@ fn run(c: &Controller, a: Action) {
         Work => super::modes_ui::press(c, 1),
         Night => super::modes_ui::press(c, 2),
         Back => super::modes_ui::back(c),
+        Magnify => {
+            if c.video.borrow().screen {
+                c.window
+                    .global::<crate::ShareOps>()
+                    .invoke_toggle_zoom(c.window.global::<crate::Theme>().get_reduce_motion());
+            }
+        }
         Talk | Silence => {}
     }
 }

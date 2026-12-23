@@ -3,7 +3,7 @@
 
 import { ComboBox } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Action, Toggle, Hint, Heading, Card } from "settings-controls.slint";
+import { Action, Toggle, Hint, Heading, Card, Segmented } from "settings-controls.slint";
 
 export struct ModeRow {
     desktop: bool,
@@ -31,6 +31,7 @@ export global Modes {
 export component ModeButtons inherits HorizontalLayout {
     spacing: 6px;
     for name[i] in Modes.names: Action {
+        wide: true;
         horizontal-stretch: 1;
         label: name;
         primary: Modes.active == i;
@@ -47,17 +48,13 @@ export component ModesCard inherits Card {
         label: @tr("Volver a lo de antes");
         clicked => { Modes.action("back", 0, 0); }
     }
-    Rectangle { height: 1px; background: Theme.divider; }
+    Rectangle { height: 1px; background: Theme.hairline; }
     Hint { text: @tr("Qué cambia cada uno"); }
-    HorizontalLayout {
-        spacing: 6px;
-        for name[i] in [@tr("Editar Juego"), @tr("Editar Trabajo"), @tr("Editar Noche")]: Action {
-            horizontal-stretch: 1;
-            height: 30px;
-            label: name;
-            active: root.editing == i;
-            clicked => { root.editing = root.editing == i ? -1 : i; }
-        }
+    Segmented {
+        label: @tr("Qué cambia cada uno");
+        options: [@tr("Editar Juego"), @tr("Editar Trabajo"), @tr("Editar Noche")];
+        current: root.editing;
+        picked(i) => { root.editing = root.editing == i ? -1 : i; }
     }
     if root.editing >= 0: form := VerticalLayout {
         property <ModeRow> mode: Modes.rows[root.editing];

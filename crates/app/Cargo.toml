@@ -1,9 +1,10 @@
 [package]
 name = "app"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 
 [dependencies]
+unicode-segmentation = "1"
 dl-music = { path = "../music" }
 compact_str = { version = "0.10.0", features = ["serde"] }
 # WASAPI capture and playback, opened only during a call.
@@ -58,12 +59,12 @@ zeroize = { version = "1", default-features = false }
 webview2-com = "=0.39.1"
 # COM con tipos: corrector ortográfico y volumen de otras aplicaciones. Ya
 # estaba en el árbol, con cpal.
-windows = { version = "=0.62.2", features = ["Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_System_WinRT", "Win32_Foundation", "Win32_Globalization", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "=0.62.2", features = ["Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_System_WinRT", "Win32_Foundation", "Win32_Globalization", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # The same as slint's: the live backdrop of the window (vendor, DISCOL.md).
 i-slint-backend-winit = { version = "=1.19.1", default-features = false }
 # Native file picker (IFileOpenDialog). No GTK, portal or Wayland.
 rfd = { version = "0.18.0", default-features = false }
-windows-sys = { version = "0.61", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 slint-build = "1.19.1"
@@ -89,6 +90,8 @@ dl-voice = { path = "../voice", features = ["test-server-release"] }
 windows-sys = { version = "0.61", features = ["Win32_System_ProcessStatus"] }
 
 [features]
+default = ["screen-reader"]
+screen-reader = ["slint/accessibility"]
 # Lets app_mock point the real voice session at the local fake server.
 # `test-server` only acts in debug builds (dl-voice checks it).
 # Only for app_mock and the tests: the fake voice server, also in release

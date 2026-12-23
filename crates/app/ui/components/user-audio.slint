@@ -1,10 +1,12 @@
+import { SpringTrack } from "spring.slint";
+import { Feedback } from "feedback.slint";
 // Volumen de una persona de la llamada (0–200 %) y silenciarla solo para
 // nosotros: clic derecho sobre ella en la pantalla de llamada o en la lista
 // de voz del canal. También el volumen general de la llamada.
 // Rust rellena `UserAudio` en `load` (lo guardado en audio.ini) y guarda
 // cada cambio. El menú solo anima su entrada y se suelta al cerrarse.
 
-import { Slider } from "std-widgets.slint";
+import { Slider } from "slider.slint";
 import { Theme, FadeIn } from "../theme.slint";
 import { AudioSettings } from "voice-panel.slint";
 import { ModOps, ModerationRows } from "moderation.slint";
@@ -38,11 +40,11 @@ component MuteRow inherits Rectangle {
     accessible-role: checkbox;
     accessible-label: root.label;
     accessible-checked: root.checked;
-    accessible-action-default => { root.toggled(); }
+    accessible-action-default => { Feedback.play(16); root.toggled(); }
     border-radius: 5px;
     border-width: focus.has-focus ? 1px : 0px;
     border-color: Theme.accent;
-    background: touch.has-hover ? Theme.hover : transparent;
+    background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
     Text {
         x: 6px;
         width: parent.width - 52px;
@@ -52,24 +54,17 @@ component MuteRow inherits Rectangle {
         vertical-alignment: center;
         overflow: elide;
     }
-    Rectangle {
+    SpringTrack {
         x: parent.width - self.width - 4px;
         width: 34px;
         height: 18px;
-        border-radius: 9px;
-        background: root.checked ? Theme.danger-fill : Theme.text-faint;
-        Rectangle {
-            x: root.checked ? 18px : 2px;
-            width: 14px;
-            height: 14px;
-            border-radius: 7px;
-            background: Theme.on-accent;
-        }
+        active-color: Theme.danger-fill;
+        checked: root.checked;
     }
     focus := FocusScope {
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " " {
-                root.toggled();
+                Feedback.play(16); root.toggled();
                 return accept;
             }
             return reject;
@@ -77,7 +72,7 @@ component MuteRow inherits Rectangle {
     }
     touch := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.toggled(); }
+        clicked => { Feedback.play(16); root.toggled(); }
     }
 }
 
@@ -114,10 +109,10 @@ export component UserAudioPopup inherits PopupWindow {
     Rectangle {
         popup-fade := FadeIn { }
         opacity: popup-fade.progress;
-        background: Theme.surface-3;
-        border-radius: Theme.corner(8px);
+        background: Theme.raised;
+        border-radius: Theme.radius-card;
         border-width: 1px;
-        border-color: Theme.divider;
+        border-color: Theme.raised-rim;
         VerticalLayout {
             padding: 10px;
             spacing: 6px;
@@ -178,10 +173,10 @@ export component OutputVolumePopup inherits PopupWindow {
     Rectangle {
         popup-fade := FadeIn { }
         opacity: popup-fade.progress;
-        background: Theme.surface-3;
-        border-radius: Theme.corner(8px);
+        background: Theme.raised;
+        border-radius: Theme.radius-card;
         border-width: 1px;
-        border-color: Theme.divider;
+        border-color: Theme.raised-rim;
         VerticalLayout {
             padding: 10px;
             spacing: 6px;

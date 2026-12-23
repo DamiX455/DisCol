@@ -1,97 +1,117 @@
+#[cfg(windows)]
+use super::web::{Do, Player};
 use super::*;
-use dl_music::{
-    Track,
-    api::{self, Op},
+use crate::KaraokeRow;
+use dl_music::{Line, State, Track, api};
+use std::{
+    collections::VecDeque,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use serde_json::Value;
-use std::collections::VecDeque;
-use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::time::Instant;
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+/// Con la música bajada queda este tanto del volumen elegido.
+const DUCK: u32 = 25;
+/// Margen tras la última voz antes de volver a subir.
+const HOLD: Duration = Duration::from_millis(700);
+const SUSPEND: Duration = Duration::from_secs(20);
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq, Debug)]
 #[serde(default)]
 struct Profile {
-    spotify: bool,
     colors: bool,
-    share: bool,
-    keys: bool,
-    premium: bool,
+    duck: bool,
+    vinyl: bool,
+    wave: bool,
+    volume: u8,
+    /// Adelanto o retraso de la letra, en milisegundos.
+    offset: i32,
+    /// Minutos en pausa y sin verse antes de cerrar el motor.
+    rest: u8,
+    last: String,
+    last_at: u64,
+}
+impl Default for Profile {
+    fn default() -> Self {
+        Self {
+            colors: true,
+            duck: false,
+            vinyl: false,
+            wave: true,
+            volume: 70,
+            offset: 0,
+            rest: 3,
+            last: String::new(),
+            last_at: 0,
+        }
+    }
 }
 impl Profile {
-    fn save(&self) -> Result<()> {
-        let path = dir()?;
-        std::fs::create_dir_all(&path)
-            .and_then(|_| std::fs::write(path.join("perfil.json"), serde_json::to_vec(self)?))
-            .map_err(|_| t!("No se pudo guardar el perfil."))
+    fn load() -> Self {
+        dir()
+            .ok()
+            .and_then(|d| std::fs::read(d.join("musica.json")).ok())
+            .filter(|d| d.len() < 4096)
+            .and_then(|d| serde_json::from_slice(&d).ok())
+            .map(Self::checked)
+            .unwrap_or_default()
     }
+    fn checked(mut self) -> Self {
+        self.volume = self.volume.min(100);
+        self.offset = self.offset.clamp(-5000, 5000);
+        self.rest = self.rest.clamp(1, 60);
+        if !dl_music::video_id(&self.last) {
+            self.last.clear();
+        }
+        self
+    }
+    fn save(&self) {
+        if let Ok(path) = dir()
+            && std::fs::create_dir_all(&path).is_ok()
+            && let Ok(data) = serde_json::to_vec(self)
+        {
+            let _ = std::fs::write(path.join("musica.json"), data);
+        }
+    }
+}
+
+enum Found {
+    Cover(String, crate::bridge::Pixels),
+    Lyrics(String, Result<(String, bool)>),
 }
 struct Session {
     w: Weak<AppWindow>,
     send: Sender,
+    /// La ventana de DisCol; 0 mientras está en la bandeja.
+    owner: isize,
     http: reqwest::Client,
-    account: Option<Account>,
+    found: mpsc::Sender<Found>,
     prefs: Profile,
-    free: bool,
-    liked: bool,
-    tint: slint::Color,
-    cover_index: usize,
-
-    results: Vec<Track>,
-    devices: Vec<(String, String)>,
-    tab: usize,
-    visible: bool,
-    track: Option<Track>,
-    playing: bool,
-    ad: bool,
-    at: u64,
+    state: State,
     updated: Instant,
-    retry: Option<Instant>,
     start: u64,
+    /// El cajón está abierto, y en qué pestaña.
+    open: bool,
+    tab: usize,
+    karaoke: bool,
+    area: Option<[i32; 4]>,
+    ducked: bool,
+    /// Nadie habla: cuándo vuelve el volumen, para no subir entre palabras.
+    release: Option<Instant>,
+    paused_by_panic: bool,
+    asked: String,
     cache: VecDeque<(String, String, bool)>,
-    lines: Vec<(u64, String)>,
-    plain: String,
-    #[cfg(windows)]
-    silence: native::Silence,
-    #[cfg(windows)]
-    keys: Option<native::Keys>,
-    #[cfg(windows)]
-    player: Option<web::Player>,
+    lines: Vec<Line>,
+    shown: Option<usize>,
+    /// Desde cuándo nadie la ve ni la oye.
+    idle: Option<Instant>,
+    suspended: bool,
+    /// Falta poner el volumen: la página estaba suspendida o recién abierta.
+    late_volume: bool,
+    /// Punto al que ir en cuanto cargue esa canción.
+    seek: Option<(String, u64)>,
     serial: usize,
-}
-// Un error no equivale a una respuesta 204 (sin reproducción).
-fn polled(
-    result: Result<Value>,
-    retry: &mut Option<Instant>,
-    now: Instant,
-    wait: u64,
-) -> Result<Value> {
-    *retry = result.is_err().then(|| now + Duration::from_secs(wait));
-    result
-}
-
-#[test]
-fn failed_poll_is_retried_and_empty_success_is_not() {
-    let now = Instant::now();
-    let mut retry = None;
-    for wait in [4, 37] {
-        assert!(polled(Err("timeout"), &mut retry, now, wait).is_err());
-        assert_eq!(retry, Some(now + Duration::from_secs(wait)));
-    }
-    assert_eq!(polled(Ok(Value::Null), &mut retry, now, 4), Ok(Value::Null));
-    assert_eq!(retry, None);
-}
-fn progress(position: u64, duration: u64) -> f32 {
-    if duration == 0 {
-        return 0.0;
-    }
-    position.min(duration) as f32 / duration as f32
-}
-
-#[test]
-fn progress_handles_unknown_duration_and_overrun() {
-    assert_eq!(progress(50, 0), 0.0);
-    assert_eq!(progress(50, 200), 0.25);
-    assert_eq!(progress(201, 200), 1.0);
+    #[cfg(windows)]
+    player: Option<Player>,
 }
 
 pub(super) fn now() -> u64 {
@@ -100,721 +120,613 @@ pub(super) fn now() -> u64 {
         .unwrap_or_default()
         .as_millis() as u64
 }
+fn key(t: &Track) -> String {
+    format!("{}\n{}\n{}", t.title, t.artist, t.duration / 1000)
+}
+
 pub(super) async fn run(
     w: Weak<AppWindow>,
     send: Sender,
     mut rx: mpsc::Receiver<Command>,
+    owner: isize,
 ) -> Result<()> {
     let http = crate::tls::client()
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(9))
         .pool_max_idle_per_host(0)
-        .user_agent("DisCol DiscolFy/0.5")
+        .user_agent("DisCol DiscolFy/0.5.1")
         .build()
         .map_err(|_| t!("No se pudo iniciar la conexión segura."))?;
-    let path = dir()?;
-    let old = path.with_file_name("YuTify").join("perfil.json");
-    let migrated = !path.join("perfil.json").exists() && old.is_file();
-    let mut prefs: Profile = std::fs::read(if migrated {
-        old
-    } else {
-        path.join("perfil.json")
-    })
-    .ok()
-    .filter(|d| d.len() < 4096)
-    .and_then(|d| serde_json::from_slice(&d).ok())
-    .unwrap_or_default();
-    let account = load()?;
-    prefs.spotify = account.is_some();
-    if migrated {
-        prefs.save()?;
-    }
-    let mut s = Session {
-        w,
-        send,
-        http,
-        account,
-        prefs,
-        free: false,
-        liked: false,
-        tint: Default::default(),
-        cover_index: 0,
-        results: vec![],
-        devices: vec![],
-        tab: 0,
-        visible: true,
-        track: None,
-        playing: false,
-        ad: false,
-        at: 0,
-        start: 0,
-        updated: Instant::now(),
-        retry: None,
-        cache: Default::default(),
-        lines: vec![],
-        plain: String::new(),
-        serial: 0,
-        #[cfg(windows)]
-        silence: Default::default(),
-        #[cfg(windows)]
-        keys: None,
-        #[cfg(windows)]
-        player: None,
-    };
-    if s.prefs.keys {
-        s.keys(true);
-    }
-    s.render();
-    if s.prefs.spotify
-        && let Err(e) = s.init_spotify().await
-    {
-        s.note(e);
-    }
-    // La autorización puede tardar minutos. Se espera a la vez que los
-    // eventos del reproductor, sin bloquear el fin de un anuncio.
-    let mut auth: Option<std::pin::Pin<Box<dyn std::future::Future<Output = Result<Account>>>>> =
-        None;
+    let (found, mut results) = mpsc::channel(4);
+    let mut s = Session::new(w, send, owner, http, found, Profile::load());
+    s.settings();
     loop {
-        let poll = s.prefs.spotify && (s.playing || s.retry.is_some());
-        let sync = s.visible && s.tab == 3 && s.playing && !s.lines.is_empty();
-        let position = s.position();
-        let delay = s
-            .lines
-            .iter()
-            .find(|l| l.0 > position)
-            .map_or(4000, |l| l.0.saturating_sub(position).max(50));
-        let pending = s.results.get(s.cover_index).cloned();
-        let http = s.http.clone();
-        let result = tokio::select! {
-        biased;
-        c=rx.recv()=>{
-            let Some(c)=c else{break};
-            if c.0=="connect" {
-                let id=if c.2.trim().is_empty(){dl_music::oauth::SPOTIFY_CLIENT_ID}else{c.2.trim()}.to_owned();
-                if id.is_empty(){s.note(t!("En Avanzado, introduce el Client ID de tu aplicación de Spotify."));continue;}
-                let http=s.http.clone();
-                s.note(t!("En Spotify, elige «Continuar con Google» en el navegador."));
-                auth=Some(Box::pin(async move {
-                    let mut a=Account{id,
-                        refresh:Default::default(),access:Default::default()};
-                    a.connect(&http, crate::system::open_url, (
-                        t!("Puedes cerrar esta ventana y volver a DisCol."),
-                        t!("Solicitud no válida."),
-                    )).await?;
-                    Ok(a)
-                }));
-                continue
+        let line = s.next_line();
+        let rest = s.idle.map(|at| {
+            at + if s.suspended {
+                Duration::from_secs(s.prefs.rest as u64 * 60)
+            } else {
+                SUSPEND
             }
-            if c.0=="disconnect"{auth=None;}
-            s.command(c).await
-        },
-        result=async{auth.as_mut().expect("autorización pendiente").await},if auth.is_some()=>{
-            auth=None;
-            match result{Ok(account)=>s.connected(account).await,Err(e)=>Err(e)}
-        },
-        _=tokio::time::sleep_until(s.retry.unwrap_or(s.updated+Duration::from_secs(4))),if poll=>s.poll().await,
-        _=tokio::time::sleep(Duration::from_millis(delay)),if sync=>{s.show_lyrics();continue},
-        image=async { thumbnail(&http,pending.as_ref()?).await }, if pending.is_some()=>{
-            let index=s.cover_index;s.cover_index+=1;
-            if let Some(pixel)=image{
-                s.ui(move|y|y.get_covers().set_row_data(index,pixel.image()));
+        });
+        tokio::select! {
+            biased;
+            c = rx.recv() => {
+                let Some(c) = c else { break };
+                s.command(c);
             }
-            continue
+            Some(f) = results.recv() => s.arrived(f),
+            _ = tokio::time::sleep(line.unwrap_or_default()), if line.is_some() => s.verse(false),
+            _ = tokio::time::sleep_until(s.release.unwrap_or(s.updated)), if s.release.is_some() => {
+                s.release = None;
+                s.lower(false);
+            }
+            _ = tokio::time::sleep_until(rest.unwrap_or(s.updated)), if rest.is_some() => s.sleep(),
         }
-        };
-        if let Err(e) = result {
-            s.note(e)
-        }
-        s.render();
     }
     Ok(())
 }
+
 impl Session {
+    fn new(
+        w: Weak<AppWindow>,
+        send: Sender,
+        owner: isize,
+        http: reqwest::Client,
+        found: mpsc::Sender<Found>,
+        prefs: Profile,
+    ) -> Self {
+        Session {
+            w,
+            send,
+            owner,
+            http,
+            found,
+            prefs,
+            state: Default::default(),
+            updated: Instant::now(),
+            start: 0,
+            open: false,
+            tab: 0,
+            karaoke: false,
+            area: None,
+            ducked: false,
+            release: None,
+            paused_by_panic: false,
+            asked: String::new(),
+            cache: Default::default(),
+            lines: vec![],
+            shown: None,
+            idle: None,
+            suspended: false,
+            late_volume: false,
+            seek: None,
+            serial: 0,
+            #[cfg(windows)]
+            player: None,
+        }
+    }
     fn ui(&self, f: impl FnOnce(DiscolFy<'_>) + Send + 'static) {
         update(&self.w, &self.send, f)
     }
     fn note(&self, msg: &'static str) {
-        self.ui(move |y| y.set_note(t!(msg).into()))
+        self.ui(move |y| y.set_note(msg.into()))
     }
     fn position(&self) -> u64 {
-        self.at.saturating_add(if self.playing {
+        self.state.at.saturating_add(if self.state.playing {
             self.updated.elapsed().as_millis() as u64
         } else {
             0
         })
     }
-    fn keys(&mut self, on: bool) {
-        #[cfg(windows)]
-        {
-            self.keys = None;
-            if on {
-                self.keys = native::Keys::start(self.send.clone());
-                if self.keys.is_none() {
-                    self.note(t!("Otra aplicación usa las teclas multimedia."));
-                }
-            }
-            self.prefs.keys = self.keys.is_some();
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = on;
-            self.prefs.keys = false;
-        }
+    /// Por dónde va la letra, con el ajuste del usuario.
+    fn sung(&self) -> u64 {
+        self.position()
+            .saturating_add_signed(self.prefs.offset as i64)
     }
-    fn render(&self) {
-        let (title, artist) = if self.ad {
-            (t!("Anuncio").to_owned(), "Spotify".to_owned())
-        } else {
-            self.track
-                .as_ref()
-                .map(|t| (t.title.clone(), t.artist.clone()))
-                .unwrap_or_default()
-        };
-        let (playing, ad, free) = (self.playing, self.ad, self.free);
-        let fraction = self
-            .track
-            .as_ref()
-            .filter(|_| self.visible && !ad)
-            .map_or(0.0, |t| progress(self.position(), t.duration));
-        let p = &self.prefs;
-        let (sp, keys, share, premium, colors) = (p.spotify, p.keys, p.share, p.premium, p.colors);
-        let liked = self.liked;
-        let tint = if colors {
-            self.tint
-        } else {
-            Default::default()
-        };
-        let id = self
-            .track
-            .as_ref()
-            .map(|t| t.id.clone())
-            .unwrap_or_default();
-        let started = self.start.to_string();
-        #[cfg(windows)]
-        let local = self.player.is_some();
-        #[cfg(not(windows))]
-        let local = false;
-        publish(if share && playing && !ad {
-            self.track.as_ref().map(|t| t.activity(self.start))
-        } else {
-            None
-        });
-        self.ui(move |y| {
-            y.set_title(title.into());
-            y.set_artist(artist.into());
-            y.set_progress(fraction);
-            y.set_playing(playing);
-            y.set_ad(ad);
-            y.set_free(free);
-            y.set_spotify(sp);
-            y.set_colors(colors);
-            y.set_tint(tint);
-            y.set_track_id(id.into());
-            y.set_started(started.into());
-            y.set_liked(liked);
-            y.set_local(local);
-            y.set_keys(keys);
-            y.set_share(share);
-            y.set_premium(premium);
-        });
+    /// En la bandeja no se ve nada de lo que haya abierto.
+    fn hidden(&self) -> bool {
+        self.owner == 0
     }
-    fn rows(&mut self) {
-        self.cover_index = 0;
-        let labels: Vec<slint::SharedString> = if self.devices.is_empty() {
-            self.results
-                .iter()
-                .map(|t| {
-                    format!(
-                        "{}   ·   {}",
-                        t.title,
-                        match t.kind.as_str() {
-                            "artist" => t!("Artista"),
-                            "playlist" => t!("Lista"),
-                            _ => t.artist.as_str(),
-                        }
-                    )
-                    .into()
-                })
-                .collect()
-        } else {
-            self.devices.iter().map(|d| d.1.clone().into()).collect()
-        };
-        let can_add: Vec<bool> = if self.devices.is_empty() {
-            self.results.iter().map(|t| t.kind == "track").collect()
-        } else {
-            vec![false; labels.len()]
-        };
-        self.ui(move |y| {
-            y.set_covers(
-                std::rc::Rc::new(slint::VecModel::from(vec![
-                    slint::Image::default();
-                    labels.len()
-                ]))
-                .into(),
-            );
-            y.set_rows(std::rc::Rc::new(slint::VecModel::from(labels)).into());
-            y.set_can_add(std::rc::Rc::new(slint::VecModel::from(can_add)).into());
-        });
+    /// La letra solo se mueve si se está viendo.
+    fn reading(&self) -> bool {
+        !self.hidden() && (self.karaoke || (self.open && self.tab == 2))
     }
-    async fn api(&mut self, op: Op) -> Result<Value> {
-        self.api_retry(op, &mut 0).await
-    }
-    async fn api_retry(&mut self, op: Op, retry: &mut u64) -> Result<Value> {
-        let a = self
-            .account
-            .as_mut()
-            .ok_or(t!("Conecta la cuenta en los ajustes de DiscolFy."))?;
-        for i in 0..2 {
-            if a.access.is_empty() {
-                a.renew(&self.http).await?;
-                save(a)?;
-            }
-            match op.run(&self.http, &a.access, retry).await {
-                Err(api::EXPIRED) if i == 0 => a.access = Default::default(),
-                r => return r,
-            }
+    fn next_line(&self) -> Option<Duration> {
+        if !self.reading() || !self.state.playing || self.lines.is_empty() {
+            return None;
         }
-        Err(api::EXPIRED)
-    }
-    async fn init_spotify(&mut self) -> Result<()> {
-        let v = self.api(Op::Profile).await?;
-        self.free = matches!(v["product"].as_str(), Some("free" | "open"));
-        if let Some(product) = v["product"].as_str() {
-            self.prefs.premium = product == "premium";
-        }
-        self.poll().await
-    }
-    fn control(&self) -> Result<()> {
-        if self.ad {
-            return Err(t!("Los anuncios de Spotify no se saltan."));
-        }
-        if !self.prefs.premium || self.free {
-            return Err(t!(
-                "Spotify gratis permite consultar lo que suena. El control requiere Premium."
-            ));
-        }
-        Ok(())
-    }
-    async fn poll(&mut self) -> Result<()> {
-        if self.retry.is_some_and(|at| at > Instant::now()) {
-            return Ok(());
-        }
-        let mut wait = 4;
-        let result = self.api_retry(Op::Playing, &mut wait).await;
-        let v = polled(result, &mut self.retry, Instant::now(), wait)?;
-        let (playing, ad, at, track) = dl_music::playback(&v);
-        #[cfg(windows)]
-        self.silence.set(playing && ad && !self.prefs.premium);
-        self.ad = ad;
-        self.set_track(track, playing, at).await;
-        Ok(())
-    }
-    async fn set_track(&mut self, t: Option<Track>, playing: bool, at: u64) {
-        let changed = self.track.as_ref().map(|t| &t.id) != t.as_ref().map(|t| &t.id);
-        if changed || !self.playing || at.abs_diff(self.position()) > 1800 {
-            self.start = now().saturating_sub(at);
-        }
-        self.track = t;
-        self.playing = playing;
-        self.at = at;
-        self.updated = Instant::now();
-        if changed {
-            self.lines.clear();
-            self.plain.clear();
-            self.liked = false;
-            self.tint = Default::default();
-            self.ui(|y| {
-                y.set_art(Default::default());
-                y.set_lyrics(Default::default());
-                y.set_verses(Default::default());
-                y.set_line_index(-1);
-            });
-            self.render();
-            if let Some(t) = self.track.clone() {
-                if let Some(p) = thumbnail(&self.http, &t).await {
-                    self.tint = dominant(&p);
-                    self.ui(move |y| y.set_art(p.image()));
-                }
-                if let Ok(v) = self.api(Op::Contains(t.id)).await {
-                    self.liked = v[0] == true;
-                }
-            }
-            if self.visible
-                && self.tab == 3
-                && self.track.is_some()
-                && let Err(e) = self.lyrics().await
-            {
-                self.note(e)
-            }
-        }
-        if self.visible && self.tab == 3 {
-            self.show_lyrics();
-        }
-    }
-    async fn lyrics(&mut self) -> Result<()> {
-        let t = self
-            .track
-            .as_ref()
-            .ok_or(t!("Elige una canción para ver la letra."))?;
-        let key = t.id.clone();
-        if !self.cache.iter().any(|c| c.0 == key) {
-            let (text, synced) = api::lyrics(&self.http, t).await?;
-            if self.cache.len() == 4 {
-                self.cache.pop_front();
-            }
-            self.cache.push_back((key.clone(), text, synced));
-        }
-        if let Some((_, text, synced)) = self.cache.iter().find(|c| c.0 == key) {
-            self.lines = if *synced { dl_music::lrc(text) } else { vec![] };
-            self.plain = if self.lines.is_empty() {
-                text.clone()
-            } else {
-                String::new()
-            };
-        }
-        let verses = self
-            .lines
-            .iter()
-            .map(|(_, text)| slint::SharedString::from(text.as_str()))
-            .collect::<Vec<_>>();
-        self.ui(move |y| y.set_verses(std::rc::Rc::new(slint::VecModel::from(verses)).into()));
-        self.show_lyrics();
-        Ok(())
-    }
-    fn show_lyrics(&self) {
-        let pos = self.position();
-        let i = self.lines.partition_point(|l| l.0 <= pos);
-        let text = if self.lines.is_empty() {
-            self.plain.clone()
-        } else {
-            self.lines
-                .iter()
-                .enumerate()
-                .skip(i.saturating_sub(2))
-                .take(12)
-                .map(|(j, l)| {
-                    if j + 1 == i {
-                        format!("▶ {}", l.1)
-                    } else {
-                        l.1.clone()
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        };
-        self.ui(move |y| {
-            y.set_line_index(i as i32 - 1);
-            y.set_lyrics(text.into());
-        });
+        let at = self.sung();
+        let next = self.lines.iter().find(|l| l.at > at)?.at;
+        Some(Duration::from_millis((next - at).max(15)))
     }
 
-    async fn connected(&mut self, a: Account) -> Result<()> {
-        save(&a)?;
-        self.account = Some(a);
-        self.prefs.spotify = true;
-        self.free = false;
-        self.prefs.premium = false;
-        self.prefs.save()?;
-        self.ui(|y| y.set_tab(0));
-        self.note(t!("Cuenta conectada."));
-        self.init_spotify().await?;
-        if self.visible {
-            self.tab = 0;
-            self.browse().await?;
+    #[cfg(windows)]
+    fn order(&mut self, order: Do) {
+        if order.wakes() {
+            self.suspended = false;
         }
-        Ok(())
-    }
-    fn clear_panel(&mut self) {
-        self.results = vec![];
-        self.devices = vec![];
-        self.cache = Default::default();
-        self.lines = vec![];
-        self.plain = String::new();
-        self.ui(|y| {
-            y.set_profile(Default::default());
-            y.set_lyrics(Default::default());
-            y.set_verses(Default::default());
-            y.set_line_index(-1);
-            y.set_rows(Default::default());
-            y.set_covers(Default::default());
-            y.set_can_add(Default::default());
-        });
-    }
-    async fn browse(&mut self) -> Result<()> {
-        if !self.prefs.spotify {
-            return Ok(());
+        if let Some(p) = &self.player {
+            p.send(order);
         }
-        let ops = match self.tab {
-            0 => vec![Op::Recent, Op::Lists, Op::Top],
-            1 => vec![Op::Saved],
-            3 => return self.lyrics().await,
-            5 => vec![Op::Lists],
-            6 => vec![Op::Albums],
-            7 => vec![Op::Artists],
-            8 => vec![Op::Queue],
-            9 => vec![Op::Devices],
-            10 => vec![Op::TopArtists],
-            _ => return Ok(()),
-        };
-        for op in ops {
-            let v = match self.api(op.clone()).await {
-                Ok(v) => v,
-                Err(e) => {
-                    self.note(if e==api::DENIED {t!("Spotify denegó el acceso. Si migraste tu cuenta, vuelve a autorizar los permisos desde Ajustes.")}else{e});
-                    continue;
-                }
-            };
-            if matches!(op, Op::Devices) {
-                self.devices = v["devices"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter(|d| d["is_restricted"] != true)
-                    .take(32)
-                    .filter_map(|d| Some((d["id"].as_str()?.into(), d["name"].as_str()?.into())))
-                    .collect();
+    }
+    /// Abre el motor si no lo está. `url` es la primera página.
+    #[cfg(windows)]
+    fn wake(&mut self, url: Option<String>) -> bool {
+        if self.player.is_some() {
+            if let Some(url) = url {
+                self.order(Do::Go(url));
+            }
+            return true;
+        }
+        let last = self.prefs.last.clone();
+        let url = url.unwrap_or_else(|| {
+            if last.is_empty() {
+                web::HOME.to_owned()
             } else {
-                let mut tracks = op.tracks(&v);
-                if self.tab == 0 {
-                    let section = match op {
-                        Op::Recent => t!("Recientes"),
-                        Op::Lists => t!("Tus listas"),
-                        _ => t!("Más escuchadas"),
-                    };
-                    tracks.truncate(6);
-                    for t in &mut tracks {
-                        t.title = format!("{section}  ·  {}", t.title);
-                    }
-                }
-                if self.tab == 10 {
-                    let names = tracks
-                        .iter()
-                        .map(|t| t.title.as_str())
-                        .take(4)
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    let mut genres = Vec::new();
-                    for g in v["items"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .flat_map(|x| x["genres"].as_array().into_iter().flatten())
-                        .filter_map(Value::as_str)
-                    {
-                        if !genres.contains(&g) {
-                            genres.push(g);
-                        }
-                        if genres.len() == 4 {
-                            break;
-                        }
-                    }
-                    let profile = format!("DiscolFy · {names}  {}", genres.join(", "))
-                        .chars()
-                        .take(180)
-                        .collect::<String>();
-                    if !tracks.is_empty() {
-                        self.ui(move |y| y.set_profile(profile.into()));
-                    }
-                }
-                self.results.extend(tracks);
+                self.seek = Some((last.clone(), self.prefs.last_at));
+                format!("{}watch?v={last}", web::HOME)
             }
+        });
+        self.serial += 1;
+        crate::guard::contact(web::HOME, "YouTube Music");
+        self.player = Player::start(self.send.clone(), self.serial, self.owner, url);
+        self.suspended = false;
+        self.late_volume = true;
+        if self.player.is_none() {
+            self.note(t!(
+                "Falta WebView2. Instálalo desde Microsoft y vuelve a abrir DiscolFy."
+            ));
         }
-        if self.devices.is_empty() && self.results.is_empty() {
-            self.ui(|y| {
-                if y.get_note().is_empty() {
-                    y.set_note(t!("No hay elementos disponibles.").into());
-                }
-            });
-        }
-        self.rows();
-        Ok(())
+        self.pace();
+        self.player.is_some()
     }
-    async fn play(&mut self, id: String, ms: usize) -> Result<()> {
-        self.control()?;
-        self.api(Op::Play(id, ms.min(86400000) as u64)).await?;
-        self.retry = Some(Instant::now() + Duration::from_millis(600));
-        Ok(())
+    #[cfg(not(windows))]
+    fn wake(&mut self, _: Option<String>) -> bool {
+        self.note(t!("La música solo está disponible en Windows."));
+        false
     }
-    async fn command(&mut self, Command(name, i, text): Command) -> Result<()> {
-        if !name.starts_with("web-") && name != "open" && name != "close" {
-            self.note("");
+    /// Se mira más a menudo solo cuando hay algo que mover en pantalla.
+    fn pace(&mut self) {
+        #[cfg(windows)]
+        {
+            let seen = !self.hidden() && (self.open || self.karaoke);
+            let ms = match (self.state.playing, seen) {
+                (true, true) => 500,
+                (true, false) => 2000,
+                (false, true) => 1000,
+                (false, false) => 4000,
+            };
+            self.order(Do::Every(ms));
         }
+    }
+    /// Suspendida no suena nada: el volumen espera a que vuelva a sonar.
+    fn volume(&mut self) {
+        self.late_volume = self.suspended;
+        #[cfg(windows)]
+        if !self.suspended {
+            let n = self.prefs.volume as u32;
+            let n = if self.ducked && self.prefs.duck {
+                n * DUCK / 100
+            } else {
+                n
+            };
+            self.order(Do::Volume(n as u8));
+        }
+    }
+
+    /// Alguien habla, o ya no. Sin esa opción no se toca la página.
+    fn lower(&mut self, on: bool) {
+        self.ducked = on;
+        if self.prefs.duck {
+            self.volume();
+        }
+    }
+
+    fn command(&mut self, Command(name, n, text): Command) {
+        #[cfg(windows)]
         match name.as_str() {
-            "open" | "tab" | "close" => {
-                self.visible = name != "close";
-                self.tab = i;
-                self.clear_panel();
-                if self.visible {
-                    self.browse().await?;
+            "state" if self.player.as_ref().is_some_and(|p| p.serial == n) => {
+                if let Some(state) = dl_music::state(&text) {
+                    self.arrive(state);
                 }
+                return;
             }
-            "disconnect" => {
-                for service in [OLD, SERVICE] {
-                    match entry(service)?.delete_credential() {
-                        Ok(()) | Err(keyring::Error::NoEntry) => {}
-                        Err(_) => return Err(t!(STORE)),
-                    }
-                }
-                self.account = None;
-                self.prefs.spotify = false;
-                self.prefs.premium = false;
-                self.free = false;
-                self.retry = None;
-                self.ad = false;
-                #[cfg(windows)]
-                {
-                    self.silence.set(false);
-                    self.player = None;
-                }
-                self.clear_panel();
-                self.ui(|y| y.set_tab(0));
-                self.tab = 0;
-                self.set_track(None, false, 0).await;
-                self.prefs.save()?;
-            }
-            "share" | "keys" | "colors" | "premium" => {
-                match name.as_str() {
-                    "share" => self.prefs.share = !self.prefs.share,
-                    "keys" => self.keys(!self.prefs.keys),
-                    "colors" => self.prefs.colors = !self.prefs.colors,
-                    _ => self.prefs.premium = !self.prefs.premium && !self.free,
-                }
-                self.prefs.save()?;
-            }
-            "refresh" => self.init_spotify().await?,
-            "search" if !text.trim().is_empty() => {
-                self.clear_panel();
-                let op = Op::Search(text);
-                self.results = op.tracks(&self.api(op.clone()).await?);
-                if self.results.is_empty() {
-                    self.note(t!("No hay resultados."));
-                }
-                self.rows();
-            }
-            "select" | "enqueue" => {
-                if let Some((id, _)) = self.devices.get(i) {
-                    self.control()?;
-                    self.api(Op::Transfer(id.clone(), false)).await?;
-                    self.retry = Some(Instant::now() + Duration::from_secs(1));
-                    self.note(t!("Dispositivo seleccionado."));
-                } else if let Some(t) = self.results.get(i).cloned() {
-                    if name == "enqueue" && t.kind == "track" {
-                        self.control()?;
-                        self.api(Op::Enqueue(t.id)).await?;
-                        self.note(t!("Canción añadida a la cola de Spotify."));
-                    } else {
-                        let id = if t.kind == "track" {
-                            t.id
-                        } else {
-                            format!("spotify:{}:{}", t.kind, t.id)
-                        };
-                        self.play(id, 0).await?;
-                    }
-                }
-            }
-            "link" if dl_music::valid(&text) => {
-                self.visible = true;
-                if !self.prefs.spotify {
-                    return Err(t!("Inicia sesión en Spotify y vuelve a pulsar la canción."));
-                }
-                self.play(text, i).await?;
-            }
-            "like" if !self.ad => {
-                let id = self
-                    .track
-                    .as_ref()
-                    .ok_or(t!("Elige una canción."))?
-                    .id
-                    .clone();
-                self.api(Op::Like(id, !self.liked)).await?;
-                self.liked = !self.liked;
-            }
-            "volume" => {
-                self.control()?;
-                self.api(Op::Volume(i.min(100) as u8)).await?;
-            }
-            "next" | "prev" => {
-                self.control()?;
-                self.api(if name == "next" {
-                    Op::Next
-                } else {
-                    Op::Previous
-                })
-                .await?;
-                self.retry = Some(Instant::now() + Duration::from_millis(600));
-            }
-            "toggle" => {
-                self.control()?;
-                self.api(if self.playing {
-                    Op::Pause
-                } else {
-                    Op::Play(String::new(), 0)
-                })
-                .await?;
-                self.at = self.position();
-                self.updated = Instant::now();
-                self.playing = !self.playing;
-                self.start = now().saturating_sub(self.at);
-            }
-            #[cfg(windows)]
-            "local" => {
-                self.control()?;
-                self.serial = self.serial.wrapping_add(1);
-                self.player = web::Player::start(self.send.clone(), self.serial);
-                if self.player.is_none() {
-                    return Err(t!("WebView2 no está disponible. Usa Spotify Connect."));
-                }
-                self.note(t!("Conectando el reproductor de Spotify…"));
-            }
-            #[cfg(not(windows))]
-            "local" => return Err(t!("La reproducción local necesita WebView2 en Windows.")),
-            #[cfg(windows)]
-            "stop" => {
+            "web-error" | "web-close" if self.player.as_ref().is_some_and(|p| p.serial == n) => {
                 self.player = None;
-                self.retry = Some(Instant::now() + Duration::from_secs(1));
-            }
-            #[cfg(windows)]
-            "web-ready" | "web-error" | "web-close" | "web-token"
-                if self.player.as_ref().is_some_and(|p| p.serial == i) =>
-            {
-                match name.as_str() {
-                    "web-token" => {
-                        if let Some(a) = self.account.as_mut()
-                            && a.renew(&self.http).await.is_ok()
-                            && save(a).is_ok()
-                            && self.player.as_ref().is_some_and(|p| p.token(&a.access))
-                        {
-                            return Ok(());
-                        }
-                    }
-                    "web-ready"
-                        if !self.ad && self.api(Op::Transfer(text.clone(), true)).await.is_ok() =>
-                    {
-                        self.note(t!("DiscolFy es el dispositivo activo."));
-                        self.retry = Some(Instant::now() + Duration::from_secs(1));
-                        return Ok(());
-                    }
-                    _ => {}
+                self.stopped();
+                if name == "web-error" {
+                    self.note(t!(
+                        "YouTube Music se cerró. Comprueba WebView2 y la conexión, y vuelve a intentarlo."
+                    ));
                 }
-                self.player = None;
-                return Err(match text.as_str() {
-                    "account_error" => {
-                        t!("Spotify exige Premium para sonar aquí. Se mantiene Connect.")
-                    }
-                    "eme" | "initialization_error" => t!(
-                        "WebView2 no pudo iniciar el audio protegido (EME/Widevine). Usa Spotify Connect."
-                    ),
-                    _ => t!(
-                        "No se pudo mantener el reproductor local. Selecciona otro dispositivo en Connect."
-                    ),
-                });
+                return;
+            }
+            "area" => {
+                let v: Vec<i32> = text.split(',').filter_map(|n| n.parse().ok()).collect();
+                self.area = <[i32; 4]>::try_from(v).ok();
+                if self.area.is_some() {
+                    self.wake(None);
+                }
+                self.order(Do::Area(self.area));
+                self.watch_idle();
+                return;
+            }
+            // Con el motor cerrado por reposo, tocar «reproducir» lo reabre donde estaba.
+            "toggle" if self.player.is_none() => {
+                self.wake(None);
+                return;
+            }
+            "toggle" => return self.order(Do::Toggle),
+            "next" => return self.order(Do::Next),
+            "prev" => return self.order(Do::Previous),
+            "seek" => {
+                self.order(Do::Seek(n as u64));
+                return;
+            }
+            "search" => {
+                let q = text.trim();
+                if !q.is_empty() {
+                    let mut url = reqwest::Url::parse(web::HOME).expect("dirección fija");
+                    url.set_path("search");
+                    url.query_pairs_mut().append_pair("q", q);
+                    self.wake(Some(url.into()));
+                }
+                return;
+            }
+            "link" => {
+                if dl_music::video_id(&text) {
+                    self.seek = (n > 0).then(|| (text.clone(), n as u64));
+                    self.wake(Some(format!("{}watch?v={text}", web::HOME)));
+                }
+                return;
+            }
+            "panic-pause" => {
+                self.paused_by_panic = self.state.playing;
+                return self.order(Do::Pause);
+            }
+            "panic-resume" => {
+                if std::mem::take(&mut self.paused_by_panic) {
+                    self.order(Do::Play);
+                }
+                return;
             }
             _ => {}
         }
-        Ok(())
+        match name.as_str() {
+            "open" => self.open = true,
+            "close" => self.open = false,
+            // DisCol se fue a la bandeja (0) o volvió con otra ventana.
+            "window" => {
+                self.owner = n as isize;
+                #[cfg(windows)]
+                {
+                    self.order(Do::Owner(self.owner));
+                    if n != 0 && self.area.is_some() {
+                        self.order(Do::Area(self.area));
+                    }
+                }
+            }
+            "tab" => self.tab = n,
+            "karaoke" => self.karaoke = n == 1,
+            "volume" => {
+                self.prefs.volume = n.min(100) as u8;
+                self.volume();
+                self.settings();
+                return;
+            }
+            "duck" => {
+                if n == 0 {
+                    self.release = self.ducked.then(|| Instant::now() + HOLD);
+                } else {
+                    self.release = None;
+                    if !self.ducked {
+                        self.lower(true);
+                    }
+                }
+                return;
+            }
+            "offset" => {
+                self.prefs.offset = if n == 1 {
+                    0
+                } else {
+                    text.parse::<i32>().unwrap_or(0) + self.prefs.offset
+                };
+                self.prefs = self.prefs.clone().checked();
+                self.settings();
+                self.verse(true);
+                return;
+            }
+            "pref" => {
+                let p = &mut self.prefs;
+                match text.as_str() {
+                    "colors" => p.colors ^= true,
+                    "duck" => p.duck ^= true,
+                    "vinyl" => p.vinyl ^= true,
+                    "wave" => p.wave ^= true,
+                    _ => return,
+                }
+                self.settings();
+                self.volume();
+                return;
+            }
+            _ => return,
+        }
+        self.pace();
+        if self.reading() {
+            self.lyrics();
+            self.verse(true);
+        }
+        self.watch_idle();
+    }
+
+    fn settings(&self) {
+        self.prefs.save();
+        let p = self.prefs.clone();
+        self.ui(move |y| {
+            y.set_colors(p.colors);
+            y.set_duck(p.duck);
+            y.set_vinyl(p.vinyl);
+            y.set_wave(p.wave);
+            y.set_volume(p.volume as f32);
+            y.set_offset(p.offset);
+        });
+    }
+
+    /// Llegó el estado de la página.
+    fn arrive(&mut self, new: State) {
+        // Una respuesta que ya venía de camino no despierta lo suspendido.
+        let drift = new.at.abs_diff(self.position());
+        let changed = new.track.as_ref().map(key) != self.state.track.as_ref().map(key);
+        let moved =
+            changed || new.playing != self.state.playing || new.ad != self.state.ad || drift > 350;
+        if changed || !self.state.playing || drift > 1800 {
+            self.start = now().saturating_sub(new.at);
+        }
+        let first = self.state.track.is_none() && new.track.is_some();
+        let pace = new.playing != self.state.playing;
+        self.state = new;
+        self.updated = Instant::now();
+        if first || (self.late_volume && self.state.track.is_some()) {
+            self.volume();
+        }
+        if let Some(t) = &self.state.track
+            && self.seek.as_ref().is_some_and(|s| s.0 == t.id)
+            && t.duration > 0
+        {
+            let at = self.seek.take().map_or(0, |s| s.1);
+            if at > 0 && at < t.duration {
+                #[cfg(windows)]
+                self.order(Do::Seek(at));
+            }
+        }
+        if changed {
+            self.changed();
+        }
+        if pace {
+            self.pace();
+        }
+        if moved {
+            self.render();
+            self.verse(true);
+        }
+        self.watch_idle();
+    }
+    fn changed(&mut self) {
+        self.lines.clear();
+        self.shown = None;
+        self.ui(|y| {
+            y.set_art(Default::default());
+            y.set_tint(Default::default());
+            y.set_lyrics(Default::default());
+            y.set_verses(Default::default());
+            y.set_verse_times(Default::default());
+            y.set_rows(Default::default());
+            y.set_line_index(-1);
+        });
+        let Some(t) = self.state.track.clone() else {
+            return;
+        };
+        let (http, found) = (self.http.clone(), self.found.clone());
+        if let Some(url) = api::cover_url(&t.art) {
+            crate::guard::contact(url.as_str(), t!("Carátulas de YouTube"));
+            tokio::spawn(async move {
+                if let Some(p) = thumbnail(&http, &t).await {
+                    let _ = found.send(Found::Cover(key(&t), p)).await;
+                }
+            });
+        }
+        if self.reading() {
+            self.lyrics();
+        }
+    }
+    /// Pide la letra una vez por canción, y solo si se va a ver.
+    fn lyrics(&mut self) {
+        let Some(t) = self.state.track.clone() else {
+            return;
+        };
+        let k = key(&t);
+        if let Some((_, text, synced)) = self.cache.iter().find(|c| c.0 == k).cloned() {
+            if self.lines.is_empty() {
+                self.letter(&text, synced);
+            }
+            return;
+        }
+        if self.asked == k {
+            return;
+        }
+        self.asked = k.clone();
+        self.ui(|y| y.set_lyrics(t!("Buscando la letra…").into()));
+        crate::guard::contact("https://lrclib.net", t!("Letras de canciones"));
+        let (http, found) = (self.http.clone(), self.found.clone());
+        tokio::spawn(async move {
+            let result = api::lyrics(&http, &t).await;
+            let _ = found.send(Found::Lyrics(k, result)).await;
+        });
+    }
+    fn letter(&mut self, text: &str, synced: bool) {
+        self.lines = if synced { dl_music::lrc(text) } else { vec![] };
+        self.shown = None;
+        let verses: Vec<slint::SharedString> =
+            self.lines.iter().map(|l| l.text.as_str().into()).collect();
+        let times: Vec<i32> = self.lines.iter().map(|l| l.at as i32).collect();
+        let plain = if synced {
+            String::new()
+        } else {
+            text.to_owned()
+        };
+        self.ui(move |y| {
+            y.set_lyrics(plain.into());
+            y.set_verses(std::rc::Rc::new(slint::VecModel::from(verses)).into());
+            y.set_verse_times(std::rc::Rc::new(slint::VecModel::from(times)).into());
+        });
+        self.verse(true);
+    }
+    fn arrived(&mut self, f: Found) {
+        let playing = self.state.track.as_ref().map(key);
+        match f {
+            Found::Cover(k, p) if playing.as_ref() == Some(&k) => {
+                let tint = dominant(&p);
+                self.ui(move |y| {
+                    y.set_art(p.image());
+                    y.set_tint(tint);
+                });
+            }
+            Found::Lyrics(k, result) => {
+                if self.asked == k {
+                    self.asked.clear();
+                }
+                match result {
+                    Ok((text, synced)) => {
+                        if self.cache.len() == 4 {
+                            self.cache.pop_front();
+                        }
+                        self.cache.push_back((k.clone(), text.clone(), synced));
+                        if playing == Some(k) {
+                            self.letter(&text, synced);
+                        }
+                    }
+                    Err(e) if playing.as_ref() == Some(&k) => {
+                        // Sin letra no se insiste; sin red, al volver a abrirla.
+                        if e == api::NO_LYRICS {
+                            self.asked = k;
+                        }
+                        self.ui(move |y| y.set_lyrics(t!(e).into()));
+                    }
+                    Err(_) => {}
+                }
+            }
+            Found::Cover(..) => {}
+        }
+    }
+    /// Marca la línea que suena y reparte sus renglones.
+    fn verse(&mut self, force: bool) {
+        if !self.reading() || self.lines.is_empty() {
+            return;
+        }
+        let at = self.sung();
+        let line = dl_music::current(&self.lines, at);
+        if !force && line == self.shown {
+            return;
+        }
+        let rows: Vec<KaraokeRow> = line
+            .filter(|_| line != self.shown || force)
+            .map(|i| dl_music::rows(&self.lines, i, 30))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| KaraokeRow {
+                text: r.text.into(),
+                from: r.from as i32,
+                to: r.to as i32,
+            })
+            .collect();
+        self.shown = line;
+        let next = line.map_or(0, |i| i + 1);
+        let next = self.lines.get(next).map_or(-1, |l| l.at as i32);
+        let resting = dl_music::pause(&self.lines, at).is_some();
+        self.ui(move |y| {
+            y.set_line_index(line.map_or(-1, |i| i as i32));
+            y.set_rows(std::rc::Rc::new(slint::VecModel::from(rows)).into());
+            y.set_next_at(next);
+            y.set_resting(resting);
+            y.set_clock(at as i32);
+            y.set_sync(y.get_sync().wrapping_add(1));
+        });
+    }
+    fn render(&self) {
+        let s = &self.state;
+        let t = s.track.clone().unwrap_or_default();
+        let (playing, ad, at) = (s.playing, s.ad, self.position() as i32);
+        let started = self.start.to_string();
+        publish(
+            s.track
+                .as_ref()
+                .filter(|_| playing)
+                .map(|t| t.activity(self.start)),
+        );
+        self.ui(move |y| {
+            y.set_title(if ad {
+                t!("Anuncio").into()
+            } else {
+                t.title.into()
+            });
+            y.set_artist(if ad {
+                "YouTube Music".into()
+            } else {
+                t.artist.into()
+            });
+            y.set_track_id(t.id.into());
+            y.set_started(started.into());
+            y.set_duration(t.duration as i32);
+            y.set_place(at);
+            y.set_playing(playing);
+            y.set_ad(ad);
+            y.set_place_sync(y.get_place_sync().wrapping_add(1));
+        });
+    }
+    /// En pausa y sin verse empieza a contar el reposo.
+    fn watch_idle(&mut self) {
+        #[cfg(windows)]
+        {
+            // Con la página abierta en el cajón, en la bandeja solo se suspende:
+            // cerrada habría que recargarla, y volvería sonando sola.
+            let page = self.area.is_some() && (!self.hidden() || self.suspended);
+            let used = self.player.is_none() || self.state.playing || page;
+            if used {
+                self.idle = None;
+            } else if self.idle.is_none() {
+                self.idle = Some(Instant::now());
+            }
+        }
+    }
+    /// Primero se suspende; pasado el plazo se cierra y no gasta nada.
+    fn sleep(&mut self) {
+        #[cfg(windows)]
+        if !self.suspended {
+            self.order(Do::Suspend);
+            self.suspended = true;
+            self.watch_idle();
+        } else {
+            if let Some(t) = &self.state.track {
+                self.prefs.last.clone_from(&t.id);
+                self.prefs.last_at = self.state.at;
+                self.prefs.save();
+            }
+            self.player = None;
+            self.idle = None;
+            self.suspended = false;
+        }
+    }
+    fn stopped(&mut self) {
+        self.state = State::default();
+        self.idle = None;
+        self.suspended = false;
+        self.changed();
+        self.render();
     }
 }
+
 async fn thumbnail(http: &reqwest::Client, t: &Track) -> Option<crate::bridge::Pixels> {
     let bytes = api::cover(http, t).await.ok()?;
     let (w, h) = image::ImageReader::new(std::io::Cursor::new(&bytes))
@@ -822,11 +734,12 @@ async fn thumbnail(http: &reqwest::Client, t: &Track) -> Option<crate::bridge::P
         .ok()?
         .into_dimensions()
         .ok()?;
-    if w > 320 || h > 320 {
+    if w > 640 || h > 640 {
         return None;
     }
-    crate::images::decode(&bytes, 32, 32).ok()
+    crate::images::decode(&bytes, 240, 240).ok()
 }
+/// El color que más se repite, dentro de un brillo cómodo.
 fn dominant(p: &crate::bridge::Pixels) -> slint::Color {
     let mut bins = [(0u32, 0u32, 0u32, 0u32); 512];
     let stride = if matches!(p, crate::bridge::Pixels::Rgb(_)) {
@@ -836,11 +749,13 @@ fn dominant(p: &crate::bridge::Pixels) -> slint::Color {
     };
     for rgb in p.as_bytes().chunks_exact(stride) {
         let [r, g, b] = [rgb[0], rgb[1], rgb[2]].map(u32::from);
+        // Los grises y negros de los bordes no mandan sobre un color vivo.
+        let weight = 1 + (r.max(g).max(b) - r.min(g).min(b)) / 24;
         let bin = &mut bins[((r >> 5) * 64 + (g >> 5) * 8 + (b >> 5)) as usize];
-        bin.0 += 1;
-        bin.1 += r;
-        bin.2 += g;
-        bin.3 += b;
+        bin.0 += weight;
+        bin.1 += r * weight;
+        bin.2 += g * weight;
+        bin.3 += b * weight;
     }
     let (n, r, g, b) = bins.into_iter().max().unwrap_or_default();
     if n == 0 {
@@ -849,13 +764,95 @@ fn dominant(p: &crate::bridge::Pixels) -> slint::Color {
     let channel = |v: u32| ((v / n) * 3 / 4 + 60) as u8;
     slint::Color::from_rgb_u8(channel(r), channel(g), channel(b))
 }
-#[test]
-fn old_profile() {
-    let p: Profile = serde_json::from_str(
-        r#"{"spotify":true,"google":true,"keys":true,"embed":true,"share":true}"#,
-    )
-    .unwrap();
-    assert!(p.spotify && p.keys && p.share && !p.colors);
-    let v = serde_json::to_value(p).unwrap();
-    assert!(v.get("google").is_none() && v.get("embed").is_none());
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slint::{Rgb8Pixel, SharedPixelBuffer};
+
+    #[test]
+    fn saved_profile_is_checked() {
+        let p: Profile =
+            serde_json::from_str(r#"{"volume":200,"offset":90000,"rest":0,"last":"../x"}"#)
+                .unwrap();
+        let p = p.checked();
+        assert_eq!((p.volume, p.offset, p.rest), (100, 5000, 1));
+        assert!(p.last.is_empty() && p.colors && !p.duck);
+    }
+    #[cfg(windows)]
+    fn session() -> (Session, std::sync::mpsc::Receiver<Do>) {
+        let http = crate::tls::client().build().unwrap();
+        let (send, found) = (mpsc::channel(4).0, mpsc::channel(4).0);
+        let mut s = Session::new(Weak::default(), send, 7, http, found, Profile::default());
+        let (player, orders) = Player::fake();
+        s.player = Some(player);
+        (s, orders)
+    }
+    #[cfg(windows)]
+    fn command(s: &mut Session, name: &str, n: usize, text: &str) {
+        s.command(Command(name.into(), n, text.into()));
+    }
+    #[cfg(windows)]
+    #[test]
+    fn voices_neither_touch_the_page_nor_wake_it() {
+        let (mut s, orders) = session();
+        s.state = State {
+            playing: true,
+            track: Some(Track::default()),
+            ..Default::default()
+        };
+        // De fábrica la música no baja: hablar no le dice nada a la página.
+        command(&mut s, "duck", 1, "");
+        assert!(orders.try_recv().is_err());
+
+        s.prefs.duck = true;
+        s.lower(false);
+        assert_eq!(orders.try_recv(), Ok(Do::Volume(70)));
+        s.suspended = true;
+        command(&mut s, "duck", 1, "");
+        assert!(orders.try_recv().is_err());
+        assert!(s.suspended && s.late_volume);
+
+        // Al volver a sonar se pone el que toca.
+        s.order(Do::Play);
+        s.arrive(s.state.clone());
+        let sent: Vec<Do> = orders.try_iter().collect();
+        assert!(sent.contains(&Do::Volume(17)), "{sent:?}");
+        assert!(!s.late_volume);
+    }
+    #[cfg(windows)]
+    #[test]
+    fn the_page_follows_the_window_rebuilt_from_the_tray() {
+        let (mut s, orders) = session();
+        command(&mut s, "area", 0, "10,20,300,400");
+        assert_eq!(s.idle, None);
+        orders.try_iter().for_each(drop);
+
+        // En la bandeja y en pausa se suspende, y no se cierra.
+        command(&mut s, "window", 0, "");
+        assert_eq!(orders.try_recv(), Ok(Do::Owner(0)));
+        assert!(s.idle.is_some());
+        s.sleep();
+        assert!(s.suspended && s.idle.is_none());
+        orders.try_iter().for_each(drop);
+
+        // Vuelve otra ventana: la vista la sigue y se despierta en su hueco.
+        command(&mut s, "window", 9, "");
+        let sent: Vec<Do> = orders.try_iter().take(2).collect();
+        assert_eq!(sent, [Do::Owner(9), Do::Area(Some([10, 20, 300, 400]))]);
+        assert!(!s.suspended && s.idle.is_none() && s.owner == 9);
+    }
+    #[test]
+    fn a_vivid_color_beats_the_black_frame() {
+        let mut b = SharedPixelBuffer::<Rgb8Pixel>::new(10, 10);
+        for (i, p) in b.make_mut_slice().iter_mut().enumerate() {
+            *p = if i < 60 {
+                Rgb8Pixel::new(0, 0, 0)
+            } else {
+                Rgb8Pixel::new(220, 30, 40)
+            };
+        }
+        let c = dominant(&crate::bridge::Pixels::Rgb(b));
+        assert!(c.red() > c.green() + 60, "{c:?}");
+    }
 }

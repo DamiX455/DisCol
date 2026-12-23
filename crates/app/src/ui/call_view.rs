@@ -144,6 +144,58 @@ fn change<T>(f: impl FnOnce(&mut Prefs) -> T) -> T {
 
 // ------------------------------------------------------------------ estado
 
+/// Una entrada por persona aunque salga y vuelva. Nunca incluye a quien solo suena.
+#[derive(Default)]
+struct Attendance {
+    seen: std::collections::BTreeSet<u64>,
+    names: Vec<String>,
+    overflow: bool,
+}
+
+impl Attendance {
+    const LIMIT: usize = 256;
+
+    fn note(&mut self, user: u64, name: impl FnOnce() -> Option<String>) {
+        if self.overflow || self.seen.contains(&user) {
+            return;
+        }
+        if self.seen.len() == Self::LIMIT {
+            self.overflow = true;
+            return;
+        }
+        self.seen.insert(user);
+        if self.names.len() < 4
+            && let Some(name) = name()
+        {
+            self.names.push(name.chars().take(32).collect());
+        }
+    }
+
+    fn observe(&mut self, store: &Store, ch: u64) {
+        self.note(store.me().id, || Some(t!("Tú").into()));
+        let guild = store.channel_ref(ch).and_then(|c| c.guild);
+        for state in store.voice().in_channel(ch) {
+            self.note(state.user, || {
+                user_info(store, state.user, guild).map(|n| n.0)
+            });
+            if self.overflow {
+                break;
+            }
+        }
+    }
+
+    fn summary(&self, elapsed: Duration) -> String {
+        let time = format_duration(elapsed);
+        if self.overflow {
+            tf!("Llamada de {} · Más de {} participantes", time, Self::LIMIT)
+        } else if self.seen.len() == 1 {
+            tf!("Llamada de {} · 1 participante", time)
+        } else {
+            tf!("Llamada de {} · {} participantes", time, self.seen.len())
+        }
+    }
+}
+
 struct CallView {
     tiles: Rc<VecModel<CallTile>>,
     cards: Rc<VecModel<CallCard>>,
@@ -157,6 +209,7 @@ struct CallView {
     save_timer: Timer,
     /// La llamada en la que estamos y desde cuándo (primer «Conectado»).
     since: Option<(u64, Instant)>,
+    attendance: Attendance,
     clock: Timer,
     overlay: Option<CallOverlay>,
     /// Dónde la dejó el usuario (físicos), para la próxima vez.
@@ -188,6 +241,7 @@ impl Default for CallView {
             sounds: Default::default(),
             save_timer: Timer::default(),
             since: None,
+            attendance: Attendance::default(),
             clock: Timer::default(),
             overlay: None,
             overlay_pos: None,
@@ -233,6 +287,11 @@ pub(super) fn window_attributes(
 }
 
 pub(super) fn connect(ctrl: &Rc<Controller>) {
+    VIEW.with_borrow_mut(|v| {
+        v.since = None;
+        v.attendance = Attendance::default();
+        v.clock.stop();
+    });
     let w = &ctrl.window;
     w.global::<crate::CallStats>()
         .on_watch_video(call_stats::watch_video);
@@ -536,6 +595,13 @@ pub(super) fn mark_dm_rows(s: &Store, items: &mut [ChannelItem]) {
 pub(super) fn voice_states(ctrl: &Controller, channel: u64) {
     let (dm, active) = {
         let s = lock(&ctrl.store);
+        VIEW.with_borrow_mut(|v| {
+            if v.since.is_some_and(|(ch, _)| ch == channel)
+                && ctrl.window.global::<crate::Panes>().get_enhanced()
+            {
+                v.attendance.observe(&s, channel);
+            }
+        });
         (
             s.dm(channel).is_some(),
             s.voice().in_channel(channel).next().is_some(),
@@ -613,14 +679,39 @@ pub(super) fn refresh(ctrl: &Controller) {
         let p = ctrl.panel.borrow();
         (p.channel, p.connected)
     };
-    // Duración desde el primer «Conectado» de esta llamada.
-    VIEW.with_borrow_mut(|v| match (channel, connected) {
-        (None, _) => v.since = None,
-        (Some(ch), true) if v.since.is_none_or(|(c, _)| c != ch) => {
-            v.since = Some((ch, Instant::now()));
+    // Una reconexión al mismo canal mantiene el reloj y los participantes.
+    let enhanced = ctrl.window.global::<crate::Panes>().get_enhanced();
+    let g = ctrl.window.global::<CallUi>();
+    VIEW.with_borrow_mut(|v| {
+        if let Some((old, start)) = v.since
+            && channel != Some(old)
+        {
+            v.since = None;
+            let attendance = std::mem::take(&mut v.attendance);
+            if enhanced
+                && !attendance.seen.is_empty()
+                && !crate::guard::hidden()
+                && ctrl.window.window().is_visible()
+                && !ctrl.window.window().is_minimized()
+            {
+                g.set_summary_names(attendance.names.join(", ").into());
+                g.set_summary(attendance.summary(start.elapsed()).into());
+            }
         }
-        (Some(ch), false) if v.since.is_some_and(|(c, _)| c != ch) => v.since = None,
-        _ => {}
+        if let Some(ch) = channel
+            && connected
+        {
+            if v.since.is_none() {
+                v.since = Some((ch, Instant::now()));
+                g.set_summary(Default::default());
+                g.set_summary_names(Default::default());
+            }
+            if enhanced && v.attendance.seen.is_empty() {
+                v.attendance.observe(&lock(&ctrl.store), ch);
+            } else if !enhanced {
+                v.attendance = Attendance::default();
+            }
+        }
     });
     let open = ctrl.state.borrow().open;
     let shown = fill_stage(ctrl, channel, connected);
@@ -724,7 +815,7 @@ fn fill_stage(ctrl: &Controller, channel: Option<u64>, connected: bool) -> bool 
         Some(id) => connected && selection == Some(Selection::Guild(id)),
         None => {
             (selection == Some(Selection::Dms) && open.is_some() && open == channel)
-                || (channel.is_some() && panes::idle_open(ctrl) == channel)
+                || channel.is_some_and(|ch| panes::idle_side(ctrl, ch).is_some())
         }
     };
     let shown = channel.is_some() && (here || watching);
@@ -887,7 +978,9 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
             match cache.get(&req.key) {
                 Some(px) => {
                     avatar = px.image();
-                    tint = avatar_tint::of(&req.key, px);
+                    if ctrl.window.global::<crate::Panes>().get_enhanced() {
+                        tint = avatar_tint::of(&req.key, px);
+                    }
                 }
                 None => wanted.push(req),
             }
@@ -1011,7 +1104,7 @@ fn main_focused(ctrl: &Controller) -> bool {
 fn check_overlay(ctrl: &Controller) {
     let in_call = ctrl.panel.borrow().channel.is_some();
     let wanted = overlay_wanted(in_call, enabled(), ctrl.visible.get(), main_focused(ctrl));
-    if !wanted {
+    if !wanted || crate::guard::hidden() {
         close_overlay();
         return;
     }
@@ -1032,7 +1125,7 @@ fn check_overlay(ctrl: &Controller) {
                     c.visible.get(),
                     main_focused(&c),
                 );
-                if still && VIEW.with_borrow(|v| v.overlay.is_none()) {
+                if still && !crate::guard::hidden() && VIEW.with_borrow(|v| v.overlay.is_none()) {
                     open_overlay(&c);
                     fill_overlay(&c);
                 }
@@ -1256,7 +1349,7 @@ fn paint_border(o: &CallOverlay, speaking: bool) {
 }
 
 /// Oculta y suelta la ventana flotante (y recuerda dónde estaba).
-fn close_overlay() {
+pub(super) fn close_overlay() {
     let gone = VIEW.with_borrow_mut(|v| {
         let o = v.overlay.take()?;
         if !o.get_game() {
@@ -1327,6 +1420,28 @@ mod tests {
         assert_eq!(game_speakers(&users, 1, false).collect::<Vec<_>>(), [1, 5]);
         assert_eq!(game_speakers(&users, 1, true).collect::<Vec<_>>(), [5]);
         assert_eq!(game_speakers(&[], 1, false).next(), None);
+    }
+
+    #[test]
+    fn attendance_deduplicates_and_limits_names_and_ids() {
+        let mut attendance = Attendance::default();
+        attendance.note(1, || Some("Uno".into()));
+        attendance.note(1, || panic!("No debe volver a pedir el nombre"));
+        assert_eq!(attendance.seen.len(), 1);
+        for id in 2..=Attendance::LIMIT as u64 {
+            attendance.note(id, || Some("a".repeat(80)));
+        }
+        assert_eq!(attendance.names.len(), 4);
+        assert_eq!(attendance.names[1].len(), 32);
+        assert!(!attendance.overflow);
+        attendance.note(500, || None);
+        assert!(attendance.overflow);
+        assert_eq!(attendance.seen.len(), Attendance::LIMIT);
+        assert!(
+            attendance
+                .summary(Duration::from_secs(125))
+                .contains("2:05")
+        );
     }
 
     #[test]

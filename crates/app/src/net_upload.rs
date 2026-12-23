@@ -235,6 +235,7 @@ pub async fn to_discord(
             return Err(NetError::BadResponse);
         }
         let body = FileBody::open(file, Vec::new(), Vec::new(), &progress.sent);
+        crate::guard::contact(url, t!("Subidas"));
         let request = http
             .put(address(rest, url))
             .header(CONTENT_TYPE, "application/octet-stream")
@@ -319,6 +320,7 @@ pub async fn outside(
         );
         let tail = format!("\r\n--{mark}--\r\n");
         let body = FileBody::open(file, head.into(), tail.into(), &progress.sent);
+        crate::guard::contact(HOST, t!("Archivos temporales"));
         let request = http
             .post(address(rest, HOST))
             .header(

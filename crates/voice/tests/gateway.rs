@@ -207,6 +207,18 @@ fn a_paused_camera_can_still_be_asked_for() {
 }
 
 #[test]
+fn best_simulcast_layer_can_arrive_after_the_first_three() {
+    let mut s = connected();
+    s.on_text(
+        r#"{"op":12,"d":{"user_id":7,"streams":[
+        {"ssrc":10,"quality":10},{"ssrc":20,"quality":20},
+        {"ssrc":30,"quality":30},{"ssrc":40,"quality":100}]}}"#,
+    );
+    assert_eq!(s.video_of(7).unwrap().ssrc, 40);
+    assert!(s.video_source(10).is_none());
+}
+
+#[test]
 fn the_best_simulcast_layer_is_chosen() {
     let mut s = connected();
     // La capa reducida tiene el SSRC más bajo: antes se elegía esa.
@@ -838,6 +850,18 @@ fn udp_normalizes_mapped_addresses_and_filters_local_select() {
         s.select_protocol("8.8.8.8".parse().unwrap(), 1024)
             .is_some()
     );
+}
+
+#[test]
+fn ready_rejects_oversized_mode_lists() {
+    let mut s = session();
+    s.on_text(HELLO);
+    let mut ready: Value = serde_json::from_str(READY).unwrap();
+    ready["d"]["modes"] = json!(vec![AES; 65]);
+    assert!(matches!(
+        s.on_text(&ready.to_string()).as_slice(),
+        [VoiceAction::Fatal(VoiceFatal::BadRequest)]
+    ));
 }
 
 #[test]

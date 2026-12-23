@@ -1,7 +1,7 @@
 import { Theme, FadeIn } from "../theme.slint";
 import { AttachmentOptions } from "attachment-options.slint";
 import { TextEdit } from "std-widgets.slint";
-import { GhostButton } from "common.slint";
+import { KeyAction, GhostButton } from "common.slint";
 
 // Las demás imágenes del mismo mensaje (`ui/messages.rs`).
 export global Viewer {
@@ -30,11 +30,12 @@ component Arrow inherits Rectangle {
     width: 44px;
     height: 44px;
     border-radius: 22px;
-    background: touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+    background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
+    KeyAction { activate => { root.clicked(); } }
     Path {
         width: 18px;
         height: 18px;
@@ -246,6 +247,7 @@ export component Lightbox inherits Rectangle {
         if root.loaded && AttachmentOptions.enabled: VerticalLayout {
             alignment: center;
             GhostButton {
+                height: 28px;
                 text: "\{round(100 * root.factor / root.native-scale)} %";
                 clicked => { root.fit(); keys.focus(); }
             }
@@ -253,13 +255,16 @@ export component Lightbox inherits Rectangle {
         if root.loaded && AttachmentOptions.enabled: VerticalLayout {
             alignment: center;
             GhostButton {
+                height: 28px;
                 text: Viewer.reading ? @tr("Leyendo…") : @tr("OCR");
-                clicked => { Viewer.read-image(); }
+                accessible-enabled: !Viewer.reading;
+                clicked => { if !Viewer.reading { Viewer.read-image(); } }
             }
         }
         if root.url != "": VerticalLayout {
             alignment: center;
             GhostButton {
+                height: 28px;
                 text: @tr("Abrir original");
                 clicked => { root.open-url(root.url); }
             }
@@ -267,6 +272,7 @@ export component Lightbox inherits Rectangle {
         VerticalLayout {
             alignment: center;
             GhostButton {
+                height: 28px;
                 text: @tr("Cerrar (Esc)");
                 clicked => { root.closed(); }
             }
@@ -302,10 +308,12 @@ export component Lightbox inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 GhostButton {
+                    height: 28px;
                     text: @tr("Copiar todo");
                     clicked => { result.select-all(); result.copy(); }
                 }
                 GhostButton {
+                    height: 28px;
                     text: @tr("Cerrar texto");
                     clicked => { Viewer.ocr-text = ""; keys.focus(); }
                 }

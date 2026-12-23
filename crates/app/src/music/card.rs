@@ -1,4 +1,4 @@
-//! Tarjeta de canción solicitada al pulsar un enlace de Spotify del chat.
+//! Tarjeta de canción solicitada al pulsar un enlace de YouTube Music del chat.
 use super::{Controller, lock, now_ms};
 use crate::{SongPreview, bridge::Pixels, links};
 use dl_music::api::read;
@@ -17,7 +17,7 @@ pub(super) fn connect(c: &Rc<Controller>) {
     // El resto de enlaces conserva el controlador y las alertas del chat.
     c.window.on_open_url(move |url| {
         let Some(c) = weak.upgrade() else { return };
-        if let Some(id) = links::spotify_track(&url)
+        if let Some(id) = links::song(&url)
             && visible(&c, &url)
         {
             show(&c, id, url.to_string());
@@ -68,7 +68,7 @@ fn show(c: &Rc<Controller>, id: String, url: String) {
     let g = c.window.global::<SongPreview>();
     g.set_id(id.as_str().into());
     g.set_art(Default::default());
-    g.set_title(t!("Consultando Spotify…").into());
+    g.set_title(t!("Consultando YouTube Music…").into());
     g.set_together(position(c, &url).is_some());
     let ctrl = Rc::downgrade(c);
     g.on_position(move || {
@@ -76,7 +76,7 @@ fn show(c: &Rc<Controller>, id: String, url: String) {
             .and_then(|c| position(&c, &url))
             .unwrap_or(-1)
     });
-    let canonical = format!("https://open.spotify.com/track/{id}");
+    let canonical = format!("https://music.youtube.com/watch?v={id}");
     let external = canonical.clone();
     g.on_external(move || crate::system::open_url(&external));
 
@@ -86,7 +86,7 @@ fn show(c: &Rc<Controller>, id: String, url: String) {
     SERIAL.set(serial);
     REQUEST.set(Some(cancel));
     if std::thread::Builder::new()
-        .name("Spotify oEmbed".into())
+        .name("YouTube oEmbed".into())
         .spawn(move || {
             let result = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -111,19 +111,19 @@ fn show(c: &Rc<Controller>, id: String, url: String) {
                             g.set_art(p.image());
                         }
                     } else {
-                        g.set_title(t!("Canción de Spotify").into());
+                        g.set_title(t!("Canción de YouTube Music").into());
                     }
                 }
             });
         })
         .is_err()
     {
-        g.set_title(t!("Canción de Spotify").into());
+        g.set_title(t!("Canción de YouTube Music").into());
     }
 }
 
 fn oembed_url(canonical: &str) -> Option<Url> {
-    let mut url = Url::parse("https://open.spotify.com/oembed").ok()?;
+    let mut url = Url::parse("https://www.youtube.com/oembed").ok()?;
     url.query_pairs_mut().append_pair("url", canonical);
     Some(url)
 }
@@ -131,7 +131,7 @@ fn oembed_url(canonical: &str) -> Option<Url> {
 // Nunca se inserta el HTML de la respuesta en una vista web.
 fn metadata(bytes: &[u8]) -> Option<(String, Option<Url>)> {
     let value: serde_json::Value = serde_json::from_slice(bytes).ok()?;
-    if value["provider_name"] != "Spotify" || value["type"] != "rich" {
+    if value["provider_name"] != "YouTube" || value["type"] != "video" {
         return None;
     }
     let title = value["title"].as_str()?.trim();
@@ -140,11 +140,11 @@ fn metadata(bytes: &[u8]) -> Option<(String, Option<Url>)> {
         .and_then(|s| Url::parse(s).ok())
         .filter(|u| {
             u.scheme() == "https"
-                && u.host_str() == Some("i.scdn.co")
+                && u.host_str() == Some("i.ytimg.com")
                 && u.port().is_none()
                 && u.username().is_empty()
                 && u.password().is_none()
-                && u.path().starts_with("/image/")
+                && u.path().starts_with("/vi/")
         });
     (!title.is_empty()).then(|| (title.chars().take(160).collect(), image))
 }
@@ -156,12 +156,18 @@ async fn fetch(canonical: &str) -> Option<(String, Option<Pixels>)> {
         .timeout(Duration::from_secs(6))
         .build()
         .ok()?;
+    crate::guard::contact(
+        "https://www.youtube.com",
+        t!("Vista previa de YouTube Music"),
+    );
     let bytes = read(http.get(oembed_url(canonical)?), 16 * 1024)
         .await
         .ok()?;
     let (title, url) = metadata(&bytes)?;
     let art = async {
-        let bytes = read(http.get(url?), 256 * 1024).await.ok()?;
+        let url = url?;
+        crate::guard::contact(url.as_str(), t!("Carátulas de YouTube"));
+        let bytes = read(http.get(url), 256 * 1024).await.ok()?;
         let (w, h) = image::ImageReader::new(std::io::Cursor::new(&bytes))
             .with_guessed_format()
             .ok()?
@@ -181,18 +187,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn oembed_only_uses_spotify_metadata() {
-        let url = oembed_url("https://open.spotify.com/track/abc").unwrap();
+    fn oembed_only_uses_youtube_metadata() {
+        let url = oembed_url("https://music.youtube.com/watch?v=abc").unwrap();
         assert_eq!(
             url.as_str(),
-            "https://open.spotify.com/oembed?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2Fabc"
+            "https://www.youtube.com/oembed?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3Dabc"
         );
-        let good = br#"{"type":"rich","provider_name":"Spotify","title":"Tema","html":"ignored","thumbnail_url":"https://i.scdn.co/image/art"}"#;
+        let good = br#"{"type":"video","provider_name":"YouTube","title":"Tema","html":"ignored","thumbnail_url":"https://i.ytimg.com/vi/a/hq.jpg"}"#;
         let (title, art) = metadata(good).unwrap();
         assert_eq!(title, "Tema");
-        assert_eq!(art.unwrap().path(), "/image/art");
-        let bad = br#"{"type":"rich","provider_name":"Spotify","title":"Tema","thumbnail_url":"https://i.scdn.co.evil/image/art"}"#;
+        assert_eq!(art.unwrap().path(), "/vi/a/hq.jpg");
+        let bad = br#"{"type":"video","provider_name":"YouTube","title":"Tema","thumbnail_url":"https://i.ytimg.com.evil/vi/a/hq.jpg"}"#;
         assert!(metadata(bad).unwrap().1.is_none());
-        assert!(metadata(br#"{"provider_name":"Other","title":"Tema","type":"rich"}"#).is_none());
+        assert!(metadata(br#"{"provider_name":"Other","title":"Tema","type":"video"}"#).is_none());
     }
 }

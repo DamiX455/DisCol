@@ -48,6 +48,7 @@ pub(super) struct Pair {
 #[derive(Debug, Clone, PartialEq)]
 struct Prefs {
     folded: bool,
+    offline_folded: bool,
     /// Ids de las carpetas abiertas.
     open: Vec<u64>,
     channels: f32,
@@ -64,6 +65,7 @@ impl Default for Prefs {
     fn default() -> Prefs {
         Prefs {
             folded: false,
+            offline_folded: true,
             open: Vec::new(),
             channels: FACTORY,
             members: FACTORY,
@@ -101,6 +103,7 @@ impl Prefs {
                 "miembros" => p.members = within(v.trim(), MEMBERS, FACTORY),
                 "reparto" => p.split = within(v.trim(), (0.1, 0.9), 0.5),
                 "esconder-canales" => p.auto_left = v.trim() == "1",
+                "plegar-desconectados" => p.offline_folded = v.trim() != "0",
                 "esconder-miembros" => p.auto_right = v.trim() == "1",
                 "retardo" => {
                     p.delay = v
@@ -142,6 +145,10 @@ impl Prefs {
             u8::from(self.auto_right),
             self.delay,
         );
+        text.push_str(&format!(
+            "plegar-desconectados={}\n",
+            u8::from(self.offline_folded)
+        ));
         if let Some(p) = self.pair {
             text.push_str(&format!(
                 "dos-chats={},{},{}\n",
@@ -176,6 +183,7 @@ struct State {
     selection: Option<Selection>,
     /// Última posición del ratón (px lógicos), solo con `watching`.
     pointer: Option<(f32, f32)>,
+    calls: HashMap<u64, Instant>,
 }
 
 thread_local! {
@@ -348,6 +356,23 @@ pub(super) fn connect(c: &Rc<Controller>) {
     connect_columns(c);
     let g = c.window.global::<Sidebar>();
     g.set_folded(prefs(|p| p.folded));
+    g.set_offline_folded(prefs(|p| p.offline_folded));
+    g.on_toggle_offline(|| {
+        let Some(c) = current() else { return };
+        let folded = prefs(|p| {
+            p.offline_folded = !p.offline_folded;
+            p.offline_folded
+        });
+        c.window.global::<Sidebar>().set_offline_folded(folded);
+        save();
+    });
+    STATE.with_borrow_mut(|s| s.calls = HashMap::new());
+    g.on_voice_minutes(|id| {
+        id.parse::<u64>()
+            .ok()
+            .and_then(|id| STATE.with_borrow(|s| s.calls.get(&id).map(|at| minutes(at.elapsed()))))
+            .unwrap_or_default()
+    });
     g.on_fold(|on| {
         prefs(|p| p.folded = on);
         save();
@@ -528,8 +553,68 @@ fn short_name(name: &str) -> String {
         .collect()
 }
 
+/// Índice del grupo real de Discord, independiente del idioma y de los nombres de roles.
+fn offline_index(rows: &[dl_core::member_list::Row]) -> i32 {
+    use dl_core::member_list::{Group, Row};
+    rows.iter()
+        .position(|row| {
+            matches!(
+                row,
+                Row::Group {
+                    group: Group::Offline,
+                    ..
+                }
+            )
+        })
+        .and_then(|i| i32::try_from(i).ok())
+        .unwrap_or(-1)
+}
+
+pub(super) fn sync_offline(c: &Controller, store: &Store) {
+    let context = members::context_of(store, c.state.borrow().open);
+    let index = store
+        .member_list()
+        .filter(|l| {
+            context
+                == Some(members::Context::Guild {
+                    guild: l.guild,
+                    channel: l.channel,
+                })
+        })
+        .map_or(-1, |l| offline_index(&l.rows));
+    c.window.global::<Sidebar>().set_offline_index(index);
+}
+
+// Discord no entrega la hora de inicio de las salas de servidor.
+// Conserva la primera observación al cambiar de servidor, incluso sin reloj visible.
+fn minutes(age: Duration) -> i32 {
+    i32::try_from(age.as_secs() / 60).unwrap_or(i32::MAX)
+}
+
+fn observe(calls: &mut HashMap<u64, Instant>, channel: u64, occupied: bool, now: Instant) {
+    if !occupied {
+        calls.remove(&channel);
+    } else if !calls.contains_key(&channel) {
+        if calls.len() >= 512
+            && let Some((&old, _)) = calls.iter().min_by_key(|(_, at)| **at)
+        {
+            calls.remove(&old);
+        }
+        calls.insert(channel, now);
+    }
+}
+
+pub(super) fn voice_changed(channel: u64, occupied: bool) {
+    STATE.with_borrow_mut(|s| observe(&mut s.calls, channel, occupied, Instant::now()));
+}
+
 /// Con la lista plegada, cada canal lleva su nombre corto.
 pub(super) fn dress(items: &mut [ChannelItem]) {
+    for item in items.iter().filter(|i| i.kind == "voice") {
+        if let Ok(channel) = item.id.parse() {
+            voice_changed(channel, item.members.row_count() != 0);
+        }
+    }
     if !prefs(|p| p.folded) {
         return;
     }
@@ -681,9 +766,50 @@ mod tests {
     }
 
     #[test]
+    fn offline_uses_the_group_not_its_label() {
+        use dl_core::member_list::{Group, Row};
+        let rows = [
+            Row::Group {
+                group: Group::Role(42),
+                count: 1,
+            },
+            Row::Loading,
+            Row::Group {
+                group: Group::Offline,
+                count: 8,
+            },
+        ];
+        assert_eq!(offline_index(&rows[..2]), -1);
+        assert_eq!(offline_index(&rows), 2);
+        assert!(Prefs::parse("").offline_folded);
+    }
+
+    #[test]
+    fn age_follows_occupancy_not_speaker_changes() {
+        let mut calls = HashMap::new();
+        let now = Instant::now();
+        observe(&mut calls, 7, true, now);
+        observe(&mut calls, 7, true, now + Duration::from_secs(59));
+        assert_eq!(minutes(now + Duration::from_secs(61) - calls[&7]), 1);
+        observe(&mut calls, 7, false, now);
+        assert!(calls.is_empty());
+        for channel in 1..=513 {
+            observe(
+                &mut calls,
+                channel,
+                true,
+                now + Duration::from_secs(channel),
+            );
+        }
+        assert_eq!(calls.len(), 512);
+        assert!(!calls.contains_key(&1));
+    }
+
+    #[test]
     fn state_round_trip() {
         let p = Prefs {
             folded: true,
+            offline_folded: false,
             open: vec![3, 9],
             channels: 312.,
             members: 180.,

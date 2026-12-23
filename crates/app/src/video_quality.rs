@@ -11,8 +11,16 @@
 //! auxiliar y al anunciar el flujo (op 12). Con una emisión en marcha,
 //! [`apply_live`] despierta a ese hilo y lo nuevo se aplica sin cortarla.
 
+#[allow(dead_code)]
+#[path = "../../video-helper/src/effects.rs"]
+pub mod effects;
 #[path = "video_windows.rs"]
 mod video_windows;
+pub static EFFECTS: std::sync::LazyLock<tokio::sync::watch::Sender<effects::Effects>> =
+    std::sync::LazyLock::new(|| tokio::sync::watch::channel(effects::Effects::default()).0);
+#[cfg(windows)]
+pub static PROTECTED_PREVIEW: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+
 pub use video_windows::{minimized, windows};
 
 #[path = "share_previews.rs"]

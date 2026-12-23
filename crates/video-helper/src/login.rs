@@ -13,7 +13,7 @@ use windows::{
     Win32::{
         Foundation::*,
         Graphics::Gdi::{GetStockObject, HBRUSH, UpdateWindow, WHITE_BRUSH},
-        System::{Com::*, LibraryLoader::GetModuleHandleW},
+        System::LibraryLoader::GetModuleHandleW,
         UI::{HiDpi::*, Shell::ShellExecuteW, WindowsAndMessaging::*},
     },
     core::{HSTRING, Interface, PWSTR, w},
@@ -50,10 +50,10 @@ fn text(get: impl FnOnce(*mut PWSTR) -> windows::core::Result<()>) -> String {
 }
 
 pub fn run(pipe: Pipe, data: &Path) -> Result<()> {
+    let _apartment = crate::Apartment::login()?;
     // SAFETY: llamadas de Win32 y COM en el único hilo de la ventana; los
     // punteros y las cadenas viven durante cada llamada.
     unsafe {
-        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let window = window()?;
         match open(window, data, &pipe) {

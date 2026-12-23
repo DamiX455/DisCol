@@ -224,6 +224,11 @@ fn bgra_to_rgb(src: &[u8], pitch: usize, (w, h): (u16, u16), rgb: &mut [u8]) -> 
     Ok(())
 }
 
+fn nv12_len(stride: usize, rows: usize, available: usize) -> Option<usize> {
+    let len = stride.checked_mul(rows.checked_add(rows.div_ceil(2))?)?;
+    (len > 0 && len <= available && len <= isize::MAX as usize).then_some(len)
+}
+
 /// Vecino más próximo NV12 → RGB (BT.601 de rango limitado), recortando la
 /// zona visible. Igual que el escalado que tenía la app.
 pub(crate) fn nv12_to_rgb(
@@ -241,21 +246,31 @@ pub(crate) fn nv12_to_rgb(
         area.w as usize,
         area.h as usize,
     );
-    if aw == 0
+    if tw == 0
+        || th == 0
+        || tw > usize::from(dipc::MAX_W)
+        || th > usize::from(dipc::MAX_H)
+        || rgb.len() < tw * th * 3
+        || aw == 0
         || ah == 0
-        || stride < ax + aw
-        || rows < ay + ah
-        || src.len() < stride * rows + stride * rows.div_ceil(2)
+        // Cada pareja UV ocupa dos bytes incluso si solo se ve la primera columna.
+        || aw > (stride & !1).saturating_sub(ax)
+        || ah > rows.saturating_sub(ay)
+        || nv12_len(stride, rows, src.len()).is_none()
     {
         return Err("imagen NV12 truncada".into());
     }
     let (y, uv) = src.split_at(stride * rows);
-    let xs: Vec<usize> = (0..tw).map(|i| ax + i * aw / tw).collect();
+    let mut columns = [0usize; dipc::MAX_W as usize];
+    let xs = &mut columns[..tw];
+    for (i, x) in xs.iter_mut().enumerate() {
+        *x = ax + i * aw / tw;
+    }
     for (row, dst) in rgb.chunks_exact_mut(tw * 3).enumerate().take(th) {
         let sy = ay + row * ah / th;
         let yl = &y[sy * stride..];
         let cl = &uv[sy / 2 * stride..];
-        for (px, &x) in dst.as_chunks_mut::<3>().0.iter_mut().zip(&xs) {
+        for (px, &x) in dst.as_chunks_mut::<3>().0.iter_mut().zip(xs.iter()) {
             let c = 298 * (i32::from(yl[x]) - 16) + 128;
             let d = i32::from(cl[x & !1]) - 128;
             let e = i32::from(cl[(x & !1) + 1]) - 128;
@@ -751,19 +766,31 @@ impl Decoder {
                 emit,
             );
         }
-        // Software: NV12 en memoria. Lock2D da el paso real.
-        if let Ok(planar) = buffer.cast::<IMF2DBuffer>() {
+        // Lock2DSize da tanto el paso real como los límites del búfer bloqueado.
+        if let Ok(planar) = buffer.cast::<IMF2DBuffer2>() {
             let mut scan = ptr::null_mut();
+            let mut start = ptr::null_mut();
+            let mut len = 0;
             let mut pitch = 0;
             // SAFETY: salidas válidas; se desbloquea abajo.
-            unsafe { planar.Lock2D(&mut scan, &mut pitch)? };
+            unsafe {
+                planar.Lock2DSize(
+                    MF2DBuffer_LockFlags_Read,
+                    &mut scan,
+                    &mut pitch,
+                    &mut start,
+                    &mut len,
+                )?
+            };
             let rows = format.coded.1 as usize;
             let stride = pitch.unsigned_abs() as usize;
-            let result = if scan.is_null() || pitch <= 0 {
+            let offset = (scan as usize).wrapping_sub(start as usize);
+            let available = (len as usize).saturating_sub(offset);
+            let result = if start.is_null() || pitch <= 0 {
                 Err("NV12 sin memoria lineal".into())
-            } else {
-                let len = stride * rows + stride * rows.div_ceil(2);
-                // SAFETY: Lock2D garantiza los dos planos con ese paso hasta Unlock2D.
+            } else if let Some(len) = nv12_len(stride, rows, available) {
+                // SAFETY: scan está dentro del bloque vivo de Lock2DSize.
+                // Ambos planos caben desde scan hasta el fin del bloque.
                 let data = unsafe { std::slice::from_raw_parts(scan, len) };
                 emit(&Picture::Nv12 {
                     data,
@@ -771,6 +798,8 @@ impl Decoder {
                     rows,
                     visible: format.visible,
                 })
+            } else {
+                Err("imagen NV12 truncada".into())
             };
             // SAFETY: el préstamo terminó.
             unsafe { planar.Unlock2D()? };
@@ -852,6 +881,30 @@ fn format_of(ty: &IMFMediaType) -> Result<Format> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nv12_bounds_both_planes_before_borrowing_locked_memory() {
+        assert_eq!(nv12_len(8, 3, 41), Some(40));
+        assert_eq!(nv12_len(8, 3, 39), None);
+        assert_eq!(nv12_len(usize::MAX, 3, usize::MAX), None);
+        assert_eq!(nv12_len(8, usize::MAX, usize::MAX), None);
+    }
+
+    #[test]
+    fn nv12_rejects_missing_chroma_and_invalid_sizes() {
+        let area = Area {
+            x: 0,
+            y: 0,
+            w: 3,
+            h: 2,
+        };
+        let mut out = [0; 18];
+        assert!(nv12_to_rgb(&[0; 9], 3, 2, area, (3, 2), &mut out).is_err());
+        assert!(nv12_to_rgb(&[0; 12], 4, 2, area, (3, 2), &mut out).is_ok());
+        assert!(nv12_to_rgb(&[0; 12], 4, 2, area, (0, 2), &mut out).is_err());
+        assert!(nv12_to_rgb(&[0; 12], 4, 2, area, (3, 2), &mut out[..17]).is_err());
+        assert!(nv12_to_rgb(&[0; 12], 4, usize::MAX, area, (3, 2), &mut out).is_err());
+    }
 
     #[test]
     fn nv12_crops_and_scales() {

@@ -52,11 +52,12 @@ impl Wav {
             let len = usize::try_from(le32(&head[4..])).ok()?;
             let body = at + 8;
             if &head[..4] == b"fmt " {
-                let f = data.get(body..body + 16)?;
+                let chunk = data.get(body..body.checked_add(len)?)?;
+                let f = chunk.get(..16)?;
                 let mut tag = le16(f);
                 // WAVE_FORMAT_EXTENSIBLE: el de verdad va en el GUID.
                 if tag == 0xfffe {
-                    tag = le16(data.get(body + 24..body + 26)?);
+                    tag = le16(chunk.get(24..40)?);
                 }
                 format = Some((tag, le16(&f[2..]), le32(&f[4..]), le16(&f[14..])));
             } else if &head[..4] == b"data" {
@@ -112,6 +113,15 @@ struct Vorbis {
     previous: PreviousWindowRight,
 }
 
+// Lewton acepta incluso 1 Hz. Con el mismo límite que WAV, un bloque no
+// puede multiplicar por 48 000 sus muestras al remuestrear ni abrir 255 canales.
+fn vorbis_ident(packet: &[u8]) -> Option<IdentHeader> {
+    let ident = read_header_ident(packet).ok()?;
+    ((1..=8).contains(&ident.audio_channels)
+        && (8_000..=192_000).contains(&ident.audio_sample_rate))
+    .then_some(ident)
+}
+
 pub struct Clip {
     data: Arc<[u8]>,
     kind: Kind,
@@ -144,7 +154,7 @@ impl Clip {
                     total,
                 })
             } else {
-                let ident = read_header_ident(&packet).ok()?;
+                let ident = vorbis_ident(&packet)?;
                 // Los comentarios no interesan.
                 if !ogg.packet(&data, &mut packet) || !ogg.packet(&data, &mut packet) {
                     return None;
@@ -495,6 +505,28 @@ mod tests {
         f.extend((pcm.len() as u32).to_le_bytes());
         f.extend(pcm);
         f
+    }
+
+    #[test]
+    fn vorbis_bounds_expansion_before_setup() {
+        let mut packet = [0; 30];
+        packet[..7].copy_from_slice(b"\x01vorbis");
+        packet[28..].copy_from_slice(&[0xb8, 1]);
+        for (channels, rate, valid) in [(2, 1u32, false), (255, 48000, false), (2, 44100, true)] {
+            packet[11] = channels;
+            packet[12..16].copy_from_slice(&rate.to_le_bytes());
+            assert!(read_header_ident(&packet).is_ok());
+            assert_eq!(vorbis_ident(&packet).is_some(), valid);
+        }
+    }
+
+    #[test]
+    fn wav_extensible_cannot_read_the_format_from_pcm() {
+        let mut data = wav(0xfffe, 16, 1, 48_000, 1);
+        // Sin extensión, los primeros bytes del audio ocupan el lugar del GUID.
+        let start = data.len() - 2;
+        data[start..].copy_from_slice(&1u16.to_le_bytes());
+        assert!(Clip::open(data.into()).is_none());
     }
 
     #[test]

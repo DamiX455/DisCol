@@ -6,9 +6,12 @@
 // No tiene fondo propio: se ve el de la aplicación. Sin animaciones en
 // bucle: solo el alto, los colores y los fundidos al cambiar de estado.
 
-import { ComboBox, Switch } from "std-widgets.slint";
+import { ComboBox } from "std-widgets.slint";
+import { KeyAction, SpringSwitch } from "common.slint";
 import { Theme } from "../theme.slint";
-import { Avatar, FadeImage, Glyphs } from "common.slint";
+import { Avatar, FadeImage, Glyphs, IconButton } from "common.slint";
+import { Motion } from "motion.slint";
+import { Extras } from "extras.slint";
 import { ShareOps, SharePreview } from "share-dialog.slint";
 import { CallMeter, CallStats } from "call-stats.slint";
 import { AudioSettings } from "voice-panel.slint";
@@ -61,6 +64,8 @@ export struct CallCard {
 
 // Estado de la vista que lleva Rust (`ui/call_view.rs`).
 export global CallUi {
+    in-out property <string> summary;
+    in-out property <string> summary-names;
     // La llamada se enseña en la conversación abierta.
     in-out property <bool> shown;
     in-out property <[CallCard]> cards;
@@ -99,6 +104,54 @@ export global CallUi {
     callback pick-camera(int);
 }
 
+// El aviso y su temporizador solo existen al terminar una llamada.
+export component CallSummary inherits Rectangle {
+    height: 64px;
+    border-radius: Theme.corner(16px);
+    border-color: Theme.divider;
+    border-width: 1px;
+    background: Theme.surface-3;
+    function dismiss() {
+        CallUi.summary-names = "";
+        CallUi.summary = "";
+    }
+    Timer {
+        interval: 8s;
+        running: true;
+        triggered => { root.dismiss(); }
+    }
+    VerticalLayout {
+        x: 16px;
+        width: max(0px, root.width - 64px);
+        padding-top: 9px;
+        padding-bottom: 9px;
+        Text {
+            text: CallUi.summary;
+            color: Theme.text;
+            font-size: Theme.font-size;
+            font-weight: Theme.weight-title;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: text;
+            accessible-label: self.text;
+            accessible-live-region: polite;
+        }
+        if !Extras.streamer-on: Text {
+            text: CallUi.summary-names;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    IconButton {
+        x: parent.width - self.width - 8px;
+        glyph: "M6 4.6 12 10.6 18 4.6 19.4 6 13.4 12 19.4 18 18 19.4 12 13.4 6 19.4 4.6 18 10.6 12 4.6 6Z";
+        label: @tr("Cerrar el resumen de la llamada");
+        clicked => { root.dismiss(); }
+    }
+}
+
 global CallGlyphs {
     out property <string> up: "M7 14l5-5 5 5z";
     out property <string> down: "M7 10l5 5 5-5z";
@@ -125,13 +178,14 @@ component BarButton inherits Rectangle {
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
 
-    width: root.arrow ? 20px : 38px;
+    width: root.arrow ? 28px : 38px;
     height: 36px;
-    border-radius: 8px;
+    border-radius: Motion.enhanced && !root.arrow ? 18px : 8px;
     border-width: focus.has-focus ? 2px : 0px;
     border-color: Theme.accent;
     opacity: root.enabled ? 1 : 0.45;
-    background: root.active ? (touch.has-hover ? root.active-fill.darker(0.15) : root.active-fill) : touch.has-hover ? Theme.selected : transparent;
+    background: touch.pressed ? (root.active ? root.active-fill.darker(0.25) : Theme.surface-3-hover)
+        : root.active ? (touch.has-hover ? root.active-fill.darker(0.15) : root.active-fill) : touch.has-hover ? Theme.selected : transparent;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     Path {
@@ -139,7 +193,7 @@ component BarButton inherits Rectangle {
         height: self.width;
         viewbox-width: 24;
         viewbox-height: 24;
-        fill: Theme.text;
+        fill: root.active ? (root.active-fill == Theme.accent-fill ? Theme.on-accent : Theme.on-status) : Theme.text;
         commands: root.glyph;
     }
     if root.slashed: Path {
@@ -147,7 +201,7 @@ component BarButton inherits Rectangle {
         height: 21px;
         viewbox-width: 24;
         viewbox-height: 24;
-        stroke: Theme.text;
+        stroke: root.active ? (root.active-fill == Theme.accent-fill ? Theme.on-accent : Theme.on-status) : Theme.text;
         stroke-width: 2.4px;
         commands: Glyphs.slash;
     }
@@ -191,10 +245,11 @@ component BarCorner inherits OverButton {
 
 // Píldora oscura que agrupa botones: se lee sobre cualquier fondo.
 component Pill inherits Rectangle {
+    in property <bool> joined;
     height: 44px;
-    border-radius: Theme.corner(12px);
-    background: Theme.surface-3.with-alpha(0.82);
-    border-width: 1px;
+    border-radius: Theme.corner(Motion.enhanced ? 22px : 12px);
+    background: root.joined ? transparent : Theme.surface-3.with-alpha(0.92);
+    border-width: root.joined ? 0px : 1px;
     border-color: Theme.divider;
     HorizontalLayout {
         padding: 4px;
@@ -220,7 +275,7 @@ component StateBadge inherits Rectangle {
             height: 8px;
             viewbox-width: 24;
             viewbox-height: 24;
-            fill: Theme.text;
+            fill: Theme.on-status;
             commands: root.glyph;
         }
     }
@@ -255,8 +310,14 @@ component Face inherits Rectangle {
         y: parent.height - self.height;
         glyph: root.card.deaf ? Glyphs.headphones : Glyphs.mic;
     }
+    KeyAction {
+        activate => { Person.show("user", root.card.id, self.absolute-position.x, self.absolute-position.y + 46px); }
+    }
     TouchArea {
         mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: @tr("Ver el perfil de {}", root.card.name);
+        accessible-action-default => { Person.show("user", root.card.id, self.absolute-position.x, self.absolute-position.y + 46px); }
         clicked => { Person.show("user", root.card.id, self.absolute-position.x, self.absolute-position.y + 46px); }
     }
 }
@@ -272,13 +333,14 @@ component CardView inherits Rectangle {
     callback menu(length, length);
 
     property <bool> opens: !root.card.me && (root.card.stream || root.card.camera);
-    property <color> base: root.card.tinted ? root.card.tint : Theme.surface-3;
+    property <color> base: Motion.enhanced && root.card.tinted ? root.card.tint : Theme.surface-3;
     property <bool> small: root.height < 96px;
     property <bool> narrow: root.width < 150px;
     property <bool> own-picture: root.card.me && root.card.camera && !root.card.stream && CallUi.preview.width > 0;
 
     border-radius: Theme.corner(10px);
-    background: Theme.panel-color(touch.has-hover ? root.base.brighter(0.18) : root.base, Theme.call-alpha);
+    background: Theme.panel-color(touch.pressed ? root.base.darker(0.12)
+        : touch.has-hover ? (Theme.light ? root.base.darker(0.05) : root.base.brighter(0.18)) : root.base, Theme.call-alpha);
     animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: list-item;
     accessible-label: root.card.name + (root.card.stream ? @tr(", en directo") : "") + (root.card.camera ? @tr(", cámara encendida") : "") + (root.card.pending ? @tr(", llamando") : root.card.speaking ? @tr(", hablando") : "") + (root.card.deaf ? @tr(", ensordecido") : root.card.mute ? @tr(", silenciado") : "") + (root.card.focused ? @tr(", en reproducción") : "");
@@ -292,14 +354,24 @@ component CardView inherits Rectangle {
         }
     }
 
+    KeyAction {
+        z: 1;
+        enabled: root.opens || !root.card.stream || !root.card.pending;
+        activate => { root.activate(); }
+        with-menu: !root.card.pending;
+        context-menu => { root.open-menu(root.absolute-position.x + 8px, root.absolute-position.y + 8px); }
+    }
+    function open-menu(x: length, y: length) {
+        UserAudio.load(root.card.id, root.card.name);
+        ModOps.load("voice", root.card.id, root.card.name);
+        root.menu(x, y);
+    }
     touch := TouchArea {
-        mouse-cursor: pointer;
+        mouse-cursor: root.opens || !root.card.stream ? pointer : default;
         clicked => { root.activate(); }
         pointer-event(e) => {
             if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && !root.card.pending {
-                UserAudio.load(root.card.id, root.card.name);
-                ModOps.load("voice", root.card.id, root.card.name);
-                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                root.open-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
     }
@@ -312,6 +384,8 @@ component CardView inherits Rectangle {
     }
     if !root.card.stream && !root.own-picture: Avatar {
         size: max(28px, min(Theme.call-size * 1.25px, root.height * 0.46));
+        y: (parent.height - self.height) / 2 - (root.small ? 8px : 0px);
+        background: Theme.surface-2;
         source: root.card.avatar;
         initials: root.card.initials;
         opacity: root.card.pending ? 0.45 : 1;
@@ -387,8 +461,8 @@ component CardView inherits Rectangle {
         x: 6px;
         y: parent.height - self.height - 6px;
         width: min(root.width - 12px, tag.preferred-width);
-        height: root.small ? 18px : 22px;
-        border-radius: 5px;
+        height: root.small ? 20px : 24px;
+        border-radius: Theme.corner(6px);
         background: Theme.scrim;
         tag := HorizontalLayout {
             padding-left: 6px;
@@ -450,9 +524,9 @@ component ToggleRow inherits HorizontalLayout {
         vertical-alignment: center;
         overflow: elide;
     }
-    Switch {
+    SpringSwitch {
         checked: root.checked;
-        accessible-label: root.text;
+        label: root.text;
         toggled => { root.toggled(); }
     }
 }
@@ -513,9 +587,10 @@ export component CallView inherits Rectangle {
     property <bool> watching: root.focus-name != "";
     property <bool> big: root.watching && !root.focus-stream && !CallUi.popped && !root.folded && !root.full;
     property <bool> wide: root.width >= 640px;
-    property <length> bar-top: root.height - 58px;
-    property <length> top: root.big ? 4px : 38px;
-    property <length> inner: max(0px, root.bar-top - 6px - root.top);
+    property <bool> stacked: !root.folded && root.width < (root.watching ? 432px : 392px);
+    property <length> bar-top: root.height - (root.stacked ? 104px : 60px);
+    property <length> top: root.big ? 4px : 40px;
+    property <length> inner: max(0px, root.bar-top - 8px - root.top);
     property <int> others: CallUi.cards.length - 1;
     property <length> strip-h: root.big && CallUi.strip && root.others > 0 && root.inner >= 190px ? 80px : 0px;
 
@@ -534,7 +609,7 @@ export component CallView inherits Rectangle {
         x: max(4px, min(root.menu-x, root.width - self.width - 4px));
         y: root.menu-y;
     }
-    property <length> bar-x: (root.width - bar.preferred-width) / 2;
+    property <length> bar-x: (root.width - bar.width) / 2;
     mic-menu := PopupWindow {
         x: max(4px, root.bar-x);
         y: root.bar-top - self.height - 6px;
@@ -547,6 +622,7 @@ export component CallView inherits Rectangle {
                 spacing: 6px;
                 MenuTitle { text: @tr("Micrófono"); }
                 ComboBox {
+                    accessible-label: @tr("Micrófono");
                     model: AudioSettings.inputs;
                     current-index: AudioSettings.input-index;
                     selected => {
@@ -556,6 +632,7 @@ export component CallView inherits Rectangle {
                 }
                 MenuTitle { text: @tr("Altavoces"); }
                 ComboBox {
+                    accessible-label: @tr("Altavoces");
                     model: AudioSettings.outputs;
                     current-index: AudioSettings.output-index;
                     selected => {
@@ -588,11 +665,12 @@ export component CallView inherits Rectangle {
                 for name[i] in CallUi.cameras: Rectangle {
                     height: 28px;
                     border-radius: 5px;
-                    background: row.has-hover ? Theme.hover : transparent;
+                    background: row.pressed ? Theme.selected : row.has-hover ? Theme.hover : transparent;
                     accessible-role: button;
                     accessible-label: name;
                     accessible-checked: i == CallUi.camera-index;
-                    accessible-action-default => { CallUi.pick-camera(i); }
+                    accessible-action-default => { CallUi.pick-camera(i); camera-menu.close(); }
+                    KeyAction { activate => { CallUi.pick-camera(i); camera-menu.close(); } }
                     Text {
                         x: 8px;
                         width: parent.width - 16px;
@@ -904,6 +982,7 @@ export component CallView inherits Rectangle {
                 accessible-role: button;
                 accessible-label: @tr("Ver transmisión");
                 accessible-action-default => { CallUi.open(CallUi.live, true); }
+                KeyAction { activate => { CallUi.open(CallUi.live, true); } }
                 see := Text {
                     text: root.wide ? @tr("Ver transmisión") : @tr("Ver");
                     color: Theme.on-accent;
@@ -958,14 +1037,33 @@ export component CallView inherits Rectangle {
         }
     }
 
-    // --- Barra de controles, centrada, en píldoras.
-    bar := HorizontalLayout {
+    // Una sola isla para los tres grupos. La sombra es un borde sin desenfoque.
+    if !root.folded && Motion.enhanced: Rectangle {
+        x: root.bar-x - 4px;
+        y: root.bar-top - 2px;
+        width: bar.width + 8px;
+        height: bar.height + 4px;
+        border-radius: Theme.corner(24px);
+        background: Theme.surface-3;
+        border-color: Theme.divider;
+        border-width: 1px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: Theme.shadow.with-alpha(0.22);
+    }
+    bar := Rectangle {
         x: root.bar-x;
         y: root.bar-top;
-        width: self.preferred-width;
-        height: 44px;
-        spacing: 8px;
+        // Al estrechar una columna del mosaico, colgar sigue a la vista.
+        property <length> gap: Motion.enhanced ? 0px : 8px;
+        property <length> end-width: root.watching ? 86px : 46px;
+        property <length> second-width: 126px + self.gap + self.end-width;
+        width: root.stacked ? max(186px, self.second-width) : 186px + self.gap + self.second-width;
+        height: root.stacked ? 88px : 44px;
         if !root.folded: Pill {
+            joined: Motion.enhanced;
+            width: 186px;
+            x: root.stacked ? (bar.width - self.width) / 2 : 0px;
+            y: 0px;
             BarButton {
                 glyph: Glyphs.mic;
                 label: root.muted ? @tr("Activar micrófono (Ctrl+Mayús+M)") : @tr("Silenciar (Ctrl+Mayús+M)");
@@ -1008,6 +1106,10 @@ export component CallView inherits Rectangle {
             }
         }
         if !root.folded: Pill {
+            joined: Motion.enhanced;
+            width: 126px;
+            x: bar.width - bar.second-width;
+            y: bar.height - self.height;
             BarButton {
                 glyph: Glyphs.screen;
                 label: root.sharing-screen ? @tr("Dejar de compartir la pantalla") : @tr("Compartir pantalla");
@@ -1031,6 +1133,10 @@ export component CallView inherits Rectangle {
             }
         }
         if !root.folded: Pill {
+            joined: Motion.enhanced;
+            width: bar.end-width;
+            x: bar.width - self.width;
+            y: bar.height - self.height;
             if root.watching: BarButton {
                 glyph: VideoGlyphs.stop;
                 label: root.focus-stream ? @tr("Dejar de ver la transmisión") : @tr("Dejar de ver la cámara");
@@ -1116,6 +1222,7 @@ export component CallView inherits Rectangle {
         height: 10px;
         mouse-cursor: ns-resize;
         moved => {
+            if !self.pressed { return; }
             root.drag-h = root.height + self.mouse-y - self.pressed-y;
             root.dragging = true;
         }
@@ -1126,6 +1233,10 @@ export component CallView inherits Rectangle {
                 root.dragging = false;
             }
         }
+        accessible-role: button;
+        accessible-label: @tr("Alto de la llamada: arrastra para cambiarlo; doble clic, tamaño normal");
+        accessible-action-default => { CallUi.action("default"); }
+        KeyAction { activate => { CallUi.action("default"); } }
         double-clicked => { CallUi.action("default"); }
         Rectangle {
             y: 4px;
@@ -1133,8 +1244,6 @@ export component CallView inherits Rectangle {
             height: 3px;
             border-radius: 1.5px;
             background: handle.has-hover || handle.pressed ? Theme.text-muted : Theme.text-faint.with-alpha(0.45);
-            accessible-role: groupbox;
-            accessible-label: @tr("Alto de la llamada: arrastra para cambiarlo; doble clic, tamaño normal");
             animate width, background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         }
     }
@@ -1189,13 +1298,13 @@ export component CallBanner inherits Rectangle {
             height: 16px;
             viewbox-width: 24;
             viewbox-height: 24;
-            fill: Theme.text;
+            fill: Theme.on-status;
             commands: Glyphs.phone;
         }
         join := Text {
             x: 42px;
             text: @tr("Unirse");
-            color: Theme.text;
+            color: Theme.on-status;
             font-weight: Theme.weight-title;
         }
         focus := FocusScope {

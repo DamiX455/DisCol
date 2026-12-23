@@ -4,8 +4,8 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme, FadeIn } from "../theme.slint";
-import { AccentButton, GhostButton } from "common.slint";
-import { Toggle } from "settings-controls.slint";
+import { AccentButton, GhostButton, KeyAction, Raised, CloseButton } from "common.slint";
+import { Action, Toggle } from "settings-controls.slint";
 import { ColorPicker } from "color-picker.slint";
 import { Field, DangerButton } from "add-server-dialog.slint";
 
@@ -78,8 +78,10 @@ component RoleItem inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     Rectangle {
         height: 32px;
-        border-radius: Theme.corner(6px);
-        background: root.selected ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+        border-radius: Theme.radius-control;
+        background: root.selected ? Theme.fill-hover : touch.has-hover ? Theme.fill : transparent;
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+        KeyAction { activate => { root.clicked(); } }
         HorizontalLayout {
             padding-left: 10px;
             padding-right: 8px;
@@ -95,7 +97,6 @@ component RoleItem inherits Rectangle {
                 horizontal-stretch: 1;
                 text: root.role.name;
                 color: root.selected ? Theme.text : Theme.text-muted;
-                font-weight: root.selected ? Theme.weight-title : Theme.weight;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -120,10 +121,12 @@ component Tab inherits Rectangle {
     in property <string> text;
     in property <bool> active;
     callback clicked();
-    width: label.preferred-width + 20px;
-    height: 30px;
-    border-radius: Theme.corner(6px);
-    background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    width: label.preferred-width + 24px;
+    height: 32px;
+    border-radius: Theme.radius-control;
+    background: root.active ? Theme.fill-hover : touch.has-hover ? Theme.fill : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    KeyAction { activate => { root.clicked(); } }
     accessible-role: AccessibleRole.tab;
     accessible-label: root.text;
     accessible-checked: root.active;
@@ -131,6 +134,7 @@ component Tab inherits Rectangle {
     label := Text {
         text: root.text;
         color: root.active ? Theme.text : Theme.text-muted;
+        font-size: Theme.type-label;
         font-weight: Theme.weight-title;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -149,11 +153,12 @@ component TriButton inherits Rectangle {
     in property <bool> enabled;
     in property <color> tint;
     callback clicked();
-    width: 30px;
-    height: 24px;
-    border-width: 1px;
-    border-color: root.active ? root.tint : Theme.divider;
-    background: root.active ? root.tint.with-alpha(0.25) : touch.has-hover ? Theme.hover : transparent;
+    width: 32px;
+    height: 26px;
+    border-radius: Theme.inner(Theme.radius-control, 2px);
+    background: root.active ? root.tint.with-alpha(0.25) : touch.has-hover ? Theme.fill : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    KeyAction { enabled: root.enabled; ring: root.border-radius; activate => { root.clicked(); } }
     accessible-role: AccessibleRole.radio-button;
     accessible-label: root.label;
     accessible-checked: root.active;
@@ -164,8 +169,10 @@ component TriButton inherits Rectangle {
         height: 12px;
         viewbox-width: 24;
         viewbox-height: 24;
-        stroke: root.active ? root.tint : Theme.text-faint;
+        stroke: root.active ? root.tint : Theme.text-muted;
         stroke-width: 2px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
         commands: root.glyph;
     }
     touch := TouchArea {
@@ -212,30 +219,35 @@ component PermLine inherits Rectangle {
         }
         VerticalLayout {
             alignment: center;
-            HorizontalLayout {
-                TriButton {
-                    glyph: "M5 5 L19 19 M19 5 L5 19";
-                    label: @tr("{}: denegar", root.perm.name);
-                    active: root.perm.state == 2;
-                    enabled: !root.perm.locked;
-                    tint: Theme.danger;
-                    clicked => { root.changed(2); }
-                }
-                TriButton {
-                    glyph: "M16 4 L8 20";
-                    label: @tr("{}: heredar", root.perm.name);
-                    active: root.perm.state == 0;
-                    enabled: !root.perm.locked;
-                    tint: Theme.text-muted;
-                    clicked => { root.changed(0); }
-                }
-                TriButton {
-                    glyph: "M4 12 L10 18 L20 6";
-                    label: @tr("{}: permitir", root.perm.name);
-                    active: root.perm.state == 1;
-                    enabled: !root.perm.locked;
-                    tint: Theme.voice;
-                    clicked => { root.changed(1); }
+            Rectangle {
+                border-radius: Theme.radius-control;
+                background: Theme.fill;
+                HorizontalLayout {
+                    padding: 2px;
+                    TriButton {
+                        glyph: "M5 5 L19 19 M19 5 L5 19";
+                        label: @tr("{}: denegar", root.perm.name);
+                        active: root.perm.state == 2;
+                        enabled: !root.perm.locked;
+                        tint: Theme.danger;
+                        clicked => { root.changed(2); }
+                    }
+                    TriButton {
+                        glyph: "M16 4 L8 20";
+                        label: @tr("{}: heredar", root.perm.name);
+                        active: root.perm.state == 0;
+                        enabled: !root.perm.locked;
+                        tint: Theme.text-muted;
+                        clicked => { root.changed(0); }
+                    }
+                    TriButton {
+                        glyph: "M4 12 L10 18 L20 6";
+                        label: @tr("{}: permitir", root.perm.name);
+                        active: root.perm.state == 1;
+                        enabled: !root.perm.locked;
+                        tint: Theme.voice;
+                        clicked => { root.changed(1); }
+                    }
                 }
             }
         }
@@ -245,7 +257,8 @@ component PermLine inherits Rectangle {
 export component RolesEditor inherits Rectangle {
     popup-fade := FadeIn { }
     property <bool> has-role: RolesOps.selected != "" && !RolesOps.picking;
-    background: Theme.scrim;
+    // El velo sobresale lo que se desplaza el diálogo al entrar.
+    Rectangle { width: root.width + 88px; height: root.height + 88px; background: Theme.scrim; }
     opacity: popup-fade.progress;
     init => {
         keys.focus();
@@ -264,64 +277,46 @@ export component RolesEditor inherits Rectangle {
             clicked => { RolesOps.action("close", ""); }
         }
 
-        Rectangle {
+        Raised {
             width: min(820px, parent.width - 48px);
             height: min(620px, parent.height - 48px);
-            border-radius: Theme.corner(12px);
-            background: Theme.surface-3;
-            border-width: 1px;
-            border-color: Theme.divider;
-            drop-shadow-blur: 24px;
-            drop-shadow-color: Theme.shadow.with-alpha(0.7);
-            drop-shadow-offset-y: 6px;
+            radius: Theme.radius-panel;
             accessible-role: AccessibleRole.groupbox;
             accessible-label: RolesOps.title;
 
             TouchArea { }
 
             VerticalLayout {
-                padding: 18px;
+                padding: 20px;
                 spacing: 12px;
 
                 HorizontalLayout {
-                    height: 28px;
+                    height: 32px;
                     Text {
                         horizontal-stretch: 1;
                         text: RolesOps.title;
                         color: Theme.text;
-                        font-size: Theme.font-size-title * 1.15;
+                        font-size: Theme.type-heading;
                         font-weight: Theme.weight-bold;
                         vertical-alignment: center;
                         overflow: elide;
                     }
-                    Rectangle {
-                        width: 28px;
-                        border-radius: 14px;
-                        background: x-touch.has-hover ? Theme.hover : transparent;
-                        accessible-role: button;
-                        accessible-label: @tr("Cerrar");
-                        accessible-action-default => { RolesOps.action("close", ""); }
-                        Text {
-                            text: "×";
-                            color: Theme.text-muted;
-                            font-size: 20px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        x-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { RolesOps.action("close", ""); }
-                        }
-                    }
+                    CloseButton { clicked => { RolesOps.action("close", ""); } }
                 }
 
-                HorizontalLayout {
+                area := Rectangle {
                     vertical-stretch: 1;
-                    spacing: 16px;
+                    min-height: 200px;
+                    // Estrecho: la lista de roles va encima del rol elegido.
+                    property <bool> stacked: self.width < 560px;
+                    property <length> list-height: min(196px, self.height * 0.28);
 
                     // Roles, del más alto al más bajo.
                     VerticalLayout {
-                        width: 220px;
+                        x: 0;
+                        y: 0;
+                        width: area.stacked ? parent.width : 220px;
+                        height: area.stacked ? area.list-height : parent.height;
                         spacing: 8px;
                         if RolesOps.picking: Text {
                             text: @tr("Elige un rol");
@@ -338,7 +333,6 @@ export component RolesEditor inherits Rectangle {
                             }
                         }
                         if RolesOps.can-create: AccentButton {
-                            opacity: self.enabled ? 1 : 0.5;
                             enabled: !RolesOps.busy;
                             text: RolesOps.picking ? @tr("Cancelar") : RolesOps.channel ? @tr("Añadir rol") : @tr("Crear rol");
                             clicked => { RolesOps.action(RolesOps.channel ? "pick" : "create", ""); }
@@ -346,24 +340,30 @@ export component RolesEditor inherits Rectangle {
                     }
 
                     Rectangle {
-                        width: 1px;
-                        background: Theme.divider;
+                        x: area.stacked ? 0px : 236px;
+                        y: area.stacked ? area.list-height + 12px : 0px;
+                        width: area.stacked ? parent.width : 1px;
+                        height: area.stacked ? 1px : parent.height;
+                        background: Theme.hairline;
                     }
 
                     // El rol elegido.
                     VerticalLayout {
-                        horizontal-stretch: 1;
+                        x: area.stacked ? 0px : 253px;
+                        y: area.stacked ? area.list-height + 24px : 0px;
+                        width: parent.width - self.x;
+                        height: parent.height - self.y;
                         spacing: 10px;
                         if !root.has-role: Text {
                             vertical-stretch: 1;
                             text: RolesOps.picking ? @tr("Elige a la izquierda el rol que quieres ajustar en este canal.") : @tr("Elige un rol para verlo.");
-                            color: Theme.text-faint;
+                            color: Theme.text-muted;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                             wrap: word-wrap;
                         }
                         if root.has-role: HorizontalLayout {
-                            height: 30px;
+                            height: 32px;
                             spacing: 4px;
                             if !RolesOps.channel && !RolesOps.everyone: Tab {
                                 text: @tr("Aspecto");
@@ -386,17 +386,17 @@ export component RolesEditor inherits Rectangle {
                                 horizontal-stretch: 1;
                             }
                             if RolesOps.can-up: GhostButton {
-                                y: 3px;
+                                y: 4px;
                                 text: @tr("Subir");
                                 clicked => { RolesOps.action("up", ""); }
                             }
                             if RolesOps.can-down: GhostButton {
-                                y: 3px;
+                                y: 4px;
                                 text: @tr("Bajar");
                                 clicked => { RolesOps.action("down", ""); }
                             }
                             if RolesOps.can-delete: GhostButton {
-                                y: 3px;
+                                y: 4px;
                                 text: RolesOps.channel ? @tr("Quitar del canal") : @tr("Borrar rol");
                                 text-color: Theme.danger;
                                 clicked => { RolesOps.confirm-delete = true; }
@@ -404,7 +404,7 @@ export component RolesEditor inherits Rectangle {
                         }
                         if root.has-role && RolesOps.note != "": Text {
                             text: RolesOps.note;
-                            color: Theme.text-faint;
+                            color: Theme.text-muted;
                             font-size: Theme.font-size-small;
                             wrap: word-wrap;
                         }
@@ -476,9 +476,9 @@ export component RolesEditor inherits Rectangle {
                         vertical-alignment: center;
                         overflow: elide;
                     }
-                    GhostButton {
-                        y: (parent.height - self.height) / 2;
-                        text: @tr("Cancelar");
+                    Action {
+                        height: 36px;
+                        label: @tr("Cancelar");
                         clicked => { RolesOps.confirm-delete = false; }
                     }
                     DangerButton {
@@ -497,14 +497,13 @@ export component RolesEditor inherits Rectangle {
                         vertical-alignment: center;
                         overflow: elide;
                     }
-                    GhostButton {
-                        y: (parent.height - self.height) / 2;
-                        text: @tr("Descartar");
+                    Action {
+                        height: 36px;
+                        label: @tr("Descartar");
                         clicked => { RolesOps.action("discard", ""); }
                     }
                     AccentButton {
                         min-width: 148px;
-                        opacity: self.enabled ? 1 : 0.5;
                         enabled: !RolesOps.busy;
                         text: RolesOps.busy ? @tr("Guardando…") : @tr("Guardar cambios");
                         clicked => { RolesOps.action("save", ""); }

@@ -22,6 +22,10 @@ export component GifLayer inherits Rectangle {
     in property <length> top-edge;
     in property <length> bottom-edge;
 
+    property <bool> playing: ChatGif.active && Extras.gifs && !Theme.reduce-motion && root.hovered
+        && root.absolute-position.y < root.bottom-edge && root.absolute-position.y + root.height > root.top-edge;
+    changed playing => { ChatGif.here(root.key, root.playing); }
+    changed key => { if root.playing { root.report(); } }
     function report() {
         if root.absolute-position.y < root.bottom-edge && root.absolute-position.y + root.height > root.top-edge {
             ChatGif.here(root.key, root.hovered);
@@ -31,10 +35,10 @@ export component GifLayer inherits Rectangle {
     clip: true;
     Timer {
         interval: 300ms;
-        running: ChatGif.active && Extras.gifs && !Theme.reduce-motion;
+        running: root.playing;
         triggered => { root.report(); }
     }
-    if root.key == ChatGif.key0 || root.key == ChatGif.key1: Image {
+    if root.playing && (root.key == ChatGif.key0 || root.key == ChatGif.key1): Image {
         width: parent.width;
         height: parent.height;
         source: root.key == ChatGif.key0 ? ChatGif.frame0 : ChatGif.frame1;

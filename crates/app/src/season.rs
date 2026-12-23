@@ -4,6 +4,33 @@ use slint::ComponentHandle;
 use slint::winit_030::winit::event::{ElementState, Touch, TouchPhase, WindowEvent};
 use std::time::Duration;
 
+fn by_month(month: u16) -> i32 {
+    match month {
+        6..=8 => 3,
+        10 => 1,
+        12 => 2,
+        _ => 0,
+    }
+}
+
+pub(crate) fn active(choice: i32) -> i32 {
+    if choice != 4 {
+        return choice;
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::{Foundation::SYSTEMTIME, System::SystemInformation::GetLocalTime};
+        let mut local = SYSTEMTIME::default();
+        // SAFETY: estructura de salida válida.
+        unsafe { GetLocalTime(&mut local) };
+        by_month(local.wMonth)
+    }
+    #[cfg(not(windows))]
+    {
+        0
+    }
+}
+
 #[cfg(any(windows, test))]
 fn remaining(ac: u8, flags: u8, percent: u8) -> i32 {
     // Se desconoce el estado o no hay batería. Tampoco limitamos al cargar.
@@ -148,6 +175,7 @@ pub(crate) fn refresh(w: &AppWindow) {
     prefs.set_system_reduce_motion(system);
     w.set_reduce_motion(system || prefs.get_reduce_motion());
     win::calendar(w);
+    w.global::<Theme>().invoke_refresh_appearance();
     titlebar::tick(w);
 }
 
@@ -222,7 +250,7 @@ mod win {
         static LISTENING: std::cell::Cell<isize> = const { std::cell::Cell::new(0) };
     }
 
-    // Único aviso al entrar o salir de diciembre, también si no se reinicia.
+    // Un solo aviso al cruzar el próximo límite de temporada.
     pub(super) fn calendar(w: &AppWindow) {
         let mut local = SYSTEMTIME::default();
         // SAFETY: SYSTEMTIME de salida válido.
@@ -231,7 +259,10 @@ mod win {
         w.set_december(december);
         let next = SYSTEMTIME {
             wYear: local.wYear + u16::from(december),
-            wMonth: if december { 1 } else { 12 },
+            wMonth: [6, 9, 10, 11, 12]
+                .into_iter()
+                .find(|&m| m > local.wMonth)
+                .unwrap_or(1),
             wDay: 1,
             ..Default::default()
         };
@@ -321,6 +352,17 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seasonal_boundaries_and_manual_settings() {
+        assert_eq!(
+            (1..=12).map(by_month).collect::<Vec<_>>(),
+            [0, 0, 0, 0, 0, 3, 3, 3, 0, 1, 0, 2]
+        );
+        for choice in 0..=3 {
+            assert_eq!(active(choice), choice);
+        }
+    }
 
     #[test]
     fn uses_first_word_or_local_account() {

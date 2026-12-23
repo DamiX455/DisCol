@@ -1,0 +1,85 @@
+import { Theme } from "../theme.slint";
+
+// Mismo uso que el deslizador de Slint, con el color del tema.
+export component Slider inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in property <bool> enabled: true;
+    in-out property <float> value;
+    callback changed(float);
+    callback released(float);
+    private property <float> part: root.maximum > root.minimum
+        ? max(0, min(1, (root.value - root.minimum) / (root.maximum - root.minimum))) : 0;
+    private property <float> before;
+    private property <bool> busy: drag.has-hover || drag.pressed || focus.has-focus;
+
+    function set(v: float) {
+        if root.enabled {
+            root.before = root.value;
+            root.value = max(root.minimum, min(root.maximum, v));
+            if root.value != root.before { root.changed(root.value); }
+        }
+    }
+    function nudge(by: float) { root.set(root.value + by * root.step); root.released(root.value); }
+    function follow(x: float) {
+        root.set(root.minimum + round(x * (root.maximum - root.minimum) / root.step) * root.step);
+    }
+
+    min-width: 40px;
+    min-height: 22px;
+    vertical-stretch: 0;
+    horizontal-stretch: 1;
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: slider;
+    accessible-enabled: root.enabled;
+    accessible-value: round(root.value);
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    accessible-action-increment => { root.nudge(1); }
+    accessible-action-decrement => { root.nudge(-1); }
+
+    Rectangle { height: 4px; border-radius: 2px; background: Theme.track-off; }
+    Rectangle {
+        x: 0px;
+        width: thumb.x + thumb.width / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.accent-fill;
+    }
+    thumb := Rectangle {
+        x: (parent.width - self.width) * root.part;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        // Pomo blanco, como el de los interruptores. En claro lleva el borde
+        // del acento para separarse del papel.
+        background: Theme.on-status;
+        border-width: focus.has-focus ? 3px : Theme.light ? 2px : root.busy ? 1px : 0px;
+        border-color: focus.has-focus ? Theme.focus : Theme.accent-fill;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.LeftArrow || e.text == Key.DownArrow { root.nudge(-1); return accept; }
+            if e.text == Key.RightArrow || e.text == Key.UpArrow { root.nudge(1); return accept; }
+            if e.text == Key.Home { root.set(root.minimum); root.released(root.value); return accept; }
+            if e.text == Key.End { root.set(root.maximum); root.released(root.value); return accept; }
+            return reject;
+        }
+    }
+    drag := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        function to() {
+            root.follow(max(0, min(1, (self.mouse-x - 7px) / max(1px, self.width - 14px))));
+        }
+        moved => { if self.pressed { self.to(); } }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { self.to(); }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { root.released(root.value); }
+        }
+    }
+}

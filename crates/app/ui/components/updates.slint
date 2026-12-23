@@ -1,4 +1,5 @@
 import { Theme, FadeIn } from "../theme.slint";
+import { Raised } from "common.slint";
 import { Action, Card, Heading, Hint, Settings, Toggle } from "settings-controls.slint";
 
 // Versiones nuevas (updater.rs).
@@ -15,12 +16,14 @@ export global Updates {
     in-out property <bool> automatic: true;
     callback check();
     callback install();
+    in-out property <string> previous;
+    callback restore();
 }
 
 component Progress inherits Rectangle {
     height: 4px;
     border-radius: 2px;
-    background: Theme.surface-3;
+    background: Theme.fill-hover;
     Rectangle {
         x: 0;
         width: parent.width * Updates.percent / 100;
@@ -30,14 +33,10 @@ component Progress inherits Rectangle {
 }
 
 // Aviso en la esquina: novedades, «Más tarde» y «Actualizar».
-export component UpdateNotice inherits Rectangle {
+export component UpdateNotice inherits Raised {
+    radius: Theme.radius-panel;
     width: 340px;
     height: body.preferred-height;
-    border-radius: Theme.corner(12px);
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.divider;
-    drop-shadow-blur: 0px;
     popup-fade := FadeIn { }
     opacity: popup-fade.progress;
     accessible-role: groupbox;
@@ -65,6 +64,7 @@ export component UpdateNotice inherits Rectangle {
 
 // Ajustes > Actualizador.
 export component UpdateCard inherits Card {
+    private property <bool> confirming: false;
     Heading { text: "DisCol " + Settings.version; }
     if Updates.version != "": Hint { text: @tr("Hay una versión nueva: {}{}", Updates.version, (Updates.notes != "" ? "\n" + Updates.notes : "")); color: Theme.text; }
     if Updates.status != "": Hint { text: Updates.status; }
@@ -75,7 +75,19 @@ export component UpdateCard inherits Card {
         if !Updates.busy && Updates.version != "": Action { label: @tr("Actualizar a {}", Updates.version); primary: true; clicked => { Updates.install(); } }
         if !Updates.busy: Action { label: @tr("Buscar ahora"); clicked => { Updates.check(); } }
     }
-    Rectangle { height: 1px; background: Theme.divider; }
+    Rectangle { height: 1px; background: Theme.hairline; }
+    if Updates.previous != "" && !Updates.busy: VerticalLayout {
+        spacing: 6px;
+        Hint { text: @tr("Al volver a DisCol {} se recuperan sus ajustes y se pierden los cambios posteriores. Se omitirá la versión actual.", Updates.previous); }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            if !root.confirming: Action { label: @tr("Volver a la versión anterior"); clicked => { root.confirming = true; } }
+            if root.confirming: Action { label: @tr("Cancelar"); clicked => { root.confirming = false; } }
+            if root.confirming: Action { label: @tr("Cerrar y restaurar"); clicked => { root.confirming = false; Updates.restore(); } }
+        }
+    }
+    Hint { text: @tr("Si una actualización no arranca, cierra DisCol y ejecuta %LOCALAPPDATA%\\DiscordLigero\\Rescate\\Volver.exe desde Windows."); }
     Toggle {
         label: @tr("Avisarme de versiones nuevas");
         checked: Updates.automatic;

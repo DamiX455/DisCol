@@ -1,6 +1,6 @@
-import { Slider } from "std-widgets.slint";
+import { Slider } from "slider.slint";
 import { Theme } from "../theme.slint";
-import { Action, Card, Heading, Hint, Toggle } from "settings-controls.slint";
+import { Action, Card, Heading, Hint, KeyCap, Rule, Toggle } from "settings-controls.slint";
 
 export struct HotkeyRow {
     title: string,
@@ -22,16 +22,17 @@ export global Hotkeys {
 }
 
 export component HotkeyEditor inherits VerticalLayout {
-    spacing: 12px;
+    spacing: 14px;
     Card {
         HorizontalLayout {
             Heading { text: @tr("Atajos de llamada"); horizontal-stretch: 1; }
-            Action { width: 118px; label: @tr("Restablecer"); clicked => { Hotkeys.edit("reset", 0); } }
+            Action { width: self.preferred-width; label: @tr("Restablecer"); clicked => { Hotkeys.edit("reset", 0); } }
         }
         Hint { text: @tr("Pulsa Grabar y luego la combinación. Esc cancela. Para hablar o silenciar también puedes usar los botones laterales del ratón."); }
         Hint { text: @tr("Con «Pulsar para hablar» el micrófono permanece cerrado hasta que mantienes pulsado el atajo. El silencio manual tiene prioridad."); }
         if Hotkeys.ptt: Hint { text: @tr("El punto del micrófono indica el estado. Gris cuando espera, verde al hablar y rojo con silencio manual."); }
         HorizontalLayout {
+            height: 34px;
             spacing: 10px;
             Hint { text: @tr("Retardo al soltar"); vertical-alignment: center; }
             Slider {
@@ -47,31 +48,40 @@ export component HotkeyEditor inherits VerticalLayout {
         }
         if Hotkeys.save-error: Hint { text: @tr("No se pudieron guardar los atajos."); color: Theme.danger; }
     }
-    for row[i] in Hotkeys.rows: Card {
-        Heading { text: row.title; }
-        HorizontalLayout {
-            spacing: 8px;
-            Hint {
-                horizontal-stretch: 1;
-                vertical-alignment: center;
-                text: Hotkeys.recording == i ? @tr("Pulsa una combinación… (Esc cancela)") : row.combo;
-                color: Hotkeys.recording == i ? Theme.accent : Theme.text;
+    if Hotkeys.rows.length > 0: Card {
+        for row[i] in Hotkeys.rows: VerticalLayout {
+            spacing: 4px;
+            if i > 0: Rule { }
+            HorizontalLayout {
+                height: 44px;
+                spacing: 8px;
+                Text { horizontal-stretch: 1; text: row.title; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                if Hotkeys.recording == i: VerticalLayout { alignment: center; KeyCap { live: true; text: @tr("Pulsa una combinación… (Esc cancela)"); } }
+                if Hotkeys.recording != i && row.assigned: VerticalLayout { alignment: center; KeyCap { text: row.combo; } }
+                if Hotkeys.recording != i && !row.assigned: Hint { text: row.combo; vertical-alignment: center; }
+                VerticalLayout {
+                    alignment: center;
+                    Action {
+                        width: self.preferred-width;
+                        height: 30px;
+                        label: Hotkeys.recording == i ? @tr("Cancelar") : @tr("Grabar");
+                        accessible-label: Hotkeys.recording == i ? @tr("Cancelar") : @tr("Grabar") + ": " + row.title;
+                        clicked => { Hotkeys.edit(Hotkeys.recording == i ? "cancel" : "record", i); }
+                    }
+                }
+                if row.assigned: VerticalLayout {
+                    alignment: center;
+                    Action { width: self.preferred-width; height: 30px; label: @tr("Quitar"); accessible-label: @tr("Quitar") + ": " + row.title; clicked => { Hotkeys.edit("remove", i); } }
+                }
             }
-            Action {
-                width: 90px;
-                primary: Hotkeys.recording == i;
-                label: Hotkeys.recording == i ? @tr("Cancelar") : @tr("Grabar");
-                clicked => { Hotkeys.edit(Hotkeys.recording == i ? "cancel" : "record", i); }
+            // Sin tecla asignada no hay nada que decidir aquí.
+            if row.assigned: Toggle {
+                label: @tr("Funciona fuera de DisCol");
+                checked: row.outside;
+                toggled => { Hotkeys.edit("global", i); }
             }
-            Action { width: 76px; label: @tr("Quitar"); clicked => { Hotkeys.edit("remove", i); } }
+            if Hotkeys.recording == i && Hotkeys.invalid: Hint { text: @tr("Esta tecla o botón no está disponible para la acción. Prueba otra combinación."); color: Theme.danger; }
+            if row.warning != "": Hint { text: row.warning; color: Theme.danger; }
         }
-        Toggle {
-            label: @tr("Funciona fuera de DisCol");
-            checked: row.outside;
-            locked: !row.assigned;
-            toggled => { Hotkeys.edit("global", i); }
-        }
-        if Hotkeys.recording == i && Hotkeys.invalid: Hint { text: @tr("Esta tecla o botón no está disponible para la acción. Prueba otra combinación."); color: Theme.danger; }
-        if row.warning != "": Hint { text: row.warning; color: Theme.danger; }
     }
 }

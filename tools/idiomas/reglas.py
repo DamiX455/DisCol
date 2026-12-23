@@ -30,10 +30,10 @@ FUNCIONES_VISIBLES = {"root.label.ends-with"}
 # Cadenas que se escriben igual en los tres idiomas: no entran en el catálogo.
 IGUALES = {
     "Google", "Google Lens", "Unindent", "Lottie", "DiscolFy", "MyMemory (api.mymemory.translated.net)", "YouTube Music", "Spotify Connect", "Ⅱ",
-    "PC", "Hz", "kHz", "h", "min", "Ctrl", "Alt", "K", "F", "ms", "MB", "GB", "CPU", "RAM", "DisCol", "Discord", "Spotify", "GIF", "Stickers", "Emojis", "QuickCSS", "OK", "URL", "ID",
+    "PC", "Hz", "kHz", "h", "min", "s", "Ctrl", "Alt", "K", "F", "ms", "MB", "GB", "CPU", "RAM", "DisCol", "Discord", "Spotify", "GIF", "Stickers", "Emojis", "QuickCSS", "OK", "URL", "ID",
     "Nitro", "AutoMod", "Windows", "Eclipse", "Void", "Horizon", "Ashes", "Storm", "Blade",
     "Static", "Phantom", "Aa", "Esc", "px", "dB", "Token", "Consolas", "Segoe UI",
-    "Segoe MDL2 Assets", "FPS", "YouTube", "Twitch", "Protanopia", "https://discord.gg/hTKzmak",
+    "Segoe MDL2 Assets", "FPS", "YouTube", "Twitch", "Protanopia", "Catppuccin", "Nord", "Gruvbox", "Tokyo Night", "Rosé Pine", "A+", "A−", "Karaoke", "https://discord.gg/hTKzmak",
 }
 DIBUJO = re.compile(r"^\s*[Mm]\s*(-?[\d.]|\\\{)")
 CLAVE = re.compile(r"^[a-z0-9]+([-_:.][a-z0-9]+)*$")
@@ -74,6 +74,7 @@ ARCHIVOS_FUERA = {
     "core/src/identity.rs", "core/src/rest.rs", "core/src/model.rs", "core/src/store.rs",
     "core/src/presence.rs", "core/src/activity.rs", "core/src/idioma.rs",
     "core/src/idioma_tabla.rs", "core/src/relationships.rs",
+    "core/src/lru.rs", "core/src/sorted_map.rs",
 }
 CARPETAS_FUERA = ("core/src/gateway/", "video-helper/", "voice/", "names/", "pixels/")
 
@@ -87,11 +88,21 @@ FUNCIONES_OCULTAS = {
 }
 # Cadenas sueltas que parecen texto y no lo son, por archivo.
 CADENAS_OCULTAS = {
-    "app/src/music/session.rs": {"spotify:{}:{}"},
+    # Guiones de la página y canción inventada de la app falsa.
+    "app/src/music/web.rs": {
+        "const v=document.querySelector('video'),p=document.querySelector('#movie_player'),ad=p&&p.classList.contains('ad-showing');",
+        "if(!ad&&p)p.seekTo({},true)", "if(v)v.play()", "if(v)v.pause()",
+        "if(!ad){{const b=document.querySelector('ytmusic-player-bar {c}');b&&b.click()}}",
+    },
+    "app/src/music/mod.rs": {
+        "Las luces duermen sobre el mar", "y el viento aprende a respirar",
+        "Quédate un rato, cuéntame más", "que la mañana puede esperar",
+        "Suena bajito, no digas adiós", "la noche es larga y cabe la voz",
+        "Luces de muestra", "Artista inventado", "Quédate un rato,", "cuéntame más",
+    },
+    "app/src/updater/rollback.rs": {"Rescate"},
     "app/src/plugins/gallery.rs": {"fondo-{id}-{}.bucle", "galeria-{id}-{}-{}.bucle"},
     "app/src/ui/social.rs": {"apodos-{owner}.json"},
-    "music/src/api.rs": {"spotify:track:{id}"},
-    "music/src/oauth.rs": {"200 OK", "400 Bad Request", "user-read-private user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read"},
     "core/src/search.rs": {"sticker"},
     "app/src/plugins/registry.rs": {"¡Hola!"},
 }

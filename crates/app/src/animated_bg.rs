@@ -15,7 +15,7 @@
 
 #[path = "animated_bg/wallpaper.rs"]
 mod wallpaper;
-pub(crate) use wallpaper::{apply_download, download_dir};
+pub(crate) use wallpaper::{apply_download, bucle, download_dir, escena};
 
 use crate::{AppPrefs, AppWindow, Backdrop, Mote, Theme};
 use dl_pixels::hole::{self, Hole, Look};

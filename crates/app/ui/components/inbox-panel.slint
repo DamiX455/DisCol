@@ -3,7 +3,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme, FadeIn } from "../theme.slint";
-import { GhostButton, IconButton, Avatar, Badge } from "common.slint";
+import { GhostButton, IconButton, Avatar, Badge, Glyphs, KeyAction, Raised } from "common.slint";
 import { Check } from "social.slint";
 
 export struct MentionRow {
@@ -46,7 +46,9 @@ export global InboxOps {
 // Botón de la cabecera.
 export component InboxButton inherits IconButton {
     label: InboxOps.open ? @tr("Cerrar la bandeja") : @tr("Bandeja: menciones y no leídos");
-    glyph: "M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10z";
+    glyph: Glyphs.inbox;
+    line: true;
+    fill: InboxOps.open ? Theme.fill : transparent;
     active: InboxOps.open;
     slashed: false;
     active-tint: Theme.text;
@@ -59,10 +61,11 @@ component InboxTab inherits Rectangle {
     property <bool> on: InboxOps.tab == root.index;
     height: 28px;
     width: label.preferred-width + 20px;
-    border-radius: Theme.corner(6px);
-    border-width: focus.has-focus ? 1px : 0px;
-    border-color: Theme.accent;
-    background: root.on ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    border-radius: Theme.radius-control;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    background: root.on ? Theme.fill-hover : touch.has-hover ? Theme.fill : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: AccessibleRole.tab;
     accessible-label: root.text;
     accessible-checked: root.on;
@@ -99,14 +102,15 @@ component MentionView inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { InboxOps.action("jump", root.item.id); }
     }
+    KeyAction { x: 6px; width: parent.width - 12px; activate => { InboxOps.action("jump", root.item.id); } }
     Rectangle {
         x: 6px;
         y: 2px;
         width: parent.width - 12px;
         height: parent.height - 4px;
-        border-radius: Theme.corner(8px);
-        background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : Theme.card;
-        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        border-radius: Theme.radius-control;
+        background: touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill : transparent;
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
         HorizontalLayout {
             padding: 8px;
             padding-left: 10px;
@@ -158,7 +162,8 @@ component MentionView inherits Rectangle {
                     width: 24px;
                     height: 24px;
                     label: @tr("Quitar esta mención de la bandeja");
-                    glyph: "M18 7.4 16.6 6 12 10.6 7.4 6 6 7.4 10.6 12 6 16.6 7.4 18 12 13.4 16.6 18 18 16.6 13.4 12z";
+                    glyph: Glyphs.close;
+                    line: true;
                     slashed: false;
                     clicked => { InboxOps.action("drop", root.item.id); }
                 }
@@ -177,14 +182,15 @@ component UnreadView inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { InboxOps.action("open", root.item.channel); }
     }
+    KeyAction { x: 6px; width: parent.width - 12px; activate => { InboxOps.action("open", root.item.channel); } }
     Rectangle {
         x: 6px;
         y: 2px;
         width: parent.width - 12px;
         height: parent.height - 4px;
-        border-radius: Theme.corner(8px);
-        background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : Theme.card;
-        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        border-radius: Theme.radius-control;
+        background: touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill : transparent;
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
         VerticalLayout {
             padding: 8px;
             padding-left: 12px;
@@ -227,22 +233,14 @@ component UnreadView inherits Rectangle {
 }
 
 // Panel bajo el botón de la cabecera. Entra con un fundido corto.
-export component InboxPanel inherits Rectangle {
+export component InboxPanel inherits Raised {
     popup-fade := FadeIn { }
     property <int> count: InboxOps.tab == 0 ? InboxOps.mentions.length : InboxOps.unreads.length;
     init => {
         focus.focus();
     }
 
-    border-radius: Theme.corner(8px);
-    background: Theme.surface;
-    border-width: 1px;
-    border-color: Theme.divider;
-    drop-shadow-blur: 16px;
-    drop-shadow-color: Theme.shadow;
-    drop-shadow-offset-y: 4px;
     opacity: popup-fade.progress;
-    clip: true;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: @tr("Bandeja");
 
@@ -259,9 +257,9 @@ export component InboxPanel inherits Rectangle {
 
     VerticalLayout {
         Rectangle {
-            height: 44px;
+            height: 48px;
             HorizontalLayout {
-                padding-left: 10px;
+                padding-left: 8px;
                 padding-right: 8px;
                 spacing: 4px;
                 VerticalLayout { alignment: center; InboxTab { index: 0; text: @tr("Menciones"); } }
@@ -276,8 +274,13 @@ export component InboxPanel inherits Rectangle {
                 }
                 VerticalLayout {
                     alignment: center;
-                    GhostButton {
-                        text: @tr("Cerrar");
+                    IconButton {
+                        width: 28px;
+                        height: 28px;
+                        glyph: Glyphs.close;
+                        line: true;
+                        slashed: false;
+                        label: @tr("Cerrar");
                         clicked => { InboxOps.action("close", ""); }
                     }
                 }
@@ -285,7 +288,7 @@ export component InboxPanel inherits Rectangle {
             Rectangle {
                 y: parent.height - 1px;
                 height: 1px;
-                background: Theme.divider;
+                background: Theme.hairline;
             }
         }
         if InboxOps.tab == 0: HorizontalLayout {

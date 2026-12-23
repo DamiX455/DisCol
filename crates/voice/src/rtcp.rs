@@ -127,7 +127,9 @@ fn feedback_media(p: &[u8]) -> Option<u32> {
     match (*p.first_chunk::<2>()?, p.len()) {
         ([0x81, 206], 12) | ([0x81, 205], 16..) => Some(u32::from_be_bytes(*p[8..].first_chunk()?)),
         // FIR (RFC 5104): el flujo va en la entrada, no en la cabecera.
-        ([0x84, 206], 20..) => Some(u32::from_be_bytes(*p[12..].first_chunk()?)),
+        ([0x84, 206], 20..) if (p.len() - 12).is_multiple_of(8) => {
+            Some(u32::from_be_bytes(*p[12..].first_chunk()?))
+        }
         _ => None,
     }
 }
@@ -173,7 +175,16 @@ pub fn requests_keyframe(mut packet: &[u8], ssrc: u32) -> bool {
         let Some((p, rest)) = split(packet) else {
             return false;
         };
-        requested |= feedback_media(p) == Some(ssrc);
+        if !requested && let Some(media) = feedback_media(p) {
+            // Un FIR puede pedir un IDR a más de un emisor en el mismo bloque.
+            requested = media == ssrc
+                || (p[0] == 0x84
+                    && p[20..]
+                        .as_chunks::<8>()
+                        .0
+                        .iter()
+                        .any(|e| e[..4] == ssrc.to_be_bytes()));
+        }
         packet = rest;
     }
     requested
@@ -311,6 +322,19 @@ mod tests {
             assert!(!requests_keyframe(&bad, 9));
         }
         assert!(parse(&[0x81, 205, 0, 2, 0, 0, 0, 7, 0, 0, 0, 9]).is_none());
+    }
+
+    #[test]
+    fn fir_checks_all_complete_entries() {
+        let mut fir = [
+            0x84, 206, 0, 6, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 9, 1, 0, 0, 0, 0, 0, 0, 8, 2, 0, 0, 0,
+        ];
+        assert!(requests_keyframe(&fir, 9));
+        assert!(requests_keyframe(&fir, 8));
+        assert!(!requests_keyframe(&fir, 7));
+        fir[3] = 5;
+        assert!(!requests_keyframe(&fir[..24], 9));
+        assert!(parse(&fir[..24]).is_none());
     }
 
     #[test]

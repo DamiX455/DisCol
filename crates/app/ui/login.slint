@@ -1,9 +1,8 @@
-import { LineEdit, Palette } from "std-widgets.slint";
 import { Theme, FadeIn } from "theme.slint";
-import { AccentButton } from "components/common.slint";
+import { AccentButton, Glyphs, KeyAction, LineIcon } from "components/common.slint";
 
 export component LoginWindow inherits Window {
-    forward-focus: token-input;
+    forward-focus: keys;
     title: "DisCol";
     icon: @image-url("assets/discol.png");
     preferred-width: 460px;
@@ -23,99 +22,241 @@ export component LoginWindow inherits Window {
     callback web();
     callback submit(string);
 
+    // El token, para quien ya lo usa: plegado hasta que se pide.
+    property <bool> token-open;
+
     // Vacía el campo: el token no se queda en la ventana.
     public function clear-input() {
         token-input.text = "";
     }
 
-    init => { Palette.color-scheme = ColorScheme.dark; }
-
     window-fade := FadeIn { }
-    VerticalLayout {
+    // Intro entra por la vía principal; Tab recorre el resto.
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return && !root.web-open {
+                root.web();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Flickable {
         opacity: window-fade.progress;
-        padding: 20px;
-        spacing: 12px;
-        alignment: start;
+        width: root.width;
+        height: root.height;
+        content-width: root.width;
+        content-height: max(root.height, column.preferred-height + 48px);
+        column := VerticalLayout {
+            x: (root.width - self.width) / 2;
+            y: max(24px, (root.height - self.height) / 2);
+            width: min(388px, root.width - 48px);
+            height: self.preferred-height;
+            spacing: 24px;
 
-        Text {
-            text: @tr("Iniciar sesión");
-            color: Theme.text;
-            font-size: 22px;
-            font-weight: Theme.weight-title;
-        }
-        Text {
-            wrap: word-wrap;
-            color: Theme.text-muted;
-            font-size: 13px;
-            text: @tr("Con tu correo y contraseña, en la página oficial de Discord. DisCol no ve tu contraseña.");
-        }
-        AccentButton {
-            text: root.web-open ? @tr("Termina en la ventana de Discord…") : @tr("Entrar con correo y contraseña");
-            enabled: !root.web-open;
-            clicked => { root.web(); }
-        }
-        Rectangle { height: 1px; background: Theme.surface-3; }
-        Text {
-            wrap: word-wrap;
-            color: Theme.text-muted;
-            font-size: 13px;
-            text: @tr("O escanea el código con la app de Discord del móvil (Ajustes → Escanear código QR) y confirma el inicio.");
-        }
-        HorizontalLayout {
-            alignment: center;
-            Rectangle {
-                width: 220px;
-                height: 220px;
-                border-radius: Theme.corner(8px);
-                background: root.qr-ready ? Theme.qr-bg : Theme.surface-3;
-                accessible-role: AccessibleRole.image;
-                accessible-label: @tr("Código QR para iniciar sesión");
-                if root.qr-ready: Image {
-                    width: 204px;
-                    height: 204px;
-                    source: root.qr;
-                    image-rendering: pixelated;
+            VerticalLayout {
+                spacing: 6px;
+                HorizontalLayout {
+                    alignment: center;
+                    padding-bottom: 10px;
+                    Image {
+                        width: 64px;
+                        height: 64px;
+                        source: @image-url("assets/discol.png");
+                        accessible-role: none;
+                    }
                 }
-                if !root.qr-ready: Text {
-                    text: @tr("Generando código…");
+                Text {
+                    text: @tr("Iniciar sesión");
+                    color: Theme.text;
+                    font-size: Theme.type-display;
+                    font-weight: Theme.weight-bold;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
                     color: Theme.text-muted;
+                    text: @tr("Con tu correo y contraseña, en la página oficial de Discord. DisCol no ve tu contraseña.");
                 }
             }
-        }
-        Text {
-            text: root.qr-status;
-            color: Theme.text-muted;
-            font-size: 13px;
-            horizontal-alignment: center;
-            wrap: word-wrap;
-        }
-        Rectangle { height: 1px; background: Theme.surface-3; }
-        Text {
-            wrap: word-wrap;
-            color: Theme.text-muted;
-            font-size: 13px;
-            text: @tr("O pega un token. Cómo obtener el token: abre Discord en el navegador, abre las herramientas de desarrollo, ve a la pestaña Red y copia la cabecera Authorization de cualquier petición a /api/. Pégala aquí.");
-        }
-        Text {
-            wrap: word-wrap;
-            color: Theme.warning;
-            font-size: 13px;
-            text: @tr("Aviso: usar un cliente de terceros puede hacer que Discord bloquee tu cuenta. Úsalo bajo tu responsabilidad.");
-        }
-        token-input := LineEdit {
-            input-type: password;
-            placeholder-text: "Token";
-            accepted => { root.submit(self.text); }
-        }
-        if root.error != "": Text {
-            text: root.error;
-            color: Theme.danger;
-            font-size: 13px;
-            wrap: word-wrap;
-        }
-        AccentButton {
-            text: @tr("Entrar");
-            clicked => { root.submit(token-input.text); }
+
+            VerticalLayout {
+                spacing: 12px;
+                if root.error != "": Rectangle {
+                    border-radius: Theme.radius-control;
+                    background: Theme.danger.with-alpha(0.12);
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: root.error;
+                    accessible-live-region: assertive;
+                    VerticalLayout {
+                        padding: 12px;
+                        Text {
+                            text: root.error;
+                            color: Theme.danger;
+                            font-size: Theme.type-label;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                AccentButton {
+                    height: 44px;
+                    text: root.web-open ? @tr("Termina en la ventana de Discord…") : @tr("Entrar con correo y contraseña");
+                    enabled: !root.web-open;
+                    clicked => { root.web(); }
+                }
+            }
+
+            Rectangle {
+                border-radius: Theme.radius-panel;
+                background: Theme.light ? Theme.surface : Theme.card;
+                border-width: 1px;
+                border-color: Theme.hairline;
+                HorizontalLayout {
+                    padding: 16px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 188px;
+                            height: 188px;
+                            border-radius: Theme.inner(Theme.radius-panel, 8px);
+                            background: root.qr-ready ? Theme.qr-bg : Theme.fill;
+                            accessible-role: AccessibleRole.image;
+                            accessible-label: @tr("Código QR para iniciar sesión");
+                            // A su tamaño justo: cada módulo cae en píxeles enteros.
+                            if root.qr-ready: Image {
+                                width: min(184px, self.source.width * 1px);
+                                height: self.width;
+                                source: root.qr;
+                                image-rendering: pixelated;
+                            }
+                            if !root.qr-ready: Text {
+                                text: @tr("Generando código…");
+                                color: Theme.text-muted;
+                                font-size: Theme.type-label;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        spacing: 10px;
+                        Text {
+                            wrap: word-wrap;
+                            color: Theme.text;
+                            font-size: Theme.type-label;
+                            text: @tr("O escanea el código con la app de Discord del móvil (Ajustes → Escanear código QR) y confirma el inicio.");
+                        }
+                        if root.qr-ready: Text {
+                            accessible-role: AccessibleRole.text;
+                            accessible-label: root.qr-status;
+                            accessible-live-region: polite;
+                            text: root.qr-status;
+                            color: Theme.text-muted;
+                            font-size: Theme.font-size-small;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                disclosure := Rectangle {
+                    height: 40px;
+                    border-radius: Theme.radius-control;
+                    background: fold-touch.pressed ? Theme.fill-hover : fold-touch.has-hover ? Theme.fill : transparent;
+                    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+                    accessible-role: button;
+                    accessible-label: @tr("Token de acceso");
+                    accessible-expandable: true;
+                    accessible-expanded: root.token-open;
+                    accessible-action-default => { self.flip(); }
+                    function flip() {
+                        root.token-open = !root.token-open;
+                        if root.token-open { token-input.focus(); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: @tr("Token de acceso");
+                            color: fold-touch.has-hover ? Theme.text : Theme.text-muted;
+                            font-size: Theme.type-label;
+                            font-weight: Theme.weight-title;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            LineIcon { width: 18px; height: 18px; commands: root.token-open ? Glyphs.chevron-up : Glyphs.chevron-down; }
+                        }
+                    }
+                    KeyAction { activate => { disclosure.flip(); } }
+                    fold-touch := TouchArea { mouse-cursor: pointer; clicked => { disclosure.flip(); } }
+                }
+                // Siempre existe (`clear-input` lo vacía); cerrado no ocupa ni recibe el foco.
+                Rectangle {
+                    visible: root.token-open;
+                    height: root.token-open ? token-form.preferred-height : 0px;
+                    clip: true;
+                    token-form := VerticalLayout {
+                        height: self.preferred-height;
+                        padding: 12px;
+                        padding-top: 4px;
+                        spacing: 12px;
+                        Text {
+                            wrap: word-wrap;
+                            color: Theme.text-muted;
+                            font-size: Theme.type-label;
+                            text: @tr("O pega un token. Cómo obtener el token: abre Discord en el navegador, abre las herramientas de desarrollo, ve a la pestaña Red y copia la cabecera Authorization de cualquier petición a /api/. Pégala aquí.");
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 38px;
+                                border-radius: Theme.radius-control;
+                                background: Theme.light ? Theme.surface-2 : Theme.fill;
+                                border-width: token-input.has-focus ? 2px : 1px;
+                                border-color: token-input.has-focus ? Theme.accent : Theme.divider;
+                                clip: true;
+                                if token-input.text == "": Text {
+                                    x: 12px;
+                                    text: "Token";
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+                                token-input := TextInput {
+                                    x: 12px;
+                                    width: parent.width - 24px;
+                                    accessible-label: @tr("Token de acceso");
+                                    input-type: password;
+                                    single-line: true;
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                    accepted => { root.submit(self.text); }
+                                }
+                            }
+                            AccentButton {
+                                height: 38px;
+                                text: @tr("Entrar");
+                                clicked => { root.submit(token-input.text); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                color: Theme.warning;
+                font-size: Theme.font-size-small;
+                text: @tr("Aviso: usar un cliente de terceros puede hacer que Discord bloquee tu cuenta. Úsalo bajo tu responsabilidad.");
+            }
         }
     }
 }

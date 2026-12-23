@@ -368,6 +368,7 @@ impl Loader {
         if !dl_core::media::upload_allowed(url) {
             return false;
         }
+        crate::guard::contact(url, t!("Imágenes y archivos"));
         let local = self.local(url);
         self.http
             .put(local.as_deref().unwrap_or(url))
@@ -394,6 +395,7 @@ impl Loader {
         let max = max.min(MAX_BODY);
         // Only an allow-listed URL is rewritten, so the mock checks the
         // same URLs as the real app.
+        crate::guard::contact(url, t!("Imágenes y archivos"));
         let local = self.local(url);
         let mut resp = self
             .http

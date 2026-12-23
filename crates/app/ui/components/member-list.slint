@@ -1,10 +1,11 @@
+import { Motion } from "motion.slint";
 // Lista de miembros (panel derecho plegable, como Discord). Solo vista: Rust
 // rellena las filas.
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { MemberRow } from "../types.slint";
-import { Avatar, RoleDot } from "common.slint";
+import { Avatar, RoleDot, KeyAction, LineIcon, Glyphs } from "common.slint";
 import { StatusAvatar, StatusColors } from "user-panel.slint";
 import { SecretCover } from "extras.slint";
 import { ModOps } from "moderation.slint";
@@ -20,16 +21,18 @@ export global MemberMetrics {
 
 component GroupHeader inherits Rectangle {
     in property <string> text;
+    // Sangría del rótulo, para la flecha de los grupos que se pliegan.
+    in property <length> inset: 16px;
     height: MemberMetrics.group-height;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     Text {
-        x: 16px;
+        x: root.inset;
         y: parent.height - self.height - 6px;
-        width: parent.width - 24px;
+        width: parent.width - self.x - 8px;
         text: root.text;
         color: Theme.text-muted;
-        font-size: 11px;
+        font-size: Theme.type-micro;
         font-weight: Theme.weight-bold;
         overflow: elide;
     }
@@ -51,19 +54,19 @@ component MemberRowView inherits Rectangle {
         width: parent.width - 16px;
         height: parent.height - 2px;
         y: 1px;
-        border-radius: Theme.corner(6px);
+        border-radius: Theme.radius-control;
         background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
-        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
 
         HorizontalLayout {
             padding-left: 8px;
             padding-right: 8px;
             spacing: 10px;
-            opacity: root.offline && !touch.has-hover ? 0.45 : 1;
-            animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
 
             VerticalLayout {
                 alignment: center;
+                opacity: Motion.enhanced && root.offline && !touch.has-hover ? 0.55 : 1;
+                animate opacity { duration: Motion.fast; easing: linear; }
                 if root.item.status != "": StatusAvatar {
                     size: Theme.list-size * 1px;
                     source: root.item.avatar;
@@ -88,7 +91,7 @@ component MemberRowView inherits Rectangle {
                         name: root.item.name;
                         look: root.item.name-style;
                         limit: root.width - (root.item.bot || root.item.platform != 0 ? 124px : 84px);
-                        tint: root.item.has-color && Theme.role-mode < 2 ? Theme.role(root.item.color) : Theme.text;
+                        tint: Motion.enhanced && root.offline && !touch.has-hover ? Theme.text-muted : root.item.has-color && Theme.role-mode < 2 ? Theme.role(root.item.color) : Theme.text;
                         weight: 500;
                         hot: touch.has-hover;
                     }
@@ -97,7 +100,7 @@ component MemberRowView inherits Rectangle {
                         text: root.item.name;
                         stroke: Theme.members-outline;
                         stroke-width: Theme.members-outline == transparent ? 0px : 1px;
-                        color: root.item.has-color && Theme.role-mode < 2 ? Theme.role(root.item.color) : Theme.text;
+                        color: Motion.enhanced && root.offline && !touch.has-hover ? Theme.text-muted : root.item.has-color && Theme.role-mode < 2 ? Theme.role(root.item.color) : Theme.text;
                         font-weight: min(800, Theme.weight + 100);
                         overflow: elide;
                     }
@@ -106,11 +109,11 @@ component MemberRowView inherits Rectangle {
                         width: bot.preferred-width + 8px;
                         height: 16px;
                         y: 2px;
-                        border-radius: 4px;
-                        background: Theme.accent;
+                        border-radius: Theme.corner(4px);
+                        background: Theme.accent-fill;
                         bot := Text {
                             text: @tr("BOT");
-                            color: Theme.bg;
+                            color: Theme.on-accent;
                             font-size: 10px;
                             font-weight: Theme.weight-bold;
                         }
@@ -137,6 +140,17 @@ component MemberRowView inherits Rectangle {
         }
     }
 
+    KeyAction {
+        with-menu: true;
+        activate => { root.clicked(root.absolute-position.y); }
+        context-menu => {
+            ModOps.load("member", root.item.id, root.item.name);
+            ModOps.menu-id = root.item.id;
+            ModOps.menu-x = root.absolute-position.x + 12px;
+            ModOps.menu-y = root.absolute-position.y + 12px;
+            ModOps.menu-open = true;
+        }
+    }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(root.absolute-position.y); }
@@ -192,18 +206,21 @@ export component MemberList inherits Rectangle {
     accessible-label: root.title;
 
     // Filas a la vista, aproximadas con el alto de fila de miembro.
+    property <int> offline: Motion.enhanced && Sidebar.offline-index >= 0 && Sidebar.offline-index < root.rows.length
+        && root.rows[Sidebar.offline-index].kind == "group" ? Sidebar.offline-index : -1;
+    property <int> count: root.offline >= 0 && Sidebar.offline-folded ? root.offline + 1 : root.rows.length;
     property <length> scroll-y;
     property <length> view-height;
     function report() {
         let first = max(0, floor(-root.scroll-y / MemberMetrics.member-height));
         let last = first + ceil(root.view-height / MemberMetrics.member-height) + 1;
-        root.scrolled(first, min(last, root.rows.length - 1));
+        root.scrolled(first, min(last, root.count - 1));
     }
 
     Rectangle {
         x: 0;
         width: 1px;
-        background: Theme.divider;
+        background: Theme.hairline;
     }
 
     if root.open: VerticalLayout {
@@ -234,25 +251,48 @@ export component MemberList inherits Rectangle {
                 root.view-height = self.visible-height;
                 root.report();
             }
-            for row[i] in root.rows: Rectangle {
-                height: row.kind == "group" ? MemberMetrics.group-height : MemberMetrics.member-height;
-                if row.kind == "group": GroupHeader {
-                    width: parent.width;
-                    text: row.name;
+            for i in root.count: Rectangle {
+                height: root.rows[i].kind == "group" ? MemberMetrics.group-height : MemberMetrics.member-height;
+                if i == root.offline: Rectangle {
+                    accessible-role: button;
+                    accessible-label: Sidebar.offline-folded ? @tr("Mostrar desconectados") : @tr("Ocultar desconectados");
+                    accessible-expandable: true;
+                    accessible-expanded: !Sidebar.offline-folded;
+                    accessible-action-default => { Sidebar.toggle-offline(); }
+                    LineIcon {
+                        x: 12px;
+                        y: parent.height - self.height - 6px;
+                        width: 14px;
+                        height: 14px;
+                        weight: 2.2px;
+                        tint: toggle.has-hover ? Theme.text : Theme.text-muted;
+                        commands: Sidebar.offline-folded ? Glyphs.chevron-right : Glyphs.chevron-down;
+                    }
+                    GroupHeader {
+                        width: parent.width;
+                        inset: 30px;
+                        text: root.rows[i].name;
+                    }
+                    KeyAction { activate => { Sidebar.toggle-offline(); } }
+                    toggle := TouchArea { mouse-cursor: pointer; clicked => { Sidebar.toggle-offline(); } }
                 }
-                if row.kind == "member": MemberRowView {
+                if root.rows[i].kind == "group" && i != root.offline: GroupHeader {
                     width: parent.width;
-                    item: row;
+                    text: root.rows[i].name;
+                }
+                if root.rows[i].kind == "member": MemberRowView {
+                    width: parent.width;
+                    item: root.rows[i];
                     clicked(y) => { root.clicked(i, y); }
                 }
-                if row.kind == "loading": LoadingRow {
+                if root.rows[i].kind == "loading": LoadingRow {
                     width: parent.width;
                 }
             }
         }
     }
 
-    changed rows => {
+    changed count => {
         if root.open {
             root.report();
         }

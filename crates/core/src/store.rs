@@ -252,7 +252,7 @@ pub struct Store {
     cache: Vec<CachedChannel>,
     /// Los dos chats a la vista, cuando hay dos en paralelo: ninguno se
     /// recorta ni se suelta, y los dos cargan historial.
-    viewed: [Option<u64>; 2],
+    viewed: [Option<u64>; 3],
     /// Channels Discord refused to open (403) in this session.
     denied: HashSet<u64>,
     /// Last read message and mention count per channel.
@@ -331,7 +331,7 @@ impl fmt::Debug for ReadyInfo {
 
 /// Keeps the first `N` entries of a sequence and skips the rest without
 /// storing them.
-fn capped<'de, D: Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
+pub(crate) fn capped<'de, D: Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
     d: D,
 ) -> Result<Vec<T>, D::Error> {
     struct Capped<T, const N: usize>(PhantomData<T>);
@@ -904,28 +904,21 @@ fn same_emoji(old: &str, key: &str) -> bool {
 }
 
 impl CachedChannel {
-    fn push_live(&mut self, m: Message) {
+    fn push_live(&mut self, m: Message, pos: usize) {
         if let Some(latest) = &mut self.newer_until {
             *latest = (*latest).max(m.id);
             return;
         }
-        let v = Arc::make_mut(&mut self.msgs);
-        let pos = match v.binary_search_by_key(&m.id, |x| x.id) {
-            Ok(i) => {
-                v[i] = m;
-                return;
-            }
-            Err(i) => i,
-        };
-        let limit = if v.len() > CACHE_PER_CHANNEL {
+        let limit = if self.msgs.len() > CACHE_PER_CHANNEL {
             ACTIVE_CACHE
         } else {
             CACHE_PER_CHANNEL
         };
+        if self.msgs.len() == limit && pos == 0 {
+            return;
+        }
+        let v = Arc::make_mut(&mut self.msgs);
         if v.len() == limit {
-            if pos == 0 {
-                return;
-            }
             v.remove(0);
             v.insert(pos - 1, m);
         } else {
@@ -1145,6 +1138,15 @@ impl Store {
     }
 
     fn create_message(&mut self, mut raw: RawMessage, from_gateway: bool) -> Option<Change> {
+        // Un CREATE repetido no debe deshacer ediciones ni volver a avisar.
+        let (ch, id) = (raw.channel_id, raw.id);
+        if self.tombstones.contains(&(ch, id)) {
+            return None;
+        }
+        let pos = self
+            .messages(ch)
+            .binary_search_by_key(&id, |m| m.id)
+            .err()?;
         self.incoming_nick = raw
             .member
             .as_ref()
@@ -1160,17 +1162,6 @@ impl Store {
         let role = self.mentions_own_role(raw.guild_id, raw.channel_id, &raw.mention_roles);
         let guild = raw.guild_id;
         let m = raw.into_message(self.me.id, role);
-        let ch = m.channel_id;
-        let id = m.id;
-        if self.tombstones.contains(&(ch, id))
-            || (m.author.id == self.me.id
-                && self
-                    .messages(ch)
-                    .binary_search_by_key(&id, |m| m.id)
-                    .is_ok())
-        {
-            return None;
-        }
         let before = self.last_message_of(ch);
         let owner = self.record_activity(ch, id);
         if owner.is_some() {
@@ -1187,7 +1178,7 @@ impl Store {
                 cached.arrivals.messages.rotate_right(1);
                 cached.arrivals.messages[0] = id;
             }
-            cached.push_live(m);
+            cached.push_live(m, pos);
             Some(Change::Messages(ch))
         } else {
             owner.map(Change::Channels)
@@ -1771,14 +1762,14 @@ impl Store {
         OpenResult::NeedsHistory
     }
 
-    /// Dos chats en paralelo (`[None; 2]`: uno solo, como siempre).
-    pub fn set_viewed(&mut self, viewed: [Option<u64>; 2]) {
+    /// Hasta tres chats en paralelo (`[None; 3]`: uno solo, como siempre).
+    pub fn set_viewed(&mut self, viewed: [Option<u64>; 3]) {
         self.viewed = viewed;
     }
 
     /// Se cerró un chat de los dos: sus mensajes se sueltan enteros.
     pub fn close_channel(&mut self, id: u64) {
-        self.viewed = [None; 2];
+        self.viewed = [None; 3];
         self.drop_cache(id);
     }
 
@@ -2384,9 +2375,12 @@ impl Store {
 
     fn delete_messages(&mut self, channel: u64, ids: &[u64]) -> Option<Change> {
         let c = self.cache.iter_mut().find(|c| c.id == channel)?;
-        let before = c.msgs.len();
-        Arc::make_mut(&mut c.msgs).retain(|m| !ids.contains(&m.id));
-        let removed = before != c.msgs.len();
+        let removed = ids
+            .iter()
+            .any(|id| c.msgs.binary_search_by_key(id, |m| m.id).is_ok());
+        if removed {
+            Arc::make_mut(&mut c.msgs).retain(|m| !ids.contains(&m.id));
+        }
         // A page in flight may still carry them.
         for &id in ids {
             if self.tombstones.contains(&(channel, id)) {
@@ -3690,6 +3684,43 @@ mod tests {
     }
 
     #[test]
+    fn replay_after_edit_keeps_the_edit_and_skips_notification() {
+        let mut s = ready();
+        s.open_channel(GENERAL);
+        create(&mut s, 1, GENERAL);
+        s.take_incoming().unwrap();
+        let update = json!({"id": 1, "channel_id": GENERAL, "content": "editado"});
+        s.apply_dispatch("MESSAGE_UPDATE", &to_raw_value(&update).unwrap())
+            .unwrap();
+        create(&mut s, 1, GENERAL);
+        assert_eq!(s.messages(GENERAL)[0].content, "editado");
+        assert!(s.take_incoming().is_none());
+    }
+
+    #[test]
+    fn late_message_outside_window_keeps_shared_snapshot() {
+        let mut s = ready();
+        s.open_channel(GENERAL);
+        for id in 2..2 + CACHE_PER_CHANNEL as u64 {
+            create(&mut s, id, GENERAL);
+        }
+        let before = s.messages_snapshot(GENERAL);
+        create(&mut s, 1, GENERAL);
+        assert!(Arc::ptr_eq(&before, &s.messages_snapshot(GENERAL)));
+    }
+
+    #[test]
+    fn missing_delete_keeps_shared_snapshot() {
+        let mut s = ready();
+        s.open_channel(GENERAL);
+        create(&mut s, 1, GENERAL);
+        let before = s.messages_snapshot(GENERAL);
+        assert!(s.remove_message(GENERAL, 2).is_none());
+        assert!(Arc::ptr_eq(&before, &s.messages_snapshot(GENERAL)));
+        assert_eq!(create(&mut s, 2, GENERAL), None);
+    }
+
+    #[test]
     fn delete_and_update_apply() {
         let mut s = ready();
         s.open_channel(GENERAL);
@@ -4079,13 +4110,36 @@ mod tests {
         parse_messages(json.as_bytes(), ME).unwrap()
     }
 
+    #[test]
+    fn three_visible_histories_survive_switching_the_middle_chat() {
+        let mut s = ready();
+        s.set_viewed([Some(61), Some(62), Some(63)]);
+        for id in [61, 62, 63] {
+            s.open_channel(id);
+            let rows = |first, last| {
+                let mut rows = page(first, last);
+                for row in &mut rows {
+                    row.channel_id = id;
+                }
+                rows
+            };
+            s.insert_history(id, rows(1000, 1049));
+            assert_eq!(s.prepend_history(id, rows(950, 999)), 50);
+        }
+        s.set_viewed([Some(61), Some(64), Some(63)]);
+        s.open_channel(64);
+        assert_eq!(s.messages(61).len(), 100);
+        assert_eq!(s.messages(63).len(), 100);
+        assert!(s.messages(62).is_empty());
+    }
+
     /// Dos chats en paralelo: los dos crecen hacia atrás, ninguno se
     /// recorta al abrir otro, y al cerrar el segundo se suelta entero.
     #[test]
     fn two_viewed_channels_keep_their_history() {
         let mut s = ready();
         let (a, b) = (GENERAL, 5);
-        s.set_viewed([Some(a), Some(b)]);
+        s.set_viewed([Some(a), Some(b), None]);
         s.open_channel(a);
         s.insert_history(a, page(1000, 1049));
         s.open_channel(b);
@@ -4093,7 +4147,7 @@ mod tests {
         assert_eq!(s.insert_before(a, 950, page(930, 949)), 20);
         // Cambiar de canal en el otro lado: `a` sigue entera.
         for other in [61, 62, 63, 64] {
-            s.set_viewed([Some(a), Some(other)]);
+            s.set_viewed([Some(a), Some(other), None]);
             s.open_channel(other);
         }
         assert_eq!(s.messages(a).len(), 120);
@@ -4101,7 +4155,7 @@ mod tests {
         s.close_channel(a);
         assert!(s.messages(a).is_empty());
         assert!(s.cache.iter().all(|c| c.id != a));
-        assert_eq!(s.viewed, [None; 2]);
+        assert_eq!(s.viewed, [None; 3]);
     }
 
     #[test]

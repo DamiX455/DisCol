@@ -103,6 +103,8 @@ pub struct Config {
     pub installed: Vec<Manifest>,
     #[serde(default)]
     pub css: String,
+    #[serde(default)]
+    pub appearance: super::appearance::Appearance,
     // Tema activo de la tienda y colores a restaurar al quitarlo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store_theme: Option<(String, String, String)>,
@@ -130,6 +132,7 @@ impl Default for Config {
             plugins: BTreeMap::new(),
             installed: vec![],
             css: String::new(),
+            appearance: Default::default(),
             store_theme: None,
             links: vec![],
             no_trim: false,
@@ -160,6 +163,7 @@ impl Config {
         self.installed.shrink_to_fit();
         self.links = Vec::new();
         self.store_theme = None;
+        self.appearance.other_store = None;
         if self.plugins.is_empty() {
             self.plugins = BTreeMap::new();
         }
@@ -233,13 +237,18 @@ impl Config {
         }
         self.plugins
             .retain(|_, e| e.enabled || !e.options.is_empty());
-        if let Some((id, version, previous)) = &mut self.store_theme {
+        for (id, version, previous) in [&mut self.store_theme, &mut self.appearance.other_store]
+            .into_iter()
+            .flatten()
+        {
             if !identifier(id) || version.len() > 32 {
                 return Err(t!("Tema de tienda inválido."));
             }
             *previous = themes::normalize(previous)?;
         }
         self.css = themes::normalize(&self.css)?;
+        self.appearance.validate()?;
+        self.resolve_mode();
         Ok(())
     }
     pub fn decode(s: &str) -> Result<Self> {

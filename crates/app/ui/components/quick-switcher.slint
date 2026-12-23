@@ -1,6 +1,9 @@
-import { Theme, FadeIn } from "../theme.slint";
+import { DiscolFy } from "discolfy.slint";
+import { SystemUi } from "system-ui.slint";
+import { PopupEntry } from "motion.slint";
+import { Theme } from "../theme.slint";
 import { SuggestItem } from "../types.slint";
-import { Avatar, Glyphs, SpeakerIcon } from "common.slint";
+import { Avatar, Glyphs, LineIcon, Raised } from "common.slint";
 
 // Alto de cada fila y separación: el desplazamiento con ↑/↓ los usa.
 global SwitcherMetrics {
@@ -19,9 +22,8 @@ component ResultRow inherits Rectangle {
     property <bool> round: root.item.kind == "dm" || root.item.kind == "group" || root.item.kind == "user" || root.item.kind == "server";
 
     height: SwitcherMetrics.row;
-    border-radius: Theme.corner(6px);
-    background: root.active ? Theme.selected : transparent;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    border-radius: Theme.inner(Theme.radius-panel, 8px);
+    background: touch.pressed ? Theme.fill-pressed : root.active ? Theme.fill-hover : transparent;
     accessible-role: list-item;
     accessible-label: root.item.label + (root.item.detail != "" ? ", " + root.item.detail : "");
     accessible-item-selected: root.active;
@@ -43,39 +45,28 @@ component ResultRow inherits Rectangle {
                     border-radius: root.item.kind == "server" ? 7px : 12px;
                 }
             }
-            if root.item.kind == "voice": SpeakerIcon {
-                tint: Theme.text-muted;
-            }
-            if root.item.kind == "thread": Path {
-                width: 16px;
-                height: 16px;
-                viewbox-width: 24;
-                viewbox-height: 24;
-                stroke: Theme.text-faint;
-                stroke-width: 1.6px;
-                commands: Glyphs.thread;
-            }
-            if root.item.kind == "text": Text {
-                text: "#";
-                color: Theme.text-faint;
-                font-size: 18px;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+            if !root.round: LineIcon {
+                width: 18px;
+                height: 18px;
+                tint: root.active ? Theme.text : Theme.text-muted;
+                commands: root.item.kind == "voice" ? Glyphs.speaker
+                    : root.item.kind == "thread" ? Glyphs.thread
+                    : root.item.kind == "calc" ? "M6 9.5h12 M6 14.5h12"
+                    : root.item.kind == "command" ? Glyphs.chevron-right
+                    : Glyphs.hash;
             }
         }
         Text {
             horizontal-stretch: 1;
             text: root.item.label;
-            color: root.active ? Theme.text : Theme.text-muted;
-            font-weight: root.active ? Theme.weight-title : Theme.weight;
+            color: Theme.text;
             vertical-alignment: center;
             overflow: elide;
-            animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         }
         if root.item.detail != "": Text {
             max-width: 180px;
             text: root.item.detail;
-            color: Theme.text-faint;
+            color: Theme.text-muted;
             font-size: Theme.font-size-small;
             vertical-alignment: center;
             horizontal-alignment: right;
@@ -105,9 +96,30 @@ export component QuickSwitcher inherits Rectangle {
     callback search(string);
     callback chosen(int);
     callback closed();
+    callback command(int);
+    private property <image> blank;
+    private property <[int]> hits: Theme.search-extras ? SystemUi.filter(query.text, SystemUi.sections, SystemUi.actions) : [];
+    private property <string> answer: Theme.search-extras ? SystemUi.calculate(query.text) : "";
+    private property <bool> music: query.text != "" && root.answer == "";
+    private property <int> prefix: root.hits.length + (root.answer != "" ? 1 : 0);
+    private property <int> total: root.prefix + root.items.length + (root.music ? 1 : 0);
+    function choose(i: int) {
+        if root.answer != "" && i == 0 {
+            query.text = root.answer;
+            root.search(query.text);
+            root.index = 0;
+        } else if i < root.prefix {
+            root.command(root.hits[i - (root.answer != "" ? 1 : 0)]);
+        } else if i < root.prefix + root.items.length {
+            root.chosen(i - root.prefix);
+        } else if root.music {
+            root.closed();
+            DiscolFy.find(query.text);
+        }
+    }
 
     property <int> index: 0;
-    popup-fade := FadeIn { }
+    popup-fade := PopupEntry { center-x: root.width / 2; center-y: root.height / 2; }
 
     // Desplaza la lista lo justo para que la fila marcada se vea entera.
     function reveal() {
@@ -120,7 +132,7 @@ export component QuickSwitcher inherits Rectangle {
         }
     }
 
-    background: Theme.bg.with-alpha(0.72);
+    background: Theme.scrim;
     opacity: popup-fade.progress;
     init => {
         query.focus();
@@ -134,18 +146,12 @@ export component QuickSwitcher inherits Rectangle {
         clicked => { root.closed(); }
     }
 
-    panel := Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: max(24px, (parent.height - self.height) / 2 - 60px) + (1 - popup-fade.progress) * Theme.enter-offset * 2;
+    panel := Raised {
+        radius: Theme.radius-panel;
+        x: (parent.width - self.width) / 2 + popup-fade.dx;
+        y: max(24px, (parent.height - self.height) / 2 - 60px) + popup-fade.dy;
         width: min(560px, parent.width - 48px);
         height: min(480px, parent.height - 48px);
-        border-radius: Theme.corner(12px);
-        background: Theme.surface;
-        border-width: 1px;
-        border-color: Theme.divider;
-        drop-shadow-blur: 28px;
-        drop-shadow-color: Theme.bg.with-alpha(0.6);
-        drop-shadow-offset-y: 8px;
         accessible-role: AccessibleRole.groupbox;
         accessible-label: @tr("Buscador rápido");
 
@@ -153,42 +159,34 @@ export component QuickSwitcher inherits Rectangle {
         TouchArea { }
 
         VerticalLayout {
-            padding: 16px;
-            spacing: 12px;
+            spacing: 0px;
 
-            Text {
-                text: @tr("Buscar o empezar una conversación");
-                color: Theme.text;
-                font-size: Theme.font-size-title;
-                font-weight: Theme.weight-title;
-            }
-
+            // El campo es la cabecera: sin caja, con la lupa y una raya.
             Rectangle {
-                height: 44px;
-                border-radius: Theme.corner(8px);
-                background: Theme.bg;
-                border-width: 1px;
-                border-color: query.has-focus ? Theme.accent.with-alpha(0.5) : transparent;
-                animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                height: 56px;
+                LineIcon { x: 18px; tint: Theme.text-muted; commands: Glyphs.search; }
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.hairline; }
                 if query.text == "": Text {
-                    x: 14px;
+                    x: 50px;
+                    width: parent.width - 66px;
+                    overflow: elide;
                     height: parent.height;
-                    text: @tr("¿Adónde quieres ir?");
+                    text: Theme.search-extras ? @tr("Canales, personas, ajustes, acciones o cálculos") : @tr("Buscar canales, servidores y personas");
                     color: Theme.text-faint;
                     font-size: Theme.font-size-title;
                     vertical-alignment: center;
                 }
                 query := TextInput {
                     text: root.preset;
-                    x: 14px;
-                    width: parent.width - 28px;
+                    x: 50px;
+                    width: parent.width - 66px;
                     height: parent.height;
                     single-line: true;
                     color: Theme.text;
                     font-size: Theme.font-size-title;
                     vertical-alignment: center;
-                    accessible-label: @tr("Buscar canales, servidores y personas");
-                    edited => { root.search(self.text); }
+                    accessible-label: Theme.search-extras ? @tr("Buscar canales, personas, ajustes, acciones o cálculos") : @tr("Buscar canales, servidores y personas");
+                    edited => { root.index = 0; list.content-y = 0; root.search(self.text); }
                     key-pressed(event) => {
                         // Esc o de nuevo Ctrl+K cierran.
                         if event.text == Key.Escape || (event.modifiers.control && (event.text == "k" || event.text == "K")) {
@@ -196,22 +194,22 @@ export component QuickSwitcher inherits Rectangle {
                             return accept;
                         }
                         if event.text == Key.DownArrow {
-                            if root.items.length > 0 {
-                                root.index = Math.mod(root.index + 1, root.items.length);
+                            if root.total > 0 {
+                                root.index = Math.mod(root.index + 1, root.total);
                                 root.reveal();
                             }
                             return accept;
                         }
                         if event.text == Key.UpArrow {
-                            if root.items.length > 0 {
-                                root.index = Math.mod(root.index - 1 + root.items.length, root.items.length);
+                            if root.total > 0 {
+                                root.index = Math.mod(root.index - 1 + root.total, root.total);
                                 root.reveal();
                             }
                             return accept;
                         }
                         if event.text == Key.Return {
-                            if root.items.length > 0 {
-                                root.chosen(root.index);
+                            if root.total > 0 {
+                                root.choose(root.index);
                             }
                             return accept;
                         }
@@ -220,27 +218,55 @@ export component QuickSwitcher inherits Rectangle {
                 }
             }
 
-            Text {
-                text: query.text == "" ? @tr("CONVERSACIONES RECIENTES") : @tr("RESULTADOS");
-                color: Theme.text-faint;
-                font-size: Theme.font-size-small;
-                font-weight: Theme.weight-title;
+            Rectangle {
+                height: 34px;
+                Text {
+                    x: 18px;
+                    y: 12px;
+                    text: query.text == "" ? @tr("Recientes") : @tr("Resultados");
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    font-weight: Theme.weight-title;
+                }
             }
 
+            HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            vertical-stretch: 1;
             list := Flickable {
                 vertical-stretch: 1;
                 content-height: rows.preferred-height;
                 rows := VerticalLayout {
                     alignment: start;
                     spacing: SwitcherMetrics.gap;
+                    if root.answer != "": ResultRow {
+                        item: { kind: "calc", label: root.answer, detail: @tr("Usar el resultado"), insert: "", image: root.blank };
+                        active: root.index == 0;
+                        hovered => { root.index = 0; }
+                        clicked => { root.choose(0); }
+                    }
+                    for id[i] in root.hits: ResultRow {
+                        property <int> pos: i + (root.answer == "" ? 0 : 1);
+                        item: { kind: "command", label: id < 100 ? SystemUi.sections[id] : SystemUi.actions[id - 100], detail: id < 100 ? @tr("Ajustes") : @tr("Acción"), insert: "", image: root.blank };
+                        active: self.pos == root.index;
+                        hovered => { root.index = self.pos; }
+                        clicked => { root.choose(self.pos); }
+                    }
                     for it[i] in root.items: ResultRow {
                         item: it;
-                        active: i == root.index;
-                        clicked => { root.chosen(i); }
-                        hovered => { root.index = i; }
+                        active: i + root.prefix == root.index;
+                        clicked => { root.choose(i + root.prefix); }
+                        hovered => { root.index = i + root.prefix; }
+                    }
+                    if root.music: ResultRow {
+                        item: { kind: "command", label: @tr("Buscar en YouTube Music"), detail: "", insert: "", image: root.blank };
+                        active: root.index == root.total - 1;
+                        hovered => { root.index = root.total - 1; }
+                        clicked => { root.choose(root.total - 1); }
                     }
                 }
-                if root.items.length == 0: Text {
+                if root.total == 0: Text {
                     width: parent.width;
                     y: 12px;
                     text: query.text == "" ? @tr("Aún no hay conversaciones.") : @tr("Nada coincide. Prueba con otro nombre.");
@@ -249,12 +275,20 @@ export component QuickSwitcher inherits Rectangle {
                     wrap: word-wrap;
                 }
             }
+            }
 
+            Rectangle { height: 1px; background: Theme.hairline; }
+            VerticalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            padding-top: 10px;
+            padding-bottom: 12px;
             Text {
-                text: @tr("Consejo: empieza con # para canales, @ para personas o * para servidores. ↑↓ para elegir, Intro para abrir, Esc para cerrar.");
-                color: Theme.text-faint;
+                text: Theme.search-extras ? @tr("Usa # para canales, @ para personas, * para servidores o > para acciones. Para calcular, escribe 12 + 3 * 4.") : @tr("Usa # para canales, @ para personas o * para servidores.");
+                color: Theme.text-muted;
                 font-size: Theme.font-size-small;
                 wrap: word-wrap;
+            }
             }
         }
     }

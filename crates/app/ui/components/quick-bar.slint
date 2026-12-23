@@ -1,5 +1,5 @@
 import { Theme, FadeIn } from "../theme.slint";
-import { FadeImage } from "common.slint";
+import { FadeImage, KeyAction, Raised } from "common.slint";
 
 // `label` es el emoji, o «:nombre:» si es del servidor (con su imagen).
 export struct QuickEmoji {
@@ -24,9 +24,9 @@ component QuickButton inherits Rectangle {
 
     width: 30px;
     height: 24px;
-    border-radius: 5px;
-    background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.surface-3-hover : transparent;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    border-radius: Theme.inner(Theme.radius-control, 2px);
+    background: touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill-hover : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
@@ -51,6 +51,7 @@ component QuickButton inherits Rectangle {
         fill: touch.has-hover ? Theme.text : Theme.text-muted;
         commands: root.glyph;
     }
+    KeyAction { ring: root.border-radius; activate => { root.clicked(); } }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -59,17 +60,15 @@ component QuickButton inherits Rectangle {
 
 // Barra al pasar el ratón por un mensaje: tres reacciones, responder y el
 // menú del clic derecho.
-export component QuickBar inherits Rectangle {
+export component QuickBar inherits Raised {
+    radius: Theme.radius-control;
     in property <string> message;
     callback reply();
     callback more(length, length);
 
     width: buttons.preferred-width;
     height: 28px;
-    border-radius: Theme.corner(6px);
-    background: Theme.surface-3;
-    border-width: 1px;
-    border-color: Theme.divider;
+    drop-shadow-blur: 0px;
     popup-fade := FadeIn { }
     opacity: popup-fade.progress;
 

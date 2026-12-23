@@ -312,6 +312,7 @@ async fn exchange(keys: &Keys, ticket: &str, emit: &impl Fn(QrEvent)) -> Option<
         .timeout(Duration::from_secs(20))
         .build()
         .ok()?;
+    crate::guard::contact(LOGIN_URL, t!("Inicio mediante QR"));
     let response = http
         .post(LOGIN_URL)
         .header("Content-Type", "application/json")

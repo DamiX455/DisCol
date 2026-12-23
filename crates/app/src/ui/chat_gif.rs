@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use dl_core::cdn;
+use dl_core::media::Gif;
 use dl_core::model::{Attachment, Embed};
 use image::codecs::gif::GifDecoder;
 use image::codecs::webp::WebPDecoder;
@@ -35,6 +36,8 @@ const MAX_FILE: usize = 1536 * 1024;
 const BUDGET: usize = 3_000_000;
 /// Caja que se pide: de ahí a la de 400×300 del chat se estira.
 const BOX: (u32, u32) = (320, 240);
+/// Lo mismo en una celda del selector (184×106).
+const CELL: (u32, u32) = (220, 220);
 /// 15 cuadros por segundo como mucho.
 const FRAME: Duration = Duration::from_millis(66);
 /// Cuadros que se saltan de una vez para no ir a cámara lenta.
@@ -59,8 +62,12 @@ fn moves(ext: Option<&str>) -> bool {
 
 /// `url` del proxy de Discord reducida a [`BOX`], con `extra` al final.
 fn proxied(url: &str, w: u32, h: u32, extra: &str) -> Option<String> {
+    boxed(url, (w, h), BOX, extra)
+}
+
+fn boxed(url: &str, (w, h): (u32, u32), max: (u32, u32), extra: &str) -> Option<String> {
     let url = url.split('#').next()?;
-    let (bw, bh) = attachment_box(Some(w), Some(h), BOX);
+    let (bw, bh) = attachment_box(Some(w), Some(h), max);
     if let Some(mut u) = cdn::resized(url, bw, bh, w, h) {
         u.push_str(extra);
         return Some(u);
@@ -192,6 +199,44 @@ pub fn attachment_sources(a: &Attachment) -> Vec<String> {
     );
     if a.size > 0 && a.size as usize <= MAX_FILE {
         push(&mut out, Some(a.url.to_string()));
+    }
+    out
+}
+
+/// De dónde sacar la miniatura de un GIF del selector, por orden: la variante
+/// pequeña del proveedor, la que reduce Discord, el archivo tal cual y, si
+/// nada se mueve, una imagen fija.
+pub fn picker_sources(g: &Gif) -> Vec<String> {
+    let mut out = Vec::new();
+    let known = [&g.src, &g.url];
+    for url in known {
+        push(&mut out, provider(url));
+        push(&mut out, original(url).and_then(|u| provider(&u)));
+    }
+    // Sin medidas se pide un cuadrado: el proxy conserva la proporción.
+    let size = if g.width == 0 || g.height == 0 {
+        CELL
+    } else {
+        (g.width, g.height)
+    };
+    let proxies = known.map(|u| {
+        u.replacen(
+            "https://cdn.discordapp.com/",
+            "https://media.discordapp.net/",
+            1,
+        )
+    });
+    for url in &proxies {
+        push(
+            &mut out,
+            boxed(url, size, CELL, "&format=webp&animated=true"),
+        );
+    }
+    for url in known.into_iter().filter(|u| moves(extension(u))) {
+        push(&mut out, Some(url.clone()));
+    }
+    for url in &proxies {
+        push(&mut out, boxed(url, size, CELL, "&format=webp"));
     }
     out
 }
@@ -425,6 +470,17 @@ pub(super) fn connect(c: &Rc<Controller>) {
 
 /// Una tarjeta con GIF está a la vista.
 fn here(c: &Controller, key: &str, hovered: bool) {
+    if !hovered {
+        state(|s| {
+            for slot in &mut s.slots {
+                if slot.as_ref().is_some_and(|p| p.key == key) {
+                    *slot = None;
+                }
+            }
+        });
+        sync(c);
+        return;
+    }
     if !showing(c) {
         rest(c);
         return;
@@ -625,6 +681,8 @@ fn rest(c: &Controller) {
 pub(super) fn focus(c: &Controller, focused: bool) {
     if focused {
         c.window.global::<Ui>().set_active(true);
+    } else {
+        rest(c);
     }
 }
 
@@ -707,6 +765,46 @@ mod tests {
         assert_eq!(got, ["https://media.giphy.com/media/AbC123/200w.webp"]);
         assert!(provider("https://eviltenor.com/AbCdEfGhIjKAAAPo/x.mp4").is_none());
         assert!(provider("https://media.giphy.com/giphy.mp4").is_none());
+    }
+
+    #[test]
+    fn picker_finds_a_small_picture_for_every_favorite() {
+        let first = |src: &str, url: &str| {
+            let g = Gif {
+                src: src.into(),
+                url: url.into(),
+                width: 800,
+                height: 400,
+                ..Gif::default()
+            };
+            picker_sources(&g).first().cloned().unwrap_or_default()
+        };
+        let page = "https://tenor.com/view/gato-gif-123";
+        let small = "https://media.tenor.com/AbCdEfGhIjKAAAAM/a.gif";
+        for src in [
+            "https://media.tenor.com/AbCdEfGhIjKAAAPo/x.mp4",
+            "https://media.tenor.com/AbCdEfGhIjKAAAP1/x.mp4",
+            "https://media1.tenor.com/m/AbCdEfGhIjKAAAAC/x.gif",
+            &format!("{EXT}/media.tenor.com/AbCdEfGhIjKAAAPo/x.mp4"),
+        ] {
+            assert_eq!(first(src, page), small, "{src}");
+        }
+        // Un adjunto enorme se pide reducido y con su firma.
+        let file = "https://cdn.discordapp.com/attachments/1/2/image0.gif?ex=a&is=b&hm=c";
+        assert_eq!(
+            first(file, file),
+            "https://media.discordapp.net/attachments/1/2/image0.gif?ex=a&is=b&hm=c&width=220&height=110&format=webp&animated=true"
+        );
+        // Al final, el archivo entero y una imagen fija.
+        let g = Gif {
+            src: file.into(),
+            url: file.into(),
+            ..Gif::default()
+        };
+        let all = picker_sources(&g);
+        assert_eq!(all[1], file);
+        assert!(all[2].ends_with("&format=webp"));
+        assert!(picker_sources(&Gif::default()).is_empty());
     }
 
     #[test]

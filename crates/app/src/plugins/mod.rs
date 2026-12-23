@@ -1,5 +1,7 @@
 //! Extensiones locales. La UI conserva la configuración; el hilo de red
 //! solo necesita la política de respuesta y el prefijo de los adjuntos.
+mod appearance;
+pub(crate) use appearance::login_theme;
 mod config;
 mod panel;
 pub(crate) mod ports;

@@ -1,0 +1,34 @@
+import { Theme, FadeIn } from "../theme.slint";
+
+// Mantener la captura fija mientras el recorte circular se contrae.
+export component ThemeTransition inherits Rectangle {
+    in property <image> snapshot;
+    in property <color> paper;
+    in property <bool> circle;
+    callback finished();
+    fade := FadeIn { }
+    if root.circle: Rectangle {
+        width: max(root.width, root.height) * 1.415 * (1 - fade.progress);
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: self.width / 2;
+        clip: true;
+        Image {
+            x: -parent.x;
+            y: -parent.y;
+            width: root.width;
+            height: root.height;
+            source: root.snapshot;
+            image-fit: fill;
+        }
+    }
+    if !root.circle: Rectangle {
+        background: root.paper.with-alpha(1 - fade.progress);
+    }
+    Timer {
+        interval: Theme.motion-duration;
+        running: true;
+        triggered => { root.finished(); }
+    }
+}

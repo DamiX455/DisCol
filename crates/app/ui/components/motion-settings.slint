@@ -1,0 +1,67 @@
+import { Theme } from "../theme.slint";
+import { Card, Toggle, Hint, Heading, Field } from "settings-controls.slint";
+import { BatteryMode } from "gallery.slint";
+import { Adjust, Choice } from "visual.slint";
+import { Snowfall } from "welcome.slint";
+
+export component MotionSettings inherits VerticalLayout {
+    spacing: 14px;
+    Card {
+        Heading { text: @tr("Movimiento"); }
+        Choice { few: true; label: @tr("Movimiento"); options: [@tr("Suave"),@tr("Rápido"),@tr("Elástico")]; current: Theme.movement; picked(n) => { Theme.movement = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Velocidad"); low: 50; high: 200; step-size: 5; unit: " %"; current: Theme.speed-percent; picked(n) => { Theme.speed-percent = n; Theme.save-visual(); } }
+        sample := Rectangle {
+            height: 40px;
+            border-radius: Theme.radius-control;
+            background: Theme.fill;
+            property <int> style-index: Theme.movement * 1000 + Theme.speed-percent;
+            property <float> phase: 1;
+            property <bool> playing;
+            animate phase { duration: sample.playing ? Theme.motion-duration : 0ms; easing: linear; }
+            changed style-index => {
+                self.playing = false;
+                self.phase = 0;
+                self.playing = true;
+                self.phase = 1;
+            }
+            Text {
+                x: 12px + 28px * Theme.curve(parent.phase);
+                vertical-alignment: center;
+                color: Theme.text;
+                text: Theme.reduce-motion ? @tr("Movimiento en pausa") : @tr("Vista previa del movimiento");
+            }
+        }
+        Toggle { label: @tr("Entrada de mensajes en vivo"); checked: Theme.enter-messages; toggled => { Theme.enter-messages = !Theme.enter-messages; Theme.save-visual(); } }
+        Toggle { label: @tr("Transición al cambiar de canal"); checked: Theme.switch-channels; toggled => { Theme.switch-channels = !Theme.switch-channels; Theme.save-visual(); } }
+        Toggle { label: @tr("Aparición de ventanas, menús y diálogos"); checked: Theme.open-popups; toggled => { Theme.open-popups = !Theme.open-popups; Theme.save-visual(); } }
+        Toggle { label: @tr("Salto al añadir una reacción"); checked: Theme.bounce-reactions; toggled => { Theme.bounce-reactions = !Theme.bounce-reactions; Theme.save-visual(); } }
+        Toggle { label: @tr("Desplazamiento suave"); checked: Theme.smooth-scroll; toggled => { Theme.smooth-scroll = !Theme.smooth-scroll; Theme.save-visual(); } }
+    }
+    Card {
+        Heading { text: @tr("Nieve"); }
+        Choice { few: true; label: @tr("Mostrar"); options: [@tr("En diciembre"),@tr("Siempre"),@tr("Nunca")]; current: Theme.snow-mode; picked(n) => { Theme.snow-mode = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Intensidad"); low: 1; high: 100; unit: " %"; current: Theme.snow-intensity; picked(n) => { Theme.snow-intensity = n; Theme.save-visual(); } }
+        if Theme.snow-mode != 2 && !Theme.reduce-motion: Snowfall { height: 44px; }
+    }
+    Card {
+        Heading { text: @tr("Ahorro de batería"); }
+        Adjust { label: @tr("Pausar al llegar al"); low: 0; high: 100; unit: " %"; current: Theme.battery-limit; picked(n) => { Theme.battery-limit = n; Theme.save-visual(); } }
+        Hint { text: Theme.low-power ? @tr("Animaciones en pausa por batería baja.") : @tr("El 0 % desactiva la pausa. Solo se aplica al usar la batería."); }
+        BatteryMode { }
+    }
+    Card {
+        Heading { text: @tr("Bienvenida"); }
+        Toggle { label: @tr("Saludar al iniciar DisCol"); checked: Theme.welcome-enabled; toggled => { Theme.welcome-enabled = !Theme.welcome-enabled; Theme.save-visual(); } }
+        if Theme.welcome-enabled: Toggle { label: @tr("Animar la bienvenida"); checked: !Theme.static-welcome; toggled => { Theme.static-welcome = !Theme.static-welcome; Theme.save-visual(); } }
+        if Theme.welcome-enabled: Field {
+            hint: @tr("Frase propia en lugar del saludo (hasta 48 caracteres)");
+            value: Theme.phrase;
+            edited => { Theme.phrase = self.value; Theme.save-visual(); }
+        }
+        if Theme.welcome-enabled: Field {
+            hint: @tr("Nombre para el saludo (vacío para usar Windows)");
+            value: Theme.welcome-name;
+            edited => { Theme.welcome-name = self.value; Theme.save-visual(); }
+        }
+    }
+}

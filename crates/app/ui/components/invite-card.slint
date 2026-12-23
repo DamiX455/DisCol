@@ -32,7 +32,7 @@ component CardButton inherits Rectangle {
     Text {
         text: root.text;
         // on-accent se calcula para el acento, no para este verde.
-        color: !root.green ? Theme.text : Theme.voice-fill.to-hsv().value < 0.7 ? #ffffff : #000000;
+        color: !root.green ? Theme.text : Theme.on-status;
         font-size: Theme.font-size;
         font-weight: Theme.weight-title;
         horizontal-alignment: center;

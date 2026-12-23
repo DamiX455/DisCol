@@ -4,19 +4,22 @@
 
 import { PluginShop } from "plugin-shop.slint";
 import { Theme, FadeIn } from "../theme.slint";
-import { Avatar, AccentButton, GhostButton, IconButton, Glyphs } from "common.slint";
+import { Motion } from "motion.slint";
+import { Avatar, KeyAction, GhostButton, IconButton, Glyphs, Raised } from "common.slint";
 import { StatusAvatar } from "user-panel.slint";
 import { SecretCover } from "extras.slint";
 import { SpanFlow } from "message-item.slint";
 import { ModOps } from "moderation.slint";
 import { Activity, RichCard, PlatformIcons } from "activity.slint";
+import { Privacy } from "privacy.slint";
+import { Action } from "settings-controls.slint";
 import { Person } from "person.slint";
 import { StyledName } from "name-style.slint";
 
 component Title inherits Text {
     color: Theme.text-muted;
-    font-size: 11px;
-    font-weight: Theme.weight-bold;
+    font-size: Theme.type-micro;
+    font-weight: Theme.weight-title;
     overflow: elide;
 }
 
@@ -27,7 +30,7 @@ component Small inherits Text {
 }
 
 component Gap inherits Rectangle {
-    height: 6px;
+    height: 8px;
 }
 
 // Campo de una línea con fondo propio.
@@ -39,25 +42,28 @@ component Line inherits Rectangle {
     callback accepted();
     callback left();
     property <length> caret;
-    height: 34px;
-    border-radius: Theme.corner(6px);
-    border-width: 1px;
+    // Hueco a la derecha para un botón dentro del campo.
+    in property <length> tail;
+    height: 36px;
+    border-radius: Theme.radius-control;
+    border-width: input.has-focus ? 2px : 1px;
     border-color: input.has-focus ? Theme.accent : Theme.divider;
-    background: Theme.surface-2;
+    animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    background: Theme.light ? Theme.surface-2 : Theme.fill;
     clip: true;
     if root.text == "": Text {
-        x: 10px;
-        width: parent.width - 20px;
+        x: 12px;
+        width: parent.width - 24px - root.tail;
         text: root.hint;
-        color: Theme.text-faint;
+        color: Theme.text-muted;
         font-size: Theme.font-size-small;
         vertical-alignment: center;
         overflow: elide;
     }
     input := TextInput {
         // Con textos largos, sigue al cursor.
-        x: 10px + min(0px, parent.width - 20px - root.caret);
-        width: max(self.preferred-width, parent.width - 20px);
+        x: 12px + min(0px, parent.width - 24px - root.tail - root.caret);
+        width: max(self.preferred-width, parent.width - 24px - root.tail);
         height: parent.height;
         color: Theme.text;
         font-size: Theme.font-size-small;
@@ -82,6 +88,7 @@ component Line inherits Rectangle {
             return reject;
         }
     }
+    @children
 }
 
 // Servidor o amigo en común.
@@ -91,19 +98,21 @@ component Row inherits Rectangle {
     in property <string> initials;
     in property <image> picture;
     callback clicked();
-    height: 40px;
-    border-radius: Theme.corner(6px);
-    background: touch.has-hover ? Theme.hover : transparent;
+    height: 44px;
+    border-radius: Theme.radius-control;
+    background: touch.pressed ? Theme.fill-hover : touch.has-hover ? Theme.fill : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
     accessible-label: root.name;
     accessible-action-default => { root.clicked(); }
+    KeyAction { activate => { root.clicked(); } }
     HorizontalLayout {
-        padding-left: 6px;
-        padding-right: 6px;
-        spacing: 10px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 12px;
         VerticalLayout {
             alignment: center;
-            Avatar { size: 28px; source: root.picture; initials: root.initials; }
+            Avatar { size: 30px; source: root.picture; initials: root.initials; }
         }
         VerticalLayout {
             horizontal-stretch: 1;
@@ -128,8 +137,8 @@ component Badges inherits VerticalLayout {
         for b in Person.badges: Rectangle {
             width: 22px;
             height: 22px;
-            border-radius: 4px;
-            background: t.has-hover ? Theme.hover : transparent;
+            border-radius: Theme.corner(6px);
+            background: t.has-hover ? Theme.fill : transparent;
             accessible-role: image;
             accessible-label: b.name;
             if b.image.width > 0: Image { width: 20px; height: 20px; source: b.image; image-fit: contain; }
@@ -144,28 +153,30 @@ component Badges inherits VerticalLayout {
             }
         }
     }
-    Small { text: root.over != "" ? root.over : Person.badge-names; font-size: 11px; }
+    Small { text: root.over != "" ? root.over : Person.badge-names; font-size: Theme.type-micro; }
 }
 
 component Connections inherits VerticalLayout {
     spacing: 4px;
-    Title { text: @tr("CUENTAS CONECTADAS"); }
+    Title { text: @tr("Cuentas conectadas"); }
     if Person.private: Small { text: @tr("Ocultas por el modo streamer."); }
     for a in Person.connections: Rectangle {
-        height: 40px;
-        border-radius: Theme.corner(6px);
-        background: go.has-hover ? Theme.hover : Theme.surface-2;
+        height: 48px;
+        border-radius: Theme.radius-control;
+        background: go.has-hover ? Theme.fill-hover : Theme.fill;
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
         accessible-role: button;
         accessible-label: a.service + ", " + a.name + (a.url != "" ? @tr(". Abrir en el navegador") : "");
         accessible-action-default => { if a.url != "" { Person.link(a.url); } }
+        if a.url != "": KeyAction { activate => { Person.link(a.url); } }
         HorizontalLayout {
-            padding-left: 10px;
-            padding-right: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
             spacing: 8px;
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
-                Small { text: a.service; font-size: 11px; }
+                Small { text: a.service; font-size: Theme.type-micro; }
                 Text {
                     text: a.name + (a.verified ? "  ✓" : "");
                     color: a.url != "" && go.has-hover ? Theme.accent-hover : Theme.text;
@@ -184,9 +195,9 @@ component Connections inherits VerticalLayout {
 
 component Body inherits VerticalLayout {
     in property <bool> full;
-    padding-left: 14px;
-    padding-right: 14px;
-    padding-bottom: 14px;
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-bottom: 16px;
     spacing: 4px;
 
     // Con estilo, más grande y en su propia línea: se mueve mientras la ficha
@@ -210,22 +221,36 @@ component Body inherits VerticalLayout {
         if Person.name-style == 0: Text {
             text: Person.name;
             color: Theme.text;
-            font-size: root.full ? 22px : 18px;
+            font-size: root.full ? Theme.type-display : Theme.type-heading;
             font-weight: Theme.weight-bold;
             overflow: elide;
         }
-        if Person.bot: Text {
-            text: @tr("BOT");
-            color: Theme.accent-hover;
-            font-size: 10px;
-            font-weight: Theme.weight-bold;
-            vertical-alignment: center;
+        if Person.bot: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: bot.preferred-width + 10px;
+                height: 16px;
+                border-radius: Theme.corner(4px);
+                background: Theme.accent-fill;
+                bot := Text {
+                    text: @tr("BOT");
+                    color: Theme.on-accent;
+                    font-size: 10px;
+                    font-weight: Theme.weight-bold;
+                }
+            }
         }
         if Activity.card-platform != 0 && Person.status != "offline" && Person.status != "": PlatformIcons {
             platform: Activity.card-platform;
             tint: Theme.text-muted;
         }
         Rectangle { horizontal-stretch: 1; }
+    }
+    if Privacy.card-warning: Small { text: @tr("Se parece a un amigo. Verifica su identidad."); }
+    if Privacy.card-warning: Action {
+        label: @tr("Es de confianza");
+        height: 30px;
+        clicked => { Privacy.trust-identity(Person.id); }
     }
     if Person.username != "" || Person.pronouns != "": Small {
         text: Person.username + (Person.username != "" && Person.pronouns != "" ? "  ·  " : "") + Person.pronouns;
@@ -234,13 +259,13 @@ component Body inherits VerticalLayout {
     if Person.custom != "": Text {
         text: Person.custom;
         color: Theme.text;
-        font-size: Theme.font-size-small;
+        font-size: Theme.type-label;
         wrap: word-wrap;
         SecretCover { text: Person.custom; }
     }
 
     if Person.bio.length > 0: Gap { }
-    if Person.bio.length > 0: Title { text: @tr("SOBRE MÍ"); }
+    if Person.bio.length > 0: Title { text: @tr("Sobre mí"); }
     for l in Person.bio: VerticalLayout {
         if l.spans.length == 0: Rectangle { height: 8px; }
         if l.spans.length > 0: SpanFlow {
@@ -248,13 +273,13 @@ component Body inherits VerticalLayout {
             open-url(url) => { Person.link(url); }
         }
     }
-    if Person.loading: Small { text: @tr("Cargando perfil…"); color: Theme.text-faint; }
+    if Person.loading: Small { text: @tr("Cargando perfil…"); }
     if Person.notice != "": Rectangle {
         height: warn.preferred-height;
-        border-radius: Theme.corner(6px);
-        background: Theme.surface-2;
+        border-radius: Theme.radius-control;
+        background: Theme.fill;
         warn := HorizontalLayout {
-            padding: 8px;
+            padding: 10px;
             spacing: 8px;
             Text {
                 horizontal-stretch: 1;
@@ -280,7 +305,7 @@ component Body inherits VerticalLayout {
     }
 
     if Person.since != "": Gap { }
-    if Person.since != "": Title { text: @tr("MIEMBRO DESDE"); }
+    if Person.since != "": Title { text: @tr("Miembro desde"); }
     if Person.since != "": Small {
         text: "Discord: " + Person.since + (Person.joined != "" ? "\n" + Person.server + ": " + Person.joined : "");
         color: Theme.text;
@@ -290,23 +315,23 @@ component Body inherits VerticalLayout {
         text: @tr("Amigos desde el {}", PluginShop.friend-date);
     }
     if Person.roles.length > 0: Gap { }
-    if Person.roles.length > 0: Title { text: Person.roles.length == 1 ? @tr("ROL") : @tr("ROLES"); }
+    if Person.roles.length > 0: Title { text: Person.roles.length == 1 ? @tr("Rol") : @tr("Roles"); }
     if Person.roles.length > 0: FlexboxLayout {
         flex-direction: row;
         flex-wrap: wrap;
-        spacing: 4px;
+        spacing: 6px;
         for r in Person.roles: Rectangle {
             width: min(220px, chip.preferred-width);
-            height: 22px;
-            border-radius: 4px;
+            height: 26px;
+            border-radius: Theme.radius-control;
             property <bool> accented: PluginShop.role-chips && r.has-color;
-            background: accented ? Theme.role(r.color).with-alpha(0.15) : Theme.surface-2;
+            background: accented ? Theme.role(r.color).with-alpha(0.15) : Theme.fill;
             border-color: accented ? Theme.role(r.color).with-alpha(0.65) : transparent;
             border-width: accented ? 1px : 0px;
             chip := HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
-                spacing: 6px;
+                padding-left: 9px;
+                padding-right: 10px;
+                spacing: 7px;
                 VerticalLayout {
                     alignment: center;
                     Rectangle {
@@ -328,7 +353,7 @@ component Body inherits VerticalLayout {
     }
 
     if !Person.me: Gap { }
-    if !Person.me: Title { text: @tr("NOTA (SOLO LA VES TÚ)"); }
+    if !Person.me: Title { text: @tr("Nota (solo la ves tú)"); }
     if !Person.me && Person.private: Small { text: @tr("Oculta por el modo streamer."); }
     if !Person.me && !Person.private: Line {
         text <=> Person.note;
@@ -361,7 +386,7 @@ component Body inherits VerticalLayout {
     if root.full && (Person.connections.length > 0 || Person.private): Gap { }
     if root.full && (Person.connections.length > 0 || Person.private): Connections { }
     if root.full && Person.guilds.length > 0: Gap { }
-    if root.full && Person.guilds.length > 0: Title { text: @tr("SERVIDORES EN COMÚN — {}", Person.guilds.length); }
+    if root.full && Person.guilds.length > 0: Title { text: @tr("Servidores en común — {}", Person.guilds.length); }
     if root.full: VerticalLayout {
         for g in Person.guilds: Row {
             name: g.name;
@@ -386,50 +411,68 @@ component Body inherits VerticalLayout {
     // Amigos y bloqueos: sus filas van en el menú «Más opciones»
     // (`UserMenu`), el mismo del clic derecho.
     if !Person.me: HorizontalLayout {
-        spacing: 6px;
+        spacing: 8px;
         Line {
             horizontal-stretch: 1;
+            tail: 26px;
             text <=> Person.draft;
             hint: @tr("Mensaje para {}", Person.name);
             label: @tr("Mensaje rápido para {}", Person.name);
             accepted => { Person.message(); }
-        }
-        IconButton {
-            y: 1px;
-            glyph: "M2 21l21-9L2 3v7l15 2-15 2z";
-            label: Person.draft == "" ? @tr("Abrir el mensaje directo") : @tr("Enviar el mensaje");
-            slashed: false;
-            clicked => { Person.message(); }
+            IconButton {
+                x: parent.width - self.width - 3px;
+                width: 30px;
+                height: 30px;
+                line: true;
+                glyph: Glyphs.send;
+                tint: Person.draft == "" ? Theme.text-muted : Theme.accent-hover;
+                label: Person.draft == "" ? @tr("Abrir el mensaje directo") : @tr("Enviar el mensaje");
+                slashed: false;
+                clicked => { Person.message(); }
+            }
         }
         if Person.can-call: IconButton {
-            y: 1px;
-            glyph: Glyphs.phone;
+            width: 36px;
+            height: 36px;
+            fill: Theme.fill;
+            line: true;
+            glyph: Glyphs.call;
             label: @tr("Llamar");
             slashed: false;
             clicked => { Person.call(); }
         }
         IconButton {
-            y: 1px;
-            glyph: "M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+            width: 36px;
+            height: 36px;
+            fill: Theme.fill;
+            glyph: Glyphs.more-h;
             label: @tr("Más opciones");
             slashed: false;
             clicked => {
                 ModOps.load("member", Person.id, Person.name);
                 ModOps.menu-id = Person.id;
                 ModOps.menu-x = self.absolute-position.x;
-                ModOps.menu-y = self.absolute-position.y + 34px;
+                ModOps.menu-y = self.absolute-position.y + 40px;
                 ModOps.menu-open = true;
             }
         }
     }
-    if Person.me: AccentButton {
-        text: @tr("Editar perfil");
+    if Person.me: Action {
+        wide: true;
+        primary: true;
+        height: 36px;
+        label: @tr("Editar perfil");
         clicked => { Person.edit(); }
     }
 }
 
 // Sobre toda la ventana: un clic fuera cierra la ficha.
 export component PersonLayer inherits Rectangle {
+    function zoom(on: bool) {
+        Person.zoomed = on;
+        Person.expanded();
+        focus.focus();
+    }
     background: Person.full ? Theme.scrim : transparent;
     TouchArea {
         clicked => { Person.close(); }
@@ -447,83 +490,118 @@ export component PersonLayer inherits Rectangle {
     focus := FocusScope {
         key-pressed(event) => {
             if event.text == Key.Escape {
-                Person.close();
+                if Person.zoomed { root.zoom(false); } else { Person.close(); }
                 return accept;
             }
             return reject;
         }
     }
 
-    card := Rectangle {
+    card := Raised {
+        radius: Theme.radius-panel;
+        visible: !Person.zoomed;
         width: root.card-width;
-        height: min(root.height - 16px, content.preferred-height);
+        height: min(root.height - 16px, content.preferred-height + 2px);
         x: Person.full ? (root.width - self.width) / 2 : max(8px, min(Person.x, root.width - self.width - 8px));
         y: Person.full ? (root.height - self.height) / 2 : max(8px, min(Person.y, root.height - self.height - root.low));
         opacity: popup-fade.progress;
-        border-radius: Theme.corner(10px);
-        border-width: 1px;
-        border-color: Person.themed ? Person.primary : Theme.divider;
-        background: Theme.surface;
-        clip: true;
+        border-color: Person.themed ? Person.primary : Theme.raised-rim;
         accessible-role: AccessibleRole.groupbox;
         accessible-label: @tr("Perfil de {}", Person.name);
 
         // Colores del perfil (Nitro), oscurecidos para que se lea encima.
         if Person.themed: Rectangle {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            border-radius: Theme.inner(Theme.radius-panel, 1px);
             background: @linear-gradient(180deg, Person.primary 0%, Person.secondary 100%);
-            Rectangle { background: Theme.surface.with-alpha(0.8); }
+            Rectangle { border-radius: parent.border-radius; background: Theme.raised.with-alpha(0.82); }
         }
         // Que los clics de dentro no cierren.
         TouchArea { }
 
-        Flickable {
-            content-height: content.preferred-height;
-            content-width: root.card-width;
-            content := VerticalLayout {
-                width: root.card-width;
-                Rectangle {
-                    height: root.banner-height + root.face / 2 + 6px;
+        // Recorta la portada a las esquinas, por dentro del borde.
+        Rectangle {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            border-radius: Theme.inner(Theme.radius-panel, 1px);
+            clip: true;
+            Flickable {
+                content-height: content.preferred-height;
+                content-width: parent.width;
+                content := VerticalLayout {
+                    width: root.card-width - 2px;
                     Rectangle {
-                        y: 0;
-                        height: root.banner-height;
-                        background: Person.has-accent ? Person.accent : Theme.surface-3;
-                        clip: true;
-                        if Person.banner.width > 0: Image {
-                            width: 100%;
-                            height: 100%;
-                            source: Person.banner;
-                            image-fit: cover;
+                        height: root.banner-height + root.face / 2 + 6px;
+                        Rectangle {
+                            y: 0;
+                            height: root.banner-height;
+                            background: Person.has-accent ? Person.accent : Theme.fill-hover;
+                            clip: true;
+                            if Person.banner.width > 0: Image {
+                                width: 100%;
+                                height: 100%;
+                                source: Person.banner;
+                                image-fit: cover;
+                            }
                         }
-                    }
-                    Rectangle {
-                        x: 12px;
-                        y: root.banner-height - root.face / 2 - 4px;
-                        width: root.face + 8px;
-                        height: self.width;
-                        border-radius: self.width / 2;
-                        background: Theme.surface;
-                        if Person.status != "": StatusAvatar {
-                            size: root.face;
-                            source: Person.avatar;
-                            initials: Person.initials;
-                            status: Person.status == "offline" ? "invisible" : Person.status;
-                            ring: Theme.surface;
-                        }
-                        if Person.status == "": Avatar {
-                            size: root.face;
-                            source: Person.avatar;
-                            initials: Person.initials;
-                        }
-                        // El marco sobresale un quinto del avatar.
-                        if Person.decoration.width > 0: Image {
-                            width: root.face * 1.2;
+                        Rectangle {
+                            x: 12px;
+                            y: root.banner-height - root.face / 2 - 4px;
+                            width: root.face + 8px;
                             height: self.width;
-                            source: Person.decoration;
+                            border-radius: Theme.avatar-radius(self.width);
+                            background: Theme.raised;
+                            if Person.status != "": StatusAvatar {
+                                size: root.face;
+                                source: Person.avatar;
+                                initials: Person.initials;
+                                status: Person.status == "offline" ? "invisible" : Person.status;
+                                ring: Theme.raised;
+                            }
+                            if Person.status == "": Avatar {
+                                size: root.face;
+                                source: Person.avatar;
+                                initials: Person.initials;
+                            }
+                            // El marco sobresale un quinto del avatar.
+                            if Person.decoration.width > 0: Image {
+                                width: root.face * 1.2;
+                                height: self.width;
+                                source: Person.decoration;
+                            }
+                            if Motion.enhanced && Person.avatar.width > 0: Rectangle {
+                                accessible-role: button;
+                                accessible-label: @tr("Ampliar el avatar de {}", Person.name);
+                                accessible-action-default => { root.zoom(true); }
+                                KeyAction { activate => { root.zoom(true); } }
+                                TouchArea { mouse-cursor: pointer; clicked => { root.zoom(true); } }
+                            }
                         }
                     }
+                    Body { full: Person.full; }
                 }
-                Body { full: Person.full; }
             }
         }
+    }
+    if Person.zoomed: Rectangle {
+        background: Theme.scrim;
+        accessible-role: button;
+        accessible-label: @tr("Cerrar la vista ampliada del avatar de {}", Person.name);
+        accessible-action-default => { root.zoom(false); }
+        portrait-fade := FadeIn { }
+        Image {
+            width: min(256px, parent.width - 24px, parent.height - 24px);
+            height: self.width;
+            source: Person.portrait.width > 0 ? Person.portrait : Person.avatar;
+            image-fit: contain;
+            opacity: portrait-fade.progress;
+        }
+        KeyAction { activate => { root.zoom(false); } }
+        TouchArea { mouse-cursor: pointer; clicked => { root.zoom(false); } }
     }
 }

@@ -1,0 +1,29 @@
+import { Theme } from "../theme.slint";
+import { Action, Heading, Hint } from "settings-controls.slint";
+
+export global Diagnostics {
+    in-out property <int> running: -1;
+    in-out property <[string]> results;
+    callback run(int);
+}
+
+export component DiagnosticsPanel inherits VerticalLayout {
+    spacing: 8px;
+    Heading { text: @tr("Centro de pruebas"); }
+    Hint { text: @tr("Elige una prueba. El micrófono solo mide el nivel y el altavoz reproduce un tono suave. No se graba ni se envía audio."); }
+    for name[i] in [@tr("Micrófono"), @tr("Altavoz"), @tr("Red y Discord"), @tr("YouTube Music"), @tr("Códec de vídeo"), @tr("Auxiliar de vídeo")]: VerticalLayout {
+        spacing: 4px;
+        HorizontalLayout {
+            height: 34px;
+            spacing: 8px;
+            Text { text: name; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+            if Diagnostics.running < 0 || Diagnostics.running == i: Action {
+                label: Diagnostics.running == i ? @tr("Cancelar") : @tr("Probar");
+                accessible-label: Diagnostics.running == i ? @tr("Cancelar") : name;
+                danger: Diagnostics.running == i;
+                clicked => { Diagnostics.run(i); }
+            }
+        }
+        if Diagnostics.results[i] != "": Hint { text: Diagnostics.results[i]; }
+    }
+}

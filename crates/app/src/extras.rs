@@ -68,7 +68,7 @@ pub struct Extras {
     /// El usuario aceptó mandar textos al traductor.
     pub translate_ok: bool,
     pub game: bool,
-    pub spotify: bool,
+    pub music: bool,
     pub monitor: bool,
     pub gifs: bool,
     pub avatars: bool,
@@ -85,7 +85,7 @@ impl Default for Extras {
             lang: LANGS.len() - 1,
             translate_ok: false,
             game: false,
-            spotify: false,
+            music: false,
             monitor: false,
             gifs: true,
             avatars: true,
@@ -164,7 +164,7 @@ impl Extras {
             match (k.trim(), flag) {
                 ("traducir_acepta", Some(on)) => p.translate_ok = on,
                 ("juego_activo", Some(on)) => p.game = on,
-                ("spotify", Some(on)) => p.spotify = on,
+                ("musica", Some(on)) => p.music = on,
                 ("gif", Some(on)) => p.gifs = on,
                 ("avatares", Some(on)) => p.avatars = on,
                 ("raton", Some(on)) => p.hover = on,
@@ -200,11 +200,11 @@ impl Extras {
     pub fn to_text(&self) -> String {
         let n = u8::from;
         let mut s = format!(
-            "idioma={}\ntraducir_acepta={}\njuego_activo={}\nspotify={}\nmonitor={}\ngif={}\navatares={}\nraton={}\nstreamer={}\nstreamer_auto={}\njuegos={}\n",
+            "idioma={}\ntraducir_acepta={}\njuego_activo={}\nmusica={}\nmonitor={}\ngif={}\navatares={}\nraton={}\nstreamer={}\nstreamer_auto={}\njuegos={}\n",
             LANGS[self.lang].0,
             n(self.translate_ok),
             n(self.game),
-            n(self.spotify),
+            n(self.music),
             n(self.monitor),
             n(self.gifs),
             n(self.avatars),
@@ -299,7 +299,7 @@ mod tests {
         let p = Extras::default();
         assert_eq!(LANGS[p.lang].0, "app");
         assert_eq!(LANGS[Extras::parse("idioma=es").lang].0, "es");
-        assert!(!(p.translate_ok || p.game || p.spotify || p.monitor));
+        assert!(!(p.translate_ok || p.game || p.music || p.monitor));
         assert!(!(p.streamer || p.streamer_auto));
         assert!(p.games.iter().all(|g| !never(&g.exe) && !never(&g.name)));
     }
@@ -317,7 +317,7 @@ mod tests {
     fn text_round_trip() {
         let mut p = Extras {
             lang: 3,
-            spotify: true,
+            music: true,
             streamer_auto: true,
             ..Default::default()
         };

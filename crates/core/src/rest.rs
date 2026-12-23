@@ -415,7 +415,10 @@ pub fn send_message_with_files_reply(
         .enumerate()
         .map(|(id, name)| json!({"id": id, "filename": name}))
         .collect();
-    let mut payload = json!({"content": content, "tts": false, "attachments": attachments});
+    // El delimitador aleatorio identifica este envío y se conserva al reenviar el cuerpo.
+    let boundary = multipart_boundary(files);
+    let mut payload = json!({"content": content, "tts": false, "attachments": attachments,
+        "nonce": boundary, "enforce_nonce": true});
     if silent {
         payload["flags"] = json!(SUPPRESS_NOTIFICATIONS);
     }
@@ -423,7 +426,6 @@ pub fn send_message_with_files_reply(
         payload["message_reference"] = json!({ "message_id": m.to_string() });
     }
     let payload = payload.to_string();
-    let boundary = multipart_boundary(files);
     // Reservar las cabeceras antes de copiar para no duplicar un archivo grande.
     let overhead =
         payload.len() + names.iter().map(String::len).sum::<usize>() + (files.len() + 1) * 256;
@@ -680,6 +682,8 @@ mod tests {
         let end = rest.iter().position(|&b| b == b'\r').unwrap();
         let payload: Value = serde_json::from_slice(&rest[..end]).unwrap();
         assert_eq!(payload["content"], "hola\n\"!");
+        assert_eq!(payload["enforce_nonce"], true);
+        assert_eq!(payload["nonce"], boundary);
         assert_eq!(
             payload["attachments"],
             json!([

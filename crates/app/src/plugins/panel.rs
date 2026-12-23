@@ -54,7 +54,7 @@ fn details(panel: &Settings<'_>, cfg: &Config, name: &str) {
 pub(super) fn page(w: &AppWindow, cfg: &Config, defaults: &[Color]) {
     let s = w.global::<Settings>();
     let page = if s.get_shown() { s.get_page() } else { -1 };
-    themes::apply(w, defaults, &cfg.css);
+    super::appearance::show(w, cfg, defaults);
     s.set_no_trim(cfg.no_trim);
     s.set_no_min(cfg.no_min);
     s.set_frameless(!cfg.system_bar);
@@ -164,22 +164,36 @@ fn download(w: &AppWindow, url: &str) -> Result<()> {
     Ok(())
 }
 
+/// Pide el archivo de una acción y la repite con su ruta.
 #[cfg(windows)]
-fn pick(action: &str) -> Option<std::path::PathBuf> {
-    let dialog = rfd::FileDialog::new();
-    match action {
-        "folder" => dialog.pick_folder().map(|p| p.join("manifest.json")),
-        "export" => dialog
-            .add_filter("DisCol", &["json"])
-            .set_file_name("discol.json")
-            .save_file(),
-        "file" => dialog.add_filter(t!("Tema"), &["css"]).pick_file(),
-        _ => dialog.add_filter("JSON", &["json"]).pick_file(),
+fn pick(w: &AppWindow, action: &str) -> Result<()> {
+    let (kind, again) = (action.to_owned(), action.to_owned());
+    let opened = crate::files::ask(
+        w,
+        move |dialog| match kind.as_str() {
+            "folder" => dialog.pick_folder().map(|p| p.join("manifest.json")),
+            "export" => dialog
+                .add_filter("DisCol", &["json"])
+                .set_file_name("discol.json")
+                .save_file(),
+            "file" => dialog.add_filter(t!("Tema"), &["css"]).pick_file(),
+            _ => dialog.add_filter("JSON", &["json"]).pick_file(),
+        },
+        move |w, path| {
+            let path = SharedString::from(&*path.to_string_lossy());
+            w.global::<Settings>()
+                .invoke_action(again.into(), "".into(), path);
+        },
+    );
+    if opened {
+        Ok(())
+    } else {
+        Err(t!("No se pudo abrir el selector de archivos."))
     }
 }
 #[cfg(not(windows))]
-fn pick(_: &str) -> Option<std::path::PathBuf> {
-    None
+fn pick(_: &AppWindow, _: &str) -> Result<()> {
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -298,6 +312,8 @@ fn action(
     };
     let mut msg = String::new();
     match kind {
+        "appearance" => cfg.appearance.mode = key.parse().map_err(|_| t!("Modo inválido."))?,
+        "season" => cfg.appearance.season = key.parse().map_err(|_| t!("Temporada inválida."))?,
         "trim" => cfg.no_trim = !cfg.no_trim,
         "updates" => cfg.no_updates = !cfg.no_updates,
         "min" => cfg.no_min = !cfg.no_min,
@@ -318,9 +334,10 @@ fn action(
             msg = t!("Colores guardados.").into();
         }
         "install" | "folder" | "export" | "import" | "file" => {
-            let Some(path) = pick(kind) else {
-                return Ok(());
-            };
+            if value.is_empty() {
+                return pick(w, kind);
+            }
+            let path = std::path::PathBuf::from(value);
             match kind {
                 "export" => {
                     cfg.export(&path)?;
@@ -353,6 +370,7 @@ fn action(
 pub fn connect(w: &AppWindow, refresh: impl Fn() + 'static) {
     let cfg = Config::load().unwrap_or_default().runtime();
     let defaults = themes::original(w);
+    super::appearance::connect(w, defaults.clone());
     activate(cfg);
     CONFIG.with_borrow(|cfg| page(w, cfg, &defaults));
     let s = w.global::<Settings>();

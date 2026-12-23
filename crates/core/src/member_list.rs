@@ -13,9 +13,10 @@ use compact_str::CompactString;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
-use crate::model::User;
 use crate::model::snowflake;
+use crate::model::{MAX_ROLES, PermissionList, Sf, User};
 use crate::rich::{Presence, RawActivity, Riches, clip, platforms, riches};
+use crate::store::capped;
 
 /// Filas guardadas como mucho (grupos incluidos). Discord manda tramos de
 /// 100; más allá de esto la lista se corta.
@@ -62,6 +63,15 @@ pub struct ListMember {
     /// Color del rol más alto con color (0xRRGGBB), si tiene.
     pub color: Option<u32>,
     pub bot: bool,
+    /// Solo mientras la fila esté en memoria. Ningún rol y roles desconocidos difieren.
+    pub roles: Option<std::sync::Arc<[u64]>>,
+}
+
+impl crate::model::Guild {
+    /// La cuenta propia puede quedar fuera del tramo visible.
+    pub fn my_role_ids(&self) -> Option<&[u64]> {
+        self.my_roles.as_deref()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -101,9 +111,9 @@ struct Update<'a> {
     member_count: Option<u32>,
     #[serde(default)]
     online_count: Option<u32>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "capped::<_, _, MAX_ROWS>")]
     groups: Vec<RawGroup>,
-    #[serde(default, borrow)]
+    #[serde(default, borrow, deserialize_with = "capped::<_, _, { MAX_ROWS + 1 }>")]
     ops: Vec<&'a RawValue>,
 }
 
@@ -121,7 +131,7 @@ struct RawOp<'a> {
     range: Option<[u32; 2]>,
     #[serde(default)]
     index: Option<u32>,
-    #[serde(default, borrow)]
+    #[serde(default, borrow, deserialize_with = "capped::<_, _, MAX_ROWS>")]
     items: Vec<&'a RawValue>,
     #[serde(default, borrow)]
     item: Option<&'a RawValue>,
@@ -138,13 +148,13 @@ struct RawItem {
 #[derive(Deserialize)]
 struct RawMember {
     user: MemberUser,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::model::optional_name")]
     nick: Option<CompactString>,
     /// Avatar propio de este servidor.
     #[serde(default, deserialize_with = "crate::model::optional_hash")]
     avatar: Option<CompactString>,
     #[serde(default)]
-    roles: Vec<CompactString>,
+    roles: Option<PermissionList<Sf, MAX_ROLES>>,
     #[serde(default)]
     presence: Option<RawPresence>,
 }
@@ -161,7 +171,7 @@ struct MemberUser {
 pub(crate) struct RawPresence {
     #[serde(default)]
     status: Option<CompactString>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "capped::<_, _, 64>")]
     activities: Vec<RawActivity>,
     #[serde(default)]
     client_status: serde_json::Value,
@@ -257,7 +267,11 @@ fn parse_item(raw: &RawValue, guild: u64, color_of: &dyn Fn(&[u64]) -> Option<u3
     };
     let bot = m.user.bot;
     let user = m.user.user;
-    let roles: Vec<u64> = m.roles.iter().filter_map(|r| r.parse().ok()).collect();
+    let roles = m
+        .roles
+        .and_then(|list| list.0)
+        .filter(|ids| ids.iter().all(|id| id.0 != 0))
+        .map(|ids| ids.iter().map(|id| id.0).collect::<std::sync::Arc<[_]>>());
     let p = presence_of(m.presence.as_ref());
     let name = m
         .nick
@@ -276,7 +290,8 @@ fn parse_item(raw: &RawValue, guild: u64, color_of: &dyn Fn(&[u64]) -> Option<u3
         activity: p.line,
         rich: p.rich,
         platform: p.platform,
-        color: color_of(&roles),
+        color: color_of(roles.as_deref().unwrap_or_default()),
+        roles,
         bot,
     }))
 }
@@ -306,7 +321,8 @@ impl MemberList {
         let Ok(u) = serde_json::from_str::<Update>(data.get()) else {
             return false;
         };
-        if u.guild_id != self.guild {
+        // Un lote parcial de INSERT/DELETE desplazaría los índices siguientes.
+        if u.guild_id != self.guild || u.ops.len() > MAX_ROWS {
             return false;
         }
         let guild = self.guild;
@@ -338,9 +354,18 @@ impl MemberList {
         for op in ops {
             match op.op.as_str() {
                 "SYNC" => {
-                    let Some([start, _]) = op.range else { continue };
-                    for (i, item) in op.items.iter().enumerate() {
-                        self.set(start as usize + i, parse_item(item, guild, color_of));
+                    let Some([start, end]) = op.range else {
+                        continue;
+                    };
+                    let range = start as usize..=(end as usize).min(MAX_ROWS - 1);
+                    for (i, index) in range.enumerate() {
+                        if let Some(raw) = op.items.get(i) {
+                            self.set(index, parse_item(raw, guild, color_of));
+                        } else if let Some(row) = self.rows.get_mut(index) {
+                            *row = Row::Loading;
+                        } else {
+                            break;
+                        }
                     }
                 }
                 "INSERT" => {
@@ -371,7 +396,7 @@ impl MemberList {
                 }
                 "INVALIDATE" => {
                     if let Some([a, b]) = op.range {
-                        let end = (b as usize + 1).min(self.rows.len());
+                        let end = (b as usize).saturating_add(1).min(self.rows.len());
                         for r in self.rows.iter_mut().take(end).skip(a as usize) {
                             *r = Row::Loading;
                         }
@@ -387,7 +412,7 @@ impl MemberList {
             .iter()
             .filter(|g| g.count > 0)
             .map(|g| g.count.saturating_add(1))
-            .sum();
+            .fold(0, u32::saturating_add);
         if !u.groups.is_empty() {
             self.rows.truncate((total as usize).min(MAX_ROWS));
         }
@@ -404,8 +429,11 @@ impl MemberList {
 /// repetir, como mucho
 /// [`MAX_RANGES`] y sin pasar de [`MAX_ROWS`].
 pub fn ranges_for(index: u32) -> Vec<[u32; 2]> {
-    let k = index / RANGE;
     let mut out = vec![[0, RANGE - 1]];
+    if index as usize >= MAX_ROWS {
+        return out;
+    }
+    let k = index / RANGE;
     let next = if index % RANGE >= RANGE / 2 { k + 1 } else { k };
     for n in [k, next] {
         let r = [n * RANGE, n * RANGE + RANGE - 1];
@@ -469,6 +497,7 @@ mod tests {
         assert_eq!(names(&l), ["Role(9):1", "ana", "Online:1", "bea"]);
         let Row::Member(m) = &l.rows[3] else { panic!() };
         assert_eq!((m.status, m.color), ("idle", Some(0xff0000)));
+        assert_eq!(m.roles.as_deref(), Some([9u64].as_slice()));
         assert_eq!((l.member_count, l.online_count), (5, 2));
         // Otro servidor: se ignora.
         let other = raw(json!({"guild_id": "7", "ops": []}));
@@ -515,6 +544,45 @@ mod tests {
     }
 
     #[test]
+    fn sync_replaces_only_its_inclusive_range() {
+        let mut l = MemberList::new(1, 2);
+        l.apply(&sync(), &no_color);
+        let patch = raw(json!({"guild_id":"1", "ops":[
+            {"op":"SYNC","range":[0,1],"items":[member(12,"n","idle")]},
+            {"op":"SYNC","range":[2,2],"items":[member(13,"m","idle"),member(14,"x","idle")]}
+        ]}));
+        l.apply(&patch, &no_color);
+        assert_eq!(names(&l), ["n", "…", "m", "bea"]);
+    }
+
+    #[test]
+    fn oversized_batch_is_rejected_before_mutation() {
+        let mut l = MemberList::new(1, 2);
+        l.apply(&sync(), &no_color);
+        let ops = vec![json!({"op":"DELETE","index":0}); MAX_ROWS + 1];
+        assert!(!l.apply(&raw(json!({"guild_id":"1", "ops":ops})), &no_color));
+        assert_eq!(l.rows.len(), 4);
+    }
+
+    #[test]
+    fn group_total_saturates() {
+        let mut l = MemberList::new(1, 2);
+        l.apply(&sync(), &no_color);
+        l.apply(
+            &raw(json!({"guild_id":"1", "groups":[
+                {"id":"online","count":u32::MAX},{"id":"offline","count":1}
+            ]})),
+            &no_color,
+        );
+        assert_eq!(l.rows.len(), 4);
+    }
+
+    #[test]
+    fn extreme_index_requests_only_initial_range() {
+        assert_eq!(ranges_for(u32::MAX), [[0, RANGE - 1]]);
+    }
+
+    #[test]
     fn rows_are_bounded() {
         let mut l = MemberList::new(1, 2);
         let far = raw(json!({"guild_id": "1", "ops": [
@@ -553,6 +621,28 @@ mod tests {
         let p = read(json!({"status": "online", "activities": []}));
         assert!(p.rich.is_none() && p.line.is_empty());
         assert_eq!(presence_of(None).status, "offline");
+    }
+
+    #[test]
+    fn member_fields_are_bounded_and_numeric_roles_work() {
+        let mut item = member(7, "ana", "idle");
+        item["member"]["nick"] = json!("ñ".repeat(4096));
+        item["member"]["roles"] = json!([1, "2"]);
+        let Row::Member(m) = parse_item(&raw(item.clone()), 1, &no_color) else {
+            panic!()
+        };
+        assert_eq!(m.name.chars().count(), 100);
+        assert_eq!(m.roles.as_deref(), Some([1, 2].as_slice()));
+        item["member"]["roles"] = json!(vec![1; MAX_ROLES + 1]);
+        let Row::Member(m) = parse_item(&raw(item), 1, &no_color) else {
+            panic!()
+        };
+        assert!(m.roles.is_none());
+        let p: RawPresence = serde_json::from_value(json!({
+            "activities": vec![json!({"type":0,"name":"a"}); 1000]
+        }))
+        .unwrap();
+        assert_eq!(p.activities.len(), 64);
     }
 
     #[test]

@@ -44,9 +44,10 @@ use crate::audio::{Devices, Incoming, Outgoing, Output};
 use crate::audio_prefs;
 use crate::bridge::{ShareTarget, UiUpdate, VideoFrame};
 use crate::call_stats::{self, UdpPing};
+use crate::sounds::events::calls::{self, Player as CuePlayer};
 use crate::video::{Received, Receiver, Sender};
 use crate::voice::{End, Flags, Kind, Shared, Start, VideoCtl};
-use dl_voice::{Cue, CuePlayer, DeviceLost};
+use dl_voice::{Cue, DeviceLost};
 
 /// The voice channel whose join sound already played: a reconnect or a
 /// resume of the same call stays quiet; leaving resets it.
@@ -867,6 +868,17 @@ async fn connection(
             Wake::Udp(Ok(len)) => call.on_datagram(&buf[..len]),
             Wake::Udp(Err(_)) => {}
             Wake::Tick => {
+                if call.devices.reopen_for_echo() {
+                    call.devices.close_input();
+                    if call
+                        .outgoing
+                        .as_mut()
+                        .is_some_and(|out| out.set_format(None))
+                    {
+                        queue.push_back(protocol::speaking(call.ssrc, false));
+                    }
+                    call.apply_devices().await;
+                }
                 // On a talk spurt the packets wait in `Outgoing` until this
                 // op 5 is out (see the flush after the queue).
                 if let Some(active) = call.tick() {
@@ -1275,6 +1287,9 @@ impl Call<'_> {
         ) else {
             return;
         };
+        if calls::hang_up(gain) {
+            return;
+        }
         self.cues.play(Cue::Leave);
         while self.cues.playing() {
             let mut mix = [0.; 2 * dl_voice::FRAME_SAMPLES];
@@ -2101,6 +2116,9 @@ impl Call<'_> {
                         }
                         None => self.cues.stop(),
                     }
+                    if let Some(out) = &mut self.outgoing {
+                        out.reference(&mix);
+                    }
                     output.push(&mix, playback);
                 }
                 // Deafened, the speakers stayed open only for its sound.
@@ -2185,6 +2203,10 @@ impl Call<'_> {
                 if self.kind == Kind::Voice
                     && let Some(gain) = audio_prefs::cue_gain()
                 {
+                    let gain = gain * calls::join_gain();
+                    if gain == 0. {
+                        return;
+                    }
                     // Suena en la mezcla de la llamada, como el soundboard.
                     tokio::task::spawn_blocking(move || {
                         if let Some(data) = crate::sounds::data(hash) {
@@ -2463,7 +2485,7 @@ mod tests {
                 while shared.active.get() != 77 {
                     tokio::time::sleep(Duration::from_millis(5)).await;
                 }
-                assert!(listen(&mut speaker, 600).await > 0.05, "join");
+                assert!(listen(&mut speaker, 1900).await > 0.05, "join");
                 assert_eq!(listen(&mut speaker, 200).await, 0., "silence");
                 send(true, false);
                 assert!(listen(&mut speaker, 500).await > 0.05, "mute");

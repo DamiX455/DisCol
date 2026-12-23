@@ -19,9 +19,7 @@ use windows::{
             Direct3D11::*,
             Dxgi::{Common::*, IDXGISurface},
         },
-        System::WinRT::{
-            Direct3D11::CreateDirect3D11SurfaceFromDXGISurface, RO_INIT_MULTITHREADED, RoInitialize,
-        },
+        System::WinRT::Direct3D11::CreateDirect3D11SurfaceFromDXGISurface,
     },
     core::Interface,
 };
@@ -104,8 +102,7 @@ pub fn run(pipe: Pipe, parent: OwnedHandle) -> Result<()> {
     if !valid_url(url) {
         return Err("url inválida".into());
     }
-    // SAFETY: hilo principal del proceso dedicado, sin apartamento previo.
-    unsafe { RoInitialize(RO_INIT_MULTITHREADED)? };
+    let _apartment = crate::Apartment::playback()?;
     let (stream, mime) = http::open(url)?;
     let source = MediaSource::CreateFromStream(&stream, &mime)?;
     let gpu = Gpu::new()?;
@@ -256,8 +253,7 @@ mod tests {
                 let _ = s.get_mut().write_all(&bytes[start..end]);
             }
         });
-        // SAFETY: hilo dedicado de prueba, inicialización MTA.
-        unsafe { RoInitialize(RO_INIT_MULTITHREADED)? };
+        let _apartment = crate::Apartment::playback()?;
         let (stream, mime) = http::open(&url)?;
         let source = MediaSource::CreateFromStream(&stream, &mime)?;
         let gpu = Gpu::new()?;

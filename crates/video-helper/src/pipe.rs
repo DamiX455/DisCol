@@ -41,6 +41,8 @@ fn terminate(code: u32) -> ! {
 
 #[derive(Default)]
 pub struct Control {
+    pub effects: crate::effects::Effects,
+    pub zoom: AtomicUsize,
     pub downscale: AtomicBool,
     pub compact: AtomicBool,
     pub stats: AtomicBool,
@@ -80,7 +82,7 @@ impl Control {
             }
             Command::Stop => terminate(0),
             // Van por el canal de órdenes (`Pipe::connect`).
-            Command::Source | Command::AudioOn | Command::AudioOff => {}
+            Command::Zoom | Command::Source | Command::AudioOn | Command::AudioOff => {}
         }
     }
 }
@@ -98,11 +100,34 @@ pub enum Change {
 pub struct Pipe(Arc<File>, Arc<Mutex<()>>);
 
 impl Pipe {
+    #[cfg(test)]
     pub fn connect(name: &str, parent_pid: u32) -> Result<(Self, Arc<Control>, Receiver<Change>)> {
+        Self::configured(false, name, parent_pid)
+    }
+
+    pub fn configured(
+        configured: bool,
+        name: &str,
+        parent_pid: u32,
+    ) -> Result<(Self, Arc<Control>, Receiver<Change>)> {
         let (pipe, parent) = Self::open(name, parent_pid)?;
         let reader = pipe.clone();
         let (changes, received) = mpsc::channel();
-        let control = Arc::new(Control::default());
+        let mut state = Control::default();
+        if configured {
+            let mut len = [0; 2];
+            reader.read_exact(&parent, &mut len);
+            let mut data = vec![0; u16::from_le_bytes(len) as usize];
+            reader.read_exact(&parent, &mut data);
+            state.effects = crate::effects::Effects::decode(&data)?;
+            state.zoom.store(
+                usize::from(state.effects.zoom)
+                    | ((state.effects.follow as usize) << 8)
+                    | ((state.effects.instant as usize) << 9),
+                Ordering::Release,
+            );
+        }
+        let control = Arc::new(state);
         let state = control.clone();
         thread::Builder::new()
             .name("órdenes".into())
@@ -119,6 +144,16 @@ impl Pipe {
                         terminate(0);
                     }
                     match Command::try_from(byte[0]) {
+                        Ok(Command::Zoom) => {
+                            let mut zoom = [0; 2];
+                            reader.read_exact(&parent, &mut zoom);
+                            if !matches!(zoom[0], 10 | 15..=40) || zoom[1] > 3 {
+                                terminate(2);
+                            }
+                            state
+                                .zoom
+                                .store(u16::from_le_bytes(zoom).into(), Ordering::Release);
+                        }
                         Ok(Command::Source) => {
                             let mut order = [0; Order::LEN];
                             reader.read_exact(&parent, &mut order);

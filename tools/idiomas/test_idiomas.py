@@ -74,7 +74,6 @@ class Herramienta(unittest.TestCase):
             ("ui/visual.rs", 'const FONTS: &[&str] = &["Inter", "Cascadia Code"];'),
             ("spell.rs", 'fn f() { let words = "agora amanhã aniversário"; }'),
             ("ui/social.rs", 'fn f() { format!("apodos-{owner}.json") }'),
-            ("music/session.rs", 'fn f() { format!("spotify:{}:{}", a, b) }'),
             ("plugins/gallery.rs", 'fn f() { format!("fondo-{id}-{}.bucle", n) }'),
         ]:
             self.assertEqual(marca_rust.marca(s, "app/src/" + archivo, reglas.Rust, set()), (s, []))

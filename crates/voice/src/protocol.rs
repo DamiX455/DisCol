@@ -206,7 +206,7 @@ struct Ready {
     ssrc: u32,
     ip: IpAddr,
     port: std::num::NonZeroU16,
-    modes: Vec<String>,
+    modes: Bounded<String, 64>,
     streams: Option<Bounded<Layer, 64>>,
 }
 
@@ -314,7 +314,7 @@ fn text_event(frame: &Frame<'_>) -> Option<Event> {
                 ssrc,
                 ip,
                 port: port.get(),
-                modes,
+                modes: modes.0,
                 video: streams
                     .as_ref()
                     .and_then(|layers| layers.0.first())
@@ -383,7 +383,6 @@ fn text_event(frame: &Frame<'_>) -> Option<Event> {
             if layers.iter().any(|l| !l.0) || d.video_ssrc == Some(0) {
                 layers.retain(|l| !l.0);
             }
-            layers.truncate(MAX_VIDEO_LAYERS);
             // `streams` manda sobre `video_ssrc`, que solo cuenta sin ella.
             if layers.is_empty()
                 && let Some(stream) = primary.and_then(|ssrc| VideoSsrc::new(ssrc, d.rtx_ssrc))
@@ -391,6 +390,7 @@ fn text_event(frame: &Frame<'_>) -> Option<Event> {
                 layers.push((false, 0, stream));
             }
             layers.sort_by_key(|l| (l.0, std::cmp::Reverse(l.1)));
+            layers.truncate(MAX_VIDEO_LAYERS);
             let streams = layers.into_iter().map(|l| l.2).collect();
             Event::Action(VoiceAction::Video {
                 user: d.user_id.0,

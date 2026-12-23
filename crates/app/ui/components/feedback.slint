@@ -1,0 +1,7 @@
+export global Feedback {
+    in-out property <[bool]> enabled;
+    in-out property <[int]> volumes;
+    callback play(int);
+    callback change(int, int);
+    callback listen(int);
+}

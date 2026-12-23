@@ -707,8 +707,8 @@ pub(super) fn jump(c: &Controller, channel: u64, message: u64) {
         return;
     };
     // Está en el otro chat en paralelo: se va a ese lado.
-    if panes::idle_open(c) == Some(channel) {
-        panes::activate(c, 1 - panes::side(c));
+    if let Some(i) = panes::idle_side(c, channel) {
+        panes::activate(c, i);
     }
     let id = message.to_string();
     let here = c.state.borrow().open == Some(channel);

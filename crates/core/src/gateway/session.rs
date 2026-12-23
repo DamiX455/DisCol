@@ -175,7 +175,10 @@ impl<T: AsRef<str>> Session<T> {
     }
 
     pub fn on_event_at(&mut self, ev: &GatewayEvent, now: Instant) -> Vec<Action> {
-        if let Some(action) = self.check_auth_timeout(now) {
+        if let Some(action) = self
+            .check_hello_timeout(now)
+            .or_else(|| self.check_auth_timeout(now))
+        {
             return vec![action];
         }
         match ev {
@@ -489,6 +492,17 @@ mod tests {
             s.on_ready("sess".into(), url.into());
             assert_eq!(s.resume_url(), None, "{url}");
         }
+    }
+
+    #[test]
+    fn late_hello_cannot_cancel_expired_deadline() {
+        let mut s = Session::borrowed("");
+        let deadline = s.on_connected(Instant::now());
+        assert!(matches!(
+            s.on_event_at(&hello(), deadline)[..],
+            [Action::Reconnect { resume: false, .. }]
+        ));
+        assert!(s.auth_deadline().is_none());
     }
 
     #[test]

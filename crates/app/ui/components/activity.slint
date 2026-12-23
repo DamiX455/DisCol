@@ -129,8 +129,8 @@ component Cover inherits Rectangle {
     in property <length> side;
     width: root.side;
     height: root.side;
-    border-radius: Theme.corner(6px);
-    background: Theme.surface-3;
+    border-radius: Theme.radius-control;
+    background: Theme.fill-hover;
     clip: true;
     if root.item.image.width > 0: Image {
         width: 100%;
@@ -150,7 +150,7 @@ component Progress inherits Rectangle {
     in property <RichItem> item;
     height: 3px;
     border-radius: 1.5px;
-    background: Theme.surface-3;
+    background: Theme.fill-pressed;
     Rectangle {
         x: 0;
         width: parent.width * clamp((Activity.now - root.item.start) / max(1, root.item.end - root.item.start), 0, 1);
@@ -169,18 +169,18 @@ component Line inherits Text {
 // Tarjeta de una actividad: qué, detalles, estado y tiempo.
 export component RichCard inherits Rectangle {
     in property <RichItem> item;
-    border-radius: Theme.corner(8px);
-    background: Theme.surface-2;
+    border-radius: Theme.radius-card;
+    background: Theme.fill;
     height: column.preferred-height;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: root.item.head + " " + root.item.title;
     column := VerticalLayout {
-        padding: 10px;
+        padding: 12px;
         spacing: 8px;
         Text {
             text: root.item.head;
             color: Theme.text-muted;
-            font-size: 11px;
+            font-size: Theme.type-micro;
             font-weight: Theme.weight-bold;
             overflow: elide;
         }
@@ -209,7 +209,7 @@ export component RichCard inherits Rectangle {
             Text {
                 text: Activity.clock(min(Activity.now, root.item.end) - root.item.start);
                 color: Theme.text-muted;
-                font-size: 11px;
+                font-size: Theme.type-micro;
             }
             VerticalLayout {
                 horizontal-stretch: 1;
@@ -219,7 +219,7 @@ export component RichCard inherits Rectangle {
             Text {
                 text: Activity.clock(root.item.end - root.item.start);
                 color: Theme.text-muted;
-                font-size: 11px;
+                font-size: Theme.type-micro;
             }
         }
     }
@@ -234,14 +234,14 @@ export component MyActivity inherits Rectangle {
         for r in Activity.mine: Rectangle {
             height: 46px;
             background: touch.has-hover ? Theme.hover : transparent;
-            animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
             accessible-role: button;
             accessible-label: @tr("Tu actividad: {}", Activity.headline(r));
             accessible-action-default => { Activity.open-me(); }
             Rectangle {
                 y: 0;
                 height: 1px;
-                background: Theme.divider;
+                background: Theme.hairline;
             }
             HorizontalLayout {
                 padding-left: 12px;
@@ -284,9 +284,9 @@ component ActiveRow inherits Rectangle {
         x: 8px;
         width: parent.width - 16px;
         height: parent.height - 6px;
-        border-radius: Theme.corner(8px);
-        background: touch.has-hover ? Theme.hover : Theme.surface;
-        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        border-radius: Theme.radius-card;
+        background: touch.pressed ? Theme.fill-hover : touch.has-hover ? Theme.fill : Theme.card;
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
         HorizontalLayout {
             padding-left: 10px;
             padding-right: 10px;
@@ -340,7 +340,7 @@ export component ActiveNow inherits Rectangle {
     Rectangle {
         x: 0;
         width: 1px;
-        background: Theme.divider;
+        background: Theme.hairline;
     }
     VerticalLayout {
         padding-top: 16px;

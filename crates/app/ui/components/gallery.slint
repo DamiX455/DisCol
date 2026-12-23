@@ -7,6 +7,12 @@ export global Gallery {
     in-out property <[GalleryRow]> rows;
     in-out property <string> status;
     in-out property <bool> busy;
+    in-out property <bool> downloading;
+    in-out property <bool> animate-previews: true;
+    in-out property <int> playing;
+    in-out property <image> frame;
+    callback hover(int, bool);
+    callback enable-previews(bool);
     in-out property <int> choice;
     callback request(int, int);
     callback close();
@@ -30,16 +36,31 @@ export component GalleryCard inherits Card {
         }
     }
     if Gallery.status != "": Hint { text: Gallery.status; }
-    for row in Gallery.rows: HorizontalLayout {
-        spacing: 10px;
-        Image { source: row.preview; width: 144px; height: 81px; image-fit: cover; }
-        VerticalLayout {
-            alignment: center;
-            spacing: 4px;
-            Hint { text: @tr("Fondo {} · {}", row.number, row.sizes[Gallery.choice]); }
-            Action {
-                label: @tr("Descargar y aplicar");
-                clicked => { if !Gallery.busy { Gallery.request(row.number, Gallery.choice); } }
+    Toggle {
+        label: @tr("Animar el fondo bajo el puntero a 15 fps");
+        checked: Gallery.animate-previews;
+        toggled => { Gallery.enable-previews(!Gallery.animate-previews); }
+    }
+    if Gallery.animate-previews: Hint { text: @tr("Cada vista previa descarga un archivo temporal de hasta 48 MB."); }
+    for row in Gallery.rows: TouchArea {
+        min-height: 81px;
+        property <bool> previewing: self.has-hover && Gallery.animate-previews && !Gallery.busy
+            && !Theme.reduce-motion && !Theme.low-power;
+        changed previewing => { Gallery.hover(row.number, self.previewing); }
+        HorizontalLayout {
+            spacing: 10px;
+            Image {
+                source: Gallery.playing == row.number ? Gallery.frame : row.preview;
+                width: 144px; height: 81px; image-fit: cover;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                Hint { text: @tr("Fondo {} · {}", row.number, row.sizes[Gallery.choice]); }
+                Action {
+                    label: @tr("Descargar y aplicar");
+                    clicked => { if !Gallery.busy { Gallery.request(row.number, Gallery.choice); } }
+                }
             }
         }
     }

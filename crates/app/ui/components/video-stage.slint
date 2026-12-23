@@ -1,6 +1,6 @@
-import { Slider } from "std-widgets.slint";
+import { Slider } from "slider.slint";
 import { Theme } from "../theme.slint";
-import { GhostButton, Glyphs } from "common.slint";
+import { KeyAction, GhostButton, Glyphs } from "common.slint";
 
 // El vídeo que se ve en grande, en la llamada, en su propia ventana y a
 // pantalla completa. Es siempre el mismo fotograma: ninguna de estas vistas
@@ -26,7 +26,7 @@ export component LiveBadge inherits Rectangle {
     accessible-label: @tr("En directo");
     live := Text {
         text: @tr("EN DIRECTO");
-        color: Theme.text;
+        color: Theme.on-status;
         font-size: 10px;
         font-weight: Theme.weight-bold;
         horizontal-alignment: center;
@@ -137,7 +137,8 @@ export component VideoPane inherits Rectangle {
     callback double-clicked();
     // Tamaño del panel en píxeles lógicos.
     callback panel-resized(float, float);
-    out property <bool> near: area.has-hover;
+    out property <bool> near: area.has-hover || root.keyboard;
+    private property <bool> keyboard;
 
     property <bool> has-frame: root.frame.width > 0;
     clip: true;
@@ -169,6 +170,14 @@ export component VideoPane inherits Rectangle {
         }
     }
     area := TouchArea {
+        accessible-role: button;
+        accessible-label: @tr("Pantalla completa. {}", root.name);
+        accessible-action-default => { root.double-clicked(); }
+        KeyAction {
+            reveal => { root.keyboard = true; }
+            activate => { root.double-clicked(); }
+        }
+        changed has-hover => { if self.has-hover { root.keyboard = false; } }
         double-clicked => { root.double-clicked(); }
         // Quién y a qué calidad: siempre a la vista, abajo a la izquierda.
         Rectangle {
@@ -200,11 +209,12 @@ export component VideoPane inherits Rectangle {
                     color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                     vertical-alignment: center;
+                    overflow: elide;
                 }
             }
         }
         if root.stream && root.width >= 178px: Rectangle {
-            visible: area.has-hover;
+            visible: root.near;
             x: 8px;
             y: 8px;
             width: min(176px, root.width - 80px);
@@ -254,8 +264,10 @@ export component VideoFullscreen inherits Rectangle {
     changed width => { root.panel-resized(self.width / 1px, self.height / 1px); }
     changed height => { root.panel-resized(self.width / 1px, self.height / 1px); }
 
+    private property <bool> keyboard;
     keys := FocusScope {
         key-pressed(event) => {
+            if event.text == Key.Tab { root.keyboard = true; }
             if event.text == Key.Escape || event.text == "f" || event.text == "F" {
                 root.exit();
                 return accept;
@@ -281,12 +293,16 @@ export component VideoFullscreen inherits Rectangle {
         vertical-alignment: center;
     }
     area := TouchArea {
+        accessible-role: button;
+        accessible-label: @tr("Salir de pantalla completa. {}", root.focus-name);
+        accessible-action-default => { root.exit(); }
+        changed has-hover => { if self.has-hover { root.keyboard = false; } }
         double-clicked => { root.exit(); }
         Rectangle {
             y: 0;
             height: 44px;
             background: Theme.scrim;
-            opacity: area.has-hover && area.mouse-y < 140px ? 1 : 0;
+            opacity: root.keyboard || (area.has-hover && area.mouse-y < 140px) ? 1 : 0;
             animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
             HorizontalLayout {
                 padding-left: 12px;
@@ -309,6 +325,7 @@ export component VideoFullscreen inherits Rectangle {
                     color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                     vertical-alignment: center;
+                    overflow: elide;
                 }
                 if root.focus-stream: VerticalLayout {
                     alignment: center;
@@ -322,6 +339,7 @@ export component VideoFullscreen inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     GhostButton {
+                        height: 28px;
                         text: @tr("Salir (Esc)");
                         text-color: Theme.text;
                         clicked => { root.exit(); }

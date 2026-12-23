@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Settings, Action, Card, Hint } from "settings-controls.slint";
+import { Settings, Action, Card, ChipSet, Hint } from "settings-controls.slint";
 
 export struct ShopItem {
     code: string, name: string, description: string, author: string,
@@ -30,8 +30,7 @@ export component ProfileLink inherits Action {
     property <bool> copied;
     changed user-id => { root.copied = false; }
     label: root.copied ? @tr("Enlace copiado") : @tr("Copiar enlace del perfil");
-    width: 208px;
-    clip := TextInput { width: 0px; height: 0px; opacity: 0; read-only: true; }
+    clip := TextInput { accessible-role: none; width: 0px; height: 0px; opacity: 0; read-only: true; }
     clicked => {
         clip.text = PluginShop.profile-url(root.user-id, PluginShop.app-link);
         if clip.text != "" {
@@ -57,27 +56,23 @@ export component ShopList inherits VerticalLayout {
         }
         if PluginShop.busy: Hint { text: @tr("Descargando…"); }
     }
-    HorizontalLayout {
-        spacing: 4px;
-        alignment: start;
-        for title[i] in [@tr("Todo"), @tr("Nativos"), @tr("Declarativos"), @tr("Temas")]: Action {
-            label: title;
-            active: i == root.filter;
-            clicked => { root.filter = i; }
-        }
+    ChipSet {
+        options: [@tr("Todo"), @tr("Nativos"), @tr("Declarativos"), @tr("Temas")];
+        current: root.filter;
+        picked(i) => { root.filter = i; }
     }
     for p in PluginShop.items: VerticalLayout {
         if (root.filter == 0 || (root.filter == 1 && p.category == "nativo")
             || (root.filter == 2 && p.category == "declarativo") || (root.filter == 3 && p.category == "tema"))
             && Settings.matches(p.name + " " + p.description + " " + p.author, root.query): Card {
-            border-color: root.expanded == p.code ? Theme.accent : Theme.divider;
-            animate border-color { duration: Theme.fast; easing: ease-out; }
+            border-color: root.expanded == p.code ? Theme.accent : Theme.hairline;
+            animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
             HorizontalLayout {
                 spacing: 8px;
                 Text {
                     text: p.name;
                     color: Theme.text;
-                    font-weight: 600;
+                    font-weight: Theme.weight-title;
                     overflow: elide;
                     vertical-alignment: center;
                     horizontal-stretch: 1;

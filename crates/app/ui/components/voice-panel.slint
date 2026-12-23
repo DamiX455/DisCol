@@ -1,4 +1,6 @@
-import { ComboBox, ScrollView, Slider, Switch } from "std-widgets.slint";
+import { SpringSwitch } from "common.slint";
+import { ComboBox, ScrollView } from "std-widgets.slint";
+import { Slider } from "slider.slint";
 import { Theme } from "../theme.slint";
 import { IconButton, Glyphs } from "common.slint";
 import { CallStats, CallMeter } from "call-stats.slint";
@@ -43,6 +45,11 @@ export global AudioSettings {
     in-out property <int> noise-level: 2;
     in-out property <int> voice-threshold: -34;
     callback noise-changed(int, int);
+    in-out property <bool> echo-on;
+    in-out property <bool> agc-on;
+    in property <string> echo-status;
+    callback processing-changed(bool, bool);
+    callback refresh-echo();
     // Volumen general de lo que oímos en la llamada (0–200 %).
     in-out property <int> output-volume: 100;
     callback set-output-volume(int);
@@ -69,7 +76,7 @@ component ShareButton inherits Rectangle {
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
 
-    height: 26px;
+    height: 28px;
     border-radius: Theme.corner(6px);
     border-width: focus.has-focus ? 1px : 0px;
     border-color: Theme.accent;
@@ -327,6 +334,7 @@ export component VoicePanel inherits Rectangle {
                     font-weight: Theme.weight-title;
                 }
                 ComboBox {
+                    accessible-label: @tr("Micrófono");
                     model: AudioSettings.inputs;
                     current-index: AudioSettings.input-index;
                     selected => {
@@ -341,6 +349,7 @@ export component VoicePanel inherits Rectangle {
                     font-weight: Theme.weight-title;
                 }
                 ComboBox {
+                    accessible-label: @tr("Altavoces");
                     model: AudioSettings.outputs;
                     current-index: AudioSettings.output-index;
                     selected => {
@@ -440,12 +449,12 @@ export component VoicePanel inherits Rectangle {
                         font-weight: Theme.weight-title;
                         vertical-alignment: center;
                     }
-                    Switch {
+                    SpringSwitch {
                         checked: AudioSettings.cues-on;
-                        accessible-label: @tr("Sonidos al silenciar, ensordecer, entrar y salir");
+                        label: @tr("Sonidos al silenciar, ensordecer, entrar y salir");
                         toggled => {
-                            AudioSettings.cues-on = self.checked;
-                            AudioSettings.cues-changed(self.checked, AudioSettings.cue-volume);
+                            AudioSettings.cues-on = !AudioSettings.cues-on;
+                            AudioSettings.cues-changed(AudioSettings.cues-on, AudioSettings.cue-volume);
                         }
                     }
                 }

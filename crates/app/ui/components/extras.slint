@@ -4,6 +4,7 @@
 
 import { ScrollView, ComboBox } from "std-widgets.slint";
 import { Theme, FadeIn } from "../theme.slint";
+import { Raised } from "common.slint";
 import { Action, Field, Toggle, Hint, Heading, Card } from "settings-controls.slint";
 
 export global Extras {
@@ -17,9 +18,8 @@ export global Extras {
     in-out property <bool> hover: true;
     in-out property <string> monitor-text;
     in-out property <bool> game;
-    in-out property <bool> spotify;
+    in-out property <bool> music;
     in-out property <string> activity-text;
-    in-out property <string> activity-note;
     in-out property <[string]> games;
     in-out property <string> game-error;
     in-out property <[string]> langs;
@@ -27,7 +27,7 @@ export global Extras {
     in-out property <bool> consent;
     in-out property <bool> consent-open;
     in-out property <string> service;
-    // "streamer" | "streamer-auto" | "monitor" | "game" | "spotify" | "consent"
+    // "streamer" | "streamer-auto" | "monitor" | "game" | "music" | "consent"
     callback toggle(string);
     callback set-lang(int);
     // «juego.exe = Nombre»; `true` si entró en la lista.
@@ -80,7 +80,7 @@ export component StatusBar inherits Rectangle {
     Rectangle {
         y: 0;
         height: 1px;
-        background: Theme.divider;
+        background: Theme.hairline;
     }
     Text {
         x: 12px;
@@ -88,7 +88,7 @@ export component StatusBar inherits Rectangle {
         height: parent.height;
         text: Extras.monitor-text;
         color: Theme.text-muted;
-        font-size: 11px;
+        font-size: Theme.type-micro;
         horizontal-alignment: right;
         vertical-alignment: center;
         overflow: elide;
@@ -99,7 +99,7 @@ export component StatusBar inherits Rectangle {
 
 component Line inherits Rectangle {
     height: 1px;
-    background: Theme.divider;
+    background: Theme.hairline;
 }
 
 export component StreamerCard inherits Card {
@@ -122,6 +122,7 @@ export component TranslatorCard inherits Card {
     Heading { text: @tr("Traductor"); }
     Hint { text: @tr("«Traducir» en el menú de un mensaje (clic derecho) pone la traducción debajo. Idioma de destino:"); }
     ComboBox {
+        accessible-label: @tr("Idioma de destino");
         model: Extras.langs;
         current-index: Extras.lang-index;
         selected => { Extras.set-lang(self.current-index); }
@@ -149,13 +150,12 @@ export component ActivityCard inherits Card {
         toggled => { Extras.toggle("game"); }
     }
     Toggle {
-        label: @tr("Mostrar lo que suena en Spotify");
-        checked: Extras.spotify;
-        toggled => { Extras.toggle("spotify"); }
+        label: @tr("Mostrar lo que suena en DiscolFy");
+        checked: Extras.music;
+        toggled => { Extras.toggle("music"); }
     }
-    Hint { text: @tr("Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. Spotify usa la cuenta vinculada en Discord. En «Invisible» no se publica nada."); }
+    Hint { text: @tr("Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. La música es la de YouTube Music dentro de DisCol. En «Invisible» no se publica nada."); }
     if Extras.activity-text != "": Hint { text: @tr("Ahora: {}", Extras.activity-text); color: Theme.text; }
-    if Extras.activity-note != "": Hint { text: Extras.activity-note; color: Theme.warning; }
     Line { }
     Heading { text: @tr("Juegos que se reconocen"); }
     HorizontalLayout {
@@ -165,7 +165,7 @@ export component ActivityCard inherits Card {
             hint: @tr("juego.exe = Nombre");
             accepted => { root.add(); }
         }
-        Action { width: 90px; label: @tr("Añadir"); clicked => { root.add(); } }
+        Action { label: @tr("Añadir"); clicked => { root.add(); } }
     }
     if Extras.game-error != "": Hint { text: Extras.game-error; color: Theme.danger; }
     for name[i] in Extras.games: HorizontalLayout {
@@ -174,7 +174,7 @@ export component ActivityCard inherits Card {
             horizontal-stretch: 1;
             text: name;
             color: Theme.text;
-            font-size: 13px;
+            font-size: Theme.type-label;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -196,7 +196,8 @@ export component TranslateConsent inherits Rectangle {
     popup-fade := FadeIn { }
     opacity: popup-fade.progress;
     callback done(bool);
-    background: Theme.scrim;
+    // El velo sobresale lo que se desplaza el diálogo al entrar.
+    Rectangle { width: root.width + 88px; height: root.height + 88px; background: Theme.scrim; }
     accessible-role: AccessibleRole.groupbox;
     accessible-label: @tr("Traducir con un servicio externo");
     TouchArea { }
@@ -209,13 +210,10 @@ export component TranslateConsent inherits Rectangle {
             return accept;
         }
     }
-    Rectangle {
+    Raised {
+        radius: Theme.radius-panel;
         width: min(440px, parent.width - 32px);
         height: body.preferred-height;
-        border-radius: Theme.corner(10px);
-        background: Theme.surface;
-        border-width: 1px;
-        border-color: Theme.divider;
         body := VerticalLayout {
             padding: 20px;
             spacing: 12px;
@@ -226,8 +224,8 @@ export component TranslateConsent inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
-                Action { width: 110px; label: @tr("Cancelar"); clicked => { root.done(false); } }
-                Action { width: 160px; label: @tr("Aceptar y traducir"); primary: true; clicked => { root.done(true); } }
+                Action { label: @tr("Cancelar"); clicked => { root.done(false); } }
+                Action { label: @tr("Aceptar y traducir"); primary: true; clicked => { root.done(true); } }
             }
         }
     }

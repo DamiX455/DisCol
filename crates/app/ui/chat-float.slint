@@ -1,0 +1,68 @@
+import { Theme } from "theme.slint";
+import { PaneView, ChatColumn } from "components/panes.slint";
+import { IconButton } from "components/common.slint";
+
+export component ChatFloat inherits Window {
+    in property <PaneView> view;
+    in-out property <string> draft <=> column.text;
+    in property <int> max-chars;
+    private property <bool> pinned;
+    callback edited(string, string);
+    callback act(string, string, string, string);
+    callback load(bool);
+    callback shown(string);
+    pure callback index-of(string) -> int;
+    pure callback copy-text-of(string, string) -> string;
+    callback paste() -> bool;
+
+    title: root.view.title + " · DisCol";
+    icon: @image-url("assets/discol.png");
+    always-on-top: root.pinned;
+    min-width: 360px;
+    min-height: 280px;
+    preferred-width: 460px;
+    preferred-height: 520px;
+    max-width: 960px;
+    max-height: 900px;
+    background: Theme.surface-2;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.font-size;
+
+    VerticalLayout {
+        HorizontalLayout {
+            height: 40px;
+            padding-left: 12px;
+            padding-right: 6px;
+            Text {
+                horizontal-stretch: 1;
+                color: Theme.text;
+                font-weight: Theme.weight-title;
+                text: root.view.title;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    glyph: "M6 3h12v2h-2v6l3 3v2h-6v5l-1 2-1-2v-5H5v-2l3-3V5H6z";
+                    label: root.pinned ? @tr("Dejar de mantener encima") : @tr("Mantener siempre encima");
+                    active: root.pinned;
+                    slashed: false;
+                    clicked => { root.pinned = !root.pinned; }
+                }
+            }
+        }
+        column := ChatColumn {
+            vertical-stretch: 1;
+            view: root.view;
+            max-chars: root.max-chars;
+            query(text, cursor) => { root.edited(root.view.channel, text); }
+            act(what, id, data) => { root.act(root.view.channel, what, id, data); }
+            load(older) => { root.load(older); }
+            shown(id) => { root.shown(id); }
+            index-of(id) => { return root.index-of(id); }
+            copy-text-of(what, id) => { return root.copy-text-of(what, id); }
+            paste => { return root.paste(); }
+        }
+    }
+}

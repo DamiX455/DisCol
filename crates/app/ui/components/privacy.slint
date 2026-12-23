@@ -4,7 +4,7 @@
 
 import { Extras } from "extras.slint";
 import { Theme } from "../theme.slint";
-import { Action, Toggle, Hint, Heading, Card } from "settings-controls.slint";
+import { Action, Toggle, Hint, Heading, Card, Rule, Segmented } from "settings-controls.slint";
 import { Sheet } from "sounds.slint";
 
 export struct TrustRow {
@@ -13,6 +13,15 @@ export struct TrustRow {
 }
 
 export global Privacy {
+    in-out property <bool> detect;
+    in-out property <bool> reports;
+    in-out property <bool> connections;
+    in-out property <bool> dm-warning;
+    in-out property <bool> card-warning;
+    in-out property <int> trusted-count;
+    in-out property <string> report;
+    in-out property <string> log;
+    callback trust-identity(string);
     // 0 nunca, 1 todas, 2 las de quien no es amigo.
     in-out property <int> blur;
     in-out property <bool> strip: true;
@@ -50,7 +59,7 @@ component TrustLine inherits HorizontalLayout {
         horizontal-stretch: 1;
         text: root.name;
         color: Theme.text;
-        font-size: 13px;
+        font-size: Theme.type-label;
         vertical-alignment: center;
         overflow: elide;
     }
@@ -63,14 +72,11 @@ export component PrivacyCard inherits Card {
         text: @tr("Difuminar las imágenes del chat hasta pulsarlas");
         color: Theme.text;
     }
-    HorizontalLayout {
-        spacing: 6px;
-        for label[i] in [@tr("Nunca"), @tr("Todas"), @tr("Solo de desconocidos")]: Action {
-            horizontal-stretch: 1;
-            label: label;
-            active: Privacy.blur == i;
-            clicked => { Privacy.set("blur", i); }
-        }
+    Segmented {
+        label: @tr("Difuminar las imágenes del chat hasta pulsarlas");
+        options: [@tr("Nunca"), @tr("Todas"), @tr("Solo de desconocidos")];
+        current: Privacy.blur;
+        picked(i) => { Privacy.set("blur", i); }
     }
     Hint { text: @tr("Desconocido es quien no está en tu lista de amigos. La imagen nítida no se descarga hasta que la pulsas."); }
     Toggle {
@@ -89,6 +95,45 @@ export component PrivacyCard inherits Card {
 
 export component TrustCard inherits Card {
     init => { Privacy.set("load", 0); }
+    Heading { text: @tr("Identidad y seguridad"); }
+    Toggle {
+        label: @tr("Avisar si alguien se parece a un amigo");
+        checked: Privacy.detect;
+        toggled => { Privacy.set("detect", Privacy.detect ? 0 : 1); }
+    }
+    Hint { text: @tr("Solo se comparan nombres y fotos en memoria. Una coincidencia puede ser casual."); }
+    if Privacy.trusted-count > 0: Action {
+        label: @tr("Olvidar las identidades de confianza");
+        clicked => { Privacy.set("reset-identities", 0); }
+    }
+    Hint { text: @tr("En Atajos puedes asignar una tecla global de pánico. Al volver, activa tú el micrófono, la cámara o el directo."); }
+    Rule { }
+    Heading { text: @tr("Conexiones de esta sesión"); }
+    Toggle {
+        label: @tr("Contar solicitudes por dominio en memoria");
+        checked: Privacy.connections;
+        toggled => { Privacy.set("connections", Privacy.connections ? 0 : 1); }
+    }
+    if Privacy.connections: Hint { text: @tr("Último intento y total aproximado por servicio. Al desactivar se borra la lista."); }
+    if Privacy.connections: Action { label: @tr("Actualizar lista"); clicked => { Privacy.set("refresh", 0); } }
+    if Privacy.connections: Text { text: Privacy.log; color: Theme.text; wrap: word-wrap; font-size: Theme.font-size-small; }
+    Rule { }
+    Heading { text: @tr("Último fallo"); }
+    Toggle {
+        label: @tr("Guardar un informe local si la aplicación falla");
+        checked: Privacy.reports;
+        toggled => { Privacy.set("reports", Privacy.reports ? 0 : 1); }
+    }
+    if Privacy.report == "": Hint { text: @tr("No hay informes guardados."); }
+    if Privacy.report != "": Text { text: Privacy.report; color: Theme.text; wrap: word-wrap; }
+    if Privacy.report != "": Hint { text: @tr("Este es el informe completo. GitHub se abre sin adjuntar nada. Tú decides qué publicar."); }
+    if Privacy.report != "": HorizontalLayout {
+        spacing: 6px;
+        Action { label: @tr("Copiar"); clicked => { Privacy.set("copy", 0); } }
+        Action { label: @tr("Borrar"); clicked => { Privacy.set("erase", 0); } }
+        Action { label: @tr("Abrir incidencia"); clicked => { Privacy.set("issue", 0); } }
+    }
+    Rule { }
     Heading { text: @tr("Preguntar antes"); }
     Toggle {
         label: @tr("Confirmar antes de llamar");
@@ -136,10 +181,10 @@ export component PrivacyAsk inherits Sheet {
 
     Rectangle {
         height: names.preferred-height;
-        border-radius: 8px;
-        background: Theme.bg;
-        border-width: 1px;
-        border-color: root.danger ? Theme.danger : Theme.divider;
+        border-radius: Theme.radius-control;
+        background: root.danger ? Theme.danger.with-alpha(0.10) : Theme.fill;
+        border-width: root.danger ? 1px : 0px;
+        border-color: Theme.danger;
         names := VerticalLayout {
             padding: 10px;
             spacing: 2px;

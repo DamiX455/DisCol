@@ -339,6 +339,9 @@ pub struct RingPlayer {
 
 impl RingPlayer {
     pub fn start() -> Option<Self> {
+        if !crate::sounds::events::calls::ring_enabled() {
+            return None;
+        }
         let (tx, rx) = std_mpsc::channel::<()>();
         std::thread::Builder::new()
             .name("timbre".into())
@@ -356,8 +359,6 @@ impl RingPlayer {
 mod tone {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
-
-    use super::ring_sample;
 
     pub fn open() -> Option<cpal::Stream> {
         let device = cpal::default_host().default_output_device()?;
@@ -381,13 +382,14 @@ mod tone {
     ) -> Result<cpal::Stream, cpal::BuildStreamError> {
         let channels = usize::from(config.channels.max(1));
         let rate = config.sample_rate;
+        let sample = crate::sounds::events::calls::ring(rate);
         let mut i = 0u64;
         device.build_output_stream::<T, _, _>(
             config,
             // Computed sample by sample: no buffer, no allocation.
             move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
                 for frame in data.chunks_exact_mut(channels) {
-                    let s = T::from_sample(ring_sample(i, rate));
+                    let s = T::from_sample(sample(i));
                     frame.fill(s);
                     i += 1;
                 }

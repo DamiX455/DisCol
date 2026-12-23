@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Avatar, IconButton } from "common.slint";
+import { Avatar, IconButton, Glyphs, KeyAction } from "common.slint";
 import { Sidebar } from "sidebar.slint";
 
 // Colores del punto de estado. `idle` es Theme.warning (el amarillo de
@@ -39,14 +39,16 @@ export component StatusDot inherits Rectangle {
     in property <length> size: 12px;
     in property <color> ring: Theme.surface;
 
+    // Aro que lo recorta del avatar.
+    property <length> gap: root.size > 16px ? 3px : 2px;
     width: root.size;
     height: root.size;
     border-radius: root.size / 2;
     background: root.ring;
 
     Rectangle {
-        width: root.size - 4px;
-        height: root.size - 4px;
+        width: root.size - root.gap * 2;
+        height: root.size - root.gap * 2;
         border-radius: root.status == "idle" ? 1px : self.width / 2;
         background: (root.status == "invisible" || root.status == "offline") ? transparent : StatusColors.of(root.status);
         border-width: (root.status == "invisible" || root.status == "offline") ? max(2px, root.size / 5) : 0px;
@@ -85,19 +87,21 @@ export component StatusAvatar inherits Rectangle {
         border-radius: Theme.avatar-radius(root.size);
         border-width: self.pulse ? 3px : 1px;
         border-color: StatusColors.of(root.status);
-        animate border-width, border-color { duration: Theme.normal; }
+        animate border-width, border-color { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
     }
     StatusDot {
-        x: root.size - self.width + 2px;
-        y: root.size - self.height + 2px;
-        size: max(12px, root.size * 0.38);
+        // En los avatares grandes el punto crece menos y se centra sobre el
+        // borde del círculo.
+        x: root.size > 48px ? root.size * 0.854 - self.width / 2 : root.size - self.width + 2px;
+        y: self.x;
+        size: root.size > 48px ? round(root.size * 0.25 / 1px) * 1px : max(12px, root.size * 0.38);
         status: root.status;
         ring: root.ring;
     }
 }
 
 // Panel de usuario al pie de la columna de canales: avatar con estado,
-// nombre, estado personalizado y el engranaje del perfil. Un clic en el
+// nombre, estado personalizado y el engranaje de Ajustes. Un clic en el
 // avatar o el nombre abre el menú de estado.
 export component UserPanel inherits Rectangle {
     in property <image> avatar;
@@ -109,10 +113,9 @@ export component UserPanel inherits Rectangle {
     in property <bool> menu-open;
     callback open-status();
     callback open-profile();
-    // «Ajustes de la app» (inicio, tamaño, avisos, atajos).
-    callback open-settings();
 
-    height: 52px;
+    // Con el texto ampliado crece: los dos renglones caben siempre.
+    height: max(56px, 16px + 40px * Theme.zoom);
     // El ancho lo manda la lista de canales, también mientras se pliega.
     min-width: 64px;
     background: Theme.bg;
@@ -122,21 +125,21 @@ export component UserPanel inherits Rectangle {
     Rectangle {
         height: 1px;
         y: 0;
-        background: Theme.divider;
+        background: Theme.hairline;
     }
 
     HorizontalLayout {
-        padding-left: Sidebar.folded ? 12px : 8px;
-        padding-right: Sidebar.folded ? 4px : 6px;
-        padding-top: 8px;
-        padding-bottom: 8px;
+        padding-left: Sidebar.slim ? 12px : 8px;
+        padding-right: Sidebar.slim ? 4px : 6px;
+        padding-top: 6px;
+        padding-bottom: 6px;
         spacing: 4px;
 
         me := Rectangle {
             horizontal-stretch: 1;
-            border-radius: 6px;
-            background: who.pressed ? Theme.selected : who.has-hover || root.menu-open ? Theme.hover : transparent;
-            animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            border-radius: Theme.radius-control;
+            background: who.pressed ? Theme.fill-pressed : who.has-hover || root.menu-open ? Theme.fill : transparent;
+            animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
             accessible-role: button;
             accessible-label: @tr("{}, {}. Cambiar estado", root.name, StatusColors.label(root.status));
             accessible-action-default => { root.open-status(); }
@@ -155,7 +158,7 @@ export component UserPanel inherits Rectangle {
                         ring: Theme.bg;
                     }
                 }
-                if !Sidebar.folded: VerticalLayout {
+                if !Sidebar.slim: VerticalLayout {
                     alignment: center;
                     spacing: 0px;
                     Text {
@@ -172,28 +175,19 @@ export component UserPanel inherits Rectangle {
                     }
                 }
             }
+            KeyAction { activate => { root.open-status(); } }
             who := TouchArea {
                 mouse-cursor: pointer;
                 clicked => { root.open-status(); }
             }
         }
 
-        if !Sidebar.folded: VerticalLayout {
-            alignment: center;
-            IconButton {
-                label: @tr("Ajustes de la app");
-                // Tres reguladores (sliders).
-                glyph: "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z";
-                slashed: false;
-                clicked => { root.open-settings(); }
-            }
-        }
-
-        if !Sidebar.folded: VerticalLayout {
+        if !Sidebar.slim: VerticalLayout {
             alignment: center;
             IconButton {
                 label: @tr("Ajustes (Ctrl+,)");
-                glyph: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z";
+                glyph: Glyphs.gear;
+                line: true;
                 slashed: false;
                 clicked => { root.open-profile(); }
             }

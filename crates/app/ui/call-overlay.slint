@@ -7,7 +7,7 @@
 // la pantalla de llamada, sin copia.
 
 import { Theme, FadeIn } from "theme.slint";
-import { Avatar, Glyphs } from "components/common.slint";
+import { KeyAction, Avatar, Glyphs } from "components/common.slint";
 import { CallTile } from "components/call-screen.slint";
 
 component MiniButton inherits Rectangle {
@@ -15,13 +15,14 @@ component MiniButton inherits Rectangle {
     in property <string> label;
     in property <bool> active;
     in property <bool> slashed;
-    out property <bool> hovered: touch.has-hover;
+    out property <bool> hovered: touch.has-hover || keys.has-focus;
     callback clicked();
 
     accessible-role: button;
     accessible-label: root.label;
     accessible-checked: root.active;
     accessible-action-default => { root.clicked(); }
+    keys := KeyAction { activate => { root.clicked(); } }
 
     width: 32px;
     height: 32px;
@@ -34,7 +35,7 @@ component MiniButton inherits Rectangle {
         height: 16px;
         viewbox-width: 24;
         viewbox-height: 24;
-        fill: root.active ? Theme.on-accent : Theme.text;
+        fill: root.active ? Theme.on-status : Theme.text;
         commands: root.glyph;
     }
     if root.slashed: Path {
@@ -42,7 +43,7 @@ component MiniButton inherits Rectangle {
         height: 16px;
         viewbox-width: 24;
         viewbox-height: 24;
-        stroke: Theme.on-accent;
+        stroke: Theme.on-status;
         stroke-width: 2.4px;
         commands: Glyphs.slash;
     }
@@ -89,7 +90,8 @@ export component CallOverlay inherits Window {
 
     // Caben tres caras; con más, dos y «+N».
     property <int> faces: root.people.length > 3 ? 2 : root.people.length;
-    property <bool> near: area.has-hover || mute.hovered || leave.hovered || open.hovered;
+    private property <bool> keyboard;
+    property <bool> near: root.keyboard || area.has-hover || mute.hovered || leave.hovered || open.hovered;
 
     // Arrastre: debajo de todo, los botones lo tapan.
     area := TouchArea {
@@ -100,12 +102,21 @@ export component CallOverlay inherits Window {
                 root.drag();
             }
         }
+        KeyAction {
+            enabled: !root.game;
+            accessible-role: button;
+            accessible-label: @tr("Volver a DisCol");
+            accessible-action-default => { root.back(); }
+            reveal => { root.keyboard = true; }
+            activate => { root.back(); }
+        }
+        changed has-hover => { if self.has-hover { root.keyboard = false; } }
         double-clicked => { root.back(); }
     }
 
     window-fade := FadeIn { }
     for person[i] in root.people: Rectangle {
-        visible: i < root.faces;
+        visible: !root.game && i < root.faces;
         x: 10px + i * 26px;
         width: 36px;
         height: 36px;
@@ -118,7 +129,7 @@ export component CallOverlay inherits Window {
             initials: person.initials;
         }
     }
-    if root.people.length > root.faces: Rectangle {
+    if !root.game && root.people.length > root.faces: Rectangle {
         opacity: window-fade.progress;
         x: 10px + root.faces * 26px;
         width: 36px;
@@ -161,7 +172,7 @@ export component CallOverlay inherits Window {
         }
     }
 
-    // Los botones, solo con el ratón encima.
+    // El teclado también puede revelar la barra sin mover el ratón.
     HorizontalLayout {
         opacity: window-fade.progress;
         visible: !root.game && root.near;

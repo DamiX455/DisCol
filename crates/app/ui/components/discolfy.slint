@@ -1,61 +1,88 @@
 import { SongCard, SongPreview } from "song-card.slint";
 export { SongPreview }
 import { Theme } from "../theme.slint";
-import { ScrollView, Slider } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Slider } from "slider.slint";
+import { Backdrop } from "backdrop.slint";
+import { Segmented, Rule } from "settings-controls.slint";
+import { SpringTrack } from "spring.slint";
+import { Glyphs, KeyAction, LineIcon } from "common.slint";
+
+// Un renglón de la línea que suena y el tramo (ms) en el que se colorea.
+export struct KaraokeRow { text: string, from: int, to: int }
 
 export global DiscolFy {
     in-out property <bool> active;
     in-out property <bool> opened;
+    in-out property <bool> karaoke;
     in-out property <bool> playing;
-    in-out property <bool> spotify;
-    in-out property <bool> colors;
-    in-out property <color> tint;
-    in-out property <bool> local;
-    in-out property <bool> liked;
-    in-out property <bool> expanded;
-    in-out property <string> track-id;
-    in-out property <string> started;
-    in-out property <string> profile;
-    in-out property <[string]> verses;
-    in-out property <int> line-index: -1;
+    in-out property <bool> ad;
+    // 0 explorar, 1 sonando, 2 letra, 3 ajustes.
     in-out property <int> tab;
-    in-out property <[image]> covers;
-    in-out property <[bool]> can-add;
-    in-out property <float> volume: 50;
+    in-out property <string> track-id;
+    in-out property <string> title;
+    in-out property <string> artist;
+    in-out property <image> art;
+    in-out property <color> tint;
+    in-out property <string> started;
+    in-out property <int> duration;
+    // Posición (ms) en el momento de `place-sync`.
+    in-out property <int> place;
+    in-out property <int> place-sync;
+    in-out property <string> lyrics;
+    in-out property <[string]> verses;
+    in-out property <[int]> verse-times;
+    in-out property <[KaraokeRow]> rows;
+    in-out property <int> line-index: -1;
+    in-out property <int> next-at: -1;
+    in-out property <bool> resting;
+    // Posición de la letra (ms) en el momento de `sync`.
+    in-out property <int> clock;
+    in-out property <int> sync;
+    in-out property <bool> colors: true;
+    in-out property <bool> duck;
+    in-out property <bool> vinyl;
+    in-out property <bool> wave: true;
+    in-out property <float> volume: 70;
+    in-out property <int> offset;
+    in-out property <string> note;
+    // El ratón está sobre la letra: no se desplaza sola.
+    in-out property <bool> reading;
+    // Hay un fondo detrás: ahí valen las transparencias de Ajustes y el texto
+    // lleva contorno. Sin fondo, el cajón es una superficie normal.
+    out property <bool> airy: Backdrop.photo > 0 || Backdrop.active;
+    out property <color> drawer-bg: root.airy ? Theme.panel-color(Theme.surface, Theme.discolfy-alpha) : Theme.surface;
+    out property <color> player-bg: root.airy ? Theme.panel-color(Theme.surface, Theme.discolfy-player-alpha) : Theme.fill;
+    callback command(string, int, string);
+    public function send(name: string) { root.command(name, 0, ""); }
     public function change-volume(n: int) {
         root.volume = max(0, min(100, n));
         root.command("volume", round(root.volume), "");
     }
-    in-out property <bool> premium;
-    in-out property <bool> free;
-    in-out property <bool> keys;
-    in-out property <bool> share;
-
-    in-out property <bool> ad;
-
-    in-out property <string> title;
-    in-out property <string> artist;
-    in-out property <image> art;
-    in-out property <float> progress;
-    out property <color> drawer-bg: Theme.panel-color(Theme.surface, Theme.discolfy-alpha);
-    out property <color> player-bg: Theme.panel-color(Theme.surface, Theme.discolfy-player-alpha);
-    in-out property <string> note;
-    in-out property <string> lyrics;
-    in-out property <[string]> rows;
-    callback command(string, int, string);
-    public function send(name: string) { root.command(name, 0, ""); }
+    public function choose(i: int) { root.tab = i; root.command("tab", i, ""); }
     public function toggle-panel() {
-        root.expanded = false;
-        root.tab = 0;
         root.opened = !root.opened;
         root.send(root.opened ? "open" : "close");
+    }
+    public function find(q: string) {
+        root.opened = true;
+        root.tab = 0;
+        root.command("search", 0, q);
+        root.send("open");
+    }
+    public function show-karaoke(on: bool) {
+        root.karaoke = on;
+        root.command("karaoke", on ? 1 : 0, "");
+    }
+    public pure function time(ms: int) -> string {
+        floor(ms / 60000) + ":" + (mod(floor(ms / 1000), 60) < 10 ? "0" : "") + mod(floor(ms / 1000), 60)
     }
 }
 
 component MusicText inherits Text {
     in property <color> ink: Theme.text;
     in property <int> transparency: Theme.discolfy-alpha;
-    property <color> outline: Theme.outline(root.ink, Theme.surface, root.transparency);
+    property <color> outline: DiscolFy.airy ? Theme.outline(root.ink, Theme.surface, root.transparency) : transparent;
     color: root.ink;
     stroke: root.outline;
     stroke-width: root.outline == transparent ? 0px : 1px;
@@ -64,286 +91,639 @@ component MusicText inherits Text {
 component MusicButton inherits Rectangle {
     in property <int> transparency: Theme.discolfy-alpha;
     in property <string> label;
+    in property <string> name: root.label;
     in property <bool> selected;
+    // Sin fondo propio hasta pasar el ratón.
+    in property <bool> flat;
+    // Dibujo de línea (`Glyphs`) delante del texto, o solo si no hay texto.
+    in property <string> glyph;
+    in property <color> ink: Theme.text;
     callback hit();
     accessible-role: button;
-    accessible-label: root.label;
+    accessible-label: root.name;
     accessible-action-default => { root.hit(); }
-    height: 28px;
-    min-width: 26px;
-    border-radius: 9px;
-    background: root.selected ? Theme.accent.with-alpha(0.16) : touch.has-hover ? Theme.text.with-alpha(0.08) : transparent;
-    border-width: 1px;
-    border-color: root.selected ? Theme.accent : touch.has-hover ? Theme.text.with-alpha(0.45) : transparent;
-    MusicText {
-        text: root.label; transparency: root.transparency;
-        font-size: 12px; font-weight: 600; horizontal-alignment: center;
-        vertical-alignment: center; overflow: elide; width: parent.width;
+    height: 30px;
+    preferred-width: root.label == "" ? 30px : caption.preferred-width + 22px + (root.glyph != "" ? 20px : 0px);
+    min-width: 28px;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-control;
+    background: touch.pressed || root.selected ? Theme.fill-pressed : touch.has-hover ? Theme.fill-hover : root.flat ? transparent : Theme.fill;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    if root.glyph != "": LineIcon {
+        x: root.label == "" ? (parent.width - self.width) / 2 : 10px;
+        width: root.label == "" ? 18px : 16px;
+        height: self.width;
+        tint: root.ink;
+        commands: root.glyph;
     }
+    caption := MusicText {
+        x: root.glyph != "" ? 30px : 4px;
+        y: touch.pressed && !Theme.reduce-motion ? 1px : 0px;
+        text: root.label; transparency: root.transparency;
+        ink: root.ink;
+        font-size: Theme.font-size-small; font-weight: Theme.weight-title;
+        horizontal-alignment: root.glyph != "" ? left : center;
+        vertical-alignment: center; overflow: elide; width: parent.width - self.x - 4px; height: parent.height;
+    }
+    KeyAction { activate => { root.hit(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.hit(); } }
 }
 
-component Caption inherits MusicText {
-    font-size: 12px;
-    wrap: word-wrap;
+component Caption inherits MusicText { font-size: Theme.font-size-small; wrap: word-wrap; }
+
+// Botón redondo de reproducción, dibujado: sin fuentes ni imágenes.
+component RoundButton inherits Rectangle {
+    in property <string> kind;
+    in property <string> name;
+    in property <color> ink: Theme.text;
+    in property <color> fill: transparent;
+    in property <bool> enabled: true;
+    callback hit();
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.hit(); } }
+    width: 36px; height: root.width;
+    border-radius: root.width / 2;
+    opacity: root.enabled ? 1 : 0.4;
+    background: root.fill != transparent ? root.fill.with-alpha(touch.has-hover ? 1 : 0.9)
+        : touch.has-hover && root.enabled ? root.ink.with-alpha(touch.pressed ? 0.18 : 0.12) : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    KeyAction { enabled: root.enabled; ring: root.width / 2; activate => { root.hit(); } }
+    Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (touch.pressed && !Theme.reduce-motion ? 1px : 0px);
+        width: parent.width * 0.42; height: self.width;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: root.ink;
+        commands: root.kind == "play" ? "M5 2 L22 12 L5 22 Z"
+            : root.kind == "pause" ? "M4 2 H9 V22 H4 Z M15 2 H20 V22 H15 Z"
+            : root.kind == "next" ? "M3 3 L16 12 L3 21 Z M17 3 H21 V21 H17 Z"
+            : "M21 3 L8 12 L21 21 Z M3 3 H7 V21 H3 Z";
+    }
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { if root.enabled { root.hit(); } }
+    }
 }
 
-component Field inherits Rectangle {
-    in property <string> hint;
+export component Transport inherits HorizontalLayout {
+    in property <color> ink: Theme.text;
+    in property <length> size: 28px;
+    spacing: 4px;
+    alignment: center;
+    RoundButton { width: root.size; kind: "prev"; name: @tr("Canción anterior"); ink: root.ink; enabled: !DiscolFy.ad; hit => { DiscolFy.send("prev"); } }
+    RoundButton { width: root.size; kind: DiscolFy.playing ? "pause" : "play"; name: DiscolFy.playing ? @tr("Pausar") : @tr("Reproducir"); ink: Theme.on-accent; fill: Theme.accent-fill; hit => { DiscolFy.send("toggle"); } }
+    RoundButton { width: root.size; kind: "next"; name: @tr("Canción siguiente"); ink: root.ink; enabled: !DiscolFy.ad; hit => { DiscolFy.send("next"); } }
+}
 
-    in-out property <string> value <=> input.text;
-    callback submit();
-    height: 34px; border-radius: 10px;
-    border-width: 1px; border-color: input.has-focus ? Theme.accent : Theme.text.with-alpha(0.25);
-    if input.text == "": MusicText {
-        x: 10px; width: parent.width - 20px; text: root.hint;
-        font-size: 13px; vertical-alignment: center;
+// Barra de progreso: ondulada por lo ya escuchado, recta por lo que queda.
+component Progress inherits Rectangle {
+    in property <color> ink: Theme.text;
+    in property <color> mark: Theme.accent;
+    private property <int> now: DiscolFy.place;
+    private property <duration> since;
+    private property <int> sync: DiscolFy.place-sync;
+    private property <float> part: DiscolFy.duration > 0 ? max(0, min(1, root.now / DiscolFy.duration)) : 0;
+    changed sync => { root.since = animation-tick(); root.now = DiscolFy.place; }
+    init => { root.since = animation-tick(); }
+    height: 32px;
+    accessible-role: slider;
+    accessible-label: @tr("Posición de la canción");
+    accessible-value: DiscolFy.time(root.now);
+    accessible-action-increment => { root.jump(5000); }
+    accessible-action-decrement => { root.jump(-5000); }
+    function jump(by: int) {
+        if !DiscolFy.ad && DiscolFy.duration > 0 {
+            root.now = max(0, min(DiscolFy.duration, root.now + by));
+            DiscolFy.command("seek", root.now, "");
+        }
     }
-    // TextInput no admite trazo. La sombra usa el mismo enmascarado del campo.
-    property <color> shadow: Theme.outline(Theme.text, Theme.surface, Theme.discolfy-alpha);
-    if input.text != "" && root.shadow != transparent: TextInput {
-        x: input.x + 1px; y: 1px; width: input.width; height: input.height;
-        single-line: true; vertical-alignment: center; font-size: input.font-size;
-        text: input.text; input-type: input.input-type; color: root.shadow;
-        enabled: false; read-only: true; accessible-role: none;
+    arrows := FocusScope {
+        focus-on-click: false;
+        enabled: !DiscolFy.ad && DiscolFy.duration > 0;
+        key-pressed(e) => {
+            if e.modifiers.control { return reject; }
+            if e.text == Key.LeftArrow { root.jump(-5000); return accept; }
+            if e.text == Key.RightArrow { root.jump(5000); return accept; }
+            return reject;
+        }
     }
-    input := TextInput {
-        x: 10px; width: parent.width - 20px; height: parent.height;
-        single-line: true; vertical-alignment: center; font-size: 13px;
+    Timer {
+        interval: 500ms;
+        running: DiscolFy.playing && root.visible;
+        triggered => { root.now = min(DiscolFy.duration, DiscolFy.place + (animation-tick() - root.since) / 1ms); }
+    }
+    line := Rectangle {
+        y: 2px; height: 14px;
+        Rectangle {
+            x: parent.width * root.part; width: parent.width - self.x;
+            height: 3px; border-radius: 1.5px;
+            background: root.ink.with-alpha(0.22);
+        }
+        if !DiscolFy.wave: Rectangle {
+            x: 0px; width: parent.width * root.part;
+            height: 3px; border-radius: 1.5px; background: root.mark;
+        }
+        if DiscolFy.wave: Rectangle {
+            x: 0px; width: parent.width * root.part; clip: true;
+            Path {
+                // El trazo no cuenta para el tamaño: sin este margen, encoge y se descentra.
+                x: -1.25px; y: -1.25px; width: 962.5px; height: 16.5px;
+                viewbox-width: 960; viewbox-height: 14;
+                stroke: root.mark; stroke-width: 2.5px;
+                commands: "M0 7 Q6 1 12 7 T24 7 T36 7 T48 7 T60 7 T72 7 T84 7 T96 7 T108 7 T120 7 T132 7 T144 7 T156 7 T168 7 T180 7 T192 7 T204 7 T216 7 T228 7 T240 7 T252 7 T264 7 T276 7 T288 7 T300 7 T312 7 T324 7 T336 7 T348 7 T360 7 T372 7 T384 7 T396 7 T408 7 T420 7 T432 7 T444 7 T456 7 T468 7 T480 7 T492 7 T504 7 T516 7 T528 7 T540 7 T552 7 T564 7 T576 7 T588 7 T600 7 T612 7 T624 7 T636 7 T648 7 T660 7 T672 7 T684 7 T696 7 T708 7 T720 7 T732 7 T744 7 T756 7 T768 7 T780 7 T792 7 T804 7 T816 7 T828 7 T840 7 T852 7 T864 7 T876 7 T888 7 T900 7 T912 7 T924 7 T936 7 T948 7 T960 7";
+            }
+        }
+        Rectangle {
+            x: parent.width * root.part - 6px; width: 12px; height: 12px; border-radius: 6px;
+            background: root.mark;
+            border-width: arrows.has-focus ? 2px : 0px; border-color: Theme.focus;
+        }
+        if !DiscolFy.ad && DiscolFy.duration > 0: seek := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.now = DiscolFy.duration * max(0, min(1, seek.mouse-x / seek.width));
+                DiscolFy.command("seek", root.now, "");
+            }
+        }
+    }
+    MusicText { x: 0px; y: 17px; text: DiscolFy.time(root.now); ink: root.ink; opacity: 0.8; font-size: Theme.type-micro; }
+    MusicText { x: parent.width - self.width; y: 17px; text: DiscolFy.time(DiscolFy.duration); ink: root.ink; opacity: 0.8; font-size: Theme.type-micro; }
+}
 
-        color: Theme.text; accepted => { root.submit(); }
+// Funda con la carátula. El disco asoma y gira (dos reflejos) si se activa.
+component Sleeve inherits Rectangle {
+    in property <length> size: 180px;
+    private property <angle> turn;
+    private property <float> shown: DiscolFy.vinyl && DiscolFy.title != "" ? 1 : 0;
+    animate shown { duration: Theme.slow; easing: cubic-bezier(0.2, 0, 0, 1); }
+    width: root.size * (1 + 0.42 * root.shown); height: root.size;
+    Timer {
+        interval: 60ms;
+        running: DiscolFy.vinyl && DiscolFy.playing && root.visible && !Theme.reduce-motion && !Theme.low-power;
+        triggered => { root.turn = mod(root.turn / 1deg + 12, 360) * 1deg; }
+    }
+    if root.shown > 0: disc := Rectangle {
+        x: root.size * 0.47 * root.shown; y: root.size * 0.04;
+        width: root.size * 0.92; height: self.width; border-radius: self.width / 2;
+        background: #0b0b0d;
+        for r in [0.86, 0.72, 0.58]: Rectangle {
+            width: disc.width * r; height: self.width; border-radius: self.width / 2;
+            border-width: 1px; border-color: #ffffff14;
+        }
+        for i in 2: Rectangle {
+            property <angle> at: root.turn + i * 180deg;
+            x: disc.width / 2 + cos(self.at) * disc.width * 0.36 - self.width / 2;
+            y: disc.width / 2 + sin(self.at) * disc.width * 0.36 - self.height / 2;
+            width: disc.width * 0.09; height: self.width; border-radius: self.width / 2;
+            background: #ffffff1c;
+        }
+        Rectangle {
+            width: disc.width * 0.34; height: self.width; border-radius: self.width / 2;
+            background: DiscolFy.tint == transparent ? Theme.accent : DiscolFy.tint;
+            Rectangle { width: 6px; height: 6px; border-radius: 3px; background: #0b0b0d; }
+        }
+    }
+    // La sombra va en su propia capa: la de la carátula recorta.
+    if !Theme.low-power && DiscolFy.art.width > 0: Rectangle {
+        x: 0px; width: root.size; height: root.size; border-radius: Theme.radius-card;
+        background: Theme.surface-3;
+        drop-shadow-blur: 28px; drop-shadow-offset-y: 10px;
+        drop-shadow-color: Theme.light ? Theme.shadow : DiscolFy.tint == transparent ? Theme.shadow : DiscolFy.tint.darker(0.9).with-alpha(0.55);
+    }
+    Rectangle {
+        x: 0px; width: root.size; height: root.size;
+        border-radius: Theme.radius-card; clip: true; background: DiscolFy.art.width > 0 ? Theme.surface-3 : Theme.fill;
+        if DiscolFy.art.width == 0: LineIcon { width: root.size * 0.28; height: self.width; weight: 2px; tint: Theme.text-faint; commands: Glyphs.note; }
+        Image { source: DiscolFy.art; width: 100%; height: 100%; image-fit: cover; }
+        Rectangle { border-radius: Theme.radius-card; border-width: 1px; border-color: Theme.text.with-alpha(0.12); }
     }
 }
 
-component Transport inherits HorizontalLayout {
-    spacing: 3px;
-    MusicButton { transparency: Theme.discolfy-player-alpha; label: "⏮"; hit => { DiscolFy.send("prev"); } }
-    MusicButton { transparency: Theme.discolfy-player-alpha; label: DiscolFy.playing ? "Ⅱ" : "▶"; selected: true; hit => { DiscolFy.send("toggle"); } }
-    MusicButton { transparency: Theme.discolfy-player-alpha; label: "⏭"; hit => { DiscolFy.send("next"); } }
-}
-
+// Dos renglones en 28 px: el texto crece solo hasta donde caben.
 component TrackInfo inherits Rectangle {
     Rectangle {
         x: 2px; y: 2px; width: 24px; height: 24px; clip: true; border-radius: 6px;
-        MusicText { transparency: Theme.discolfy-player-alpha; text: "♫"; horizontal-alignment: center; vertical-alignment: center; }
-        Image { source: DiscolFy.art; image-fit: cover; }
+        if DiscolFy.art.width == 0: LineIcon { width: 16px; height: 16px; commands: Glyphs.note; }
+        Image { source: DiscolFy.art; width: 100%; height: 100%; image-fit: cover; }
     }
     VerticalLayout {
         x: 33px; width: parent.width - 36px;
-        MusicText { transparency: Theme.discolfy-player-alpha; text: DiscolFy.title == "" ? "DiscolFy" : DiscolFy.title; font-size: 12px; font-weight: 600; overflow: elide; }
-        MusicText { transparency: Theme.discolfy-player-alpha; text: DiscolFy.artist == "" ? @tr("Música") : DiscolFy.artist; ink: Theme.text-muted; font-size: 11px; overflow: elide; }
+        MusicText { transparency: Theme.discolfy-player-alpha; text: DiscolFy.title == "" ? "DiscolFy" : DiscolFy.title; font-size: min(Theme.font-size-small, 13px); font-weight: Theme.weight-title; overflow: elide; }
+        MusicText { transparency: Theme.discolfy-player-alpha; text: DiscolFy.artist == "" ? "YouTube Music" : DiscolFy.artist; ink: Theme.text-muted; font-size: min(Theme.type-micro, 12px); overflow: elide; }
     }
 }
 
 export component DiscolFyMini inherits Rectangle {
     height: 30px;
-    width: DiscolFy.active ? 292px : 94px;
-    background: DiscolFy.player-bg; border-radius: 12px;
+    width: DiscolFy.active ? 296px : 94px * max(1, Theme.zoom);
+    background: DiscolFy.active ? DiscolFy.player-bg : transparent; border-radius: 15px;
     HorizontalLayout {
         alignment: center; spacing: 4px; padding-left: 4px; padding-right: 4px;
-        if !DiscolFy.active: MusicButton { transparency: Theme.discolfy-player-alpha; width: 86px; label: "♫ DiscolFy"; hit => { DiscolFy.toggle-panel(); } }
+        if !DiscolFy.active: MusicButton { transparency: Theme.discolfy-player-alpha; flat: true; glyph: Glyphs.note; ink: Theme.text-muted; label: "DiscolFy"; hit => { DiscolFy.toggle-panel(); } }
         if DiscolFy.active: TrackInfo {
-            width: 186px; height: 28px; border-radius: 9px;
-            border-width: 1px; border-color: area.has-hover ? Theme.text.with-alpha(0.3) : transparent;
+            width: 186px; height: 28px; border-radius: 14px;
+            background: area.has-hover ? Theme.fill : transparent;
+            animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+            KeyAction { ring: 14px; activate => { DiscolFy.toggle-panel(); } }
+            accessible-role: button;
+            accessible-label: @tr("Abrir o cerrar DiscolFy. {} de {}", DiscolFy.title, DiscolFy.artist);
+            accessible-expanded: DiscolFy.opened;
+            accessible-action-default => { DiscolFy.toggle-panel(); }
             area := TouchArea { mouse-cursor: pointer; clicked => { DiscolFy.toggle-panel(); } }
         }
-        if DiscolFy.active: Transport { width: 90px; }
+        if DiscolFy.active: Transport { width: 94px; }
     }
 }
 
-component NowPlaying inherits Rectangle {
-    vertical-stretch: 0;
-    background: DiscolFy.player-bg;
-    border-radius: 12px;
-    VerticalLayout {
-        padding: 9px; spacing: 6px;
-        HorizontalLayout {
-            spacing: 6px; height: 28px;
-            TrackInfo { horizontal-stretch: 1; }
-            Transport { width: 90px; }
-        }
-        if !DiscolFy.ad && DiscolFy.title != "": Rectangle {
-            height: 3px; border-radius: 1.5px; background: Theme.text.with-alpha(0.22);
-            Rectangle { width: parent.width * DiscolFy.progress; border-radius: 1.5px; background: Theme.accent; }
-        }
-        if DiscolFy.premium: HorizontalLayout {
-            spacing: 6px;
-            MusicText { transparency: Theme.discolfy-player-alpha; text: @tr("Volumen"); font-size: 12px; vertical-alignment: center; }
-            volume := Slider { minimum: 0; maximum: 100; value <=> DiscolFy.volume; horizontal-stretch: 1; }
-            MusicButton { transparency: Theme.discolfy-player-alpha; width: 82px; label: @tr("Fijar {} %", round(volume.value)); hit => { DiscolFy.change-volume(round(volume.value)); } }
-        }
-    }
-}
-
-component Accounts inherits VerticalLayout {
-    property <bool> advanced;
-    property <string> client;
-    spacing: 8px; alignment: start;
-    if !DiscolFy.spotify: VerticalLayout {
-        spacing: 10px;
-        MusicText { text: @tr("Tu música en DisCol"); font-weight: 700; font-size: 19px; }
-        Caption { text: @tr("En el navegador, elige «Continuar con Google» en la página de Spotify."); }
-        MusicButton { label: @tr("Iniciar sesión con Google"); selected: true; hit => { DiscolFy.command("connect", 0, root.client); } }
-        MusicButton { label: @tr("Avanzado"); selected: root.advanced; hit => { root.advanced = !root.advanced; } }
-        if root.advanced: VerticalLayout {
-            spacing: 5px;
-            Caption { text: @tr("Para usar tu aplicación, registra http://127.0.0.1:8000/callback en Spotify. PKCE usa un puerto libre al iniciar sesión."); }
-            Field { hint: @tr("Client ID de Spotify"); value <=> root.client; }
-        }
-    }
-    if DiscolFy.spotify: VerticalLayout {
-        spacing: 6px;
-        MusicButton { label: @tr("Desconectar Spotify"); hit => { DiscolFy.send("disconnect"); } }
-        if !DiscolFy.free: MusicButton { label: @tr("Tengo Premium"); selected: DiscolFy.premium; hit => { DiscolFy.send("premium"); } }
-        Caption { text: @tr("Confirma tu plan si Spotify no lo indica. El control de la reproducción requiere Premium."); }
-        MusicButton { label: @tr("Mostrar lo que escucho en mi actividad"); selected: DiscolFy.share; hit => { DiscolFy.send("share"); } }
-        MusicButton { label: @tr("Usar el color de la carátula"); selected: DiscolFy.colors; hit => { DiscolFy.send("colors"); } }
-        MusicButton { label: @tr("Teclas multimedia"); selected: DiscolFy.keys; hit => { DiscolFy.send("keys"); } }
-        Caption { text: @tr("En el cajón usa Ctrl + Espacio para pausar, Ctrl + ← o → para cambiar, Ctrl + ↑ o ↓ para el volumen y Ctrl + M para guardar."); }
-        Caption { text: @tr("Ecualizador no disponible. Spotify no expone el audio protegido al procesamiento de Web Audio."); }
-    }
+component Switch inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in property <bool> on;
+    in property <string> key;
+    in property <bool> last;
+    height: hint-text.y + hint-text.height + 12px;
+    KeyAction { activate => { DiscolFy.command("pref", 0, root.key); } }
+    if !root.last: Rule { x: 14px; y: parent.height - 1px; width: parent.width - 28px; }
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checked: root.on;
+    accessible-action-default => { DiscolFy.command("pref", 0, root.key); }
+    MusicText { x: 14px; y: 11px; width: parent.width - 80px; text: root.label; font-size: Theme.font-size; overflow: elide; }
+    hint-text := Caption { x: 14px; y: 11px + 20px * Theme.zoom; width: parent.width - 80px; text: root.hint; ink: Theme.text-muted; }
+    SpringTrack { x: parent.width - self.width - 14px; checked: root.on; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { DiscolFy.command("pref", 0, root.key); } }
 }
 
 component Drawer inherits Rectangle {
-    property <int> tab <=> DiscolFy.tab;
-    function choose(i: int) { root.tab = i; DiscolFy.command("tab", i, ""); }
     init => { shortcuts.focus(); }
     shortcuts := FocusScope {
         key-pressed(e) => {
-            if !e.modifiers.control || !DiscolFy.spotify { return reject; }
+            if e.text == Key.Escape { DiscolFy.toggle-panel(); return accept; }
+            if !e.modifiers.control { return reject; }
             if e.text == " " { DiscolFy.send("toggle"); return accept; }
             if e.text == Key.RightArrow { DiscolFy.send("next"); return accept; }
             if e.text == Key.LeftArrow { DiscolFy.send("prev"); return accept; }
             if e.text == Key.UpArrow { DiscolFy.change-volume(round(DiscolFy.volume) + 5); return accept; }
             if e.text == Key.DownArrow { DiscolFy.change-volume(round(DiscolFy.volume) - 5); return accept; }
-            if e.text == "m" { DiscolFy.send("like"); return accept; }
             return reject;
         }
     }
-    border-radius: 18px; background: DiscolFy.drawer-bg;
+    border-radius: Theme.radius-panel; background: DiscolFy.drawer-bg;
+    border-width: DiscolFy.airy ? 0px : 1px; border-color: Theme.hairline;
     TouchArea {}
-    VerticalLayout {
-        padding: 14px; spacing: 9px;
-        HorizontalLayout {
-            spacing: 5px;
-            MusicText { text: "DiscolFy"; font-size: 19px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
-            MusicButton { width: 68px; label: @tr("Ajustes"); selected: root.tab == 4; hit => { root.choose(4); } }
-            MusicButton { width: 62px; label: @tr("Apagar"); hit => { DiscolFy.opened = false; DiscolFy.send("off"); } }
-            MusicButton { width: 30px; label: "×"; hit => { DiscolFy.toggle-panel(); } }
+    // Brillo del color de la carátula, solo arriba.
+    if DiscolFy.colors && DiscolFy.tint != transparent: Rectangle {
+        height: 220px; y: 0px; border-top-left-radius: Theme.radius-panel; border-top-right-radius: Theme.radius-panel;
+        background: @linear-gradient(180deg, DiscolFy.tint.with-alpha(Theme.light ? 0.18 : 0.30) 0%, DiscolFy.tint.with-alpha(0) 100%);
+    }
+    // Cabecera (84 px): el hueco de la página empieza justo debajo.
+    HorizontalLayout {
+        x: 16px; y: 9px; width: parent.width - 26px; height: 30px; spacing: 4px;
+        MusicText { text: "DiscolFy"; font-size: min(Theme.type-heading, 22px); font-weight: Theme.weight-bold; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        MusicButton { flat: true; glyph: Glyphs.mic-line; label: @tr("Karaoke"); hit => { DiscolFy.show-karaoke(true); } }
+        MusicButton { flat: true; label: @tr("Apagar"); hit => { DiscolFy.opened = false; DiscolFy.send("off"); } }
+        MusicButton { flat: true; glyph: Glyphs.close; name: @tr("Cerrar"); hit => { DiscolFy.toggle-panel(); } }
+    }
+    Segmented {
+        x: 10px; y: 45px; width: parent.width - 20px;
+        label: "DiscolFy";
+        options: [@tr("Explorar"), @tr("Sonando"), @tr("Letra"), @tr("Ajustes")];
+        current: DiscolFy.tab;
+        picked(i) => { DiscolFy.choose(i); }
+    }
+    body := Rectangle {
+        x: 10px; y: 86px; width: parent.width - 20px; height: max(0px, parent.height - 86px - 96px);
+        clip: true; border-radius: Theme.radius-card;
+        if DiscolFy.tab == 0: Rectangle {
+            background: #030303;
+            Text { text: @tr("Abriendo YouTube Music…"); color: #ffffffb0; font-size: Theme.type-label; }
         }
-        if DiscolFy.note != "": Caption { text: DiscolFy.note; ink: Theme.accent-hover; }
-        if DiscolFy.spotify: HorizontalLayout {
-            spacing: 3px;
-            for item[i] in [@tr("Inicio"), @tr("Biblioteca"), @tr("Buscar"), @tr("Letras")]: MusicButton {
-                label: item; selected: root.tab == i; hit => { root.choose(i); }
+        if DiscolFy.tab == 1: VerticalLayout {
+            alignment: center; spacing: 6px; padding: 10px;
+            HorizontalLayout { alignment: center; Sleeve { size: min(280px, body.width - 80px, max(90px, body.height - 170px)); } }
+            Rectangle { height: 14px; }
+            MusicText {
+                text: DiscolFy.title == "" ? @tr("Elige una canción en Explorar") : DiscolFy.title;
+                font-size: DiscolFy.title == "" ? Theme.font-size : Theme.type-heading;
+                font-weight: DiscolFy.title == "" ? Theme.weight : Theme.weight-bold;
+                ink: DiscolFy.title == "" ? Theme.text-muted : Theme.text;
+                horizontal-alignment: center; wrap: word-wrap;
+            }
+            if DiscolFy.artist != "": MusicText { text: DiscolFy.artist; ink: Theme.text-muted; font-size: Theme.font-size; horizontal-alignment: center; overflow: elide; }
+            Rectangle { height: 8px; }
+            HorizontalLayout {
+                alignment: center; spacing: 8px;
+                if DiscolFy.track-id != "": MusicButton { label: @tr("Compartir"); hit => { DiscolFy.send("post"); } }
+                if DiscolFy.track-id != "": MusicButton { label: @tr("Escuchar juntos"); hit => { DiscolFy.send("together"); } }
             }
         }
-        if DiscolFy.spotify: HorizontalLayout {
-            spacing: 2px;
-            for item[i] in [@tr("Listas"), @tr("Álbumes"), @tr("Artistas"), @tr("Cola"), @tr("Dispositivos"), @tr("Perfil")]: MusicButton {
-                horizontal-stretch: i == 4 ? 2 : 1; label: item; selected: root.tab == i + 5; hit => { root.choose(i + 5); }
-            }
-        }
-        if DiscolFy.spotify && root.tab != 4: NowPlaying {}
-        if DiscolFy.spotify && root.tab != 4: HorizontalLayout {
-            spacing: 3px;
-            MusicButton { width: 32px; label: "↻"; hit => { DiscolFy.send("refresh"); } }
-            if DiscolFy.track-id != "": MusicButton { width: 36px; label: DiscolFy.liked ? "♥" : "♡"; selected: DiscolFy.liked; hit => { DiscolFy.send("like"); } }
-            if DiscolFy.track-id != "": MusicButton { width: 78px; label: @tr("Compartir"); hit => { DiscolFy.send("post"); } }
-            if DiscolFy.track-id != "": MusicButton { width: 112px; label: @tr("Escuchar juntos"); hit => { DiscolFy.send("together"); } }
-            MusicButton { label: DiscolFy.local ? @tr("Parar aquí") : @tr("Reproducir aquí"); selected: DiscolFy.local; hit => { DiscolFy.send(DiscolFy.local ? "stop" : "local"); } }
-        }
-        if DiscolFy.spotify && root.tab == 2: HorizontalLayout {
-            spacing: 6px;
-            query := Field { hint: @tr("Canción o artista"); horizontal-stretch: 1; submit => { DiscolFy.command("search", 0, self.value); } }
-            MusicButton { width: 62px; label: @tr("Buscar"); hit => { query.submit(); } }
-        }
-        if DiscolFy.spotify && root.tab == 3: MusicButton { label: @tr("Pantalla completa · LRCLIB"); hit => { DiscolFy.expanded = true; } }
-        ScrollView {
-            vertical-stretch: 1; horizontal-scrollbar-policy: always-off;
-            VerticalLayout {
-                spacing: 6px; alignment: start; padding-right: 6px;
-                if root.tab == 4 || !DiscolFy.spotify: Accounts {}
-                if DiscolFy.spotify && root.tab == 3: Caption { text: DiscolFy.lyrics; font-size: 16px; }
-                if DiscolFy.spotify && root.tab == 1: MusicText { text: @tr("Tus canciones favoritas"); font-weight: 700; }
-                if root.tab == 10 && DiscolFy.profile != "": VerticalLayout {
-                    spacing: 6px;
-                    Caption { text: DiscolFy.profile; }
-                    clip-text := TextInput { text: DiscolFy.profile; read-only: true; height: 0px; visible: false; }
-                    MusicButton { label: @tr("Copiar para pegar en «Sobre mí»"); hit => { clip-text.select-all(); clip-text.copy(); } }
+        if DiscolFy.tab == 2: words-view := ScrollView {
+            horizontal-scrollbar-policy: always-off;
+            // El renglón que suena se queda a la vista, salvo con el ratón encima.
+            function follow(top: length, tall: length) {
+                if !DiscolFy.reading {
+                    self.content-y = -max(0px, min(self.content-height - self.visible-height, top + tall / 2 - self.visible-height * 0.4));
                 }
-                for item[i] in DiscolFy.rows: HorizontalLayout {
-                    spacing: 4px;
-                    Rectangle {
-                        height: 44px; horizontal-stretch: 1; border-radius: 9px;
-                        background: row.has-hover ? Theme.accent.with-alpha(0.16) : transparent;
-                        Image { x: 4px; y: 6px; width: 32px; height: 32px; source: DiscolFy.covers[i]; image-fit: contain; }
-                        MusicText { x: 44px; width: parent.width - 50px; text: item; overflow: elide; font-size: 13px; vertical-alignment: center; }
-                        row := TouchArea { mouse-cursor: pointer; clicked => { DiscolFy.command("select", i, ""); } }
+            }
+            animate content-y { duration: DiscolFy.reading ? 0ms : Theme.slow; easing: cubic-bezier(0.2, 0, 0, 1); }
+            lines := VerticalLayout {
+                alignment: start; padding: 8px; spacing: 2px;
+                if DiscolFy.verses.length == 0: Caption { text: DiscolFy.lyrics == "" ? @tr("Pon una canción para ver su letra.") : DiscolFy.lyrics; font-size: Theme.font-size-title; ink: DiscolFy.lyrics == "" ? Theme.text-muted : Theme.text; }
+                for verse[i] in DiscolFy.verses: Rectangle {
+                    property <bool> now: i == DiscolFy.line-index;
+                    changed now => { if self.now { words-view.follow(self.y, self.height); } }
+                    height: words.preferred-height + 14px; border-radius: Theme.radius-control;
+                    background: jump.has-hover ? Theme.fill : transparent;
+                    accessible-role: button;
+                    accessible-label: verse;
+                    accessible-action-default => { DiscolFy.command("seek", DiscolFy.verse-times[i], ""); }
+                    words := MusicText {
+                        x: 10px; width: parent.width - 20px; vertical-alignment: center; wrap: word-wrap;
+                        text: verse == "" ? "· · ·" : verse; font-size: Theme.type-heading;
+                        // El mismo grosor siempre: al cambiar de renglón no se recoloca nada.
+                        font-weight: Theme.weight-title;
+                        ink: parent.now ? Theme.text : jump.has-hover ? Theme.text-muted : Theme.text-faint;
                     }
-                    if DiscolFy.can-add[i]: MusicButton { width: 32px; label: "+"; hit => { DiscolFy.command("enqueue", i, ""); } }
+                    jump := TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => { DiscolFy.reading = self.has-hover; }
+                        clicked => { DiscolFy.command("seek", DiscolFy.verse-times[i], ""); }
+                    }
                 }
             }
+        }
+        if DiscolFy.tab == 3: ScrollView {
+            horizontal-scrollbar-policy: always-off;
+            VerticalLayout {
+                alignment: start; spacing: 12px; padding-top: 4px; padding-bottom: 8px;
+                Rectangle {
+                    border-radius: Theme.radius-card; background: Theme.fill;
+                    VerticalLayout {
+                        Switch { label: @tr("Colores de la carátula"); hint: @tr("El acento y el fondo siguen a la canción."); on: DiscolFy.colors; key: "colors"; }
+                        Switch { label: @tr("Vinilo que gira"); hint: @tr("El disco asoma de la funda y gira mientras suena."); on: DiscolFy.vinyl; key: "vinyl"; }
+                        Switch { label: @tr("Progreso ondulado"); hint: @tr("La parte escuchada se dibuja como una onda."); on: DiscolFy.wave; key: "wave"; }
+                        Switch { last: true; label: @tr("Bajar la música cuando alguien habla"); hint: @tr("Solo en tu llamada. Vuelve sola a su volumen."); on: DiscolFy.duck; key: "duck"; }
+                    }
+                }
+                VerticalLayout {
+                    padding-left: 14px; padding-right: 14px; spacing: 8px;
+                    Caption { text: @tr("YouTube Music funciona con el motor web de Windows, fuera de la memoria de DisCol. Suele ocupar entre 350 y 450 MB mientras suena. Tras unos minutos en pausa y con el cajón cerrado, se cierra solo y recuerda por dónde ibas."); ink: Theme.text-muted; }
+                    Caption { text: @tr("Los anuncios y Premium son los de tu cuenta. Letras de LRCLIB."); ink: Theme.text-muted; }
+                    Caption { text: @tr("En el cajón usa Ctrl + Espacio para pausar, Ctrl + ← o → para cambiar y Ctrl + ↑ o ↓ para el volumen."); ink: Theme.text-muted; }
+                }
+                MusicButton { height: 34px; ink: Theme.danger; label: @tr("Cerrar sesión y borrar los datos de YouTube Music"); hit => { DiscolFy.opened = false; DiscolFy.send("forget"); } }
+            }
+        }
+    }
+    // Reproductor fijo abajo.
+    Rectangle {
+        x: 10px; y: parent.height - 90px; width: parent.width - 20px; height: 80px;
+        border-radius: Theme.radius-card; background: DiscolFy.player-bg;
+        TrackInfo { x: 8px; y: 6px; width: parent.width - 210px; height: 28px; }
+        Transport { x: parent.width - 196px; y: 6px; width: 94px; }
+        Slider {
+            x: parent.width - 94px; y: 9px; width: 82px; height: 22px;
+            accessible-label: @tr("Volumen de DiscolFy"); step: 5;
+            value <=> DiscolFy.volume; changed(v) => { DiscolFy.command("volume", round(v), ""); }
+        }
+        Progress { x: 12px; y: 42px; width: parent.width - 24px; }
+        if DiscolFy.note != "": Rectangle {
+            border-radius: Theme.radius-card; background: Theme.raised;
+            Caption { x: 12px; width: parent.width - 24px; height: 100%; vertical-alignment: center; text: DiscolFy.note; }
+            TouchArea { clicked => { DiscolFy.note = ""; } }
+        }
+    }
+}
+
+// Renglón que se colorea de izquierda a derecha al ritmo de la voz.
+component Sweep inherits Rectangle {
+    in property <KaraokeRow> piece;
+    in property <int> now;
+    in property <length> size;
+    private property <float> part: max(0, min(1, (root.now - root.piece.from) / max(1, root.piece.to - root.piece.from)));
+    height: root.size * 1.35;
+    base := Text {
+        x: (root.width - self.width) / 2; width: min(self.preferred-width, root.width); height: 100%;
+        text: root.piece.text; font-size: root.size; font-weight: 800;
+        color: #ffffff59; vertical-alignment: center; overflow: elide;
+    }
+    Rectangle {
+        x: base.x; width: base.width * root.part; height: 100%; clip: true;
+        Text {
+            x: 0px; width: base.width; height: 100%;
+            text: root.piece.text; font-size: root.size; font-weight: 800;
+            color: white; vertical-alignment: center; overflow: elide;
+        }
+    }
+}
+
+component Pill inherits Rectangle {
+    in property <string> label;
+    in property <string> name;
+    callback hit();
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-action-default => { root.hit(); }
+    in property <string> glyph;
+    width: 36px; border-radius: self.height / 2;
+    background: area.pressed ? #ffffff33 : area.has-hover ? #ffffff26 : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    KeyAction { ring: root.height / 2; activate => { root.hit(); } }
+    if root.glyph == "": Text { text: root.label; color: white; font-size: Theme.type-label; font-weight: Theme.weight-title; }
+    if root.glyph != "": LineIcon { tint: white; commands: root.glyph; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.hit(); } }
+}
+component CloseKaraoke inherits Pill { glyph: Glyphs.close; name: @tr("Cerrar el karaoke"); height: 36px; }
+
+component Karaoke inherits Rectangle {
+    private property <int> now: DiscolFy.clock;
+    private property <duration> since;
+    private property <int> sync: DiscolFy.sync;
+    private property <float> zoom: 1;
+    private property <length> size: min(58px, (root.width - 80px) / 18) * root.zoom;
+    private property <int> line: DiscolFy.line-index;
+    private property <float> cursor: root.line;
+    animate cursor { duration: Theme.slow; easing: cubic-bezier(0.2, 0, 0, 1); }
+    private property <length> slide: (root.line - root.cursor) * root.size;
+    private property <color> glow: DiscolFy.tint == transparent ? Theme.accent : DiscolFy.tint;
+    changed sync => { root.since = animation-tick(); root.now = DiscolFy.clock; }
+    init => { root.since = animation-tick(); keys.focus(); }
+    clip: true;
+    background: @linear-gradient(155deg, root.glow.darker(0.75) 0%, #0a0a10 62%, #050507 100%);
+    TouchArea {}
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { DiscolFy.show-karaoke(false); return accept; }
+            if e.text == " " { DiscolFy.send("toggle"); return accept; }
+            if e.text == "+" { root.zoom = min(1.5, root.zoom + 0.1); return accept; }
+            if e.text == "-" { root.zoom = max(0.6, root.zoom - 0.1); return accept; }
+            return reject;
+        }
+    }
+    // 25 veces por segundo y solo con esta pantalla abierta y sonando.
+    Timer {
+        interval: Theme.reduce-motion || Theme.low-power ? 250ms : 40ms;
+        running: DiscolFy.playing && DiscolFy.verses.length > 0;
+        triggered => { root.now = DiscolFy.clock + (animation-tick() - root.since) / 1ms; }
+    }
+    HorizontalLayout {
+        x: 28px; y: 22px; width: parent.width - 56px; height: 64px; spacing: 14px;
+        Rectangle {
+            width: 64px; border-radius: 12px; clip: true; background: #ffffff14;
+            Image { source: DiscolFy.art; width: 100%; height: 100%; image-fit: cover; }
+        }
+        VerticalLayout {
+            alignment: center; horizontal-stretch: 1;
+            Text { text: DiscolFy.title; color: white; font-size: Theme.type-heading; font-weight: Theme.weight-bold; overflow: elide; }
+            Text { text: DiscolFy.artist; color: #ffffffb0; font-size: Theme.font-size; overflow: elide; }
+        }
+        VerticalLayout { alignment: center; CloseKaraoke { hit => { DiscolFy.show-karaoke(false); } } }
+    }
+    stage := Rectangle {
+        y: 100px; height: max(0px, parent.height - 100px - 130px); clip: true;
+        if DiscolFy.verses.length > 0: VerticalLayout {
+            y: (stage.height - self.preferred-height) / 2 + root.slide; height: self.preferred-height;
+            padding-left: 40px; padding-right: 40px; spacing: root.size * 0.3;
+            Text {
+                height: root.size; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+                text: root.line > 0 ? DiscolFy.verses[root.line - 1] : "";
+                color: #ffffff40; font-size: root.size * 0.5; font-weight: 600;
+            }
+            if DiscolFy.resting || DiscolFy.rows.length == 0: HorizontalLayout {
+                height: root.size * 1.35; alignment: center; spacing: 12px;
+                // Cuenta atrás: un punto se apaga por segundo antes de cantar.
+                for i in 3: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 14px; height: 14px; border-radius: 7px;
+                        background: DiscolFy.next-at < 0 || DiscolFy.next-at - root.now > (i + 1) * 1000 ? white : #ffffff30;
+                    }
+                }
+            }
+            if !DiscolFy.resting: VerticalLayout {
+                for row in DiscolFy.rows: Sweep { piece: row; now: root.now; size: root.size; }
+            }
+            for step in [1, 2]: Rectangle {
+                property <int> n: root.line + step;
+                height: root.size * 0.95;
+                Text {
+                    horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+                    width: 100%; height: 100%;
+                    text: parent.n < DiscolFy.verses.length ? DiscolFy.verses[parent.n] : "";
+                    color: ahead.has-hover ? #ffffffc0 : step == 1 ? #ffffff80 : #ffffff48;
+                    font-size: root.size * (step == 1 ? 0.6 : 0.5); font-weight: 600;
+                }
+                ahead := TouchArea {
+                    enabled: parent.n < DiscolFy.verses.length && !DiscolFy.ad; mouse-cursor: pointer;
+                    clicked => { DiscolFy.command("seek", DiscolFy.verse-times[parent.n], ""); }
+                }
+            }
+        }
+        if DiscolFy.verses.length == 0: ScrollView {
+            x: 40px; width: parent.width - 80px; horizontal-scrollbar-policy: always-off;
+            Text {
+                text: DiscolFy.lyrics == "" ? @tr("Pon una canción para cantar.") : DiscolFy.lyrics;
+                color: white; font-size: 22px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap;
+            }
+        }
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2; y: parent.height - 118px;
+        width: min(640px, parent.width - 40px); height: 100px; border-radius: 26px;
+        background: #ffffff14; border-width: 1px; border-color: #ffffff1f;
+        Progress { x: 22px; y: 10px; width: parent.width - 44px; ink: white; mark: white; }
+        Transport { y: 48px; height: 40px; size: 40px; ink: white; x: 0px; width: parent.width; }
+        HorizontalLayout {
+            x: 16px; y: 54px; height: 28px; spacing: 2px;
+            Pill { label: "−"; name: @tr("Atrasar la letra"); hit => { DiscolFy.command("offset", 0, "-250"); } }
+            Pill { width: 58px; label: @tr("{}{} s", (DiscolFy.offset > 0 ? "+" : ""), DiscolFy.offset / 1000); name: @tr("Ajuste de la letra. Pulsa para quitarlo"); hit => { DiscolFy.command("offset", 1, ""); } }
+            Pill { label: "+"; name: @tr("Adelantar la letra"); hit => { DiscolFy.command("offset", 0, "250"); } }
+        }
+        HorizontalLayout {
+            x: parent.width - 16px - 76px; y: 54px; width: 76px; height: 28px; spacing: 2px;
+            Pill { label: "A−"; name: @tr("Letra más pequeña"); hit => { root.zoom = max(0.6, root.zoom - 0.1); } }
+            Pill { label: "A+"; name: @tr("Letra más grande"); hit => { root.zoom = min(1.5, root.zoom + 0.1); } }
         }
     }
 }
 
 export component DiscolFyLayer inherits Rectangle {
+    // Hay algo de DisCol encima: la página se esconde para no taparlo.
+    in property <bool> covered;
     property <color> base-accent;
     property <color> applied;
-    property <color> song-color: DiscolFy.tint;
-    changed song-color => {
-        if root.applied == transparent || Theme.accent != root.applied { root.base-accent = Theme.accent; }
-        root.applied = root.song-color;
-        Theme.accent = root.applied == transparent ? root.base-accent : root.applied;
+    property <color> song-color: DiscolFy.colors ? DiscolFy.tint : transparent;
+    // Al cambiar de tema con música, el nuevo tema es la base y la canción lo tiñe otra vez.
+    property <bool> lit: Theme.light;
+    changed lit => { root.paint(); }
+    changed song-color => { root.paint(); }
+    function paint() {
+        if root.applied == transparent || Theme.accent != root.applied {
+            root.base-accent = Theme.accent;
+            root.base-hover = Theme.accent-hover;
+            root.base-fill = Theme.accent-fill;
+            root.base-fill-hover = Theme.accent-fill-hover;
+            root.base-fill-pressed = Theme.accent-fill-pressed;
+            root.base-ink = Theme.on-accent;
+        }
+        root.applied = root.song-color == transparent ? transparent : root.readable(root.song-color);
+        if root.applied == transparent {
+            Theme.accent = root.base-accent;
+            Theme.accent-hover = root.base-hover;
+            Theme.accent-fill = root.base-fill;
+            Theme.accent-fill-hover = root.base-fill-hover;
+            Theme.accent-fill-pressed = root.base-fill-pressed;
+            Theme.on-accent = root.base-ink;
+        } else {
+            Theme.accent = root.applied;
+            Theme.accent-hover = root.applied.mix(Theme.text, 0.8);
+            Theme.accent-fill = root.song-color;
+            Theme.accent-fill-hover = root.song-color.mix(Theme.text, 0.86);
+            Theme.accent-fill-pressed = root.song-color.mix(black, 0.8);
+            Theme.on-accent = root.light(root.song-color) > 0.5 ? black : white;
+        }
     }
-    property <length> drawer-width: max(0px, min(460px, root.width - 16px));
+    property <color> base-hover;
+    property <color> base-fill;
+    property <color> base-fill-hover;
+    property <color> base-fill-pressed;
+    property <color> base-ink;
+    pure function light(c: color) -> float {
+        return (0.2126 * c.red + 0.7152 * c.green + 0.0722 * c.blue) / 255;
+    }
+    // El color de la carátula se aclara (u oscurece) hasta leerse como texto.
+    pure function readable(c: color) -> color {
+        if Theme.light { return root.light(c) > 0.35 ? c.mix(black, max(0.2, 0.35 / root.light(c))) : c; }
+        return root.light(c) < 0.55 ? c.mix(white, max(0.2, (1 - 0.55) / (1 - root.light(c)))) : c;
+    }
+    property <length> drawer-width: max(0px, min(480px, root.width - 16px));
+    // Con sitio, el chat se encoge a su lado; sin sitio, el cajón va encima.
+    out property <bool> docked: root.width >= 1000px;
     out property <length> reserved: DiscolFy.opened || root.reveal > 0 ? root.drawer-width + 14px : 0px;
     property <float> reveal: DiscolFy.opened ? 1 : 0;
-    animate reveal { duration: Theme.reduce-motion ? 0ms : 180ms; easing: ease-out; }
+    animate reveal { duration: Theme.slow; easing: cubic-bezier(0.2, 0, 0, 1); }
+    // Hueco de la página: el mismo rectángulo que `body` en el cajón.
+    property <bool> page: DiscolFy.opened && DiscolFy.tab == 0 && root.reveal == 1 && !DiscolFy.karaoke && !root.covered && SongPreview.id == "";
+    property <string> hole: !root.page ? "" :
+        round((root.absolute-position.x + root.width - root.drawer-width + 3px) / 1px) + ","
+        + round((root.absolute-position.y + 93px) / 1px) + ","
+        + round((root.drawer-width - 20px) / 1px) + ","
+        + round((root.height - 14px - 182px) / 1px);
+    changed hole => { DiscolFy.command("area", 0, root.hole); }
     clip: true;
-    if DiscolFy.opened: TouchArea { clicked => { DiscolFy.toggle-panel(); } }
+    if DiscolFy.opened && !root.docked: TouchArea { clicked => { DiscolFy.toggle-panel(); } }
     if root.reveal > 0: Drawer {
         width: root.drawer-width; height: parent.height - 14px;
         x: parent.width - (self.width + 7px) * root.reveal; y: 7px;
     }
-    if DiscolFy.expanded: Rectangle {
-        background: Theme.surface; clip: true;
-        TouchArea {}
-        VerticalLayout {
-            padding: 36px; spacing: 18px;
-            HorizontalLayout {
-                MusicText { text: DiscolFy.title; font-size: 22px; font-weight: 700; horizontal-stretch: 1; overflow: elide; }
-                MusicButton { width: 100px; label: @tr("Volver"); hit => { DiscolFy.expanded = false; } }
-            }
-            if DiscolFy.verses.length > 0: stage := Rectangle {
-                vertical-stretch: 1; clip: true;
-                property <float> cursor: max(0, DiscolFy.line-index);
-                animate cursor { duration: Theme.reduce-motion ? 0ms : 180ms; easing: ease-out; }
-                for i in 15: MusicText {
-                    property <int> n: floor(stage.cursor) + i - 7;
-                    property <bool> playing-line: self.n == DiscolFy.line-index;
-                    y: (stage.height - self.height) / 2 + (self.n - stage.cursor) * 76px;
-                    width: stage.width; height: 76px;
-                    text: self.n >= 0 && self.n < DiscolFy.verses.length ? DiscolFy.verses[self.n] : "";
-                    horizontal-alignment: center; vertical-alignment: center;
-                    wrap: word-wrap; overflow: elide;
-                    font-size: self.playing-line ? 28px : 21px;
-                    font-weight: self.playing-line ? 700 : 400;
-                    ink: self.playing-line ? Theme.accent : Theme.text-muted;
-                }
-            }
-            if DiscolFy.verses.length == 0: ScrollView {
-                vertical-stretch: 1; horizontal-scrollbar-policy: always-off;
-                Caption { text: DiscolFy.lyrics; font-size: 22px; horizontal-alignment: center; }
-            }
-            Transport { height: 28px; }
-        }
-    }
+    if DiscolFy.karaoke: Karaoke {}
     if SongPreview.id != "": SongCard {
         width: parent.width; height: parent.height;
         play(id, ms) => {
-            if !DiscolFy.opened { DiscolFy.tab = 0; DiscolFy.opened = true; DiscolFy.expanded = false; }
+            DiscolFy.choose(1);
+            if !DiscolFy.opened { DiscolFy.toggle-panel(); }
             DiscolFy.command("link", ms, id);
         }
     }

@@ -6,6 +6,8 @@ use std::{cell::Cell, fmt::Write, path::PathBuf};
 
 #[path = "accent.rs"]
 mod accent;
+#[path = "system_ui.rs"]
+mod system_ui;
 #[path = "theme_share.rs"]
 mod theme_share;
 
@@ -60,6 +62,39 @@ struct Layers {
     accent: Option<Color>,
     ultra: bool,
 }
+// El color dominante se mezcla con papel o tinta opacos. Incluso el extremo
+// más claro del modo oscuro (o el más oscuro del claro) conserva margen.
+fn wallpaper_palette(seed: Color, light: bool) -> [Color; 9] {
+    let black = Color::from_rgb_u8(0, 0, 0);
+    let white = Color::from_rgb_u8(255, 255, 255);
+    let (paper, ink) = if light {
+        (white, black)
+    } else {
+        (black, white)
+    };
+    let shade = |f| seed.mix(&paper, f);
+    let text = |f| seed.mix(&ink, f);
+    let mut link = seed;
+    while if light {
+        luminance(link) > 0.06
+    } else {
+        luminance(link) < 0.38
+    } {
+        link = link.mix(&ink, 0.85);
+    }
+    [
+        shade(0.09),
+        shade(0.06),
+        shade(0.025),
+        shade(0.12),
+        shade(0.08),
+        text(0.05),
+        text(0.20),
+        text(0.30),
+        link,
+    ]
+}
+
 impl Layers {
     fn update(&mut self, c: &Controller) {
         let t = c.window.global::<Theme>();
@@ -106,27 +141,47 @@ impl Layers {
                 i += 1;
             }};
         }
-        layer!(get_bg, set_bg, contrast.then_some(black));
-        layer!(get_surface, set_surface, contrast.then_some(black));
-        layer!(get_surface_2, set_surface_2, contrast.then_some(black));
-        layer!(get_surface_3, set_surface_3, contrast.then_some(black));
-        layer!(get_card, set_card, contrast.then_some(black));
-        layer!(get_text, set_text, contrast.then_some(white));
-        layer!(get_text_muted, set_text_muted, contrast.then_some(white));
-        layer!(get_text_faint, set_text_faint, contrast.then_some(white));
+        let palette = fill
+            .filter(|_| !contrast)
+            .map(|seed| wallpaper_palette(seed, t.get_light_slot()));
+        let surface = |index: usize| {
+            if contrast {
+                Some(black)
+            } else {
+                palette.map(|p| p[index])
+            }
+        };
+        let text = |index: usize| {
+            if contrast {
+                Some(white)
+            } else {
+                palette.map(|p| p[index])
+            }
+        };
+        layer!(get_bg, set_bg, surface(0));
+        layer!(get_surface, set_surface, surface(1));
+        layer!(get_surface_2, set_surface_2, surface(2));
+        layer!(get_surface_3, set_surface_3, surface(3));
+        layer!(get_card, set_card, surface(4));
+        layer!(get_text, set_text, text(5));
+        layer!(get_text_muted, set_text_muted, text(6));
+        layer!(get_text_faint, set_text_faint, text(7));
         layer!(get_divider, set_divider, contrast.then_some(white));
         layer!(get_accent_fill, set_accent_fill, fill);
-        let link = fill.map(|mut color| {
-            while luminance(color) < 0.30 {
-                color = color.mix(&white, 0.85);
-            }
-            color
-        });
+        let link = palette.map(|p| p[8]).or(fill);
+        let overlay =
+            palette.map(|p| Color::from_argb_u8(20, p[8].red(), p[8].green(), p[8].blue()));
+        layer!(get_selected, set_selected, overlay);
+        layer!(get_base_mention_bg, set_base_mention_bg, overlay);
         layer!(get_accent, set_accent, link);
         layer!(
             get_accent_hover,
             set_accent_hover,
-            link.map(|c| c.brighter(0.15))
+            link.map(|c| if t.get_light() {
+                c.darker(0.15)
+            } else {
+                c.brighter(0.15)
+            })
         );
         layer!(
             get_accent_fill_hover,
@@ -175,12 +230,29 @@ fn layers(c: &Rc<Controller>) {
     {
         let weak = Rc::downgrade(c);
         t.on_share_theme(move |import| {
-            if let Some(c) = weak.upgrade()
-                && theme_share::dialog(&c.window, import).is_err()
-            {
-                c.show_error(t!("No se pudo abrir o guardar el tema de DisCol. Comprueba el archivo y sus permisos."));
+            let Some(c) = weak.upgrade() else { return };
+            let opened = crate::files::ask(
+                &c.window,
+                move |dialog| theme_share::choose(dialog, import),
+                move |w, file| {
+                    if theme_share::exchange(w, file, import).is_err() {
+                        theme_failed();
+                    }
+                },
+            );
+            if !opened {
+                theme_failed();
             }
         });
+    }
+}
+
+#[cfg(windows)]
+fn theme_failed() {
+    if let Some(c) = super::current() {
+        c.show_error(t!(
+            "No se pudo abrir o guardar el tema de DisCol. Comprueba el archivo y sus permisos."
+        ));
     }
 }
 
@@ -228,6 +300,18 @@ macro_rules! settings {
     }
 }
 settings! {
+    speed_percent, get_speed_percent, set_speed_percent, i32, 50..=200;
+    panel_gap, get_panel_gap, set_panel_gap, i32, 0..=12;
+    border_size, get_border_size, set_border_size, i32, -1..=4;
+    module_order, get_module_order, set_module_order, i32, 1234567..=7654321;
+    show_title, get_show_title, set_show_title, bool, false..=true;
+    show_island, get_show_island, set_show_island, bool, false..=true;
+    show_music, get_show_music, set_show_music, bool, false..=true;
+    show_controls, get_show_controls, set_show_controls, bool, false..=true;
+    live_preview, get_live_preview, set_live_preview, bool, false..=true;
+    search_extras, get_search_extras, set_search_extras, bool, false..=true;
+    history_nav, get_history_nav, set_history_nav, bool, false..=true;
+    announce_messages, get_announce_messages, set_announce_messages, bool, false..=true;
     glass, get_glass, set_glass, bool, false..=true;
     contrast, get_contrast, set_contrast, bool, false..=true;
     auto_accent, get_auto_accent, set_auto_accent, bool, false..=true;
@@ -322,6 +406,14 @@ fn outline(fg: Color, bg: Color, transparency: i32) -> Color {
 }
 
 fn role(c: Color, mode: i32) -> Color {
+    // 4..7 son las variantes claras de normal y las tres paletas.
+    if (4..=7).contains(&mode) && c.alpha() != 0 {
+        let mut ink = role(c, mode - 4);
+        while luminance(ink) > 0.07 {
+            ink = ink.mix(&Color::from_rgb_u8(0, 0, 0), 0.8);
+        }
+        return ink;
+    }
     if !(1..=3).contains(&mode) || c.alpha() == 0 {
         return c;
     }
@@ -436,6 +528,7 @@ fn read(t: &Theme<'_>) {
 }
 
 pub(super) fn connect(c: &Rc<Controller>) {
+    system_ui::connect(&c.window);
     let t = c.window.global::<Theme>();
     let weak = Rc::downgrade(c);
     t.on_member_color(move |id, _| {
@@ -467,6 +560,7 @@ pub(super) fn connect(c: &Rc<Controller>) {
                 let t = c.window.global::<Theme>();
                 crate::season::titlebar::configure(&c.window);
                 t.invoke_apply_layers(false);
+                crate::season::titlebar::palette(c.window.window(), &t);
                 resize(&c, Sizes::read(&t));
                 super::refresh_call_colors();
                 if let Some(p) = path()
@@ -506,6 +600,9 @@ mod tests {
         let t = w.global::<Theme>();
         let y = w.global::<crate::DiscolFy>();
         let opacity = || (y.get_drawer_bg().alpha(), y.get_player_bg().alpha());
+        // Sin fondo detrás el cajón es opaco.
+        assert_eq!(opacity().0, 255);
+        w.global::<crate::Backdrop>().set_active(true);
         assert_eq!(opacity(), (0, 204));
         load(&t, "yutify_alpha=0\nyutify_player_alpha=100");
         assert_eq!(opacity(), (255, 0));
@@ -530,9 +627,26 @@ mod tests {
         assert_eq!(t.get_list_size(), 32);
         assert_eq!(t.get_vision(), 0);
         assert!(!t.get_smooth_scroll());
+        assert!(t.get_history_nav() && t.get_announce_messages());
+        load(
+            &t,
+            "speed_percent=175\nspeed_percent=201\npanel_gap=8\nborder_size=3\n",
+        );
+        assert_eq!(
+            (
+                t.get_speed_percent(),
+                t.get_panel_gap(),
+                t.get_border_size()
+            ),
+            (175, 8, 3)
+        );
+        load(&t, "history_nav=false\nannounce_messages=false\n");
         let text = encode(&t);
+        t.set_history_nav(true);
+        t.set_announce_messages(true);
         t.set_chat_size(40);
         load(&t, &text);
+        assert!(!t.get_history_nav() && !t.get_announce_messages());
         assert_eq!(text, encode(&t));
         assert_eq!(t.get_welcome_name().as_str(), "Cielo=azul");
         assert_eq!(alias("a\n\rb"), "ab");
@@ -550,6 +664,22 @@ mod tests {
     }
 
     #[test]
+    fn speed_scales_shared_durations_and_respects_reduced_motion() {
+        i_slint_backend_testing::init_no_event_loop();
+        let w = AppWindow::new().unwrap();
+        let t = w.global::<Theme>();
+        for (speed, fast, normal) in [(50, 240, 320), (100, 120, 160), (200, 60, 80)] {
+            t.set_speed_percent(speed);
+            assert_eq!((t.get_fast(), t.get_normal()), (fast, normal));
+        }
+        t.set_reduce_motion(true);
+        assert_eq!(
+            (t.get_fast(), t.get_normal(), t.get_motion_duration()),
+            (0, 0, 0)
+        );
+    }
+
+    #[test]
     fn movement_curves_have_exact_endpoints_and_bounded_overshoot() {
         i_slint_backend_testing::init_no_event_loop();
         let w = AppWindow::new().unwrap();
@@ -563,6 +693,23 @@ mod tests {
                 .fold(0., f32::max);
             assert!(peak <= 1.081);
             assert_eq!(peak > 1., mode == 2);
+        }
+    }
+
+    #[test]
+    fn wallpaper_extremes_keep_readable_text() {
+        for light in [true, false] {
+            for rgb in [
+                0, 0xffffff, 0xff0000, 0x00ff00, 0x0000ff, 0x747474, 0x00ffff, 0xffff00,
+            ] {
+                let palette = wallpaper_palette(Color::from_argb_encoded(0xff000000 | rgb), light);
+                for &bg in &palette[..5] {
+                    for &fg in &palette[5..] {
+                        let (a, b) = (luminance(bg), luminance(fg));
+                        assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5);
+                    }
+                }
+            }
         }
     }
 
@@ -590,6 +737,10 @@ mod tests {
         t.set_vision(0);
         assert_eq!(t.get_voice(), original);
         assert_eq!(role(original, 0), original);
+        for mode in 4..=7 {
+            assert_eq!(role(Color::default(), mode), Color::default());
+            assert!(luminance(role(Color::from_rgb_u8(255, 255, 255), mode)) <= 0.07);
+        }
     }
 
     #[test]

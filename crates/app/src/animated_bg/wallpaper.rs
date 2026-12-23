@@ -10,14 +10,14 @@
 //!
 //! La elección vive en `ventana.ini`, junto a `fondo.ini`.
 #[path = "bucle.rs"]
-mod bucle;
+pub(crate) mod bucle;
 #[cfg(any(windows, test))]
 #[path = "clip.rs"]
 mod clip;
 #[path = "engine.rs"]
 mod engine;
 #[path = "escena.rs"]
-mod escena;
+pub(crate) mod escena;
 #[path = "pace.rs"]
 mod pace;
 #[path = "pages.rs"]
@@ -738,8 +738,54 @@ fn clip_ready(w: &AppWindow, before: What, result: io::Result<()>) {
     settings.set_status(message.into());
 }
 
-/// Las acciones de Ajustes > Temas. El diálogo de archivos atiende eventos
-/// mientras está abierto: ningún préstamo puede seguir vivo entonces.
+/// El archivo elegido: un vídeo se convierte aparte y lo demás se pone ya.
+#[cfg(windows)]
+fn picked(w: &AppWindow, source: PathBuf) -> io::Result<()> {
+    let path = super::path();
+    let Some(dir) = path.as_deref().and_then(Path::parent) else {
+        return Ok(());
+    };
+    if source
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4") || ext.eq_ignore_ascii_case("gif"))
+    {
+        if w.global::<Backdrop>().get_importing() {
+            return Ok(());
+        }
+        return convert_clip(w, source, dir.to_path_buf());
+    }
+    STATE.with(|s| {
+        // No retener dos fondos mientras se lee el nuevo.
+        release(w);
+        let what = crate::images::catch_decode(|| import(&source, dir))
+            .unwrap_or_else(|_| Err(io::ErrorKind::InvalidData.into()))
+            .inspect_err(|_| {
+                let _ = refresh(w, s);
+            })?;
+        show_list(w, s, list(&dir.join("fondos")));
+        let mut next = s.choice.borrow().clone();
+        next.what = what;
+        set(w, s, next)
+    })
+}
+
+/// Lo que se ve al acabar una acción de Ajustes > Temas.
+fn report(w: &AppWindow, error: bool) {
+    // El efecto del chat se para mientras la ventana tenga un fondo.
+    w.global::<Backdrop>().invoke_wake();
+    let s = w.global::<crate::Settings>();
+    s.set_error(error);
+    s.set_status(
+        if error {
+            t!("No se pudo leer o guardar el fondo. Usa una imagen de hasta 20 MB o un archivo .bucle.")
+        } else {
+            ""
+        }
+        .into(),
+    );
+}
+
+/// Las acciones de Ajustes > Temas.
 fn act(w: &AppWindow, s: &State, action: &str, n: i32) -> io::Result<()> {
     let mut next = s.choice.borrow().clone();
     match (action, usize::try_from(n).unwrap_or(usize::MAX)) {
@@ -767,33 +813,21 @@ fn act(w: &AppWindow, s: &State, action: &str, n: i32) -> io::Result<()> {
         }
         #[cfg(windows)]
         ("pick", _) => {
-            let path = super::path();
-            let Some(dir) = path.as_deref().and_then(Path::parent) else {
-                return Ok(());
+            let opened = crate::files::ask(
+                w,
+                |dialog| {
+                    let kinds = ["jpg", "jpeg", "png", "webp", "bucle", "gif", "mp4"];
+                    dialog
+                        .add_filter(t!("Imágenes, vídeos y bucles"), &kinds)
+                        .pick_file()
+                },
+                |w, source| report(w, picked(w, source).is_err()),
+            );
+            return if opened {
+                Ok(())
+            } else {
+                Err(io::ErrorKind::Other.into())
             };
-            let Some(source) = rfd::FileDialog::new()
-                .add_filter(
-                    t!("Imágenes, vídeos y bucles"),
-                    &["jpg", "jpeg", "png", "webp", "bucle", "gif", "mp4"],
-                )
-                .pick_file()
-            else {
-                return Ok(());
-            };
-            if source.extension().is_some_and(|ext| {
-                ext.eq_ignore_ascii_case("mp4") || ext.eq_ignore_ascii_case("gif")
-            }) {
-                if w.global::<Backdrop>().get_importing() {
-                    return Ok(());
-                }
-                return convert_clip(w, source, dir.to_path_buf());
-            }
-            // No retener dos fondos mientras se lee el nuevo.
-            release(w);
-            next.what = import(&source, dir).inspect_err(|_| {
-                let _ = refresh(w, s);
-            })?;
-            show_list(w, s, list(&dir.join("fondos")));
         }
         _ => return Ok(()),
     }
@@ -814,25 +848,14 @@ pub(super) fn connect(w: &AppWindow) {
                 .map_or_else(slint::Image::default, |e| e.preview())
         })
     });
-    w.global::<Backdrop>().on_wallpaper_action(move |action, n| {
-        let Some(w) = weak.upgrade() else { return };
-        let error = STATE.with(|s| act(&w, s, &action, n)).is_err();
-        if action == "list" {
-            return;
-        }
-        // El efecto del chat se para mientras la ventana tenga un fondo.
-        w.global::<Backdrop>().invoke_wake();
-        let s = w.global::<crate::Settings>();
-        s.set_error(error);
-        s.set_status(
-            if error {
-                t!("No se pudo leer o guardar el fondo. Usa una imagen de hasta 20 MB o un archivo .bucle.")
-            } else {
-                ""
+    w.global::<Backdrop>()
+        .on_wallpaper_action(move |action, n| {
+            let Some(w) = weak.upgrade() else { return };
+            let error = STATE.with(|s| act(&w, s, &action, n)).is_err();
+            if action != "list" {
+                report(&w, error);
             }
-            .into(),
-        );
-    });
+        });
 }
 
 /// Solo app_mock: `1`–`6` (incluidos) o la ruta de un `.bucle`, que además

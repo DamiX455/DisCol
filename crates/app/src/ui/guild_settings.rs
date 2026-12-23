@@ -41,6 +41,7 @@ const BANS: i32 = 5;
 const WELCOME: i32 = 6;
 const STATS: i32 = 7;
 const EMOJIS: i32 = 8;
+const SECURITY: i32 = 9;
 const CREATE_EXPRESSIONS: u64 = 1 << 43;
 const MANAGE_EXPRESSIONS: u64 = 1 << 30;
 
@@ -79,7 +80,7 @@ impl Access {
 
     fn allows(self, section: i32) -> bool {
         match section {
-            OVERVIEW | MODERATION | AUTOMOD | INVITES => self.manage,
+            OVERVIEW | MODERATION | AUTOMOD | INVITES | SECURITY => self.manage,
             AUDIT => self.audit,
             BANS => self.ban,
             WELCOME | STATS => true,
@@ -122,6 +123,7 @@ enum Next {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Confirm {
+    Raid(AdminOp),
     Unban(u64),
     Revoke(String),
     DeleteRule(u64),
@@ -144,6 +146,7 @@ enum Waiting {
 /// Datos de la página abierta. `Default` los suelta todos.
 #[derive(Default)]
 struct Page {
+    findings: Vec<(u64, String, u64, String, String)>,
     info: Option<GuildInfo>,
     icon: Option<IconChange>,
     /// Ids tras cada opción de los desplegables (`None`: ninguno).
@@ -261,6 +264,9 @@ fn clear(c: &Controller) {
     });
     let g = ui(c);
     g.set_community_hint("".into());
+    g.set_raid_pending(false);
+    g.set_raid_panel(false);
+    g.set_role_detail("".into());
     g.set_emoji_name("".into());
     g.set_emoji_id("".into());
     g.set_loading(false);
@@ -355,6 +361,7 @@ fn show_section(c: &Controller, section: i32) {
     g.set_section(section);
     match section {
         OVERVIEW | MODERATION => load(c, AdminOp::Info),
+        SECURITY => load(c, AdminOp::Security),
         AUTOMOD => load(c, AdminOp::Rules),
         WELCOME => load(c, AdminOp::Welcome),
         STATS => {
@@ -565,6 +572,77 @@ fn action(c: &Controller, what: &str, arg: &str) {
                 leave(c, Next::Section(i));
             }
         }
+        "security-role" if g.get_section() == SECURITY => {
+            let Some(index) = arg.parse::<usize>().ok() else {
+                return;
+            };
+            with(|s| {
+                if let Some((id, name, bits, _, reason)) = s.page.findings.get(index) {
+                    let names = dl_core::guild_roles::GROUPS
+                        .iter()
+                        .flat_map(|(_, group)| group.iter())
+                        .filter(|p| bits & (1u64 << p.bit) != 0)
+                        .map(|p| t!(p.name))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    g.set_role_detail(
+                        tf!(
+                            "{} · ID {}\n{}\nPermisos revisados: {}",
+                            name,
+                            id,
+                            reason,
+                            if names.is_empty() {
+                                t!("Ninguno")
+                            } else {
+                                names.as_str()
+                            }
+                        )
+                        .into(),
+                    );
+                }
+            });
+        }
+        "raid-pick" if g.get_section() == SECURITY => {
+            let rows = g.get_exempt_channels();
+            if let Some((i, mut row)) = rows.iter().enumerate().find(|(_, r)| r.id == arg) {
+                row.on = !row.on;
+                rows.set_row_data(i, row);
+            }
+        }
+        "raid" if g.get_section() == SECURITY && !g.get_loading() => {
+            if g.get_raid_pending() {
+                ask(
+                    c,
+                    Confirm::Raid(AdminOp::RestoreRaid),
+                    t!("¿Restaurar el servidor?"),
+                    t!(
+                        "Se quitará la pausa aplicada por DisCol y se recuperará la espera anterior de cada canal. Se respetarán los cambios posteriores."
+                    ),
+                    t!("Restaurar"),
+                );
+            } else {
+                let ids: Vec<u64> = g
+                    .get_exempt_channels()
+                    .iter()
+                    .filter(|r| r.on)
+                    .filter_map(|r| r.id.parse().ok())
+                    .collect();
+                if ids.is_empty() {
+                    return fail(c, t!("Elige al menos un canal de texto."));
+                }
+                let text = tf!(
+                    "Se pausarán las invitaciones durante una hora si no estaban pausadas. En {} canales se aplicará una espera mínima de 30 segundos hasta que pulses Restaurar.",
+                    ids.len()
+                );
+                ask(
+                    c,
+                    Confirm::Raid(AdminOp::ActivateRaid(ids)),
+                    t!("¿Activar el modo antirraid?"),
+                    &text,
+                    t!("Activar"),
+                );
+            }
+        }
         "community-channel" if matches!(g.get_section(), WELCOME | STATS) => {
             let Ok(id) = arg.parse::<u64>() else { return };
             if g.get_rows().iter().any(|r| r.id == arg) && {
@@ -649,6 +727,10 @@ fn action(c: &Controller, what: &str, arg: &str) {
         "confirm-yes" => {
             g.set_confirm_title("".into());
             match with(|s| s.confirm.take()) {
+                Some(Confirm::Raid(op)) if g.get_section() == SECURITY => {
+                    send(c, op, Waiting::Save)
+                }
+                Some(Confirm::Raid(_)) => {}
                 Some(Confirm::Unban(u)) => {
                     send(c, AdminOp::Unban(u), Waiting::Remove(u.to_string()));
                 }
@@ -1619,6 +1701,45 @@ fn arrived(c: &Controller, reply: &AdminReply, waiting: Waiting) {
         g.set_status(t!(SAVED).into());
     }
     match reply {
+        AdminReply::Security {
+            findings,
+            channels,
+            pending,
+            note,
+        } => {
+            g.set_community_hint(note.as_str().into());
+            g.set_rows(list(
+                findings
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (_, name, _, severity, detail))| AdminRow {
+                        id: i.to_string().into(),
+                        title: name.as_str().into(),
+                        detail: detail.as_str().into(),
+                        extra: severity.as_str().into(),
+                        ..Default::default()
+                    })
+                    .collect(),
+            ));
+            with(|s| s.page.findings.clone_from(findings));
+            g.set_exempt_channels(list(
+                channels
+                    .iter()
+                    .map(|(id, name)| PickRow {
+                        id: id.to_string().into(),
+                        name: name.as_str().into(),
+                        on: false,
+                    })
+                    .collect(),
+            ));
+            g.set_raid_pending(*pending);
+            g.set_raid_panel(*pending);
+        }
+        AdminReply::RaidResult(text, pending) => {
+            g.set_status("".into());
+            g.set_community_hint(text.as_str().into());
+            g.set_raid_pending(*pending);
+        }
         AdminReply::Welcome(w) => {
             g.set_community_hint(w.description.as_str().into());
             g.set_rows(list(recommendations(&lock(&c.store), with(|s| s.guild), w)));
@@ -1822,6 +1943,14 @@ mod tests {
 
     #[test]
     fn sections_follow_the_permissions() {
+        assert!(!Access::default().allows(SECURITY));
+        assert!(
+            Access {
+                manage: true,
+                ..Access::default()
+            }
+            .allows(SECURITY)
+        );
         let none = access(&store(perm::MANAGE_GUILD, json!([])), 2);
         assert_eq!(none, Access::default());
         assert!(!none.settings() && none.first().is_none());

@@ -185,7 +185,8 @@ mod tests {
     }
 
     fn incoming(store: &mut Store, mut data: Value) {
-        data["id"] = json!("42");
+        // Cada CREATE de la prueba representa un mensaje distinto.
+        data["id"] = json!(store.messages(5).last().map_or(42, |m| m.id + 1));
         data["guild_id"] = json!("9");
         data["channel_id"] = json!("5");
         data["author"] = json!({"id": "2", "username": "ana"});
@@ -193,7 +194,12 @@ mod tests {
     }
 
     fn notifies(store: &Store) -> bool {
-        should(&store.messages(5)[0], store.settings(), None, Some(9))
+        should(
+            store.messages(5).last().unwrap(),
+            store.settings(),
+            None,
+            Some(9),
+        )
     }
 
     #[test]
@@ -267,9 +273,9 @@ mod tests {
         dispatch(
             &mut s,
             "MESSAGE_UPDATE",
-            json!({"id": 42, "channel_id": 5, "mention_roles": []}),
+            json!({"id": 43, "channel_id": 5, "mention_roles": []}),
         );
-        assert!(!s.messages(5)[0].mentions_me());
+        assert!(!s.messages(5)[1].mentions_me());
         dispatch(
             &mut s,
             "GUILD_MEMBER_UPDATE",

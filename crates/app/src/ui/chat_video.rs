@@ -609,9 +609,13 @@ fn download(c: &Controller, url: String) {
                 rt.block_on(async {
                     let client = crate::tls::client()
                         .https_only(true)
+                        .connect_timeout(Duration::from_secs(15))
+                        // Sin él, una descarga parada nunca avisa.
+                        .read_timeout(Duration::from_secs(30))
                         .redirect(reqwest::redirect::Policy::none())
                         .build()
                         .ok()?;
+                    crate::guard::contact(&url, t!("Vídeos"));
                     let mut response =
                         client.get(url).send().await.ok()?.error_for_status().ok()?;
                     if !response.status().is_success() {

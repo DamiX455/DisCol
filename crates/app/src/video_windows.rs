@@ -10,6 +10,7 @@
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppWindow {
     pub label: String,
+    pub exe: String,
     pub hwnd: isize,
     /// El dueño al listarla: Windows reutiliza los HWND, y el auxiliar
     /// comprueba que sigue siendo el mismo.
@@ -167,6 +168,7 @@ mod win {
             }
             out.push(AppWindow {
                 label: window_label(exe, &title),
+                exe: exe.to_lowercase(),
                 hwnd: hwnd as isize,
                 pid,
             });

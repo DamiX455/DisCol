@@ -4,7 +4,8 @@
 
 import { Extras } from "extras.slint";
 import { Theme, FadeIn } from "../theme.slint";
-import { Card, Heading, Hint, Action, AppPrefs } from "settings-controls.slint";
+import { Raised, AccentButton } from "common.slint";
+import { Card, Heading, Hint, AppPrefs } from "settings-controls.slint";
 
 // Un nombre pintado. `before` y `after` son lo que el estilo no sabe escribir
 // (un emoji, por ejemplo) y va con la letra normal; si `width` es 0, va todo
@@ -130,10 +131,11 @@ component LookTile inherits Rectangle {
     in property <bool> selected;
     callback clicked();
     height: 62px;
-    border-radius: Theme.corner(8px);
-    border-width: root.selected || focus.has-focus ? 2px : 1px;
-    border-color: root.selected || focus.has-focus ? Theme.accent : Theme.divider;
-    background: root.selected ? Theme.accent.with-alpha(0.12) : area.has-hover ? Theme.surface-3 : Theme.bg;
+    border-radius: Theme.radius-control;
+    border-width: focus.has-focus ? 2px : root.selected ? 1px : 0px;
+    border-color: focus.has-focus ? Theme.focus : Theme.accent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    background: root.selected ? Theme.accent.with-alpha(0.16) : area.has-hover ? Theme.fill-hover : Theme.fill;
     clip: true;
     accessible-role: AccessibleRole.radio-button;
     accessible-label: NameArt.looks[root.look];
@@ -166,8 +168,8 @@ component LookTile inherits Rectangle {
         y: parent.height - self.height - 5px;
         width: parent.width - 28px;
         text: NameArt.looks[root.look];
-        color: root.selected ? Theme.text : Theme.text-faint;
-        font-size: 11px;
+        color: root.selected ? Theme.text : Theme.text-muted;
+        font-size: Theme.type-micro;
         overflow: elide;
     }
     focus := FocusScope {
@@ -213,10 +215,11 @@ export component FontCard inherits Card {
     Hint { text: @tr("Se aplica al momento en toda la ventana, para leer y para escribir."); }
     for label[i] in NameArt.fonts: Rectangle {
         height: 50px;
-        border-radius: Theme.corner(8px);
-        border-width: NameArt.font == i || focus.has-focus ? 2px : 1px;
-        border-color: NameArt.font == i || focus.has-focus ? Theme.accent : Theme.divider;
-        background: NameArt.font == i ? Theme.accent.with-alpha(0.12) : area.has-hover ? Theme.surface-3 : Theme.bg;
+        border-radius: Theme.radius-control;
+        border-width: focus.has-focus ? 2px : NameArt.font == i ? 1px : 0px;
+        border-color: focus.has-focus ? Theme.focus : Theme.accent;
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+        background: NameArt.font == i ? Theme.accent.with-alpha(0.16) : area.has-hover ? Theme.fill-hover : Theme.fill;
         clip: true;
         accessible-role: AccessibleRole.radio-button;
         accessible-label: label;
@@ -228,8 +231,8 @@ export component FontCard inherits Card {
             y: 5px;
             width: parent.width - 28px;
             text: label;
-            color: NameArt.font == i ? Theme.text : Theme.text-faint;
-            font-size: 11px;
+            color: NameArt.font == i ? Theme.text : Theme.text-muted;
+            font-size: Theme.type-micro;
             overflow: elide;
         }
         // La de Windows ya está cargada: se escribe tal cual.
@@ -280,7 +283,8 @@ export component NameDialog inherits Rectangle {
         NameArt.open-id = "";
         root.closed();
     }
-    background: Theme.scrim;
+    // El velo sobresale lo que se desplaza el diálogo al entrar.
+    Rectangle { width: root.width + 88px; height: root.height + 88px; background: Theme.scrim; }
     TouchArea { clicked => { root.close(); } }
     focus := FocusScope {
         init => { self.focus(); }
@@ -293,14 +297,10 @@ export component NameDialog inherits Rectangle {
         }
     }
     property <length> box-width: min(460px, root.width - 32px);
-    Rectangle {
+    Raised {
+        radius: Theme.radius-panel;
         width: root.box-width;
         height: min(box.preferred-height, root.height - 32px);
-        border-radius: Theme.corner(12px);
-        border-width: 1px;
-        border-color: Theme.divider;
-        background: Theme.surface;
-        clip: true;
         accessible-role: AccessibleRole.groupbox;
         accessible-label: @tr("Estilo del nombre de {}", NameArt.open-name);
         TouchArea { }
@@ -308,15 +308,18 @@ export component NameDialog inherits Rectangle {
             content-height: box.preferred-height;
             box := VerticalLayout {
                 width: root.box-width;
-                padding: 18px;
-                spacing: 10px;
+                padding: 20px;
+                spacing: 12px;
                 Heading { text: @tr("Estilo del nombre de {}", NameArt.open-name); }
                 Hint { text: @tr("Solo lo ves tú, en DisCol. En Discord no cambia nada."); }
                 LookPicker {
                     id: NameArt.open-id;
                     name: NameArt.open-name;
                 }
-                Action { label: @tr("Listo"); primary: true; clicked => { root.close(); } }
+                HorizontalLayout {
+                    alignment: end;
+                    AccentButton { text: @tr("Listo"); clicked => { root.close(); } }
+                }
             }
         }
     }

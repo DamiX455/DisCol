@@ -2,9 +2,12 @@
 // ecualizador de voces y bajar las demás aplicaciones. Rust
 // (`ui/sounds_ui.rs`) rellena los globales y atiende los callbacks.
 
-import { ScrollView, ComboBox, Slider } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
-import { Action, Field, Toggle, Hint, Heading, Card } from "settings-controls.slint";
+import { ScrollView, ComboBox } from "std-widgets.slint";
+import { Slider } from "slider.slint";
+import { Feedback } from "feedback.slint";
+import { Theme, FadeIn } from "../theme.slint";
+import { Glyphs, IconButton, Raised } from "common.slint";
+import { Action, ChipSet, Field, Segmented, Toggle, Hint, Heading, Card } from "settings-controls.slint";
 
 export struct SoundRow {
     id: string,
@@ -65,7 +68,8 @@ export component Sheet inherits Rectangle {
     in property <string> title;
     in property <length> sheet-width: 460px;
     callback closed();
-    background: Theme.scrim;
+    // El velo sobresale lo que se desplaza el diálogo al entrar.
+    Rectangle { width: root.width + 88px; height: root.height + 88px; background: Theme.scrim; }
     accessible-role: AccessibleRole.groupbox;
     accessible-label: root.title;
     TouchArea { }
@@ -78,14 +82,12 @@ export component Sheet inherits Rectangle {
             return accept;
         }
     }
-    Rectangle {
+    popup-fade := FadeIn { }
+    Raised {
+        radius: Theme.radius-panel;
+        opacity: popup-fade.progress;
         width: min(root.sheet-width, parent.width - 32px);
         height: min(body.preferred-height, parent.height - 32px);
-        border-radius: 12px;
-        background: Theme.surface;
-        border-width: 1px;
-        border-color: Theme.divider;
-        clip: true;
         view := ScrollView {
             horizontal-scrollbar-policy: always-off;
             body := VerticalLayout {
@@ -102,7 +104,7 @@ export component Sheet inherits Rectangle {
 
 component Line inherits Rectangle {
     height: 1px;
-    background: Theme.divider;
+    background: Theme.hairline;
 }
 
 component Label inherits Text {
@@ -145,17 +147,8 @@ component Bands inherits VerticalLayout {
     }
 }
 
-component Presets inherits HorizontalLayout {
-    in property <int> current;
-    callback picked(int);
-    spacing: 6px;
-    for label[i] in Equalizer.presets: Action {
-        horizontal-stretch: 1;
-        height: 30px;
-        label: label;
-        active: root.current == i;
-        clicked => { root.picked(i); }
-    }
+component Presets inherits ChipSet {
+    options: Equalizer.presets;
 }
 
 export component EqualizerCard inherits Card {
@@ -233,7 +226,7 @@ component SoundLine inherits HorizontalLayout {
         Text {
             text: root.entry.name;
             color: Theme.text;
-            font-size: 13px;
+            font-size: Theme.type-label;
             overflow: elide;
         }
         Text {
@@ -248,6 +241,54 @@ component SoundLine inherits HorizontalLayout {
 
 export component SoundsCard inherits Card {
     init => { SoundOps.action("load", "", 0); }
+    Heading { text: @tr("Sonidos de DisCol"); }
+    Hint { text: @tr("Puedes escuchar un sonido aunque esté desactivado. El volumen se aplica también a tus archivos propios."); }
+    for sound[i] in [
+        @tr("Llamada entrante"), @tr("Llamada saliente"), @tr("Entrar en la llamada"),
+        @tr("Salir de la llamada"), @tr("Colgar"), @tr("Silenciar el micrófono"),
+        @tr("Activar el micrófono"), @tr("Ensordecer"), @tr("Volver a oír"),
+        @tr("Mensaje recibido"), @tr("Mención"), @tr("Mensaje enviado"), @tr("Error"),
+        @tr("Inicio del directo"), @tr("Fin del directo"), @tr("Clic"), @tr("Interruptor")
+    ]: line := Rectangle {
+        // Con poco ancho cede el deslizador, no el nombre.
+        property <bool> tight: self.width < 440px;
+        property <length> bar: self.tight ? 72px : 170px;
+        height: 38px;
+        Toggle {
+            x: 0px;
+            width: parent.width - line.bar - (line.tight ? 56px : 112px);
+            label: sound;
+            checked: Feedback.enabled[i];
+            toggled => { Feedback.change(i, -1); }
+        }
+        Slider {
+            x: parent.width - line.bar - (line.tight ? 42px : 96px);
+            width: line.bar;
+            height: 22px;
+            minimum: 0;
+            maximum: 100;
+            step: 1;
+            value: Feedback.volumes[i];
+            accessible-label: @tr("Volumen de {}", sound);
+            changed(v) => { Feedback.change(i, Math.round(v)); }
+        }
+        if !line.tight: Text {
+            x: parent.width - 90px;
+            width: 48px;
+            text: Feedback.volumes[i] + " %";
+            color: Theme.text-muted;
+            font-size: Theme.type-label;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+        IconButton {
+            x: parent.width - 34px;
+            glyph: Glyphs.play; line: true; slashed: false;
+            label: @tr("Escuchar {}", sound);
+            clicked => { Feedback.listen(i); }
+        }
+    }
+    Line { }
     Heading { text: @tr("Avisos y sonidos propios"); }
     Hint { text: @tr("Un sonido distinto para cada servidor o persona, y otro para cuando esa persona entra en tu llamada. También con clic derecho sobre ellos."); }
     query := Field {
@@ -295,14 +336,11 @@ export component SoundDialog inherits Sheet {
     if SoundOps.open == "server": VerticalLayout {
         spacing: 8px;
         Label { text: @tr("Avisarme de"); }
-        HorizontalLayout {
-            spacing: 6px;
-            for label[i] in [@tr("Todos los mensajes"), @tr("Solo menciones"), @tr("Nada")]: Action {
-                horizontal-stretch: 1;
-                label: label;
-                active: SoundOps.level == i;
-                clicked => { SoundOps.action("level", "", i); }
-            }
+        Segmented {
+            label: @tr("Avisarme de");
+            options: [@tr("Todos los mensajes"), @tr("Solo menciones"), @tr("Nada")];
+            current: SoundOps.level;
+            picked(i) => { SoundOps.action("level", "", i); }
         }
         Label { text: @tr("Silenciar el servidor"); }
         if SoundOps.muted: HorizontalLayout {
@@ -317,6 +355,7 @@ export component SoundDialog inherits Sheet {
         if !SoundOps.muted: HorizontalLayout {
             spacing: 6px;
             for label[i] in ["15 min", "1 h", "8 h", "24 h", @tr("Siempre")]: Action {
+                wide: true;
                 horizontal-stretch: 1;
                 label: label;
                 clicked => { SoundOps.action("mute", "", i); }

@@ -3,7 +3,7 @@
 // callbacks; la onda llega hecha como un solo trazo de barras.
 
 import { Theme } from "../theme.slint";
-import { IconButton, Glyphs } from "common.slint";
+import { KeyAction, IconButton, Glyphs } from "common.slint";
 
 export global VoiceNotes {
     // 0 nada, 1 grabando, 2 lista para oír y enviar, 3 enviando.
@@ -38,8 +38,34 @@ component Wave inherits Rectangle {
     in property <float> progress;
     in property <bool> seekable;
     callback seek(float);
+    accessible-role: slider;
+    accessible-enabled: root.seekable;
+    accessible-label: @tr("Posición del mensaje de voz");
+    accessible-value-step: 5;
+    FocusScope {
+        enabled: root.seekable;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.LeftArrow || e.text == Key.RightArrow {
+                root.seek(clamp(root.progress + (e.text == Key.RightArrow ? 0.05 : -0.05), 0, 1));
+                return accept;
+            }
+            return reject;
+        }
+        if self.has-focus: Rectangle {
+            border-width: 2px;
+            border-radius: Theme.corner(4px);
+            border-color: Theme.text;
+        }
+    }
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value: round(root.progress * 100);
+    accessible-action-increment => { if root.seekable { root.seek(min(1, root.progress + 0.05)); } }
+    accessible-action-decrement => { if root.seekable { root.seek(max(0, root.progress - 0.05)); } }
+    accessible-action-set-value(v) => { if root.seekable { root.seek(clamp(v.to-float() / 100, 0, 1)); } }
     width: root.bars * 4px;
-    height: 24px;
+    height: 28px;
     Path {
         x: 0;
         width: root.width;
@@ -147,12 +173,13 @@ export component VoiceNote inherits Rectangle {
     Rectangle {
         x: 260px;
         width: 34px;
-        height: 22px;
-        border-radius: 11px;
-        background: speed-touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+        height: 28px;
+        border-radius: Theme.corner(14px);
+        background: speed-touch.pressed ? Theme.selected : speed-touch.has-hover ? Theme.surface-3-hover : Theme.surface-3;
         accessible-role: button;
         accessible-label: @tr("Velocidad {}", VoiceNotes.speed);
         accessible-action-default => { VoiceNotes.next-speed(); }
+        KeyAction { activate => { VoiceNotes.next-speed(); } }
         Text {
             text: VoiceNotes.speed;
             color: Theme.text-muted;

@@ -64,15 +64,19 @@ fn post(path: String, body: Value) -> Request {
 
 const GIF_QUERY: &str = "media_format=tinygif&locale=es-ES";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Gif {
     /// Categoría: su nombre, que es lo que se busca al pulsarla. En un GIF,
     /// su título.
     pub title: String,
     /// Lo que se envía como mensaje; vacío en una categoría.
     pub url: String,
-    /// Miniatura animada pequeña.
+    /// Miniatura animada pequeña. En un favorito, lo que guardó Discord, que
+    /// puede ser un MP4, un archivo grande o un enlace caducado.
     pub src: String,
+    /// Tamaño del original; 0 si no se sabe.
+    pub width: u32,
+    pub height: u32,
 }
 
 /// Categorías en tendencia, para abrir la pestaña.
@@ -132,6 +136,10 @@ pub fn parse_favorites(body: &[u8]) -> Option<Vec<Gif>> {
             let gif = gif.and_then(|f| fields(f.value)).unwrap_or_default();
             let src = gif.iter().find(|f| f.number == 2).and_then(as_str);
             let order = gif.iter().find(|f| f.number == 5).and_then(as_u64);
+            let side = |n| {
+                let v = gif.iter().find(|f| f.number == n).and_then(as_u64);
+                v.and_then(|v| u32::try_from(v).ok()).unwrap_or(0)
+            };
             let Some(url) = url.and_then(https_url) else {
                 continue;
             };
@@ -142,9 +150,10 @@ pub fn parse_favorites(body: &[u8]) -> Option<Vec<Gif>> {
                     src: src
                         .or(Some(&url))
                         .and_then(https_url)
-                        .and_then(|s| small_gif(&s))
-                        .unwrap_or_default(),
+                        .unwrap_or_else(|| url.clone()),
                     url,
+                    width: side(3),
+                    height: side(4),
                 },
             ));
         }
@@ -180,18 +189,47 @@ fn gif_title(url: &str) -> String {
     }
 }
 
-/// La miniatura en formato GIF. Tenor guarda el favorito en MP4, pero el
-/// mismo archivo existe como GIF pequeño con otras letras finales en el id.
-fn small_gif(src: &str) -> Option<String> {
-    let path = src.split('?').next().unwrap_or(src);
-    if path.ends_with(".gif") {
-        return Some(src.to_owned());
+/// Adjuntos que se renuevan en una petición.
+pub const MAX_REFRESH: usize = 50;
+
+/// Un adjunto de Discord cuyo enlace ya no vale (o nunca llevó firma) en el
+/// segundo `now` (Unix).
+pub fn expired(url: &str, now: u64) -> bool {
+    if !crate::cdn::allowed(url) || !url.contains("/attachments/") {
+        return false;
     }
-    let (head, file) = path.rsplit_once('/')?;
-    let id = head
-        .strip_suffix("AAAPo")
-        .filter(|_| head.contains("//media.tenor."))?;
-    Some(format!("{id}AAAAM/{}.gif", file.rsplit_once('.')?.0))
+    let query = url.split('#').next().and_then(|u| u.split_once('?'));
+    let until = query
+        .into_iter()
+        .flat_map(|(_, q)| q.split('&'))
+        .find_map(|f| f.strip_prefix("ex="))
+        .and_then(|v| u64::from_str_radix(v, 16).ok());
+    // Un minuto de margen para que llegue a bajarse.
+    until.is_none_or(|t| t <= now.saturating_add(60))
+}
+
+/// Enlaces nuevos para adjuntos caducados, como hace el cliente oficial al
+/// abrir los favoritos.
+pub fn refresh_urls(urls: &[String]) -> Request {
+    let urls = &urls[..urls.len().min(MAX_REFRESH)];
+    post(
+        "/attachments/refresh-urls".into(),
+        json!({ "attachment_urls": urls }),
+    )
+}
+
+/// Pares (enlace pedido, enlace nuevo).
+pub fn parse_refreshed(body: &[u8]) -> Vec<(String, String)> {
+    let v: Value = serde_json::from_slice(body).unwrap_or_default();
+    let list = v["refreshed_urls"].as_array();
+    list.into_iter()
+        .flatten()
+        .take(MAX_REFRESH)
+        .filter_map(|p| {
+            let new = https(&p["refreshed"]).filter(|u| crate::cdn::allowed(u))?;
+            Some((p["original"].as_str()?.to_owned(), new))
+        })
+        .collect()
 }
 
 fn https(v: &Value) -> Option<String> {
@@ -223,14 +261,15 @@ pub fn parse_gifs(body: &[u8]) -> Option<Vec<Gif>> {
                 Some(if category {
                     Gif {
                         title: Some(shown(&g["name"])).filter(|n| !n.is_empty())?,
-                        url: String::new(),
                         src,
+                        ..Gif::default()
                     }
                 } else {
                     Gif {
                         title: shown(&g["title"]),
                         url: https(&g["url"])?,
                         src,
+                        ..Gif::default()
                     }
                 })
             })
@@ -654,9 +693,34 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(got[0].title, "hola");
         assert_eq!(got[1].title, "gato baila");
-        assert_eq!(got[1].src, "https://media.tenor.com/abcAAAAM/gato.gif");
+        assert_eq!(got[1].src, "https://media.tenor.com/abcAAAPo/gato.mp4");
         assert_eq!(parse_favorites(br#"{"settings":""}"#), Some(vec![]));
         assert_eq!(parse_favorites(b"{}"), None);
+    }
+
+    #[test]
+    fn expired_attachments_get_new_links() {
+        const FILE: &str = "https://cdn.discordapp.com/attachments/1/2/image0.gif";
+        assert!(expired(FILE, 0));
+        assert!(expired(&format!("{FILE}?ex=64&is=1&hm=ab"), 100));
+        assert!(!expired(&format!("{FILE}?ex=ffff&is=1&hm=ab"), 100));
+        assert!(!expired("https://media.tenor.com/abc/a.gif", 100));
+        assert!(!expired("https://cdn.discordapp.com/emojis/2.gif", 100));
+
+        let req = refresh_urls(&vec![FILE.to_owned(); 80]);
+        let body: Value = serde_json::from_str(&req.body.unwrap()).unwrap();
+        assert_eq!(body["attachment_urls"].as_array().unwrap().len(), 50);
+        let new = format!("{FILE}?ex=ffff");
+        let answer = json!({"refreshed_urls": [
+            {"original": FILE, "refreshed": new},
+            {"original": FILE, "refreshed": "https://malo.example/a.gif"},
+            {"original": FILE, "refreshed": null}
+        ]});
+        assert_eq!(
+            parse_refreshed(answer.to_string().as_bytes()),
+            [(FILE.to_owned(), new)]
+        );
+        assert!(parse_refreshed(b"nada").is_empty());
     }
 
     #[test]

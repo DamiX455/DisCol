@@ -148,6 +148,7 @@ pub enum Command {
     Clear = 10,
     Compact = 11,
     Full = 12,
+    Zoom = 13,
 }
 
 /// Fuente y calidad nuevas para una emisión en marcha (orden 4).
@@ -212,6 +213,7 @@ impl TryFrom<u8> for Command {
             10 => Ok(Self::Clear),
             11 => Ok(Self::Compact),
             12 => Ok(Self::Full),
+            13 => Ok(Self::Zoom),
             _ => Err(InvalidData.into()),
         }
     }
@@ -291,6 +293,7 @@ mod tests {
             (10, Command::Clear),
             (11, Command::Compact),
             (12, Command::Full),
+            (13, Command::Zoom),
         ] {
             assert_eq!(Command::try_from(op).unwrap(), cmd);
             assert_eq!(cmd as u8, op);

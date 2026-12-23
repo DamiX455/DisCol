@@ -37,6 +37,7 @@ async fn fetch_build(user_agent: &str) -> Option<u32> {
         .timeout(Duration::from_secs(6))
         .build()
         .ok()?;
+    crate::guard::contact("https://discord.com", "Inicio de sesión");
     let body = http
         .get("https://discord.com/app")
         .send()

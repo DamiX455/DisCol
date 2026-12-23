@@ -28,13 +28,13 @@ impl SeqLoss {
         if ahead > 0 {
             self.seen = self.seen.checked_shl(ahead as u32).unwrap_or(0) | 1;
             self.newest = Some(seq);
-            self.expected += ahead as u32;
-            self.received += 1;
+            self.expected = self.expected.saturating_add(ahead as u32);
+            self.received = self.received.saturating_add(1);
         } else if let Some(bit) = 1u64.checked_shl(u32::from(ahead.unsigned_abs())) {
             // Desordenado pero llegó: rellena su hueco una sola vez.
             if self.seen & bit == 0 {
                 self.seen |= bit;
-                self.received += 1;
+                self.received = self.received.saturating_add(1);
             }
         }
     }
@@ -43,8 +43,8 @@ impl SeqLoss {
         self.newest = Some(seq);
         // Lo anterior al comienzo no se esperaba: no puede rellenar nada.
         self.seen = u64::MAX;
-        self.expected += 1;
-        self.received += 1;
+        self.expected = self.expected.saturating_add(1);
+        self.received = self.received.saturating_add(1);
     }
 
     /// (esperados, recibidos) desde la última vez.
@@ -72,11 +72,10 @@ impl LossWindow {
     /// Pérdida en tanto por mil, o `None` si no se esperaba nada (nadie
     /// habló): sin datos no se inventa un 0 %.
     pub fn permille(&self) -> Option<u32> {
-        let (expected, received) = self
-            .seconds
-            .iter()
-            .fold((0, 0), |(e, r), s| (e + s.0, r + s.1));
-        (expected > 0).then(|| expected.saturating_sub(received) * 1000 / expected)
+        let (expected, received) = self.seconds.iter().fold((0u64, 0u64), |(e, r), s| {
+            (e + u64::from(s.0), r + u64::from(s.1))
+        });
+        (expected > 0).then(|| (expected.saturating_sub(received) * 1000 / expected) as u32)
     }
 }
 
@@ -108,6 +107,24 @@ mod tests {
     #[test]
     fn a_big_jump_is_a_restart() {
         assert_eq!(counts([1, 2, 30_000, 30_001]), (4, 4));
+    }
+
+    #[test]
+    fn large_packet_counts_do_not_wrap() {
+        let mut loss = SeqLoss {
+            expected: u32::MAX - 2,
+            received: u32::MAX - 2,
+            ..SeqLoss::default()
+        };
+        for seq in [1, 3, 2, 1000] {
+            loss.on_packet(seq);
+        }
+        assert_eq!(loss.take(), (u32::MAX, u32::MAX));
+        let mut w = LossWindow::default();
+        w.push(5_000_000, 0);
+        assert_eq!(w.permille(), Some(1000));
+        w.push(u32::MAX, 0);
+        assert_eq!(w.permille(), Some(1000));
     }
 
     #[test]

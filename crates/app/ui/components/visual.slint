@@ -1,9 +1,13 @@
-import { ComboBox, Slider } from "std-widgets.slint";
+import { SystemUi } from "system-ui.slint";
+import { ComboBox } from "std-widgets.slint";
+import { Slider } from "slider.slint";
 import { Theme } from "../theme.slint";
-import { Toggle, Hint, Heading } from "settings-controls.slint";
-import { Avatar } from "common.slint";
+import { Card, Heading, Hint, Rule, Segmented, Toggle } from "settings-controls.slint";
+import { Avatar, Glyphs, IconButton } from "common.slint";
 
-export component Adjust inherits HorizontalLayout {
+// Fila de un ajuste: nombre a la izquierda, control al centro y valor a la
+// derecha. Las tres columnas coinciden en todas las filas de una tarjeta.
+export component Adjust inherits Rectangle {
     in property <string> label;
     in property <string> unit;
     in property <int> current;
@@ -11,21 +15,30 @@ export component Adjust inherits HorizontalLayout {
     in property <int> high;
     in property <int> step-size: 1;
     callback picked(int);
-    spacing: 8px;
-    Hint { width: 136px; text: root.label; vertical-alignment: center; }
-    if root.low == -1 && root.high == 100: Rectangle {
-        width: 38px;
+    private property <length> lead: min(200px, root.width * 0.42);
+    // El valor crece con el tamaño del texto: «Original» no se corta.
+    private property <length> tail: 66px * max(1, Theme.zoom);
+    private property <bool> sample: root.low == -1 && root.high == 100;
+    height: 36px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    Text { x: 0px; width: root.lead - 10px; text: root.label; color: Theme.text; font-size: Theme.font-size; vertical-alignment: center; overflow: elide; }
+    if root.sample: Rectangle {
+        x: root.lead;
+        width: 36px;
         height: 24px;
-        border-radius: Theme.corner(5px);
+        border-radius: Theme.corner(6px);
+        clip: true;
         background: @linear-gradient(55deg, Theme.accent 0%, Theme.warning 100%);
         Rectangle {
-            border-radius: parent.border-radius;
             background: Theme.panel-color(Theme.surface, root.current);
-            Text { text: "Aa"; color: Theme.text; stroke-width: root.current > 0 ? 1px : 0px; stroke: Theme.outline(Theme.text, Theme.surface, root.current); }
+            Text { text: "Aa"; color: Theme.text; font-size: Theme.font-size-small; stroke-width: root.current > 0 ? 1px : 0px; stroke: Theme.outline(Theme.text, Theme.surface, root.current); }
         }
     }
     Slider {
-        horizontal-stretch: 1;
+        x: root.lead + (root.sample ? 48px : 0px);
+        width: max(40px, root.width - self.x - root.tail - 6px);
+        height: 22px;
         minimum: root.low;
         maximum: root.high;
         step: root.step-size;
@@ -33,87 +46,164 @@ export component Adjust inherits HorizontalLayout {
         accessible-label: root.label;
         changed(v) => { root.picked(Math.round(v)); }
     }
-    Hint { width: 62px; vertical-alignment: center; text: root.current < 0 ? @tr("Original") : root.current + root.unit; }
+    Text { x: parent.width - root.tail; width: root.tail; text: root.current < 0 ? @tr("Original") : root.current + root.unit; color: Theme.text-muted; font-size: Theme.type-label; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
 }
 
-export component Choice inherits HorizontalLayout {
+// Elegir uno: lista desplegable o, con pocos nombres cortos (`few`), casillas.
+export component Choice inherits Rectangle {
     in property <string> label;
     in property <[string]> options;
     in property <int> current;
+    in property <bool> few;
     callback picked(int);
-    spacing: 8px;
-    Hint { width: 136px; text: root.label; vertical-alignment: center; }
-    ComboBox {
-        horizontal-stretch: 1;
+    private property <length> lead: min(200px, root.width * 0.42);
+    height: 40px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    Text { x: 0px; width: root.lead - 10px; text: root.label; color: Theme.text; font-size: Theme.font-size; vertical-alignment: center; overflow: elide; }
+    if !root.few: ComboBox {
+        x: root.lead;
+        width: root.width - self.x;
+        height: 34px;
         model: root.options;
         current-index: root.current;
         accessible-label: root.label;
         selected => { root.picked(self.current-index); }
     }
+    if root.few: Segmented {
+        x: root.lead;
+        width: root.width - self.x;
+        label: root.label;
+        options: root.options;
+        current: root.current;
+        picked(i) => { root.picked(i); }
+    }
 }
 
+// Ajustes › Apariencia. Una tarjeta por asunto.
 export component Visual inherits VerticalLayout {
-    spacing: 8px;
-    Toggle { label: @tr("Paneles de cristal"); checked: Theme.glass; toggled => { Theme.glass = !Theme.glass; Theme.save-visual(); } }
-    Toggle { label: @tr("Alto contraste"); checked: Theme.contrast; toggled => { Theme.contrast = !Theme.contrast; Theme.save-visual(); } }
-    Toggle { label: @tr("Tomar el acento del fondo"); checked: Theme.auto-accent; toggled => { Theme.auto-accent = !Theme.auto-accent; Theme.save-visual(); } }
-    Toggle { label: @tr("Modo ultraligero"); checked: Theme.ultra; toggled => { Theme.ultra = !Theme.ultra; Theme.save-visual(); } }
-    Toggle { label: @tr("Anillo al cambiar de estado"); checked: Theme.rings; toggled => { Theme.rings = !Theme.rings; Theme.save-visual(); } }
-    Toggle { label: @tr("Ocultar la barra al dejar de desplazar"); checked: Theme.thin-scroll; toggled => { Theme.thin-scroll = !Theme.thin-scroll; Theme.save-visual(); } }
-    Toggle { label: @tr("Atenuar el banner al desplazar los canales"); checked: Theme.fade-banner; toggled => { Theme.fade-banner = !Theme.fade-banner; Theme.save-visual(); } }
-    Toggle { label: @tr("Deslizar al cambiar de servidor"); checked: Theme.slide-server; toggled => { Theme.slide-server = !Theme.slide-server; Theme.save-visual(); } }
-    Heading { text: @tr("Barra de título de DisCol"); }
-    Hint { text: @tr("Usa la barra propia de DisCol. Para ver RAM y CPU, activa también el monitor en Distribución y DisCol."); }
-    Toggle { label: @tr("Mostrar el reloj"); checked: Theme.show-clock; toggled => { Theme.show-clock = !Theme.show-clock; Theme.save-visual(); } }
-    Toggle { label: @tr("Mostrar la fecha"); checked: Theme.show-date; toggled => { Theme.show-date = !Theme.show-date; Theme.save-visual(); } }
-    Toggle { label: @tr("Mostrar el monitor de RAM y CPU arriba"); checked: Theme.monitor-top; toggled => { Theme.monitor-top = !Theme.monitor-top; Theme.save-visual(); } }
-    Toggle { label: @tr("Ocultar la barra hasta acercar el puntero"); checked: Theme.hide-title; toggled => { Theme.hide-title = !Theme.hide-title; Theme.save-visual(); } }
-    Choice { label: @tr("Formato de hora"); options: [@tr("24 horas"), @tr("12 horas con AM/PM"), @tr("12 horas sin AM/PM")]; current: Theme.clock-format; picked(n) => { Theme.clock-format = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Reloj en reposo"); unit: @tr(" min"); low: 0; high: 60; current: Theme.idle-minutes; picked(n) => { Theme.idle-minutes = n; Theme.save-visual(); } }
-    Hint { text: @tr("El 0 desactiva el reloj grande. Mueve el ratón o pulsa una tecla para volver."); }
-    Heading { text: @tr("Fuentes instaladas"); }
-    for family[i] in Theme.local-fonts: Toggle {
-        label: family;
-        checked: Theme.local-font == family;
-        toggled => { Theme.pick-local-font(i); }
+    spacing: 14px;
+    property <[string]> module-names: [@tr("Reloj"), @tr("Fecha"), @tr("Título"), @tr("Monitor de recursos"), @tr("Isla"), @tr("Música"), @tr("Centro de control")];
+    property <[bool]> module-flags: [Theme.show-clock, Theme.show-date, Theme.show-title, Theme.monitor-top, Theme.show-island, Theme.show-music, Theme.show-controls];
+    Card {
+        Heading { text: @tr("Interfaz y texto"); }
+        Adjust { label: @tr("Esquinas"); low: -1; high: 20; unit: " px"; current: Theme.corners; picked(n) => { Theme.corners = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Bordes"); low: -1; high: 4; unit: " px"; current: Theme.border-size; picked(v) => { Theme.border-size = v; Theme.save-visual(); } }
+        Adjust { label: @tr("Separación"); low: 0; high: 12; unit: " px"; current: Theme.panel-gap; picked(v) => { Theme.panel-gap = v; Theme.save-visual(); } }
+        Adjust { label: @tr("Grosor"); low: Theme.system-font ? 300 : 400; high: Theme.system-font ? 800 : 700; step-size: 100; current: Theme.weight; picked(n) => { Theme.body-weight = n; Theme.save-visual(); } }
+        Hint { text: Theme.font-family == "Segoe UI" ? @tr("Windows usa el peso disponible más cercano.") : @tr("Esta fuente admite grosores de 400 a 700. Para usar 300 u 800, elige Segoe UI."); }
+        Rule { }
+        Toggle { label: @tr("Paneles de cristal"); checked: Theme.glass; toggled => { Theme.glass = !Theme.glass; Theme.save-visual(); } }
+        Toggle { label: @tr("Tomar la paleta del fondo"); checked: Theme.auto-accent; toggled => { Theme.auto-accent = !Theme.auto-accent; Theme.save-visual(); } }
+        Toggle { label: @tr("Modo ultraligero"); checked: Theme.ultra; toggled => { Theme.ultra = !Theme.ultra; Theme.save-visual(); } }
+        Toggle { label: @tr("Vista previa en vivo en Ajustes"); checked: Theme.live-preview; toggled => { Theme.live-preview = !Theme.live-preview; Theme.save-visual(); } }
+        Toggle { label: @tr("Ajustes, acciones y cálculos en Ctrl+K"); checked: Theme.search-extras; toggled => { Theme.search-extras = !Theme.search-extras; Theme.save-visual(); } }
     }
-    Text { text: @tr("Vista previa · Ágil, pingüino 0123456789"); font-family: Theme.font-family; color: Theme.text; font-weight: Theme.weight; overflow: elide; }
-    Hint { text: @tr("Desmarca la fuente para volver a la elegida en Estilo de nombres."); }
-    Heading { text: @tr("Transparencia de los paneles"); }
-    Hint { text: @tr("A la izquierda se conserva el tema. El 0 % es opaco y el 100 % deja ver todo el fondo."); }
-    Adjust { label: @tr("Servidores"); low: -1; high: 100; unit: " %"; current: Theme.custom-servers-alpha; picked(n) => { Theme.custom-servers-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Canales"); low: -1; high: 100; unit: " %"; current: Theme.custom-channels-alpha; picked(n) => { Theme.custom-channels-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Chat"); low: -1; high: 100; unit: " %"; current: Theme.custom-chat-alpha; picked(n) => { Theme.custom-chat-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Miembros"); low: -1; high: 100; unit: " %"; current: Theme.custom-members-alpha; picked(n) => { Theme.custom-members-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Cabecera"); low: -1; high: 100; unit: " %"; current: Theme.custom-header-alpha; picked(n) => { Theme.custom-header-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Editor"); low: -1; high: 100; unit: " %"; current: Theme.custom-editor-alpha; picked(n) => { Theme.custom-editor-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Llamada"); low: -1; high: 100; unit: " %"; current: Theme.custom-call-alpha; picked(n) => { Theme.custom-call-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("DiscolFy · Cajón"); low: 0; high: 100; unit: " %"; current: Theme.discolfy-alpha; picked(n) => { Theme.discolfy-alpha = n; Theme.save-visual(); } }
-    Adjust { label: @tr("DiscolFy · Reproductor"); low: 0; high: 100; unit: " %"; current: Theme.discolfy-player-alpha; picked(n) => { Theme.discolfy-player-alpha = n; Theme.save-visual(); } }
-    Heading { text: @tr("Avatares"); }
-    HorizontalLayout {
-        spacing: 10px;
-        alignment: start;
-        Avatar { size: Theme.chat-size * 1px; initials: "Aa"; }
-        Avatar { size: Theme.list-size * 1px; initials: "Aa"; }
-        Avatar { size: Theme.call-size * 1px; initials: "Aa"; }
+    Card {
+        Heading { text: @tr("Movimiento"); }
+        Toggle { label: @tr("Deslizar al cambiar de servidor"); checked: Theme.slide-server; toggled => { Theme.slide-server = !Theme.slide-server; Theme.save-visual(); } }
+        Toggle { label: @tr("Atenuar el banner al desplazar los canales"); checked: Theme.fade-banner; toggled => { Theme.fade-banner = !Theme.fade-banner; Theme.save-visual(); } }
+        Toggle { label: @tr("Anillo al cambiar de estado"); checked: Theme.rings; toggled => { Theme.rings = !Theme.rings; Theme.save-visual(); } }
+        Toggle { label: @tr("Ocultar la barra al dejar de desplazar"); checked: Theme.thin-scroll; toggled => { Theme.thin-scroll = !Theme.thin-scroll; Theme.save-visual(); } }
+        Toggle { label: @tr("Iconos de servidor en gris hasta pasar el ratón"); checked: Theme.gray-servers; toggled => { Theme.gray-servers = !Theme.gray-servers; Theme.save-visual(); } }
     }
-    Choice { label: @tr("Forma"); options: [@tr("Círculo"),@tr("Cuadrado redondeado"),@tr("Cuadrado")]; current: Theme.avatar-shape; picked(n) => { Theme.avatar-shape = n; Theme.save-visual(); } }
-    if Theme.avatar-shape == 1: Adjust { label: @tr("Redondeo"); low: 0; high: 50; unit: " %"; current: Theme.avatar-round; picked(n) => { Theme.avatar-round = n; Theme.save-visual(); } }
-    Adjust { label: @tr("En el chat"); low: 24; high: 64; unit: " px"; current: Theme.chat-size; picked(n) => { Theme.chat-size = n; Theme.save-visual(); } }
-    Adjust { label: @tr("En las listas"); low: 20; high: 36; unit: " px"; current: Theme.list-size; picked(n) => { Theme.list-size = n; Theme.save-visual(); } }
-    Adjust { label: @tr("En llamada"); low: 32; high: 96; unit: " px"; current: Theme.call-size; picked(n) => { Theme.call-size = n; Theme.save-visual(); } }
-    Heading { text: @tr("Interfaz y texto"); }
-    Adjust { label: @tr("Esquinas"); low: -1; high: 20; unit: " px"; current: Theme.corners; picked(n) => { Theme.corners = n; Theme.save-visual(); } }
-    Adjust { label: @tr("Grosor"); low: Theme.system-font ? 300 : 400; high: Theme.system-font ? 800 : 700; step-size: 100; current: Theme.weight; picked(n) => { Theme.body-weight = n; Theme.save-visual(); } }
-    Hint { text: Theme.font-family == "Segoe UI" ? @tr("Windows usa el peso disponible más cercano.") : @tr("Esta fuente admite grosores de 400 a 700. Para usar 300 u 800, elige Segoe UI."); }
-    Choice { label: @tr("Color del rol"); options: [@tr("Original"),@tr("En el nombre"),@tr("Punto junto al nombre"),@tr("Sin color")]; current: Theme.role-mode; picked(n) => { Theme.role-mode = n; Theme.save-visual(); } }
-    Toggle { label: @tr("Iconos de servidor en gris hasta pasar el ratón"); checked: Theme.gray-servers; toggled => { Theme.gray-servers = !Theme.gray-servers; Theme.save-visual(); } }
-    Choice { label: @tr("Daltonismo"); options: [@tr("Desactivado"),"Protanopia",@tr("Deuteranopia"),@tr("Tritanopia")]; current: Theme.vision; picked(n) => { Theme.vision = n; Theme.save-visual(); } }
-    HorizontalLayout {
-        spacing: 10px;
-        Text { text: @tr("● En línea"); color: Theme.voice; }
-        Text { text: @tr("■ Ausente"); color: Theme.warning; }
-        Text { text: @tr("⊖ No molestar"); color: Theme.danger; }
+    Card {
+        Heading { text: @tr("Accesibilidad"); }
+        Toggle { label: @tr("Alto contraste"); checked: Theme.contrast; toggled => { Theme.contrast = !Theme.contrast; Theme.save-visual(); } }
+        Toggle { label: @tr("Anunciar mensajes nuevos al lector de pantalla"); checked: Theme.announce-messages; toggled => { Theme.announce-messages = !Theme.announce-messages; Theme.save-visual(); } }
+        Toggle { label: @tr("Navegar entre canales con Alt y las flechas o los botones laterales"); checked: Theme.history-nav; toggled => { Theme.history-nav = !Theme.history-nav; Theme.save-visual(); } }
+        Rule { }
+        Choice { label: @tr("Color del rol"); options: [@tr("Original"),@tr("En el nombre"),@tr("Punto junto al nombre"),@tr("Sin color")]; current: Theme.role-mode; picked(n) => { Theme.role-mode = n; Theme.save-visual(); } }
+        Choice { label: @tr("Daltonismo"); options: [@tr("Desactivado"),"Protanopia",@tr("Deuteranopia"),@tr("Tritanopia")]; current: Theme.vision; picked(n) => { Theme.vision = n; Theme.save-visual(); } }
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            Text { text: @tr("● En línea"); color: Theme.voice; }
+            Text { text: @tr("■ Ausente"); color: Theme.warning; }
+            Text { text: @tr("⊖ No molestar"); color: Theme.danger; }
+        }
+    }
+    Card {
+        Heading { text: @tr("Barra de título de DisCol"); }
+        Hint { text: @tr("Usa la barra propia de DisCol. Para ver RAM y CPU, activa también el monitor en Distribución y DisCol."); }
+        for id[i] in SystemUi.modules: HorizontalLayout {
+            spacing: 2px;
+            Toggle {
+                horizontal-stretch: 1;
+                label: root.module-names[id - 1];
+                checked: root.module-flags[id - 1];
+                toggled => {
+                    if id == 1 { Theme.show-clock = !Theme.show-clock; }
+                    if id == 2 { Theme.show-date = !Theme.show-date; }
+                    if id == 3 { Theme.show-title = !Theme.show-title; }
+                    if id == 4 { Theme.monitor-top = !Theme.monitor-top; }
+                    if id == 5 { Theme.show-island = !Theme.show-island; }
+                    if id == 6 { Theme.show-music = !Theme.show-music; }
+                    if id == 7 { Theme.show-controls = !Theme.show-controls; }
+                    Theme.save-visual();
+                }
+            }
+            // Dos huecos fijos: los interruptores quedan en columna aunque la
+            // primera fila no suba ni la última baje.
+            Rectangle {
+                width: 32px;
+                if i > 0: IconButton {
+                    glyph: Glyphs.chevron-up; line: true; slashed: false;
+                    label: @tr("Adelantar {}", root.module-names[id - 1]);
+                    clicked => { SystemUi.move-at(i, -1); }
+                }
+            }
+            Rectangle {
+                width: 32px;
+                if i < 6: IconButton {
+                    glyph: Glyphs.chevron-down; line: true; slashed: false;
+                    label: @tr("Retrasar {}", root.module-names[id - 1]);
+                    clicked => { SystemUi.move-at(i, 1); }
+                }
+            }
+        }
+        Rule { }
+        Toggle { label: @tr("Ocultar la barra hasta acercar el puntero"); checked: Theme.hide-title; toggled => { Theme.hide-title = !Theme.hide-title; Theme.save-visual(); } }
+        Choice { label: @tr("Formato de hora"); options: [@tr("24 horas"), @tr("12 horas con AM/PM"), @tr("12 horas sin AM/PM")]; current: Theme.clock-format; picked(n) => { Theme.clock-format = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Reloj en reposo"); unit: @tr(" min"); low: 0; high: 60; current: Theme.idle-minutes; picked(n) => { Theme.idle-minutes = n; Theme.save-visual(); } }
+        Hint { text: @tr("El 0 desactiva el reloj grande. Mueve el ratón o pulsa una tecla para volver."); }
+    }
+    Card {
+        Heading { text: @tr("Avatares"); }
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            VerticalLayout { alignment: center; Avatar { size: Theme.list-size * 1px; initials: "Aa"; } }
+            VerticalLayout { alignment: center; Avatar { size: Theme.chat-size * 1px; initials: "Aa"; } }
+            VerticalLayout { alignment: center; Avatar { size: Theme.call-size * 1px; initials: "Aa"; } }
+        }
+        Choice { label: @tr("Forma"); options: [@tr("Círculo"),@tr("Cuadrado redondeado"),@tr("Cuadrado")]; current: Theme.avatar-shape; picked(n) => { Theme.avatar-shape = n; Theme.save-visual(); } }
+        if Theme.avatar-shape == 1: Adjust { label: @tr("Redondeo"); low: 0; high: 50; unit: " %"; current: Theme.avatar-round; picked(n) => { Theme.avatar-round = n; Theme.save-visual(); } }
+        Adjust { label: @tr("En las listas"); low: 20; high: 36; unit: " px"; current: Theme.list-size; picked(n) => { Theme.list-size = n; Theme.save-visual(); } }
+        Adjust { label: @tr("En el chat"); low: 24; high: 64; unit: " px"; current: Theme.chat-size; picked(n) => { Theme.chat-size = n; Theme.save-visual(); } }
+        Adjust { label: @tr("En llamada"); low: 32; high: 96; unit: " px"; current: Theme.call-size; picked(n) => { Theme.call-size = n; Theme.save-visual(); } }
+    }
+    Card {
+        Heading { text: @tr("Transparencia de los paneles"); }
+        Hint { text: @tr("A la izquierda se conserva el tema. El 0 % es opaco y el 100 % deja ver todo el fondo."); }
+        Adjust { label: @tr("Servidores"); low: -1; high: 100; unit: " %"; current: Theme.custom-servers-alpha; picked(n) => { Theme.custom-servers-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Canales"); low: -1; high: 100; unit: " %"; current: Theme.custom-channels-alpha; picked(n) => { Theme.custom-channels-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Chat"); low: -1; high: 100; unit: " %"; current: Theme.custom-chat-alpha; picked(n) => { Theme.custom-chat-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Miembros"); low: -1; high: 100; unit: " %"; current: Theme.custom-members-alpha; picked(n) => { Theme.custom-members-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Cabecera"); low: -1; high: 100; unit: " %"; current: Theme.custom-header-alpha; picked(n) => { Theme.custom-header-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Editor"); low: -1; high: 100; unit: " %"; current: Theme.custom-editor-alpha; picked(n) => { Theme.custom-editor-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Llamada"); low: -1; high: 100; unit: " %"; current: Theme.custom-call-alpha; picked(n) => { Theme.custom-call-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("DiscolFy · Cajón"); low: 0; high: 100; unit: " %"; current: Theme.discolfy-alpha; picked(n) => { Theme.discolfy-alpha = n; Theme.save-visual(); } }
+        Adjust { label: @tr("DiscolFy · Reproductor"); low: 0; high: 100; unit: " %"; current: Theme.discolfy-player-alpha; picked(n) => { Theme.discolfy-player-alpha = n; Theme.save-visual(); } }
+    }
+    if Theme.local-fonts.length > 0: Card {
+        Heading { text: @tr("Fuentes instaladas"); }
+        for family[i] in Theme.local-fonts: Toggle {
+            label: family;
+            checked: Theme.local-font == family;
+            toggled => { Theme.pick-local-font(i); }
+        }
+        Text { text: @tr("Vista previa · Ágil, pingüino 0123456789"); font-family: Theme.font-family; color: Theme.text; font-weight: Theme.weight; overflow: elide; }
+        Hint { text: @tr("Desmarca la fuente para volver a la elegida en Estilo de nombres."); }
     }
 }

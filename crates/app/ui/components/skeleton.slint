@@ -1,3 +1,5 @@
+import { ChatGif } from "gif.slint";
+import { Motion } from "motion.slint";
 import { Theme } from "../theme.slint";
 
 component Bar inherits Rectangle {
@@ -6,8 +8,18 @@ component Bar inherits Rectangle {
     background: Theme.surface-3;
 }
 
-// Siluetas de mensajes mientras llega el canal: quietas, sin brillo.
+// Un solo pulso compartido por las barras visibles.
 export component Skeleton inherits Rectangle {
+    in property <bool> active: true;
+    property <bool> lit;
+    property <bool> moving: root.active && ChatGif.active && root.visible && root.height > 0px && !Theme.reduce-motion && Theme.switch-channels;
+    Timer {
+        running: root.moving;
+        interval: 560ms;
+        triggered => { root.lit = !root.lit; }
+    }
+    property <float> glow: root.moving && root.lit ? 1 : 0;
+    animate glow { duration: root.moving ? Motion.normal : 0ms; easing: linear; }
     property <[float]> name-widths: [0.12, 0.18, 0.10, 0.15];
     property <[float]> text-widths: [0.55, 0.34, 0.68, 0.44, 0.27];
     property <length> step: Theme.compact ? 34px : 66px;
@@ -21,6 +33,7 @@ export component Skeleton inherits Rectangle {
         y: root.height - (i + 1) * root.step;
         width: root.width - 64px;
         height: root.step;
+        opacity: 0.72 + 0.28 * clamp(Motion.curve(root.glow), 0, 1);
         if !Theme.compact: Rectangle {
             x: 0px;
             y: 12px;

@@ -17,6 +17,8 @@ const ROOT: &str = "catalogo-fondos";
 const RATES: [u8; 3] = [15, 30, 60];
 const MAX_LOOP: usize = 48 << 20;
 const MAX_PREVIEW: usize = 32 << 10;
+#[path = "gallery_preview.rs"]
+mod preview;
 
 #[derive(Clone, Deserialize)]
 struct FileInfo {
@@ -88,12 +90,19 @@ impl Drop for Partial {
         let _ = fs::remove_file(&self.0);
     }
 }
-async fn install(client: &reqwest::Client, id: u8, v: Variant, epoch: u64) -> Result<Loaded> {
+async fn transfer(
+    client: &reqwest::Client,
+    id: u8,
+    v: &Variant,
+    epoch: u64,
+    temporary: bool,
+) -> Result<(fs::File, Partial)> {
     let error = t!("No se pudo descargar el fondo.");
     let disk = t!("No se pudo guardar el fondo.");
     let name = format!("fondo-{id}-{}.bucle", v.fps);
     let dir = animated_bg::download_dir().ok_or(disk)?;
     fs::create_dir_all(&dir).map_err(|_| disk)?;
+    crate::guard::contact(super::BASE, t!("Fondos"));
     let mut response = client
         .get(format!("{}{ROOT}/{name}", super::BASE))
         .send()
@@ -106,8 +115,17 @@ async fn install(client: &reqwest::Client, id: u8, v: Variant, epoch: u64) -> Re
     {
         return Err(error);
     }
-    let path = dir.join(format!(".{name}-{}-{epoch}.part", std::process::id()));
-    let file = fs::File::create_new(&path).map_err(|_| disk)?;
+    let prefix = if temporary { "vista" } else { "instalar" };
+    let path = dir.join(format!(
+        ".{prefix}-{name}-{}-{epoch}.part",
+        std::process::id()
+    ));
+    let file = fs::File::options()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .map_err(|_| disk)?;
     let tmp = Partial(path);
     let mut out = file;
     let mut ctx = digest::Context::new(&digest::SHA256);
@@ -125,20 +143,29 @@ async fn install(client: &reqwest::Client, id: u8, v: Variant, epoch: u64) -> Re
         .map(|b| format!("{b:02x}"))
         .collect();
     v.file.check(size, &sha)?;
+    Ok((out, tmp))
+}
+async fn install(client: &reqwest::Client, id: u8, v: Variant, epoch: u64) -> Result<Loaded> {
+    let disk = t!("No se pudo guardar el fondo.");
+    let dir = animated_bg::download_dir().ok_or(disk)?;
+    let (out, tmp) = transfer(client, id, &v, epoch, false).await?;
     out.sync_all().map_err(|_| disk)?;
     drop(out);
-    let local = format!("galeria-{id}-{}-{}.bucle", v.fps, &sha[..16]);
+    let local = format!("galeria-{id}-{}-{}.bucle", v.fps, &v.file.sha256[..16]);
     fs::rename(&tmp.0, dir.join(&local)).map_err(|_| disk)?;
     Ok(Loaded::Installed(local, v.fps))
 }
-async fn load(item: Option<(u8, Variant)>, epoch: u64) -> Result<Loaded> {
-    let client = crate::tls::client()
+fn client() -> Result<reqwest::Client> {
+    crate::tls::client()
         .https_only(true)
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(90))
         .build()
-        .map_err(|_| t!("No se pudo iniciar HTTPS."))?;
+        .map_err(|_| t!("No se pudo iniciar HTTPS."))
+}
+async fn load(item: Option<(u8, Variant)>, epoch: u64) -> Result<Loaded> {
+    let client = client()?;
     if let Some((id, v)) = item {
         return install(&client, id, v, epoch).await;
     }
@@ -249,6 +276,7 @@ fn start(w: &AppWindow, id: i32, index: i32) -> Result<()> {
                 }
                 CANCEL.set(None);
                 let g = w.global::<Gallery>();
+                g.set_downloading(false);
                 g.set_busy(false);
                 if let Err(e) = result.and_then(|r| display(&w, r)) {
                     g.set_status(e.into());
@@ -257,11 +285,14 @@ fn start(w: &AppWindow, id: i32, index: i32) -> Result<()> {
         })
         .map_err(|_| error)?;
     CANCEL.set(Some(cancel));
+    preview::stop(w);
+    g.set_downloading(id != 0);
     g.set_busy(true);
     g.set_status(t!("Descargando y verificando…").into());
     Ok(())
 }
 pub(crate) fn connect(w: &AppWindow) {
+    preview::connect(w);
     let g = w.global::<Gallery>();
     let weak = w.as_weak();
     g.on_close(move || {
@@ -269,10 +300,12 @@ pub(crate) fn connect(w: &AppWindow) {
         CANCEL.set(None);
         INDEX.take();
         if let Some(w) = weak.upgrade() {
+            preview::stop(&w);
             let g = w.global::<Gallery>();
             g.set_rows(ModelRc::default());
             g.set_status("".into());
             g.set_busy(false);
+            g.set_downloading(false);
         }
     });
     let weak = w.as_weak();

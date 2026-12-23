@@ -1,43 +1,19 @@
+import { KeyAction, MenuRow, MenuSeparator, Raised } from "common.slint";
 import { Snowfall } from "welcome.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme, FadeIn } from "../theme.slint";
 import { MessageItem } from "../types.slint";
 import { PluginShop } from "plugin-shop.slint";
-import { MessageRow } from "message-item.slint";
+import { MessageRow, Replies } from "message-item.slint";
 import { Extras } from "extras.slint";
 import { ModOps, ModerationRows } from "moderation.slint";
 import { SocialRows } from "social.slint";
 import { ThreadOps } from "threads.slint";
 import { AppPrefs } from "settings-controls.slint";
+import { Motion } from "motion.slint";
 import { Skeleton } from "skeleton.slint";
 
 // Una opción del menú contextual.
-component MenuRow inherits Rectangle {
-    in property <string> text;
-    in property <bool> danger;
-    callback clicked();
-    height: 30px;
-    border-radius: 4px;
-    background: touch.has-hover ? (root.danger ? Theme.danger-fill : Theme.accent-fill) : transparent;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-    accessible-role: button;
-    accessible-label: root.text;
-    accessible-action-default => { root.clicked(); }
-    Text {
-        x: 10px;
-        width: parent.width - 20px;
-        text: root.text;
-        color: touch.has-hover ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
-        font-size: Theme.font-size-small;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
 // Lista virtualizada de mensajes. Se queda pegada abajo mientras el usuario
 // no suba; al llegar arriba pide mensajes más antiguos una vez.
 //
@@ -114,6 +90,7 @@ export component MessageList inherits Rectangle {
     property <bool> copied: false;
     // Menú contextual abierto: de qué mensaje y dónde (coordenadas de la lista).
     property <bool> menu-open: false;
+    property <int> restore-row;
     property <string> menu-id;
     property <string> menu-author;
     property <bool> menu-mine;
@@ -308,6 +285,7 @@ export component MessageList inherits Rectangle {
     }
 
     clip := TextInput {
+        accessible-role: none;
         width: 0px;
         height: 0px;
         opacity: 0;
@@ -319,8 +297,9 @@ export component MessageList inherits Rectangle {
     property <int> reaction-tick: RowProbe.reaction-tick;
     property <float> bounce: 1;
     property <bool> jumping-chip;
-    animate bounce { duration: root.jumping-chip ? Theme.motion-duration : 0ms; easing: linear; }
+    animate bounce { duration: root.jumping-chip ? Motion.normal : 0ms; easing: linear; }
     changed reaction-tick => {
+        if !root.active || !Theme.bounce-reactions || Theme.reduce-motion { return; }
         root.jumping-chip = false;
         root.bounce = 0;
         root.jumping-chip = true;
@@ -368,14 +347,6 @@ export component MessageList inherits Rectangle {
 
     property <int> count: root.messages.length;
 
-    // Fundido corto del área al cambiar de canal: la lista se vacía y, al
-    // llegar las filas del canal nuevo, entra de 0 a 1 (0 ms con
-    // reduce-motion). Solo anima en ese cambio, nunca en reposo.
-    property <float> reveal: root.count > 0 ? 1 : 0;
-    // Siluetas mientras no hay filas: se van mientras entra lo real.
-    property <float> ghost: 1 - min(1, Theme.curve(root.reveal));
-    animate reveal { duration: Theme.switch-channels ? Theme.motion-duration : 0ms; easing: linear; }
-
     changed older-epoch => {
         root.asked-older = false;
     }
@@ -398,7 +369,13 @@ export component MessageList inherits Rectangle {
     // barra): AvPág/RePág una pantalla, Inicio/Fin a los extremos.
     // Sin foco al hacer clic: un clic en un mensaje no quita el foco al
     // editor. La lista se enfoca con Tab o con un clic en la barra.
+    if keys.has-focus: Rectangle {
+        z: 1;
+        border-width: 2px;
+        border-color: Theme.text;
+    }
     keys := FocusScope {
+        enabled: !root.menu-open;
         focus-on-click: false;
         key-pressed(event) => {
             if event.text == Key.PageUp {
@@ -424,7 +401,6 @@ export component MessageList inherits Rectangle {
             // La barra es propia (abajo): así cada uso de la barra cuenta como
             // gesto del usuario.
             vertical-scrollbar-policy: always-off;
-            opacity: 1 - root.ghost;
             changed content-height => {
                 if root.stick-bottom && !root.driving {
                     root.scroll-to-bottom();
@@ -496,13 +472,13 @@ export component MessageList inherits Rectangle {
                 if AppPrefs.day-labels && msg.day-label != "": HorizontalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
-                    padding-top: 10px;
+                    padding-top: 12px;
                     padding-bottom: 4px;
-                    spacing: 10px;
+                    spacing: 8px;
                     VerticalLayout {
                         alignment: center;
                         horizontal-stretch: 1;
-                        Rectangle { height: 1px; background: Theme.divider; }
+                        Rectangle { height: 1px; background: Theme.hairline; }
                     }
                     Text {
                         text: msg.day-label;
@@ -513,20 +489,24 @@ export component MessageList inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         horizontal-stretch: 1;
-                        Rectangle { height: 1px; background: Theme.divider; }
+                        Rectangle { height: 1px; background: Theme.hairline; }
                     }
                 }
                 MessageRow {
+                    restore-focus: root.restore-row;
+                    restore-id: root.menu-id;
                     clip-top: root.absolute-position.y;
                     clip-bottom: root.absolute-position.y + root.height;
                     msg: msg;
                     highlight: msg.id == root.find-current-id || msg.id == root.flash-id;
                     claim(id) => {
-                        return root.stick-bottom && !root.driving && !root.seeking && !root.jumping
-                            && Theme.enter-messages && !Theme.reduce-motion && RowProbe.claim-live(id);
+                        let outgoing = id != "" && id == Replies.outgoing-id;
+                        if outgoing { Replies.outgoing-id = ""; }
+                        return root.active && root.stick-bottom && !root.driving && !root.seeking && !root.jumping
+                            && Theme.enter-messages && !Theme.reduce-motion && (outgoing || RowProbe.claim-live(id));
                     }
                     bouncing-key: msg.id == RowProbe.reaction-id ? RowProbe.reaction-key : "";
-                    bounce: root.bounce;
+                    bounce: self.bouncing-key != "" ? root.bounce : 1;
                     // Fin del grupo: ahí cierra la burbuja.
                     last: AppPrefs.bubbles && (i == root.count - 1 || root.messages[i + 1].group-start
                         || root.messages[i + 1].reply-to != "" || root.messages[i + 1].new-marker);
@@ -555,8 +535,8 @@ export component MessageList inherits Rectangle {
     }
 
     // Sin mensajes: nunca un hueco en blanco.
-    if root.ghost > 0 && !(root.count == 0 && root.history-start): Skeleton {
-        opacity: root.ghost;
+    if root.count == 0 && !root.history-start: Skeleton {
+        active: root.active;
     }
     if root.count == 0 && root.history-start: Text {
         x: 16px;
@@ -606,6 +586,7 @@ export component MessageList inherits Rectangle {
         accessible-role: button;
         accessible-label: jump-text.text;
         accessible-action-default => { root.jump-unread(); }
+        KeyAction { activate => { root.jump-unread(); } }
         jump-text := Text {
             text: @tr("Ir al primer mensaje sin leer");
             color: Theme.on-accent;
@@ -622,7 +603,18 @@ export component MessageList inherits Rectangle {
 
     // Menú contextual del mensaje (clic derecho). Solo existe abierto; un
     // clic fuera o Esc lo cierran.
-    if root.menu-open: Rectangle {
+    if root.menu-open: FocusScope {
+        init => { self.focus(); }
+        focus-on-click: false;
+        capture-key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.menu-open = false;
+                keys.focus();
+                root.restore-row += 1;
+                return accept;
+            }
+            return reject;
+        }
         TouchArea {
             clicked => { root.close-menu(); }
             pointer-event(event) => {
@@ -631,25 +623,11 @@ export component MessageList inherits Rectangle {
                 }
             }
         }
-        FocusScope {
-            init => { self.focus(); }
-            key-pressed(event) => {
-                if event.text == Key.Escape {
-                    root.close-menu();
-                    return accept;
-                }
-                return reject;
-            }
-        }
-        menu := Rectangle {
+        menu := Raised {
             x: max(4px, min(root.menu-x, parent.width - self.width - 8px));
             y: max(4px, min(root.menu-y, parent.height - self.height - 8px));
-            width: 220px;
+            width: 240px;
             height: menu-items.preferred-height;
-            border-radius: Theme.corner(6px);
-            border-width: 1px;
-            border-color: Theme.divider;
-            background: Theme.surface-3;
             menu-fade := FadeIn { }
             opacity: menu-fade.progress;
             accessible-role: AccessibleRole.list;
@@ -657,7 +635,7 @@ export component MessageList inherits Rectangle {
             // Un clic en el menú no lo cierra por debajo.
             TouchArea { }
             menu-items := VerticalLayout {
-                padding: 4px;
+                padding: 6px;
                 spacing: 1px;
                 MenuRow {
                     text: @tr("Responder");
@@ -678,10 +656,7 @@ export component MessageList inherits Rectangle {
                         ThreadOps.action(ThreadOps.message-view ? "view-message" : "from-message", root.menu-id);
                     }
                 }
-                Rectangle {
-                    height: 9px;
-                    Rectangle { height: 1px; background: Theme.divider; }
-                }
+                MenuSeparator { }
                 if PluginShop.image-engine != "" && PluginShop.image-search(root.copy-text-of("text", root.menu-id)) != "": MenuRow {
                     text: @tr("Buscar en {}", PluginShop.image-engine);
                     clicked => { PluginShop.search-image(root.menu-id); root.close-menu(); }
@@ -702,10 +677,7 @@ export component MessageList inherits Rectangle {
                     text: @tr("Copiar ID");
                     clicked => { root.close-menu(); root.copy-text(root.copy-text-of("id", root.menu-id)); }
                 }
-                if root.menu-mine: Rectangle {
-                    height: 9px;
-                    Rectangle { height: 1px; background: Theme.divider; }
-                }
+                if root.menu-mine: MenuSeparator { }
                 if root.menu-mine: MenuRow {
                     text: @tr("Borrar mensaje");
                     danger: true;
@@ -736,6 +708,7 @@ export component MessageList inherits Rectangle {
         animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         accessible-role: AccessibleRole.text;
         accessible-label: copied-text.text;
+        accessible-live-region: polite;
         copied-text := Text {
             text: @tr("Copiado");
             color: Theme.text;
@@ -760,6 +733,7 @@ export component MessageList inherits Rectangle {
         accessible-role: button;
         accessible-label: newer-text.text;
         accessible-action-default => { root.load-newer(); }
+        KeyAction { activate => { root.load-newer(); } }
         newer-text := Text {
             text: @tr("Ver mensajes más recientes");
             color: Theme.on-accent;

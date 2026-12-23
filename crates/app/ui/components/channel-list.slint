@@ -1,6 +1,7 @@
+import { Motion } from "motion.slint";
 import { Theme } from "../theme.slint";
 import { ChannelItem, VoiceMember } from "../types.slint";
-import { Avatar, Badge, SpeakerIcon, Glyphs, FadeImage, IconButton } from "common.slint";
+import { Avatar, Badge, Glyphs, FadeImage, IconButton, KeyAction, LineIcon, Raised } from "common.slint";
 import { Sidebar } from "sidebar.slint";
 import { VoicePanel } from "voice-panel.slint";
 import { UserAudio, UserAudioPopup } from "user-audio.slint";
@@ -9,6 +10,46 @@ import { Activity, PlatformIcons } from "activity.slint";
 import { StatusAvatar } from "user-panel.slint";
 import { SecretCover } from "extras.slint";
 import { Person } from "person.slint";
+
+// El reloj solo existe mientras la fila ocupada está a la vista.
+component VoicePreview inherits Rectangle {
+    in property <ChannelItem> item;
+    property <string> channel: root.item.id;
+    property <int> minutes;
+    height: 21px;
+    function refresh() { root.minutes = Sidebar.voice-minutes(root.channel); }
+    init => { root.refresh(); }
+    changed channel => { root.refresh(); }
+    Timer { interval: 60s; running: Sidebar.awake; triggered => { root.refresh(); } }
+    HorizontalLayout {
+        spacing: 6px;
+        Rectangle {
+            width: 6px + min(3, root.item.members.length) * 13px;
+            for i in min(3, root.item.members.length): Rectangle {
+                x: i * 13px;
+                width: 20px;
+                height: self.width;
+                border-radius: 10px;
+                background: Theme.surface;
+                Avatar {
+                    size: 18px;
+                    source: root.item.members[i].avatar;
+                    initials: root.item.members[i].initials;
+                }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.minutes == 0 ? @tr("Visto hace <1 min") : @tr("Visto hace {} min", root.minutes);
+            accessible-role: text;
+            accessible-label: @tr("Minutos desde que DisCol vio la llamada: {}", root.minutes);
+            vertical-alignment: center;
+            color: Theme.text-muted;
+            font-size: Theme.type-micro;
+            overflow: elide;
+        }
+    }
+}
 
 component VoiceBadge inherits Rectangle {
     in property <string> glyph;
@@ -43,6 +84,19 @@ component VoiceMemberRow inherits Rectangle {
     accessible-role: list-item;
     accessible-label: root.member.name + (root.member.speaking ? @tr(", hablando") : "") + (root.member.stream ? @tr(", en directo") : "") + (root.member.camera ? @tr(", con cámara") : "") + (root.member.deaf ? @tr(", ensordecido") : root.member.mute ? @tr(", silenciado") : "");
 
+    function show-member() { Person.show("user", root.member.id, root.absolute-position.x + root.width + 8px, root.absolute-position.y); }
+    accessible-action-default => { root.show-member(); }
+    KeyAction {
+        with-menu: true;
+        activate => { root.show-member(); }
+        context-menu => {
+            UserAudio.load(root.member.id, root.member.name);
+            ModOps.load("voice", root.member.id, root.member.name);
+            root.menu-x = 0px;
+            member-menu.show();
+        }
+    }
+
     // Clic: su ficha. Clic derecho: su volumen y silenciarla para ti.
     TouchArea {
         mouse-cursor: pointer;
@@ -63,7 +117,7 @@ component VoiceMemberRow inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: Sidebar.folded ? 20px : 34px;
+        padding-left: Sidebar.slim ? 20px : 42px;
         padding-right: 8px;
         spacing: 6px;
         Rectangle {
@@ -83,7 +137,7 @@ component VoiceMemberRow inherits Rectangle {
                 initials: root.member.initials;
             }
         }
-        if !Sidebar.folded: Text {
+        if !Sidebar.slim: Text {
             horizontal-stretch: 1;
             text: root.member.name;
             stroke: Theme.channels-outline;
@@ -95,20 +149,21 @@ component VoiceMemberRow inherits Rectangle {
             animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         }
         // Go Live: insignia roja como en Discord; un clic lo abre.
-        if root.member.stream && !Sidebar.folded: VerticalLayout {
+        if root.member.stream && !Sidebar.slim: VerticalLayout {
             alignment: center;
             live := Rectangle {
-                width: live-text.preferred-width + 8px;
+                width: live-text.preferred-width + 12px;
                 height: 16px;
-                border-radius: 4px;
-                background: live-touch.has-hover ? Theme.danger : Theme.danger-fill;
-                animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                border-radius: 8px;
+                background: live-touch.has-hover ? Theme.danger-fill.darker(0.14) : Theme.danger-fill;
+                animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
                 accessible-role: button;
                 accessible-label: @tr("Ver la transmisión de {}", root.member.name);
                 accessible-action-default => { root.watch(); }
+                KeyAction { activate => { root.watch(); } }
                 live-text := Text {
                     text: live-touch.has-hover ? @tr("VER") : @tr("EN DIRECTO");
-                    color: Theme.on-accent;
+                    color: Theme.on-status;
                     font-size: 10px;
                     font-weight: Theme.weight-bold;
                     horizontal-alignment: center;
@@ -120,7 +175,7 @@ component VoiceMemberRow inherits Rectangle {
                 }
             }
         }
-        if root.member.camera && !Sidebar.folded: Rectangle {
+        if root.member.camera && !Sidebar.slim: Rectangle {
             width: 14px;
             Path {
                 width: 14px;
@@ -132,8 +187,8 @@ component VoiceMemberRow inherits Rectangle {
             }
         }
         // Silenciado y ensordecido, cada uno con su insignia.
-        if root.member.mute && !Sidebar.folded: VoiceBadge { glyph: Glyphs.mic; }
-        if root.member.deaf && !Sidebar.folded: VoiceBadge { glyph: Glyphs.headphones; }
+        if root.member.mute && !Sidebar.slim: VoiceBadge { glyph: Glyphs.mic; }
+        if root.member.deaf && !Sidebar.slim: VoiceBadge { glyph: Glyphs.headphones; }
     }
 }
 
@@ -159,9 +214,11 @@ component ChannelRow inherits Rectangle {
     property <bool> is-voice: root.item.kind == "voice";
     property <bool> is-dm: root.item.kind == "dm";
     // Un MD lleva debajo qué hace el otro.
-    property <length> base: root.is-dm ? 44px : 34px;
+    property <bool> preview: Motion.enhanced && root.is-voice && root.item.members.length > 0 && !Sidebar.slim;
+    in property <bool> on-screen;
+    property <length> base: root.is-dm ? 44px : root.preview ? 50px : 34px;
     // Plegada, una categoría es solo una raya entre grupos de canales.
-    property <length> category-height: Sidebar.folded ? 17px : 36px;
+    property <length> category-height: Sidebar.slim ? 17px : 36px;
     property <string> detail: root.is-dm && root.item.id == Activity.typing-dm ? @tr("Escribiendo…") : root.item.detail;
     property <bool> hidden: !root.is-category && root.collapsed && !root.item.selected && !root.item.in-call;
     // Giro de la flecha de categoría: 0° plegada, 90° abierta.
@@ -173,22 +230,41 @@ component ChannelRow inherits Rectangle {
     accessible-role: list-item;
     accessible-label: (root.is-voice ? @tr("Canal de voz {}{}", root.item.name, (root.item.in-call ? @tr(", conectado") : "")) : root.item.kind == "thread" ? @tr("Hilo {}", root.item.name) : root.item.name + (root.item.kind == "dm" && root.item.in-call ? @tr(", llamada en curso") : "")) + (root.muted ? @tr(", silenciado") : "");
     accessible-action-default => { root.clicked(); }
+    accessible-enabled: !root.hidden;
+    accessible-description: root.is-category ? (root.collapsed ? @tr("Expandir categoría") : @tr("Plegar categoría"))
+        : root.is-voice ? @tr("Entrar al canal de voz") : @tr("Control e Intro abre el canal al lado. Mayús y F10 abre el menú.");
+    accessible-item-selectable: !root.is-category;
+    accessible-item-selected: root.item.selected;
+    accessible-expandable: root.is-category;
+    accessible-expanded: root.is-category && !root.collapsed;
+    callback reveal();
+    KeyAction {
+        enabled: !root.hidden;
+        y: 0px;
+        height: root.is-category ? root.category-height : root.base;
+        with-aside: true;
+        with-menu: true;
+        aside => { root.aside(); }
+        reveal => { root.reveal(); }
+        activate => { root.clicked(); }
+        context-menu => { root.context(root.absolute-position.x + 12px, root.absolute-position.y + 12px); }
+    }
 
     height: root.is-category ? root.category-height : root.hidden ? 0px : root.base + (root.is-voice ? root.item.members.length * 26px : 0px);
     clip: true;
     animate height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
-    if root.is-category && root.near && Sidebar.folded: Rectangle {
+    if root.is-category && root.near && Sidebar.slim: Rectangle {
         width: 32px;
         height: 1px;
         background: touch.has-hover ? Theme.text-faint : Theme.divider;
     }
-    if root.is-category && root.near && !Sidebar.folded: Rectangle {
+    if root.is-category && root.near && !Sidebar.slim: Rectangle {
         HorizontalLayout {
-            padding-left: 8px;
+            padding-left: 14px;
             padding-right: 8px;
             padding-top: 12px;
-            spacing: 2px;
+            spacing: 6px;
             // Flecha girada a mano: el renderizador por software no rota
             // elementos, así que se recalculan los tres puntos del trazo.
             VerticalLayout {
@@ -199,18 +275,19 @@ component ChannelRow inherits Rectangle {
                     viewbox-width: 24;
                     viewbox-height: 24;
                     stroke: touch.has-hover ? Theme.text : Theme.text-muted;
-                    stroke-width: 1.5px;
+                    stroke-width: 1.6px;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
                     commands: "M \{12 - 4 * root.c + 7 * root.s} \{12 - 4 * root.s - 7 * root.c} L \{12 + 4 * root.c} \{12 + 4 * root.s} L \{12 - 4 * root.c - 7 * root.s} \{12 - 4 * root.s + 7 * root.c}";
                 }
             }
             Text {
-                text: root.item.name.to-uppercase();
+                text: root.item.name;
                 stroke: Theme.channels-outline;
                 stroke-width: Theme.channels-outline == transparent ? 0px : 1px;
                 color: touch.has-hover ? Theme.text : root.muted ? Theme.text-faint : Theme.text-muted;
                 font-size: Theme.font-size-small;
                 font-weight: Theme.weight-title;
-                letter-spacing: 0.4px;
                 vertical-alignment: center;
                 overflow: elide;
                 animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -219,26 +296,34 @@ component ChannelRow inherits Rectangle {
     }
 
     // Guía vertical a la izquierda de los hilos: los une con su canal.
-    if root.item.depth > 0 && !root.hidden && root.near && !Sidebar.folded: Rectangle {
-        x: 8px + root.item.depth * 12px - 6px;
+    if root.item.depth > 0 && !root.hidden && root.near && !Sidebar.slim: Rectangle {
+        x: 8px + 10px + 9px;
         y: 0;
         width: 1px;
         height: 34px;
-        background: Theme.divider;
+        background: Theme.hairline;
     }
 
     if !root.is-category && root.near: Rectangle {
-        x: 8px + (Sidebar.folded ? 0px : root.item.depth * 12px);
+        x: 8px + (Sidebar.slim ? 0px : root.item.depth * 26px);
         animate x { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
         y: 1px;
         width: parent.width - self.x - 8px;
         height: root.base - 2px;
-        border-radius: Theme.corner(6px);
+        border-radius: Theme.radius-control;
         background: root.item.selected || (root.item.in-call && root.item.kind != "dm") || touch.pressed ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
-        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+        if Motion.enhanced && (root.item.selected || (root.is-voice && root.item.in-call)): Rectangle {
+            x: 0px;
+            width: 3px;
+            height: 16px;
+            border-radius: 1.5px;
+            background: Theme.accent;
+        }
 
         // Plegada: avatar, altavoz o las primeras letras del canal.
-        if Sidebar.folded: Rectangle {
+        if Sidebar.slim: Rectangle {
             property <bool> hover: touch.has-hover;
             changed hover => {
                 if self.hover {
@@ -248,8 +333,9 @@ component ChannelRow inherits Rectangle {
                     Sidebar.tip = "";
                 }
             }
-            if root.is-voice: SpeakerIcon {
+            if root.is-voice: LineIcon {
                 tint: root.item.in-call ? Theme.voice : Theme.text-muted;
+                commands: Glyphs.speaker;
             }
             if root.is-dm && root.item.status == "": Avatar {
                 size: round(Theme.list-size * 28 / 32) * 1px;
@@ -265,7 +351,7 @@ component ChannelRow inherits Rectangle {
             }
             if !root.is-voice && !root.is-dm: Text {
                 text: root.item.initials != "" ? root.item.initials : "#";
-                color: root.item.selected || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint.with-alpha(0.6) : root.item.unread ? Theme.text : Theme.text-muted;
+                color: root.item.selected || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint : root.item.unread ? Theme.text : Theme.text-muted;
                 font-size: Theme.font-size-small;
                 font-weight: root.item.unread && !root.muted ? Theme.weight-title : Theme.weight;
             }
@@ -294,15 +380,20 @@ component ChannelRow inherits Rectangle {
             }
         }
 
-        if !Sidebar.folded: HorizontalLayout {
-            padding-left: 8px;
+        if !Sidebar.slim: HorizontalLayout {
+            padding-left: 10px;
             padding-right: 8px;
-            spacing: 6px;
+            spacing: 8px;
 
             Rectangle {
                 width: root.is-dm ? 28px : 18px;
-                if root.is-voice: SpeakerIcon {
-                    tint: root.item.in-call ? Theme.voice : Theme.text-muted;
+                // Todos los canales con la misma familia de iconos de línea.
+                if !root.is-dm: LineIcon {
+                    width: 18px;
+                    height: 18px;
+                    tint: root.item.in-call ? Theme.voice : root.item.selected || touch.has-hover ? Theme.text-muted : Theme.text-faint;
+                    commands: root.is-voice ? Glyphs.speaker : root.item.kind == "thread" ? Glyphs.thread
+                        : root.item.kind == "forum" ? Glyphs.forum : root.item.kind == "announcement" ? Glyphs.megaphone : Glyphs.hash;
                 }
                 // MD: avatar de 24 px con iniciales mientras carga.
                 if root.is-dm && root.item.status == "": Avatar {
@@ -317,43 +408,29 @@ component ChannelRow inherits Rectangle {
                     status: root.item.status;
                     ring: Theme.surface;
                 }
-                // Hilo o publicación de foro: bocadillo en vez de «#».
-                if root.item.kind == "thread": Path {
-                    width: 16px;
-                    height: 16px;
-                    viewbox-width: 24;
-                    viewbox-height: 24;
-                    stroke: Theme.text-faint;
-                    stroke-width: 1.6px;
-                    commands: Glyphs.thread;
-                }
-                if !root.is-voice && root.item.kind != "dm" && root.item.kind != "thread": Text {
-                    text: root.item.kind == "forum" ? "≡" : root.item.kind == "announcement" ? "!" : "#";
-                    color: Theme.text-faint;
-                    font-size: 18px;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
             }
             VerticalLayout {
                 horizontal-stretch: 1;
-                alignment: root.is-dm ? center : stretch;
+                alignment: root.is-dm || root.preview ? center : stretch;
                 Text {
                 horizontal-stretch: 1;
                 text: root.item.name;
                 stroke: Theme.channels-outline;
                 stroke-width: Theme.channels-outline == transparent ? 0px : 1px;
-                color: root.item.selected || root.item.in-call || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint.with-alpha(0.6) : root.item.unread ? Theme.text : Theme.text-muted;
+                color: root.item.selected || root.item.in-call || touch.has-hover ? Theme.text : root.muted ? Theme.text-faint : root.item.unread ? Theme.text : Theme.text-muted;
                 font-size: Theme.font-size;
                 font-weight: root.item.unread && !root.muted ? Theme.weight-title : Theme.weight;
                 vertical-alignment: center;
                 overflow: elide;
                 animate color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
                 }
+                if root.preview && root.on-screen && Sidebar.awake: VoicePreview {
+                    item: root.item;
+                }
                 if root.detail != "": Text {
                     text: root.detail;
                     color: Theme.text-faint;
-                    font-size: 11px;
+                    font-size: Theme.type-micro;
                     overflow: elide;
                     SecretCover { text: root.detail; }
                 }
@@ -399,8 +476,8 @@ component ChannelRow inherits Rectangle {
         }
     }
 
-    if root.is-voice && !root.hidden: VerticalLayout {
-        y: 34px;
+    if root.is-voice && root.near && !root.hidden: VerticalLayout {
+        y: root.base;
         height: root.item.members.length * 26px;
         for m in root.item.members: VoiceMemberRow {
             member: m;
@@ -416,7 +493,8 @@ component FoldButton inherits IconButton {
     width: 28px;
     height: 28px;
     label: Sidebar.folded ? @tr("Desplegar la lista de canales") : @tr("Plegar la lista de canales");
-    glyph: Sidebar.folded ? "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" : "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z";
+    glyph: Sidebar.folded ? Glyphs.chevron-right : Glyphs.chevron-left;
+    line: true;
     slashed: false;
     clicked => { Sidebar.fold(!Sidebar.folded); }
 }
@@ -476,7 +554,7 @@ export component ChannelList inherits Rectangle {
 
     clip: true;
     background: Theme.surface;
-    property <bool> with-banner: Sidebar.has-banner && !Sidebar.folded;
+    property <bool> with-banner: Sidebar.has-banner && !Sidebar.slim;
 
     VerticalLayout {
         Rectangle {
@@ -495,10 +573,10 @@ export component ChannelList inherits Rectangle {
             if root.with-banner && Sidebar.banner.width > 0: Rectangle {
                 y: 0;
                 height: 120px;
-                background: @linear-gradient(180deg, Theme.bg.with-alpha(0.7) 0%, Theme.surface.with-alpha(0) 50%, Theme.surface 100%);
+                background: @linear-gradient(180deg, Theme.surface.with-alpha(0.82) 0%, Theme.surface.with-alpha(0.62) 38%, Theme.surface.with-alpha(0.10) 66%, Theme.surface 100%);
             }
-            if Sidebar.folded: FoldButton { }
-            if !Sidebar.folded: HorizontalLayout {
+            if Sidebar.folded && !Sidebar.tight: FoldButton { }
+            if !Sidebar.slim: HorizontalLayout {
                 y: 0;
                 height: 48px;
                 padding-left: 16px;
@@ -520,21 +598,14 @@ export component ChannelList inherits Rectangle {
                     Rectangle {
                         width: 28px;
                         height: 28px;
-                        border-radius: Theme.corner(6px);
-                        background: new-touch.has-hover ? Theme.hover : transparent;
-                        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                        border-radius: Theme.radius-control;
+                        background: new-touch.has-hover ? Theme.fill : transparent;
+                        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
                         accessible-role: button;
                         accessible-label: @tr("Nuevo mensaje directo");
                         accessible-action-default => { root.new-dm(); }
-                        Path {
-                            width: 18px;
-                            height: 18px;
-                            viewbox-width: 24;
-                            viewbox-height: 24;
-                            stroke: new-touch.has-hover ? Theme.text : Theme.text-muted;
-                            stroke-width: 2px;
-                            commands: Glyphs.plus;
-                        }
+                        KeyAction { activate => { root.new-dm(); } }
+                        LineIcon { tint: new-touch.has-hover ? Theme.text : Theme.text-muted; commands: Glyphs.plus; }
                         new-touch := TouchArea {
                             mouse-cursor: pointer;
                             clicked => { root.new-dm(); }
@@ -549,7 +620,7 @@ export component ChannelList inherits Rectangle {
             if !root.with-banner: Rectangle {
                 y: parent.height - 1px;
                 height: 1px;
-                background: Theme.divider;
+                background: Theme.hairline;
             }
         }
 
@@ -562,6 +633,12 @@ export component ChannelList inherits Rectangle {
                 if root.dms: FriendsEntry { }
                 for channel in root.channels: ChannelRow {
                     item: channel;
+                    reveal => {
+                        view.content-y = min(0px, max(view.height - view.content-height,
+                            clamp(view.content-y, -self.y, max(-self.y, view.height - self.y - self.height))));
+                    }
+                    on-screen: self.height > 0px && self.y < view.height - view.content-y && self.y + 50px > -view.content-y
+                        && root.absolute-position.x + root.width > 0px;
                     near: self.height > 0px && self.y < view.height - view.content-y + 300px && self.y + self.height > -view.content-y - 300px;
                     collapsed: root.is-collapsed(channel.kind == "category" ? channel.id : channel.parent);
                     muted: root.is-muted(channel.id) || (channel.kind != "category" && root.is-muted(channel.parent));
@@ -591,13 +668,13 @@ export component ChannelList inherits Rectangle {
         }
 
         // Plegada: solo micrófono, cascos y colgar.
-        if root.voice-title != "" && Sidebar.folded: Rectangle {
+        if root.voice-title != "" && Sidebar.slim: Rectangle {
             height: 108px;
             background: Theme.bg;
             Rectangle {
                 y: 0;
                 height: 1px;
-                background: Theme.divider;
+                background: Theme.hairline;
             }
             IconButton {
                 y: 5px;
@@ -622,7 +699,7 @@ export component ChannelList inherits Rectangle {
                 clicked => { root.hang-up(); }
             }
         }
-        if root.voice-title != "" && !Sidebar.folded: panel := VoicePanel {
+        if root.voice-title != "" && !Sidebar.slim: panel := VoicePanel {
             title: root.voice-title;
             status: root.voice-status;
             connected: root.voice-connected;
@@ -642,22 +719,19 @@ export component ChannelList inherits Rectangle {
 
     // Tooltip con el código de privacidad, encima del panel.
     property <bool> privacy-open;
-    if root.privacy-open && root.voice-title != "" && !Sidebar.folded: Rectangle {
+    if root.privacy-open && root.voice-title != "" && !Sidebar.slim: Raised {
         x: 8px;
         y: root.height - Theme.voice-panel-height - self.height - 4px;
         width: root.width - 16px;
         height: tip.preferred-height + 16px;
-        border-radius: Theme.corner(6px);
-        background: Theme.surface-3;
-        border-width: 1px;
-        border-color: Theme.divider;
+        radius: Theme.radius-control;
         tip := VerticalLayout {
             padding: 8px;
             spacing: 4px;
             Text {
                 text: @tr("Código de privacidad (cifrado de extremo a extremo)");
                 color: Theme.text-muted;
-                font-size: 11px;
+                font-size: Theme.type-micro;
                 wrap: word-wrap;
             }
             Text {

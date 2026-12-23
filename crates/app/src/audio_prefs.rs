@@ -55,6 +55,8 @@ pub struct UserAudio {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prefs {
+    pub echo: bool,
+    pub agc: bool,
     /// Volumen general de la llamada, 0–200 %.
     pub output: u16,
     /// Sonidos al silenciar, ensordecer, entrar y salir.
@@ -74,6 +76,8 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
+            echo: false,
+            agc: false,
             output: 100,
             cues: true,
             cue_volume: DEFAULT_CUE_VOLUME,
@@ -111,6 +115,8 @@ impl Prefs {
             };
             let value = value.trim();
             match key.trim() {
+                "eco" => p.echo = value == "1",
+                "ganancia_automatica" => p.agc = value == "1",
                 "salida" => {
                     if let Ok(v) = value.parse::<u32>() {
                         p.output = clamp_volume(v);
@@ -176,6 +182,11 @@ impl Prefs {
             u8::from(self.board),
             self.board_volume
         );
+        s.push_str(&format!(
+            "eco={}\nganancia_automatica={}\n",
+            u8::from(self.echo),
+            u8::from(self.agc)
+        ));
         for u in &self.users {
             s.push_str(&format!(
                 "usuario={},{},{}\n",
@@ -316,6 +327,17 @@ pub fn generation() -> u64 {
     GENERATION.load(Ordering::Relaxed)
 }
 
+pub fn processing() -> (bool, bool) {
+    lock().as_ref().map_or((false, false), |p| (p.echo, p.agc))
+}
+
+pub fn set_processing(echo: bool, agc: bool) {
+    update(|p| {
+        p.echo = echo;
+        p.agc = agc;
+    });
+}
+
 /// Volumen general de la llamada, 0–200 %.
 pub fn set_output(percent: u16) {
     update(|p| p.output = percent.min(MAX_VOLUME));
@@ -429,6 +451,8 @@ mod tests {
     fn round_trip_and_defaults() {
         assert_eq!(Prefs::parse(""), Prefs::default());
         let mut p = Prefs {
+            echo: true,
+            agc: true,
             output: 150,
             cues: false,
             cue_volume: 30,

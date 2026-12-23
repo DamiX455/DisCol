@@ -1,3 +1,6 @@
+import { SpringTrack } from "spring.slint";
+import { Glass } from "glass.slint";
+import { Feedback } from "feedback.slint";
 import { Theme } from "../theme.slint";
 
 export struct PluginRow {
@@ -82,40 +85,160 @@ export component Action inherits Rectangle {
     in property <bool> primary;
     in property <bool> active;
     in property <bool> danger;
+    in property <bool> enabled: true;
     callback clicked();
     height: 34px;
     min-width: 34px;
-    preferred-width: caption.preferred-width + 24px;
-    border-radius: Theme.corner(7px);
-    background: root.primary ? (area.has-hover ? Theme.accent-fill-hover : Theme.accent-fill)
-        : root.active || area.pressed ? Theme.selected : area.has-hover ? Theme.surface-3-hover : Theme.surface-3;
+    preferred-width: max(34px, caption.preferred-width + 28px);
+    // Mide lo que su texto, salvo con `wide`, que llena la fila.
+    in property <bool> wide;
+    max-width: root.wide ? 100000px : max(34px, caption.preferred-width + 28px);
+    border-radius: Theme.radius-control;
+    opacity: root.enabled ? 1 : 0.5;
+    background: root.primary ? (area.pressed ? Theme.accent-fill-pressed : area.has-hover ? Theme.accent-fill-hover : Theme.accent-fill)
+        : root.danger ? Theme.danger.with-alpha(area.pressed ? 0.24 : area.has-hover ? 0.18 : 0.11)
+        : root.active ? Theme.accent.with-alpha(area.has-hover ? 0.26 : 0.20)
+        : area.pressed ? Theme.fill-pressed : area.has-hover ? Theme.fill-hover : Theme.fill;
     accessible-role: button;
     accessible-label: root.label;
-    accessible-action-default => { root.clicked(); }
-    animate background { duration: Theme.fast; }
+    accessible-checked: root.active;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { Feedback.play(15); root.clicked(); } }
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     caption := Text {
+        y: (parent.height - self.height) / 2 + (area.pressed && !Theme.reduce-motion ? 1px : 0px);
+        animate y { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         x: 6px;
         width: parent.width - 12px;
         text: root.label;
         color: root.primary ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
         horizontal-alignment: center;
         vertical-alignment: center;
-        font-size: 13px;
+        font-size: Theme.type-label;
         font-weight: Theme.weight-title;
         overflow: elide;
     }
-    border-width: focus.has-focus ? 1px : 0px;
-    border-color: Theme.accent;
+    border-width: focus.has-focus ? 2px : root.active ? 1px : 0px;
+    border-color: focus.has-focus ? (root.primary ? Theme.text : Theme.focus) : Theme.accent;
     focus := FocusScope {
+        enabled: root.enabled;
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " " {
-                root.clicked();
+                Feedback.play(15); root.clicked();
                 return accept;
             }
             return reject;
         }
-        area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+        area := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { Feedback.play(15); root.clicked(); } }
     }
+}
+
+// Una opción entre pocas: casillas iguales y una ficha que se desliza hasta
+// la elegida. Sustituye a las filas de botones de anchos distintos.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    in property <string> label;
+    in property <string> font-family;
+    callback picked(int);
+    private property <length> slot: (self.width - 6px) / max(1, root.options.length);
+    height: 34px;
+    // El ancho lo da el contenedor, no el texto.
+    preferred-width: 80px * root.options.length;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius-control;
+    background: Theme.fill;
+    accessible-role: tab-list;
+    accessible-label: root.label;
+    if root.current >= 0 && root.current < root.options.length: Rectangle {
+        x: 3px + root.slot * root.current;
+        y: 3px;
+        width: root.slot;
+        height: parent.height - 6px;
+        border-radius: Theme.inner(Theme.radius-control, 3px);
+        background: Theme.light ? Theme.surface-2 : Theme.fill-pressed;
+        border-width: Theme.light ? 1px : 0px;
+        border-color: Theme.raised-rim;
+        animate x { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+    for option[i] in root.options: cell := Rectangle {
+        x: 3px + root.slot * i;
+        y: 3px;
+        width: root.slot;
+        height: parent.height - 6px;
+        accessible-role: tab;
+        accessible-label: option;
+        accessible-checked: i == root.current;
+        accessible-action-default => { cell.pick(); }
+        function pick() { Feedback.play(15); root.picked(i); }
+        border-radius: Theme.inner(Theme.radius-control, 3px);
+        border-width: keys.has-focus ? 2px : 0px;
+        border-color: Theme.focus;
+        Text {
+            x: 6px;
+            width: parent.width - 12px;
+            text: option;
+            color: i == root.current || spot.has-hover ? Theme.text : Theme.text-muted;
+            animate color { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+            font-size: Theme.type-label;
+            font-weight: i == root.current ? Theme.weight-title : min(800, Theme.weight + 100);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        keys := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == " " { cell.pick(); return accept; }
+                if event.text == Key.LeftArrow && root.current > 0 { root.picked(root.current - 1); return accept; }
+                if event.text == Key.RightArrow && root.current < root.options.length - 1 { root.picked(root.current + 1); return accept; }
+                return reject;
+            }
+            spot := TouchArea { mouse-cursor: pointer; clicked => { cell.pick(); } }
+        }
+    }
+}
+
+// Varias opciones de nombres largos: fichas que pasan a otra línea.
+export component ChipSet inherits FlexboxLayout {
+    in property <[string]> options;
+    in property <int> current;
+    callback picked(int);
+    flex-direction: row;
+    flex-wrap: wrap;
+    spacing: 8px;
+    for option[i] in root.options: Action {
+        width: self.preferred-width;
+        label: option;
+        active: i == root.current;
+        clicked => { root.picked(i); }
+    }
+}
+
+// Una combinación de teclas, dibujada como tecla.
+export component KeyCap inherits Rectangle {
+    in property <string> text;
+    in property <bool> live;
+    width: label.preferred-width + 16px;
+    height: 24px;
+    border-radius: Theme.corner(6px);
+    background: root.live ? Theme.accent.with-alpha(0.20) : Theme.fill;
+    border-width: 1px;
+    border-color: root.live ? Theme.accent : Theme.hairline;
+    label := Text {
+        text: root.text;
+        color: Theme.text;
+        font-size: Theme.font-size-small;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Raya entre grupos dentro de una tarjeta.
+export component Rule inherits Rectangle {
+    height: 1px;
+    background: Theme.hairline;
 }
 
 export component Toggle inherits Rectangle {
@@ -124,53 +247,44 @@ export component Toggle inherits Rectangle {
     in property <bool> locked;
     in property <bool> prominent;
     callback toggled();
-    height: 38px;
+    // Un nombre largo baja a otra línea en vez de cortarse.
+    height: max(38px, caption.preferred-height + 10px);
     accessible-role: checkbox;
     accessible-label: root.label;
     accessible-checked: root.checked;
-    accessible-action-default => { if !root.locked { root.toggled(); } }
-    Text {
+    accessible-enabled: !root.locked;
+    accessible-action-default => { if !root.locked { Feedback.play(16); root.toggled(); } }
+    caption := Text {
         x: 0px;
         width: parent.width - 52px;
+        wrap: word-wrap;
         font-weight: root.prominent ? Theme.weight-title : Theme.weight;
-        font-size: root.prominent ? 15px : Theme.font-size;
+        font-size: Theme.font-size;
         vertical-alignment: center;
         color: Theme.text;
         text: root.label;
         overflow: elide;
     }
-    Rectangle {
+    SpringTrack {
         x: parent.width - self.width;
-        width: 38px;
-        height: 22px;
-        border-radius: 11px;
-        background: root.checked ? Theme.accent-fill : Theme.text-faint;
+        checked: root.checked;
         opacity: root.locked ? 0.7 : 1;
-        animate background { duration: Theme.fast; }
-        Rectangle {
-            x: root.checked ? 19px : 3px;
-            width: 16px;
-            height: 16px;
-            border-radius: 8px;
-            background: Theme.on-accent;
-            animate x { duration: Theme.fast; }
-        }
     }
-    border-width: focus.has-focus ? 1px : 0px;
-    border-color: Theme.accent;
-    border-radius: 5px;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    border-radius: Theme.radius-control;
     focus := FocusScope {
         enabled: !root.locked;
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " " {
-                root.toggled();
+                Feedback.play(16); root.toggled();
                 return accept;
             }
             return reject;
         }
         TouchArea {
             mouse-cursor: pointer;
-            clicked => { if !root.locked { root.toggled(); } }
+            clicked => { if !root.locked { Feedback.play(16); root.toggled(); } }
         }
     }
 }
@@ -182,23 +296,24 @@ export component Field inherits Rectangle {
     // Lo cambió quien escribe (no el código).
     callback edited();
     height: 36px;
-    border-radius: Theme.corner(7px);
-    border-width: 1px;
+    border-radius: Theme.radius-control;
+    border-width: input.has-focus ? 2px : 1px;
     border-color: input.has-focus ? Theme.accent : Theme.divider;
-    background: Theme.bg;
+    animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    background: Theme.light ? Theme.surface-2 : Theme.fill;
     clip: true;
     if input.text == "": Text {
-        x: 10px;
-        width: parent.width - 16px;
+        x: 12px;
+        width: parent.width - 24px;
         text: root.hint;
         vertical-alignment: center;
-        color: Theme.text-faint;
+        color: Theme.text-muted;
         overflow: elide;
-        font-size: 13px;
+        font-size: Theme.type-label;
     }
     input := TextInput {
-        x: 10px;
-        width: parent.width - 20px;
+        x: 12px;
+        width: parent.width - 24px;
         color: Theme.text;
         single-line: true;
         vertical-alignment: center;
@@ -210,19 +325,20 @@ export component Field inherits Rectangle {
 
 export component Hint inherits Text {
     color: Theme.text-muted;
-    font-size: 13px;
+    font-size: Theme.type-label;
     wrap: word-wrap;
 }
 export component Heading inherits Text {
     color: Theme.text;
-    font-size: 16px;
+    font-size: Theme.font-size-title;
     font-weight: Theme.weight-title;
     wrap: word-wrap;
 }
 export component Card inherits Rectangle {
-    border-radius: Theme.corner(10px);
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.divider;
-    VerticalLayout { padding: 16px; spacing: 8px; @children }
+    border-radius: Theme.radius-card;
+    background: Theme.glass ? transparent : Theme.card;
+    border-width: Theme.glass ? 0px : Theme.border-size < 0 ? 1px : Theme.edge;
+    border-color: Theme.hairline;
+    if Theme.glass: Glass { tint: Theme.card; radius: Theme.radius-card; }
+    VerticalLayout { padding: 16px; padding-top: 14px; spacing: 8px; @children }
 }

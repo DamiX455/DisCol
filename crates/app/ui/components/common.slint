@@ -1,6 +1,38 @@
+import { SpringTrack } from "spring.slint";
+import { Feedback } from "feedback.slint";
 import { Hotkeys } from "hotkeys.slint";
 import { Sidebar } from "sidebar.slint";
 import { Theme } from "../theme.slint";
+import { Glass } from "glass.slint";
+
+// Superficie que flota sobre la ventana: menús, fichas, avisos y paneles bajo
+// la cabecera. Un único fondo, borde, radio y sombra para todas.
+export component Raised inherits Rectangle {
+    in property <length> radius: Theme.radius-card;
+    border-radius: root.radius;
+    background: Theme.glass ? transparent : Theme.raised;
+    border-width: Theme.glass ? 0px : Theme.border-size < 0 ? 1px : Theme.edge;
+    border-color: Theme.raised-rim;
+    drop-shadow-blur: Theme.low-power ? 0px : 28px;
+    drop-shadow-color: Theme.low-power ? transparent : Theme.shadow;
+    drop-shadow-offset-y: 8px;
+    if Theme.glass: Glass { tint: Theme.raised; radius: root.radius; }
+    @children
+}
+
+// Icono de línea de la familia de `Glyphs`.
+export component LineIcon inherits Path {
+    in property <color> tint: Theme.text-muted;
+    in property <length> weight: 1.6px;
+    width: 20px;
+    height: 20px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.tint;
+    stroke-width: root.weight;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
 
 // Contador rojo de menciones.
 export component Badge inherits Rectangle {
@@ -15,7 +47,7 @@ export component Badge inherits Rectangle {
     animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
     label := Text {
         text: root.count > 99 ? "99+" : "\{root.count}";
-        color: Theme.on-accent;
+        color: Theme.on-status;
         font-size: 11px;
         font-weight: Theme.weight-bold;
         horizontal-alignment: center;
@@ -116,19 +148,25 @@ export component AccentButton inherits Rectangle {
     accessible-role: button;
     accessible-label: root.text;
     accessible-enabled: root.enabled;
-    accessible-action-default => { if root.enabled { root.clicked(); } }
+    accessible-action-default => { if root.enabled { Feedback.play(15); root.clicked(); } }
 
     min-height: 36px;
     min-width: 96px;
-    border-radius: Theme.corner(6px);
+    preferred-width: max(96px, caption.preferred-width + 32px);
+    preferred-height: 36px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-control;
     border-width: focus.has-focus ? 2px : 0px;
     border-color: Theme.text;
-    background: !root.enabled ? Theme.surface-3 : touch.pressed ? Theme.accent-fill-pressed : touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
+    background: !root.enabled ? Theme.accent-fill.with-alpha(0.28) : touch.pressed ? Theme.accent-fill-pressed : touch.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
     animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
 
-    Text {
+    caption := Text {
+        y: (parent.height - self.height) / 2 + (touch.pressed && !Theme.reduce-motion ? 1px : 0px);
+        animate y { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         text: root.text;
-        color: Theme.on-accent;
+        color: root.enabled ? Theme.on-accent : Theme.text-muted;
         font-size: Theme.font-size;
         font-weight: Theme.weight-title;
         horizontal-alignment: center;
@@ -140,7 +178,7 @@ export component AccentButton inherits Rectangle {
         enabled: root.enabled;
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " " {
-                root.clicked();
+                Feedback.play(15); root.clicked();
                 return accept;
             }
             return reject;
@@ -152,7 +190,7 @@ export component AccentButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             focus.focus();
-            root.clicked();
+            Feedback.play(15); root.clicked();
         }
     }
 }
@@ -165,19 +203,22 @@ export component GhostButton inherits Rectangle {
 
     accessible-role: button;
     accessible-label: root.text;
-    accessible-action-default => { root.clicked(); }
+    accessible-action-default => { Feedback.play(15); root.clicked(); }
 
     height: 24px;
-    width: label.preferred-width + 12px;
-    border-radius: 4px;
+    width: label.preferred-width + 16px;
+    border-radius: Theme.corner(6px);
     // Anillo visible cuando el foco llega con el teclado.
-    border-width: focus.has-focus ? 1px : 0px;
-    border-color: Theme.accent;
-    background: touch.pressed ? Theme.surface-3-hover : touch.has-hover || focus.has-focus ? Theme.selected : transparent;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    background: touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill : transparent;
     animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     label := Text {
+        y: (parent.height - self.height) / 2 + (touch.pressed && !Theme.reduce-motion ? 1px : 0px);
+        animate y { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         text: root.text;
+        overflow: elide;
         color: touch.has-hover ? Theme.text : root.text-color;
         font-size: Theme.font-size-small;
         horizontal-alignment: center;
@@ -187,7 +228,7 @@ export component GhostButton inherits Rectangle {
     focus := FocusScope {
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " " {
-                root.clicked();
+                Feedback.play(15); root.clicked();
                 return accept;
             }
             return reject;
@@ -196,7 +237,7 @@ export component GhostButton inherits Rectangle {
 
     touch := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => { Feedback.play(15); root.clicked(); }
     }
 }
 
@@ -217,6 +258,39 @@ export global Glyphs {
     // «+» de adjuntar archivos.
     out property <string> plus: "M12 6v12 M6 12h12";
     // Cara sonriente del botón de emojis (trazo).
+    // --- Familia de línea (IconButton con `line`): navegación y ajustes.
+    // Los rellenos quedan para lo que tiene estado (micro, cámara, colgar).
+    out property <string> close: "M6.5 6.5l11 11 M17.5 6.5l-11 11";
+    out property <string> chevron-left: "M14.5 6l-6 6 6 6";
+    out property <string> chevron-right: "M9.5 6l6 6-6 6";
+    out property <string> chevron-up: "M6 14.5l6-6 6 6";
+    out property <string> chevron-down: "M6 9.5l6 6 6-6";
+    out property <string> play: "M8 5.5v13l10.5-6.5L8 5.5z";
+    out property <string> check: "M5 12.5l4.5 4.5L19 7.5";
+    out property <string> search: "M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M20 20l-4.4-4.4";
+    out property <string> popout: "M14 4.5h5.5V10 M19.5 4.5l-8 8 M18 14v4a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 18V8a1.5 1.5 0 0 1 1.5-1.5H10";
+    out property <string> members: "M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M2.5 19.5c.4-3.3 3-5.3 6.5-5.3s6.1 2 6.5 5.3 M15.8 4.9a3.5 3.5 0 0 1 0 6.2 M18 14.7c2 .8 3.2 2.5 3.5 4.8";
+    out property <string> pin: "M8.5 4h7 M10 4v6l-3 3.3V15h10v-1.7L14 10V4 M12 15v5.5";
+    out property <string> inbox: "M4 13l2.4-7A2 2 0 0 1 8.3 4.5h7.4A2 2 0 0 1 17.6 6L20 13v4.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V13z M4 13h4.5l1.5 2.5h4l1.5-2.5H20";
+    out property <string> call: "M20.5 16.5v2.6a1.7 1.7 0 0 1-1.9 1.7A17 17 0 0 1 3.2 5.4 1.7 1.7 0 0 1 4.9 3.5h2.7a1.5 1.5 0 0 1 1.5 1.3c.1.9.3 1.8.6 2.6a1.5 1.5 0 0 1-.3 1.6L8.3 10.1a13.5 13.5 0 0 0 5.6 5.6l1.1-1.1a1.5 1.5 0 0 1 1.6-.3c.8.3 1.7.5 2.6.6a1.5 1.5 0 0 1 1.3 1.6z";
+    out property <string> gear: "M10.2 5.3 L10.5 3.1 L13.5 3.1 L13.8 5.3 L15.4 6.0 L17.2 4.7 L19.3 6.8 L18.0 8.6 L18.7 10.2 L20.9 10.5 L20.9 13.5 L18.7 13.8 L18.0 15.4 L19.3 17.2 L17.2 19.3 L15.4 18.0 L13.8 18.7 L13.5 20.9 L10.5 20.9 L10.2 18.7 L8.6 18.0 L6.8 19.3 L4.7 17.2 L6.0 15.4 L5.3 13.8 L3.1 13.5 L3.1 10.5 L5.3 10.2 L6.0 8.6 L4.7 6.8 L6.8 4.7 L8.6 6.0Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z";
+    out property <string> hash: "M9.7 4.5l-2 15 M16.3 4.5l-2 15 M4.5 9.3H20 M4 14.7h15.5";
+    out property <string> at: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M16 8v5.2a2.4 2.4 0 0 0 4.8 0V12a8.8 8.8 0 1 0-3.6 7.1";
+    out property <string> megaphone: "M4 10v4a1 1 0 0 0 1 1h3l8 4V5L8 9H5a1 1 0 0 0-1 1z M19 9.3a4 4 0 0 1 0 5.4 M8 15v4.5h2.5";
+    out property <string> forum: "M4.5 4.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9l-3.2 2.8v-2.8H4.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z M18.5 9h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1.3v2.8L15 17h-4";
+    out property <string> speaker: "M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4z M15.5 9.2a4 4 0 0 1 0 5.6 M18.2 6.7a7.7 7.7 0 0 1 0 10.6";
+    out property <string> message: "M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-7.5l-4.5 4v-4H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z";
+    out property <string> note: "M9 17.5V6l10.5-2v11.5 M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z M19.5 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z";
+    out property <string> mic-line: "M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z M5.5 11.5a6.5 6.5 0 0 0 13 0 M12 18v3";
+    out property <string> moon: "M20 14.3A8.5 8.5 0 0 1 9.7 4a8.5 8.5 0 1 0 10.3 10.3z";
+    out property <string> picture: "M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5z M4 17l4.5-4.5 4 4L15 14l5 4.5 M15.5 8a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z";
+    out property <string> sliders: "M4 8h8 M17 8h3 M4 16h3 M12 16h8 M14.5 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M9.5 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z";
+    out property <string> send: "M4.2 5.2L20.5 12 4.2 18.8l2.3-6.8-2.3-6.8z M6.5 12h6.5";
+    out property <string> users-plus: "M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M2.5 19.5c.4-3.3 3-5.3 6.5-5.3s6.1 2 6.5 5.3 M18.5 8v6 M15.5 11h6";
+    // Tres puntos (relleno): en vertical para filas y en horizontal para fichas.
+    out property <string> more: "M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+    out property <string> more-h: "M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+    out property <string> bag: "M6 8h12l1 11.5H5L6 8z M9 10V7a3 3 0 0 1 6 0v3";
     out property <string> smile: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8 M9 9.5v1 M15 9.5v1";
 }
 
@@ -230,6 +304,8 @@ export component IconButton inherits Rectangle {
     in property <color> tint: Theme.text-muted;
     in property <color> active-tint: Theme.danger;
     in property <brush> fill: transparent;
+    // Dibujo de línea en vez de relleno.
+    in property <bool> line;
     callback clicked();
 
     accessible-role: button;
@@ -238,26 +314,32 @@ export component IconButton inherits Rectangle {
         : root.label.ends-with(@tr("(Ctrl+Mayús+M)")) ? (root.active ? @tr("Activar micrófono") : @tr("Silenciar"))
         : root.label.ends-with(@tr("(Ctrl+Mayús+D)")) ? (root.active ? @tr("Dejar de ensordecer") : @tr("Ensordecer")) : root.label;
     accessible-checked: root.active;
-    accessible-action-default => { root.clicked(); }
+    accessible-action-default => { Feedback.play(15); root.clicked(); }
 
     width: 32px;
     height: 32px;
-    border-radius: Theme.corner(6px);
-    border-width: focus.has-focus ? 1px : 0px;
-    border-color: Theme.accent;
-    background: touch.pressed ? Theme.selected : touch.has-hover || focus.has-focus ? Theme.hover : root.fill;
+    border-radius: Theme.radius-control;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    background: touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill : root.fill;
     animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     property <color> ink: root.active ? root.active-tint : touch.has-hover ? Theme.text : root.tint;
 
     Path {
+        y: (parent.height - self.height) / 2 + (touch.pressed && !Theme.reduce-motion ? 1px : 0px);
+        animate y { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         width: 20px;
         height: 20px;
         viewbox-width: 24;
         viewbox-height: 24;
-        fill: root.ink;
+        fill: root.line ? transparent : root.ink;
+        stroke: root.line ? root.ink : transparent;
+        stroke-width: root.line ? 1.6px : 0px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
         commands: root.glyph;
-        animate fill { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+        animate fill, stroke { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     }
     if root.talk: Rectangle {
         x: parent.width - 9px;
@@ -266,22 +348,25 @@ export component IconButton inherits Rectangle {
         height: 8px;
         border-radius: 4px;
         background: Hotkeys.blocked ? Theme.danger : root.active ? Theme.text-faint : Theme.voice;
-        animate background { duration: Theme.hover-duration; }
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     }
     if root.slashed: Path {
+        y: (parent.height - self.height) / 2 + (touch.pressed && !Theme.reduce-motion ? 1px : 0px);
+        animate y { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         width: 20px;
         height: 20px;
         viewbox-width: 24;
         viewbox-height: 24;
         stroke: root.ink;
         stroke-width: 2px;
+        stroke-line-cap: round;
         commands: Glyphs.slash;
     }
 
     focus := FocusScope {
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " " {
-                root.clicked();
+                Feedback.play(15); root.clicked();
                 return accept;
             }
             return reject;
@@ -290,6 +375,129 @@ export component IconButton inherits Rectangle {
 
     touch := TouchArea {
         mouse-cursor: pointer;
+        clicked => { Feedback.play(15); root.clicked(); }
+    }
+}
+
+// El área de ratón conserva el arrastre, la selección y el clic derecho.
+export component KeyAction inherits FocusScope {
+    callback activate();
+    callback reveal();
+    callback context-menu();
+    callback aside();
+    in property <bool> with-menu;
+    in property <bool> with-aside;
+    // Radio del anillo: el del control que rodea.
+    in property <length> ring: Theme.radius-control;
+    focus-on-click: false;
+    focus-changed-event => { if root.has-focus { root.reveal(); } }
+    key-pressed(e) => {
+        if root.with-menu && e.modifiers.shift && e.text == Key.F10 {
+            root.context-menu();
+            return accept;
+        }
+        if e.text == Key.Return || e.text == " " {
+            if root.with-aside && e.modifiers.control { root.aside(); }
+            else { root.activate(); }
+            return accept;
+        }
+        return reject;
+    }
+    if root.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Theme.focus;
+        border-radius: root.ring;
+    }
+}
+
+// El estado pertenece al modelo. El control solo pide invertirlo.
+export component SpringSwitch inherits SpringTrack {
+    in property <string> label;
+    callback toggled();
+    function activate() { Feedback.play(16); root.toggled(); }
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.activate(); }
+    KeyAction { activate => { root.activate(); } }
+    TouchArea { mouse-cursor: pointer; clicked => { root.activate(); } }
+}
+
+// Fila de cualquier menú: gris al pasar por encima, roja si es destructiva.
+export component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> indent;
+    // Acción destructiva (salir del servidor): en rojo.
+    in property <bool> danger;
+    callback clicked();
+
+    height: 30px;
+    border-radius: Theme.inner(Theme.radius-card, 6px);
+    background: !root.enabled ? transparent
+        : touch.pressed ? (root.danger ? Theme.danger.with-alpha(0.24) : Theme.fill-pressed)
+        : touch.has-hover ? (root.danger ? Theme.danger.with-alpha(0.15) : Theme.fill-hover) : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    Text {
+        x: root.indent ? 20px : 10px;
+        width: parent.width - self.x - 8px;
+        text: root.text;
+        color: !root.enabled ? Theme.text-faint : root.danger ? Theme.danger : Theme.text;
+        font-size: Theme.font-size;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    KeyAction {
+        enabled: root.enabled;
+        ring: root.border-radius;
+        activate => { root.clicked(); }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+}
+
+export component MenuSeparator inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        y: 4px;
+        x: 10px;
+        width: parent.width - 20px;
+        height: 1px;
+        background: Theme.hairline;
+    }
+}
+
+// Cuadro de una casilla marcada o sin marcar.
+export component CheckMark inherits Rectangle {
+    in property <bool> checked;
+    width: 18px;
+    height: 18px;
+    border-radius: Theme.corner(5px);
+    border-width: root.checked ? 0px : 1.5px;
+    border-color: Theme.text-faint;
+    background: root.checked ? Theme.accent-fill : transparent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    if root.checked: LineIcon {
+        width: 14px;
+        height: 14px;
+        weight: 2px;
+        tint: Theme.on-accent;
+        commands: Glyphs.check;
+    }
+}
+
+// «×» de paneles y diálogos.
+export component CloseButton inherits IconButton {
+    label: @tr("Cerrar");
+    glyph: Glyphs.close;
+    line: true;
+    slashed: false;
 }

@@ -1,10 +1,14 @@
 import importlib.util
+import struct
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
+
+import escenas
+import galeria_escenas as recetas
 
 spec = importlib.util.spec_from_file_location("galeria", Path(__file__).with_name("galeria-fondos.py"))
 galeria = importlib.util.module_from_spec(spec)
@@ -40,6 +44,20 @@ class Galeria(unittest.TestCase):
         cuadro = galeria.animar(np.full((54, 96, 3), 0.2, np.float32), 16)
         np.testing.assert_allclose(cuadro(0), cuadro(1), atol=1e-6)
         self.assertFalse(np.array_equal(cuadro(0), cuadro(0.5)))
+
+    def test_escenas_con_movimiento_y_bucle_cerrado(self):
+        # tipo de efecto -> en qué parámetro van las vueltas por segundo
+        vueltas = {escenas.FLUJO: 1, escenas.VAIVEN: 2, escenas.PULSO: 2, escenas.BRILLO: 2, escenas.BARRIDO: 2}
+        ruido = np.random.default_rng(1).random((450, 800, 3), np.float32)
+        for n in recetas.ENCUADRE:
+            e = recetas.Aire(ruido[:180, :320], n)
+            getattr(recetas, f"fondo_{n}")(e, ruido)
+            tipos = [b[0] for b in e.efectos]
+            self.assertTrue({escenas.FLUJO, escenas.VAIVEN} & set(tipos), n)
+            for b in e.efectos:
+                if b[0] in vueltas:
+                    k = struct.unpack_from("<16f", b, 4)[vueltas[b[0]]] * 12
+                    self.assertAlmostEqual(k, round(k), places=4, msg=f"fondo {n}")
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@ import { ProfileView } from "../types.slint";
 import { Action, Toggle, Field, Hint, Heading, Card } from "settings-controls.slint";
 import { Extras } from "extras.slint";
 import { ProfileCard } from "profile-editor.slint";
+import { CloseButton, KeyAction, LineIcon, Glyphs, Raised } from "common.slint";
+import { DangerButton } from "add-server-dialog.slint";
 
 // Fila de baneos, invitaciones o reglas de AutoMod.
 export struct AdminRow {
@@ -45,6 +47,9 @@ export global GuildAdmin {
     in-out property <bool> menu-profile;
     // Secciones permitidas.
     in-out property <bool> can-manage;
+    in-out property <bool> raid-pending;
+    in-out property <bool> raid-panel;
+    in-out property <string> role-detail;
     in-out property <bool> can-expressions;
     in-out property <bool> can-create-expressions;
     in-out property <string> community-hint;
@@ -164,7 +169,7 @@ component Label inherits Text {
 
 component Separator inherits Rectangle {
     height: 1px;
-    background: Theme.divider;
+    background: Theme.hairline;
 }
 
 // Contador «12/32» que se pone rojo al pasarse.
@@ -180,19 +185,26 @@ component Counter inherits Text {
 component NavItem inherits Rectangle {
     in property <string> text;
     in property <int> index;
-    height: 34px;
-    border-radius: Theme.corner(6px);
-    background: GuildAdmin.section == root.index ? Theme.selected : hit.has-hover ? Theme.hover : transparent;
+    // En fila (ventana estrecha) mide lo que su texto.
+    in property <bool> compact;
+    height: root.compact ? 30px : 36px;
+    preferred-width: root.compact ? caption.preferred-width + 20px : 172px;
+    border-radius: Theme.radius-control;
+    background: GuildAdmin.section == root.index ? Theme.fill-hover : hit.has-hover ? Theme.fill : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    KeyAction { activate => { GuildAdmin.action("section", root.index); } }
     accessible-role: button;
     accessible-label: root.text;
     accessible-checked: GuildAdmin.section == root.index;
     accessible-action-default => { GuildAdmin.action("section", root.index); }
-    Text {
+    caption := Text {
         x: 10px;
         width: parent.width - 18px;
         vertical-alignment: center;
         color: GuildAdmin.section == root.index || hit.has-hover ? Theme.text : Theme.text-muted;
         text: root.text;
+        font-weight: Theme.weight-title;
+        font-size: Theme.type-label;
         overflow: elide;
     }
     hit := TouchArea {
@@ -201,8 +213,26 @@ component NavItem inherits Rectangle {
     }
 }
 
+// Secciones permitidas: en columna, o en renglones con poco ancho.
+component NavItems inherits FlexboxLayout {
+    in property <bool> compact;
+    flex-direction: root.compact ? row : column;
+    flex-wrap: root.compact ? wrap : no-wrap;
+    spacing: 2px;
+    if GuildAdmin.can-manage: NavItem { compact: root.compact; text: @tr("Resumen"); index: 0; }
+    if GuildAdmin.can-manage: NavItem { compact: root.compact; text: @tr("Moderación"); index: 1; }
+    if GuildAdmin.can-manage: NavItem { compact: root.compact; text: @tr("Seguridad"); index: 9; }
+    if GuildAdmin.can-manage: NavItem { compact: root.compact; text: "AutoMod"; index: 2; }
+    if GuildAdmin.can-audit: NavItem { compact: root.compact; text: @tr("Registro de auditoría"); index: 3; }
+    if GuildAdmin.can-manage && !Extras.streamer-on: NavItem { compact: root.compact; text: @tr("Invitaciones"); index: 4; }
+    if GuildAdmin.can-ban: NavItem { compact: root.compact; text: @tr("Baneos"); index: 5; }
+    if GuildAdmin.can-expressions || GuildAdmin.can-create-expressions: NavItem { compact: root.compact; text: @tr("Emojis"); index: 8; }
+    NavItem { compact: root.compact; text: @tr("Bienvenida"); index: 6; }
+    NavItem { compact: root.compact; text: @tr("Estadísticas"); index: 7; }
+}
+
 component Empty inherits Text {
-    color: Theme.text-faint;
+    color: Theme.text-muted;
     horizontal-alignment: center;
     vertical-alignment: center;
     wrap: word-wrap;
@@ -232,7 +262,7 @@ component OverviewPage inherits Page {
                     width: 88px;
                     height: 88px;
                     border-radius: 44px;
-                    background: Theme.surface-3;
+                    background: Theme.fill-hover;
                     clip: true;
                     if !GuildAdmin.has-icon: Text {
                         text: GuildAdmin.initials;
@@ -252,7 +282,7 @@ component OverviewPage inherits Page {
                 horizontal-stretch: 1;
                 alignment: start;
                 spacing: 8px;
-                Label { text: @tr("NOMBRE DEL SERVIDOR"); }
+                Label { text: @tr("Nombre del servidor"); }
                 Field {
                     hint: @tr("Nombre del servidor");
                     value <=> GuildAdmin.name;
@@ -307,7 +337,7 @@ component OverviewPage inherits Page {
             accessible-label: @tr("Canal de inactivos");
             selected => { GuildAdmin.edited(); }
         }
-        if GuildAdmin.afk-channel != 0: Label { text: @tr("TIEMPO DE ESPERA"); }
+        if GuildAdmin.afk-channel != 0: Label { text: @tr("Tiempo de espera"); }
         if GuildAdmin.afk-channel != 0: ComboBox {
             model: GuildAdmin.afk-times;
             current-index <=> GuildAdmin.afk-time;
@@ -363,10 +393,10 @@ component RowView inherits Rectangle {
     Rectangle {
         y: 2px;
         height: 54px;
-        border-radius: Theme.corner(8px);
+        border-radius: Theme.radius-card;
         background: Theme.card;
         border-width: 1px;
-        border-color: Theme.divider;
+        border-color: Theme.hairline;
         HorizontalLayout {
             padding-left: 14px;
             padding-right: 10px;
@@ -390,7 +420,7 @@ component RowView inherits Rectangle {
             }
             if root.entry.extra != "": Text {
                 text: root.entry.extra;
-                color: Theme.text-faint;
+                color: Theme.text-muted;
                 font-size: Theme.font-size-small;
                 vertical-alignment: center;
             }
@@ -447,6 +477,85 @@ component ListPage inherits VerticalLayout {
     if root.paged && (GuildAdmin.has-prev || GuildAdmin.has-next): Pager { }
 }
 
+component Picks inherits VerticalLayout {
+    in property <string> label;
+    in property <string> what;
+    in property <[PickRow]> rows;
+    spacing: 4px;
+    Label { text: root.label; }
+    if root.rows.length == 0: Hint { text: @tr("No hay ninguno."); }
+    if root.rows.length > 0: Rectangle {
+        height: min(160px, root.rows.length * 34px + 12px);
+        border-radius: Theme.radius-control;
+        background: Theme.fill;
+        clip: true;
+        ListView {
+            x: 10px;
+            y: 6px;
+            width: parent.width - 14px;
+            height: parent.height - 12px;
+            for row in root.rows: Toggle {
+                width: parent.visible-width - 14px;
+                height: 34px;
+                label: row.name;
+                checked: row.on;
+                toggled => { GuildAdmin.action(root.what, row.id); }
+            }
+        }
+    }
+}
+
+component SecurityPage inherits VerticalLayout {
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 8px;
+        Btn {
+            label: @tr("Revisión de permisos");
+            primary: !GuildAdmin.raid-panel;
+            clicked => { GuildAdmin.raid-panel = false; GuildAdmin.role-detail = ""; }
+        }
+        Btn {
+            label: GuildAdmin.raid-pending ? @tr("Restaurar antirraid") : @tr("Modo antirraid");
+            primary: GuildAdmin.raid-panel;
+            clicked => { GuildAdmin.raid-panel = true; }
+        }
+    }
+    if GuildAdmin.community-hint != "": Hint { text: GuildAdmin.community-hint; }
+    if !GuildAdmin.raid-panel && GuildAdmin.role-detail == "": ListPage {
+        vertical-stretch: 1;
+        hint: @tr("Solo lectura. Se combinan los roles de los bots y miembros en memoria y se revisan excepciones de canal por rol y por persona. Fuera de la lista solo se conocen los roles propios de los bots y las excepciones explícitas. Un rol es amplio desde 10 miembros.");
+        empty: @tr("No se detectaron riesgos en los permisos revisados.");
+        button: @tr("Ver permisos");
+        danger: false;
+        what: "security-role";
+    }
+    if !GuildAdmin.raid-panel && GuildAdmin.role-detail != "": VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 8px;
+        Btn { label: @tr("Volver a la revisión"); clicked => { GuildAdmin.role-detail = ""; } }
+        Page {
+            vertical-stretch: 1;
+            Hint { text: GuildAdmin.role-detail; }
+        }
+    }
+    if GuildAdmin.raid-panel: Page {
+        vertical-stretch: 1;
+        Hint {
+            text: GuildAdmin.raid-pending ? @tr("Hay una copia local de los ajustes anteriores. Puedes restaurarlos aunque hayas cerrado DisCol.") : @tr("Pausa las invitaciones una hora y aplica al menos 30 segundos entre mensajes. La espera se mantiene hasta restaurar. Necesitas gestionar los canales elegidos.");
+        }
+        if !GuildAdmin.raid-pending: Picks {
+            label: @tr("Canales de texto y espera actual");
+            what: "raid-pick";
+            rows: GuildAdmin.exempt-channels;
+        }
+        Btn {
+            label: GuildAdmin.raid-pending ? @tr("Restaurar ajustes anteriores") : @tr("Activar modo antirraid");
+            danger: true;
+            clicked => { GuildAdmin.action("raid", ""); }
+        }
+    }
+}
+
 component RulesPage inherits VerticalLayout {
     spacing: 10px;
     Hint { text: @tr("AutoMod revisa los mensajes antes de que se publiquen. Las reglas las aplica Discord, también con DisCol cerrado."); }
@@ -476,10 +585,10 @@ component RulesPage inherits VerticalLayout {
             Rectangle {
                 y: 2px;
                 height: 58px;
-                border-radius: Theme.corner(8px);
+                border-radius: Theme.radius-card;
                 background: Theme.card;
                 border-width: 1px;
-                border-color: Theme.divider;
+                border-color: Theme.hairline;
                 HorizontalLayout {
                     padding-left: 14px;
                     padding-right: 10px;
@@ -501,7 +610,7 @@ component RulesPage inherits VerticalLayout {
                             overflow: elide;
                         }
                     }
-                    Text {
+                    if root.width >= 560px: Text {
                         text: row.on ? @tr("Activada") : @tr("Desactivada");
                         color: row.on ? Theme.voice : Theme.text-faint;
                         font-size: Theme.font-size-small;
@@ -545,39 +654,10 @@ component Lines inherits VerticalLayout {
 }
 
 // Marcas de roles o canales exentos.
-component Picks inherits VerticalLayout {
-    in property <string> label;
-    in property <string> what;
-    in property <[PickRow]> rows;
-    spacing: 4px;
-    Label { text: root.label; }
-    if root.rows.length == 0: Hint { text: @tr("No hay ninguno."); }
-    if root.rows.length > 0: Rectangle {
-        height: min(160px, root.rows.length * 34px + 12px);
-        border-radius: Theme.corner(7px);
-        border-width: 1px;
-        border-color: Theme.divider;
-        background: Theme.bg;
-        clip: true;
-        ListView {
-            x: 10px;
-            y: 6px;
-            width: parent.width - 14px;
-            height: parent.height - 12px;
-            for row in root.rows: Toggle {
-                width: parent.visible-width - 14px;
-                height: 34px;
-                label: row.name;
-                checked: row.on;
-                toggled => { GuildAdmin.action(root.what, row.id); }
-            }
-        }
-    }
-}
 
 component RuleEditor inherits Page {
     Card {
-        Label { text: @tr("NOMBRE DE LA REGLA"); }
+        Label { text: @tr("Nombre de la regla"); }
         Field {
             hint: @tr("Nombre de la regla");
             value <=> GuildAdmin.rule-name;
@@ -610,7 +690,7 @@ component RuleEditor inherits Page {
         }
         if GuildAdmin.has-mentions: VerticalLayout {
             spacing: 6px;
-            Label { text: @tr("MENCIONES DISTINTAS POR MENSAJE (DE 1 A 50)"); }
+            Label { text: @tr("Menciones distintas por mensaje (de 1 a 50)"); }
             Field {
                 width: 120px;
                 hint: "20";
@@ -624,17 +704,17 @@ component RuleEditor inherits Page {
             }
         }
         if GuildAdmin.has-words: Lines {
-            label: @tr("PALABRAS BLOQUEADAS");
+            label: @tr("Palabras bloqueadas");
             hint: @tr("Una por línea o separadas por comas. Con * al principio o al final también coincide dentro de otra palabra: gato*");
             text <=> GuildAdmin.words;
         }
         if GuildAdmin.has-words: Lines {
-            label: @tr("EXPRESIONES REGULARES");
+            label: @tr("Expresiones regulares");
             hint: @tr("Una por línea, con la sintaxis de Rust; hasta 10 de 260 caracteres.");
             text <=> GuildAdmin.regex;
         }
         if GuildAdmin.has-allow: Lines {
-            label: @tr("PALABRAS PERMITIDAS");
+            label: @tr("Palabras permitidas");
             hint: @tr("Nunca se bloquean, aunque coincidan con lo anterior.");
             text <=> GuildAdmin.allow;
         }
@@ -652,14 +732,14 @@ component RuleEditor inherits Page {
             edited => { GuildAdmin.edited(); }
         }
         Separator { }
-        Label { text: @tr("AVISAR EN UN CANAL"); }
+        Label { text: @tr("Avisar en un canal"); }
         ComboBox {
             model: GuildAdmin.alert-channels;
             current-index <=> GuildAdmin.alert;
             accessible-label: @tr("Avisar en un canal");
             selected => { GuildAdmin.edited(); }
         }
-        if GuildAdmin.has-timeout: Label { text: @tr("AISLAR AL MIEMBRO"); }
+        if GuildAdmin.has-timeout: Label { text: @tr("Aislar al miembro"); }
         if GuildAdmin.has-timeout: ComboBox {
             model: GuildAdmin.timeouts;
             current-index <=> GuildAdmin.timeout;
@@ -670,8 +750,8 @@ component RuleEditor inherits Page {
     Card {
         Heading { text: @tr("Exentos"); }
         Hint { text: @tr("Quien tenga permiso de gestionar el servidor nunca pasa por AutoMod."); }
-        Picks { label: @tr("ROLES"); what: "exempt-role"; rows: GuildAdmin.exempt-roles; }
-        Picks { label: @tr("CANALES"); what: "exempt-channel"; rows: GuildAdmin.exempt-channels; }
+        Picks { label: @tr("Roles"); what: "exempt-role"; rows: GuildAdmin.exempt-roles; }
+        Picks { label: @tr("Canales"); what: "exempt-channel"; rows: GuildAdmin.exempt-channels; }
     }
 }
 
@@ -687,7 +767,7 @@ component AuditPage inherits VerticalLayout {
         }
         Btn { width: 74px; label: @tr("Filtrar"); clicked => { GuildAdmin.action("audit-user", user.value); } }
         ComboBox {
-            width: 230px;
+            width: root.width < 560px ? 120px : 230px;
             model: GuildAdmin.audit-actions;
             current-index <=> GuildAdmin.audit-action;
             accessible-label: @tr("Filtrar por acción");
@@ -709,10 +789,11 @@ component AuditPage inherits VerticalLayout {
             Rectangle {
                 y: 2px;
                 height: parent.height - 4px;
-                border-radius: Theme.corner(8px);
-                background: hit.has-hover && (row.details != "" || row.reason != "") ? Theme.hover : Theme.card;
+                border-radius: Theme.radius-card;
+                background: hit.has-hover && (row.details != "" || row.reason != "") ? Theme.fill : Theme.card;
+                animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
                 border-width: 1px;
-                border-color: Theme.divider;
+                border-color: Theme.hairline;
             }
             hit := TouchArea {
                 mouse-cursor: row.details != "" || row.reason != "" ? pointer : default;
@@ -737,6 +818,9 @@ component AuditPage inherits VerticalLayout {
                             vertical-alignment: center;
                         }
                         name-hit := TouchArea {
+                            accessible-role: button;
+                            accessible-label: @tr("Filtrar por {}", row.who);
+                            accessible-action-default => { GuildAdmin.action("audit-by", row.id); }
                             mouse-cursor: pointer;
                             clicked => { GuildAdmin.action("audit-by", row.id); }
                         }
@@ -750,16 +834,18 @@ component AuditPage inherits VerticalLayout {
                     }
                     Text {
                         text: row.time;
-                        color: Theme.text-faint;
+                        color: Theme.text-muted;
                         font-size: Theme.font-size-small;
                         vertical-alignment: center;
                     }
-                    Text {
-                        width: 12px;
-                        text: row.details == "" && row.reason == "" ? "" : row.open ? "▾" : "▸";
-                        color: Theme.text-muted;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
+                    VerticalLayout {
+                        alignment: center;
+                        LineIcon {
+                            width: 16px;
+                            height: 16px;
+                            visible: row.details != "" || row.reason != "";
+                            commands: row.open ? Glyphs.chevron-up : Glyphs.chevron-down;
+                        }
                     }
                 }
                 if row.open && row.reason != "": Text {
@@ -784,10 +870,10 @@ component AuditPage inherits VerticalLayout {
 component SaveBar inherits Rectangle {
     in property <bool> blocked;
     height: bar.preferred-height;
-    border-radius: Theme.corner(8px);
-    background: Theme.bg;
-    border-width: 1px;
-    border-color: GuildAdmin.error != "" ? Theme.danger : Theme.divider;
+    border-radius: Theme.radius-card;
+    background: Theme.fill;
+    border-width: GuildAdmin.error != "" ? 1px : 0px;
+    border-color: Theme.danger;
     bar := HorizontalLayout {
         padding: 10px;
         padding-left: 14px;
@@ -805,9 +891,9 @@ component SaveBar inherits Rectangle {
         }
         if GuildAdmin.dirty: VerticalLayout {
             alignment: center;
-            opacity: GuildAdmin.busy || root.blocked ? 0.5 : 1;
             Btn {
                 label: @tr("Guardar cambios");
+                enabled: !GuildAdmin.busy && !root.blocked;
                 primary: true;
                 clicked => {
                     if !GuildAdmin.busy && !root.blocked {
@@ -821,45 +907,24 @@ component SaveBar inherits Rectangle {
 
 // Pregunta antes de algo que no se puede deshacer.
 component ConfirmBox inherits Rectangle {
-    background: Theme.scrim;
+    // El velo sobresale lo que se desplaza el diálogo al entrar.
+    Rectangle { width: root.width + 88px; height: root.height + 88px; background: Theme.scrim; }
     accessible-role: AccessibleRole.groupbox;
     accessible-label: GuildAdmin.confirm-title;
     TouchArea { }
-    Rectangle {
+    Raised {
         width: min(400px, parent.width - 48px);
         height: ask.preferred-height;
-        border-radius: Theme.corner(12px);
-        background: Theme.surface-3;
-        border-width: 1px;
-        border-color: Theme.divider;
         ask := VerticalLayout {
-            padding: 18px;
+            padding: 20px;
             spacing: 12px;
             Heading { text: GuildAdmin.confirm-title; }
             Hint { text: GuildAdmin.confirm-text; }
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
-                Btn { label: @tr("Cancelar"); clicked => { GuildAdmin.action("confirm-no", ""); } }
-                Rectangle {
-                    width: yes.preferred-width + 28px;
-                    height: 34px;
-                    border-radius: Theme.corner(7px);
-                    background: yes-hit.has-hover ? Theme.danger-fill.darker(0.1) : Theme.danger-fill;
-                    accessible-role: button;
-                    accessible-label: GuildAdmin.confirm-button;
-                    accessible-action-default => { GuildAdmin.action("confirm-yes", ""); }
-                    yes := Text {
-                        text: GuildAdmin.confirm-button;
-                        color: Theme.on-accent;
-                        font-size: 13px;
-                        font-weight: Theme.weight-title;
-                    }
-                    yes-hit := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { GuildAdmin.action("confirm-yes", ""); }
-                    }
-                }
+                Btn { height: 36px; label: @tr("Cancelar"); clicked => { GuildAdmin.action("confirm-no", ""); } }
+                DangerButton { text: GuildAdmin.confirm-button; clicked => { GuildAdmin.action("confirm-yes", ""); } }
             }
         }
     }
@@ -873,7 +938,7 @@ component MemberProfilePage inherits HorizontalLayout {
         horizontal-stretch: 1;
         Card {
             HorizontalLayout {
-                Label { horizontal-stretch: 1; text: @tr("APODO"); }
+                Label { horizontal-stretch: 1; text: @tr("Apodo"); }
                 Counter { value: GuildAdmin.nick; max: 32; }
             }
             if GuildAdmin.can-nick: Field {
@@ -885,7 +950,7 @@ component MemberProfilePage inherits HorizontalLayout {
                 text: GuildAdmin.can-nick ? @tr("Vacío: se ve tu nombre de siempre.") : @tr("Este servidor no te deja cambiar tu apodo.");
             }
             HorizontalLayout {
-                Label { horizontal-stretch: 1; text: @tr("PRONOMBRES"); }
+                Label { horizontal-stretch: 1; text: @tr("Pronombres"); }
                 Counter { value: GuildAdmin.pronouns; max: 40; }
             }
             Field {
@@ -899,14 +964,14 @@ component MemberProfilePage inherits HorizontalLayout {
             Hint { text: @tr("Discord solo los permite con Nitro y tu cuenta no lo tiene (Nitro Basic no los incluye). En este servidor se ven los de tu perfil."); }
         }
         if GuildAdmin.nitro: Card {
-            Label { text: @tr("AVATAR EN ESTE SERVIDOR"); }
+            Label { text: @tr("Avatar en este servidor"); }
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
                 Btn { label: @tr("Cambiar avatar"); clicked => { GuildAdmin.action("pick-avatar", ""); } }
                 if GuildAdmin.own-avatar: Btn { label: @tr("Usar el de mi perfil"); clicked => { GuildAdmin.action("remove-avatar", ""); } }
             }
-            Label { text: @tr("BANNER EN ESTE SERVIDOR"); }
+            Label { text: @tr("Banner en este servidor"); }
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
@@ -914,7 +979,7 @@ component MemberProfilePage inherits HorizontalLayout {
                 if GuildAdmin.own-banner: Btn { label: @tr("Usar el de mi perfil"); clicked => { GuildAdmin.action("remove-banner", ""); } }
             }
             HorizontalLayout {
-                Label { horizontal-stretch: 1; text: @tr("SOBRE MÍ EN ESTE SERVIDOR"); }
+                Label { horizontal-stretch: 1; text: @tr("Sobre mí en este servidor"); }
                 Counter { value: GuildAdmin.bio; max: 190; }
             }
             TextEdit {
@@ -927,10 +992,10 @@ component MemberProfilePage inherits HorizontalLayout {
             Hint { text: @tr("Vacío: se ve la biografía de tu perfil."); }
         }
     }
-    VerticalLayout {
+    if root.width >= 640px: VerticalLayout {
         alignment: start;
         spacing: 8px;
-        Label { text: @tr("VISTA PREVIA"); }
+        Label { text: @tr("Vista previa"); }
         ProfileCard {
             view: {
                 name: GuildAdmin.nick != "" ? GuildAdmin.nick : GuildAdmin.global-name,
@@ -952,9 +1017,11 @@ export component GuildSettings inherits Rectangle {
     in property <string> status;
     popup-fade := FadeIn { }
     property <bool> settings: GuildAdmin.page == 1;
+    property <bool> narrow: root.width < 700px;
     property <bool> too-long: !root.settings && (GuildAdmin.nick.character-count > 32 || GuildAdmin.pronouns.character-count > 40 || GuildAdmin.bio.character-count > 190);
 
-    background: Theme.scrim;
+    // El velo sobresale lo que se desplaza el diálogo al entrar.
+    Rectangle { width: root.width + 88px; height: root.height + 88px; background: Theme.scrim; }
     opacity: popup-fade.progress;
     init => {
         keys.focus();
@@ -975,10 +1042,10 @@ export component GuildSettings inherits Rectangle {
             y: max(16px, (parent.height - self.height) / 2);
             width: min(root.settings ? 900px : 820px, parent.width - 32px);
             height: min(660px, parent.height - 32px);
-            border-radius: Theme.corner(12px);
+            border-radius: Theme.radius-panel;
             background: Theme.surface;
             border-width: 1px;
-            border-color: Theme.divider;
+            border-color: Theme.raised-rim;
             drop-shadow-blur: 28px;
             drop-shadow-color: Theme.shadow;
             drop-shadow-offset-y: 8px;
@@ -989,7 +1056,7 @@ export component GuildSettings inherits Rectangle {
             TouchArea { }
 
             HorizontalLayout {
-                if root.settings: Rectangle {
+                if root.settings && !root.narrow: Rectangle {
                     width: 196px;
                     background: Theme.surface-2;
                     VerticalLayout {
@@ -1006,18 +1073,10 @@ export component GuildSettings inherits Rectangle {
                             vertical-alignment: center;
                             overflow: elide;
                         }
-                        if GuildAdmin.can-manage: NavItem { text: @tr("Resumen"); index: 0; }
-                        if GuildAdmin.can-manage: NavItem { text: @tr("Moderación"); index: 1; }
-                        if GuildAdmin.can-manage: NavItem { text: "AutoMod"; index: 2; }
-                        if GuildAdmin.can-audit: NavItem { text: @tr("Registro de auditoría"); index: 3; }
-                        if GuildAdmin.can-manage && !Extras.streamer-on: NavItem { text: @tr("Invitaciones"); index: 4; }
-                        if GuildAdmin.can-ban: NavItem { text: @tr("Baneos"); index: 5; }
-                        if GuildAdmin.can-expressions || GuildAdmin.can-create-expressions: NavItem { text: @tr("Emojis"); index: 8; }
-                        NavItem { text: @tr("Bienvenida"); index: 6; }
-                        NavItem { text: @tr("Estadísticas"); index: 7; }
+                        NavItems { }
                     }
                 }
-                if root.settings: Rectangle { width: 1px; background: Theme.divider; }
+                if root.settings && !root.narrow: Rectangle { width: 1px; background: Theme.hairline; }
                 VerticalLayout {
                     horizontal-stretch: 1;
                     padding: 20px;
@@ -1036,24 +1095,27 @@ export component GuildSettings inherits Rectangle {
                                 : GuildAdmin.section == 6 ? @tr("Bienvenida")
                                 : GuildAdmin.section == 7 ? @tr("Estadísticas")
                                 : GuildAdmin.section == 8 ? @tr("Emojis del servidor")
+                                : GuildAdmin.section == 9 ? @tr("Seguridad del servidor")
                                 : @tr("Baneos");
                             color: Theme.text;
-                            font-size: 20px;
+                            font-size: Theme.type-heading;
                             font-weight: Theme.weight-bold;
                             vertical-alignment: center;
                             overflow: elide;
                         }
                         if GuildAdmin.loading: Text {
                             text: @tr("Leyendo…");
-                            color: Theme.text-faint;
+                            color: Theme.text-muted;
                             font-size: Theme.font-size-small;
                             vertical-alignment: center;
                         }
                         if GuildAdmin.editing: Btn { label: @tr("‹  Volver a las reglas"); clicked => { GuildAdmin.action("rule-back", ""); } }
-                        Btn { width: 78px; label: "×   Esc"; clicked => { GuildAdmin.action("close", ""); } }
+                        CloseButton { clicked => { GuildAdmin.action("close", ""); } }
                     }
+                    if root.settings && root.narrow: NavItems { compact: true; }
                     content := Rectangle {
                         vertical-stretch: 1;
+                        if root.settings && GuildAdmin.section == 9 && !GuildAdmin.loading: SecurityPage { width: content.width; height: content.height; }
                         if root.settings && GuildAdmin.section == 0 && !GuildAdmin.loading && GuildAdmin.channels.length > 0: OverviewPage {
                             width: content.width;
                             height: content.height;
@@ -1145,7 +1207,6 @@ export component GuildSettings inherits Rectangle {
             if GuildAdmin.confirm-title != "" && !(root.settings && GuildAdmin.section == 4 && Extras.streamer-on): ConfirmBox {
                 width: panel.width;
                 height: panel.height;
-                border-radius: Theme.corner(12px);
             }
         }
     }

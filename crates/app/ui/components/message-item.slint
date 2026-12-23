@@ -4,12 +4,13 @@ import { Viewer } from "lightbox.slint";
 import { ClipCard } from "chat-video.slint";
 import { Theme } from "../theme.slint";
 import { MessageItem, SpanItem, ReactionItem, AttachmentItem, EmbedItem } from "../types.slint";
-import { Avatar, RoleDot, FadeImage, GhostButton } from "common.slint";
+import { Avatar, RoleDot, FadeImage, GhostButton, KeyAction } from "common.slint";
 import { Person } from "person.slint";
 import { VoiceNote } from "media.slint";
 import { AppPrefs } from "settings-controls.slint";
 import { GifLayer } from "gif.slint";
-import { QuickBar } from "quick-bar.slint";
+import { QuickReact } from "quick-bar.slint";
+import { Motion } from "motion.slint";
 import { Privacy } from "privacy.slint";
 import { StyledName } from "name-style.slint";
 import { InviteCard } from "invite-card.slint";
@@ -17,9 +18,80 @@ import { InviteCard } from "invite-card.slint";
 // Clic en la línea de una respuesta: el id del mensaje que responde.
 export global Replies {
     callback open(string);
+    in-out property <string> outgoing-id;
+    in-out property <bool> measure;
+    pure callback flow([SpanItem], length, string, length) -> [SpanItem];
+    pure callback readable(MessageItem) -> string;
 }
 
 // Un trozo de markdown ya separado por Rust.
+component Action inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+    width: 30px;
+    height: 28px;
+    border-radius: Theme.corner(8px);
+    background: hit.pressed ? Theme.selected : hit.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    KeyAction { activate => { root.clicked(); } }
+    @children
+    hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component QuickBar inherits Rectangle {
+    in property <string> message;
+    callback reply();
+    callback more(length, length);
+    width: actions.preferred-width;
+    height: 34px;
+    border-radius: Theme.corner(12px);
+    background: Theme.surface-3;
+    border-width: 1px;
+    border-color: Theme.divider;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-color: Theme.shadow.with-alpha(0.25);
+    actions := HorizontalLayout {
+        padding: 3px;
+        for emoji in QuickReact.emojis: Action {
+            label: @tr("Reaccionar con {}", emoji.label);
+            if emoji.key == emoji.label: Text {
+                text: emoji.label;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: Theme.text;
+            }
+            if emoji.key != emoji.label: Image {
+                width: 18px; height: 18px;
+                source: emoji.image;
+                image-fit: contain;
+            }
+            clicked => { QuickReact.pick(root.message, emoji.key); }
+        }
+        Action {
+            label: @tr("Responder");
+            Path {
+                width: 18px; height: 18px;
+                viewbox-width: 24; viewbox-height: 24;
+                stroke: Theme.text; stroke-width: 1.6px;
+                commands: "M9 5L3 11L9 17M3 11H13Q21 11 21 19";
+            }
+            clicked => { root.reply(); }
+        }
+        Action {
+            label: @tr("Más opciones");
+            Path {
+                width: 18px; height: 18px;
+                viewbox-width: 24; viewbox-height: 24;
+                stroke: Theme.text; stroke-width: 2px;
+                commands: "M4 12H7M11 12H14M18 12H21";
+            }
+            clicked => { root.more(self.absolute-position.x, self.absolute-position.y + self.height); }
+        }
+    }
+}
+
 component Span inherits Rectangle {
     in property <SpanItem> span;
     // Clic en un enlace: Rust lo valida (solo http/https) y abre el navegador.
@@ -40,11 +112,12 @@ component Span inherits Rectangle {
     property <bool> is-button: root.span.kind == "button" || root.is-button-link;
     // Salto de línea o separador de un mensaje con componentes.
     property <bool> is-break: root.span.kind == "break" || root.span.kind == "rule";
-    property <string> target: root.is-button-link ? root.span.url : root.span.text;
+    property <string> target: root.span.url != "" ? root.span.url : root.span.text;
     property <bool> link-hover: false;
     // Lo revelado es este texto: una fila reciclada no enseña otro.
-    property <string> opened;
-    property <bool> revealed: root.opened != "" && root.opened == root.span.text;
+    in property <string> opened;
+    callback reveal(string);
+    property <bool> revealed: root.opened != "" && root.opened == root.target;
 
     // Un bloque de código o un salto piden una línea entera; la fila lo
     // encoge a su ancho.
@@ -61,10 +134,10 @@ component Span inherits Rectangle {
     animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     lay := HorizontalLayout {
-        padding-left: root.is-block ? 10px : root.is-button ? 8px : root.is-code || root.is-mention || root.is-spoiler ? 3px : 0px;
+        padding-left: root.is-block ? 12px : root.is-button ? 8px : root.is-code || root.is-mention || root.is-spoiler ? 3px : 0px;
         padding-right: self.padding-left;
-        padding-top: root.is-block ? 8px : root.is-button ? 2px : root.span.kind == "rule" ? 6px : 0px;
-        padding-bottom: self.padding-top;
+        padding-top: root.is-block ? 36px : root.is-button ? 6px : root.span.kind == "rule" ? 6px : 0px;
+        padding-bottom: root.is-block ? 8px : self.padding-top;
 
         // Salto de línea (alto 0) o separador (raya fina) a lo ancho. Sin
         // este hijo el trozo no podría pedir la línea entera.
@@ -85,6 +158,7 @@ component Span inherits Rectangle {
 
         if !root.is-emoji-img && !root.is-break: Text {
             text: root.is-secret && !root.revealed ? "••••••••" : root.span.text;
+            accessible-label: root.is-spoiler && !root.revealed ? @tr("Contenido oculto") : self.text;
             stroke: root.is-spoiler && !root.revealed ? transparent : Theme.chat-outline;
             stroke-width: Theme.chat-outline == transparent ? 0px : 1px;
             wrap: word-wrap;
@@ -104,6 +178,44 @@ component Span inherits Rectangle {
         }
     }
 
+    if root.is-block: Rectangle {
+        height: 32px;
+        y: 0px;
+        background: Theme.surface-3;
+        border-top-left-radius: 6px;
+        border-top-right-radius: 6px;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 4px;
+            Text {
+                text: root.span.url == "" ? @tr("Código") : root.span.url;
+                font-weight: Theme.weight-title;
+                font-size: Theme.font-size-small;
+                vertical-alignment: center;
+                overflow: elide;
+                color: Theme.text;
+                horizontal-stretch: 1;
+            }
+            GhostButton {
+                height: 28px;
+                text: @tr("Copiar");
+                accessible-label: @tr("Copiar código");
+                clicked => {
+                    clip.text = root.span.text;
+                    clip.select-all();
+                    clip.copy();
+                    clip.text = "";
+                }
+            }
+        }
+        clip := TextInput {
+            accessible-role: none;
+            read-only: true;
+            single-line: false;
+            width: 0px; height: 0px; opacity: 0;
+        }
+    }
+
     // Tachado: una raya a media altura (Text no tiene tachado propio).
     if root.span.kind == "strike": Rectangle {
         y: parent.height / 2;
@@ -112,14 +224,31 @@ component Span inherits Rectangle {
     }
 
     // Mención de alguien: su ficha.
+    function person-card() {
+        Person.show("user", root.span.url, root.absolute-position.x, root.absolute-position.y + root.height + 4px);
+    }
+    if root.is-mention && root.span.url != "": KeyAction {
+        accessible-role: button;
+        accessible-label: @tr("Ver el perfil de {}", root.span.text);
+        accessible-action-default => { root.person-card(); }
+        activate => { root.person-card(); }
+    }
     if root.is-mention && root.span.url != "": TouchArea {
         mouse-cursor: pointer;
-        clicked => { Person.show("user", root.span.url, self.absolute-position.x, self.absolute-position.y + root.height + 4px); }
+        clicked => { root.person-card(); }
     }
 
+    if root.is-spoiler: KeyAction {
+        accessible-role: button;
+        accessible-label: root.revealed ? @tr("Ocultar contenido. {}", root.span.text) : @tr("Mostrar contenido oculto");
+        accessible-expandable: true;
+        accessible-expanded: root.revealed;
+        accessible-action-default => { root.reveal(root.revealed ? "" : root.target); }
+        activate => { root.reveal(root.revealed ? "" : root.target); }
+    }
     if root.is-spoiler: TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.opened = root.revealed ? "" : root.span.text; }
+        clicked => { root.reveal(root.revealed ? "" : root.target); }
     }
 
     // Enlace: cursor de mano, subrayado al pasar el ratón y clic.
@@ -130,8 +259,9 @@ component Span inherits Rectangle {
     }
     if root.is-link: Rectangle {
         accessible-role: button;
-        accessible-label: @tr("Abrir enlace {}", root.span.text);
+        accessible-label: @tr("Abrir enlace {}", root.is-button ? root.span.text : root.target);
         accessible-action-default => { root.open-url(root.target); }
+        KeyAction { activate => { root.open-url(root.target); } }
         TouchArea {
             mouse-cursor: pointer;
             clicked => { root.open-url(root.target); }
@@ -146,12 +276,12 @@ component ReactionChip inherits Rectangle {
     callback clicked();
     callback inspect();
 
-    height: 24px;
+    height: 28px;
     width: label.preferred-width;
     border-radius: Theme.corner(8px);
     border-width: 1px;
-    border-color: root.reaction.me ? Theme.accent : touch.has-hover ? Theme.surface-3 : transparent;
-    background: root.reaction.me ? Theme.mention-bg : touch.has-hover ? Theme.surface-3 : Theme.card;
+    border-color: root.reaction.me ? Theme.accent : touch.has-hover ? Theme.divider : transparent;
+    background: touch.pressed ? Theme.selected : root.reaction.me ? Theme.mention-bg : touch.has-hover ? Theme.surface-3-hover : Theme.card;
     animate background, border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     property <bool> has-image: root.reaction.key != root.reaction.emoji;
@@ -159,7 +289,19 @@ component ReactionChip inherits Rectangle {
     accessible-checked: root.reaction.me;
     accessible-label: root.reaction.emoji + ", " + root.reaction.count;
     accessible-action-default => { root.clicked(); }
+    KeyAction { with-menu: true; context-menu => { root.inspect(); } activate => { root.clicked(); } }
 
+    if root.bounce < 1: Rectangle {
+        for k in 10: Rectangle {
+            property <angle> direction: k * 36deg;
+            property <length> radius: 6px + (15px + mod(k, 2) * 6px) * root.bounce;
+            x: parent.width / 2 + cos(self.direction) * self.radius - 2px;
+            y: parent.height / 2 + sin(self.direction) * self.radius - 2px;
+            width: 4px; height: 4px; border-radius: 2px;
+            background: mod(k, 2) == 0 ? Theme.accent : Theme.warning;
+            opacity: 1 - root.bounce;
+        }
+    }
     label := HorizontalLayout {
         y: -round(16 * root.bounce * (1 - root.bounce)) * 1px;
         height: parent.height;
@@ -218,14 +360,20 @@ component ReactionChip inherits Rectangle {
 // Texto con markdown ya separado en trozos (mensaje o descripción de embed).
 export component SpanFlow inherits FlexboxLayout {
     in property <[SpanItem]> spans;
+    in property <length> limit;
+    property <string> opened;
+    changed spans => { root.opened = ""; }
+    property <[SpanItem]> lines: Replies.measure && root.limit > 0px ? Replies.flow(root.spans, root.limit, "", 0px) : root.spans;
     callback open-url(string);
     flex-direction: row;
     flex-wrap: wrap;
     spacing-horizontal: 0px;
     spacing-vertical: 2px;
     cross-axis-alignment: center;
-    for span in root.spans: Span {
+    for span in root.lines: Span {
         span: span;
+        opened: root.opened;
+        reveal(key) => { root.opened = key; }
         open-url(url) => { root.open-url(url); }
     }
 }
@@ -247,6 +395,7 @@ component AttachmentMenu inherits ContextMenuArea {
 // Caja de imagen de tamaño fijo, reservado antes de cargar.
 component ImageBox inherits Rectangle {
     in property <string> file-url;
+    in property <color> photo-color;
     in property <image> source;
     in property <string> label;
     // Sin URL no es un botón: ni cursor de enlace ni acción.
@@ -281,16 +430,17 @@ component ImageBox inherits Rectangle {
     accessible-enabled: root.link || root.covered || root.reveal != "";
     accessible-label: root.covered ? @tr("Spoiler: mostrar imagen") : root.reveal != "" ? @tr("Imagen difuminada: pulsa para verla") : root.more > 0 ? @tr("{}, y {} más", root.label, root.more) : root.label;
     accessible-action-default => { root.press(); }
+    KeyAction { z: 1; enabled: root.link || root.covered || root.reveal != ""; activate => { root.press(); } }
 
     border-radius: 4px;
     clip: root.spoiler;
-    background: Theme.surface-3;
+    background: root.spoiler || root.reveal != "" || root.photo-color == transparent ? Theme.surface-3 : root.photo-color;
     FadeImage {
         width: parent.width;
         height: parent.height;
         source: root.source;
     }
-    if root.gif != "" && !root.covered: GifLayer {
+    if root.gif != "" && !root.covered && !Theme.reduce-motion: GifLayer {
         border-radius: 4px;
         key: root.gif;
         hovered: root.hovered;
@@ -359,6 +509,7 @@ component Mosaic inherits Rectangle {
     in property <length> top-edge;
     in property <length> bottom-edge;
     callback open(string);
+    in-out property <string> outgoing-id;
     // En una ventana estrecha el mosaico entero encoge a lo que cabe.
     in property <length> limit: 400px;
     property <float> k: min(1, root.limit / 400px);
@@ -369,6 +520,7 @@ component Mosaic inherits Rectangle {
         width: tile.w * root.k * 1px;
         height: tile.h * root.k * 1px;
         source: tile.image;
+        photo-color: tile.photo-color;
         file-url: tile.url;
         label: tile.name;
         link: tile.url != "";
@@ -392,6 +544,7 @@ component FileCard inherits Rectangle {
     accessible-label: @tr("Descargar {}", root.item.name);
     accessible-enabled: root.item.url != "";
     accessible-action-default => { if root.item.url != "" { root.clicked(); } }
+    KeyAction { enabled: root.item.url != ""; activate => { if root.item.url != "" { root.clicked(); } } }
 
     width: min(432px, root.limit);
     height: 64px;
@@ -509,7 +662,9 @@ component EmbedCard inherits Rectangle {
                         color: root.embed.url == "" ? Theme.text : title-touch.has-hover ? Theme.accent-hover : Theme.accent;
                         accessible-role: button;
                         accessible-enabled: root.embed.url != "";
-                        accessible-action-default => { root.open-url(root.embed.url); }
+                        accessible-label: root.embed.title;
+                        accessible-action-default => { if root.embed.url != "" { root.open-url(root.embed.url); } }
+                        KeyAction { enabled: root.embed.url != ""; activate => { root.open-url(root.embed.url); } }
                         title-touch := TouchArea {
                             enabled: root.embed.url != "";
                             mouse-cursor: root.embed.url == "" ? default : pointer;
@@ -518,6 +673,7 @@ component EmbedCard inherits Rectangle {
                     }
                     if root.embed.spans.length > 0: SpanFlow {
                         spans: root.embed.spans;
+                        limit: root.inner - (root.embed.thumb-w > 0 ? root.embed.thumb-w * 1px + 16px : 0px);
                         open-url(url) => { root.open-url(url); }
                     }
                 }
@@ -556,6 +712,9 @@ component EmbedCard inherits Rectangle {
 // mensaje.
 component AuthorTouch inherits TouchArea {
     in property <string> message;
+    accessible-role: button;
+    accessible-label: @tr("Ver el perfil del autor");
+    accessible-action-default => { Person.show("message", root.message, root.absolute-position.x + root.width + 12px, root.absolute-position.y); }
     callback context-menu(length, length);
     mouse-cursor: pointer;
     clicked => { Person.show("message", root.message, root.absolute-position.x + root.width + 12px, root.absolute-position.y); }
@@ -584,6 +743,35 @@ component ChatRoleDot inherits Rectangle {
 export component MessageRow inherits Rectangle {
     callback edit-request(string);
     in property <MessageItem> msg;
+    accessible-role: list-item;
+    accessible-label: Replies.readable(root.msg);
+    accessible-description: @tr("Intro abre las opciones del mensaje. Control e Intro abre el perfil del autor.");
+    function options() {
+        if !root.msg.pending && !root.msg.failed {
+            root.context-menu(root.absolute-position.x + 24px, root.absolute-position.y + 12px);
+        }
+    }
+    accessible-action-default => { root.options(); }
+    in property <int> restore-focus;
+    in property <string> restore-id;
+    changed restore-focus => {
+        if root.restore-id == root.msg.id { row-keys.focus(); }
+    }
+    row-keys := KeyAction {
+        enabled: !root.msg.pending && !root.msg.failed;
+        with-aside: true;
+        aside => { Person.show("message", root.msg.id, root.absolute-position.x + 48px, root.absolute-position.y); }
+        with-menu: true;
+        context-menu => { root.options(); }
+        activate => { root.options(); }
+    }
+    property <string> opened;
+    property <bool> inline-name: root.compact && root.header;
+    property <length> indent: !root.inline-name ? 0px
+        : (root.role-dot ? (PluginShop.dot-size > 0 ? PluginShop.dot-size * 1px + 2px : 9px) : 0px)
+          + (root.msg.name-style != 0 ? 8px : 0px);
+    property <[SpanItem]> lines: Replies.measure ? Replies.flow(root.msg.spans, root.room,
+        root.inline-name ? root.msg.author + (root.msg.name-style == 0 ? "  " : "") : "", root.indent) : root.msg.spans;
     in property <length> clip-top;
     in property <length> clip-bottom;
     in property <string> bouncing-key;
@@ -608,12 +796,12 @@ export component MessageRow inherits Rectangle {
     callback context-menu(length, length);
 
     property <float> phase: 1;
-    property <float> appear: Theme.enter-messages && !Theme.reduce-motion ? Theme.curve(root.phase) : 1;
+    property <float> appear: Theme.enter-messages && !Theme.reduce-motion ? Motion.curve(root.phase) : 1;
     property <bool> entering: false;
     // Sin animar hasta que empieza la entrada: así el salto a 0 es instantáneo.
-    animate phase { duration: root.entering ? Theme.motion-duration : 0ms; easing: linear; }
+    animate phase { duration: root.entering ? Motion.normal : 0ms; easing: linear; }
     // Un mensaje que abre bloque o responde a otro lleva cabecera propia.
-    property <bool> header: root.msg.group-start || root.msg.reply-to != "";
+    property <bool> header: root.msg.group-start || root.msg.new-marker || root.msg.reply-to != "";
     // «Mensajes compactos» (como Discord): hora a la izquierda, nombre en la
     // misma línea que el texto, sin avatar y menos aire entre mensajes.
     property <bool> compact: Theme.compact;
@@ -626,17 +814,17 @@ export component MessageRow inherits Rectangle {
     // de respuesta y el separador «Nuevos» quedan por encima.
     in property <bool> last;
     property <bool> bubbles: AppPrefs.bubbles;
-    property <bool> opens: root.header || root.msg.new-marker;
+    property <bool> opens: root.header;
     property <length> bubble-pad: root.compact ? 4px : 8px;
     property <length> bubble-top: root.opens ? Theme.corner(root.compact ? 10px : 14px) : 0px;
     property <length> bubble-bottom: root.last ? Theme.corner(root.compact ? 10px : 14px) : 0px;
-    property <color> tint: root.msg.mentions-me || root.highlight ? Theme.mention-bg : touch.has-hover ? Theme.hover : transparent;
+    property <color> tint: root.msg.mentions-me ? Theme.accent.with-alpha(0.12) : root.highlight ? Theme.mention-bg : touch.has-hover ? Theme.hover : transparent;
     // IrcColors: color del autor si el plugin lo da (alfa distinto de 0).
     property <color> role-tint: Theme.role-mode == 1 || Theme.role-mode == 2 || PluginShop.dot-size > 0 ? Theme.member-color(root.msg.id, Theme.roles-version) : transparent;
     property <bool> role-dot: (Theme.role-mode == 2 || PluginShop.dot-size > 0) && root.role-tint != transparent;
     property <color> author-color: Theme.role-mode == 1 && root.role-tint != transparent ? Theme.role(root.role-tint)
         : root.msg.plugin-author-color != transparent ? Theme.role(root.msg.plugin-author-color) : Theme.text;
-    property <float> pending-factor: root.msg.pending ? 0.6 : root.msg.failed ? 0.85 : 1;
+    property <float> pending-factor: root.msg.pending ? 0.8 : 1;
     animate pending-factor { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     changed msg => { root.shown(root.msg.id); }
@@ -653,7 +841,7 @@ export component MessageRow inherits Rectangle {
         }
         root.phase = 1;
     }
-    changed message-id => { root.mount(); }
+    changed message-id => { root.opened = ""; root.mount(); }
     init => { root.shown(root.msg.id); root.mount(); }
 
     height: content.preferred-height;
@@ -672,18 +860,19 @@ export component MessageRow inherits Rectangle {
                 root.context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
-        hover-bg := Rectangle {
-            background: root.bubbles ? transparent : root.tint;
+        if !root.bubbles: Rectangle {
+            background: root.tint;
             animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
         }
         if root.msg.mentions-me || root.highlight: Rectangle {
             x: 0px;
-            width: 2px;
-            background: root.highlight ? Theme.warning : Theme.mention-line;
+            width: 3px;
+            border-radius: 1.5px;
+            background: root.highlight ? Theme.warning : Theme.accent;
         }
 
         body := Rectangle {
-            y: (1 - root.appear) * Theme.enter-offset;
+            y: root.appear == 1 ? 0px : (1 - root.appear) * (root.msg.mine ? min(54px, max(18px, root.clip-bottom - root.absolute-position.y)) : Theme.enter-offset);
             height: parent.height;
             opacity: min(1, root.appear) * root.pending-factor;
 
@@ -727,8 +916,8 @@ export component MessageRow inherits Rectangle {
                         alignment: center;
                         horizontal-stretch: 1;
                         Rectangle {
-                            height: 1px;
-                            background: Theme.danger;
+                            height: 2px;
+                            background: @linear-gradient(90deg, Theme.danger.with-alpha(0), Theme.danger);
                         }
                     }
                     Rectangle {
@@ -737,8 +926,8 @@ export component MessageRow inherits Rectangle {
                         border-radius: 4px;
                         background: Theme.danger-fill;
                         new-label := Text {
-                            text: @tr("NUEVOS");
-                            color: Theme.on-accent;
+                            text: @tr("Nuevos mensajes");
+                            color: Theme.on-status;
                             font-size: 10px;
                             font-weight: Theme.weight-bold;
                             horizontal-alignment: center;
@@ -762,12 +951,20 @@ export component MessageRow inherits Rectangle {
                     }
                     Rectangle {
                         horizontal-stretch: 1;
-                        height: 18px;
+                        height: 28px;
                         accessible-role: button;
                         accessible-label: @tr("Respuesta a {}", root.msg.reply-to);
+                        Avatar {
+                            x: 0px;
+                            size: 16px;
+                            source: root.msg.reply-avatar;
+                            initials: "↩";
+                        }
                         accessible-action-default => { Replies.open(root.msg.id); }
+                        KeyAction { activate => { Replies.open(root.msg.id); } }
                         Text {
-                            width: parent.width;
+                            x: 20px;
+                            width: max(0px, parent.width - 20px);
                             height: parent.height;
                             text: root.msg.reply-to;
                             color: reply-touch.has-hover ? Theme.text : Theme.text-muted;
@@ -788,11 +985,10 @@ export component MessageRow inherits Rectangle {
                     padding-top: !root.bubbles ? 0px : root.opens ? root.bubble-pad : 1px;
                     padding-bottom: !root.bubbles ? 0px : root.last ? root.bubble-pad : 2px;
                     spacing: root.compact ? 8px : 16px;
-                    // Compacto: la hora siempre en la primera línea del bloque
-                    // y, en las demás, al pasar el ratón.
+                    // En compacto se reserva el margen para la hora.
                     if root.compact: Rectangle {
                         width: 58px;
-                        if root.header || touch.has-hover: Text {
+                        if touch.has-hover: Text {
                             y: 2px;
                             width: parent.width;
                             text: root.msg.time;
@@ -883,10 +1079,11 @@ export component MessageRow inherits Rectangle {
                                 }
                             }
                             // La hora; con el ratón encima, la fecha completa.
-                            Rectangle {
-                                width: time-text.preferred-width;
+                            if touch.has-hover: Rectangle {
+                                width: min(root.room * 0.5, time-text.preferred-width);
                                 time-text := Text {
                                     text: time-touch.has-hover ? root.msg.time-full : root.msg.time;
+                                    overflow: elide;
                                     color: time-touch.has-hover ? Theme.text-muted : Theme.text-faint;
                                     font-size: Theme.font-size-small;
                                     vertical-alignment: bottom;
@@ -933,8 +1130,10 @@ export component MessageRow inherits Rectangle {
                                     context-menu(x, y) => { root.context-menu(x, y); }
                                 }
                             }
-                            for span in root.msg.spans: Span {
+                            for span in root.lines: Span {
                                 span: span;
+                                opened: root.opened;
+                                reveal(key) => { root.opened = key; }
                                 open-url(url) => { root.open-url(url); }
                             }
                             if root.msg.edited: Text {
@@ -965,6 +1164,7 @@ export component MessageRow inherits Rectangle {
                                 width: att.w * root.fit(att.w) * 1px;
                                 height: att.h * root.fit(att.w) * 1px;
                                 source: att.image;
+                                photo-color: att.photo-color;
                                 file-url: att.url;
                                 label: att.name;
                                 link: att.url != "";
@@ -1037,14 +1237,14 @@ export component MessageRow inherits Rectangle {
 
                         // No se envió: aviso en rojo y tres acciones. Entra con un
                         // fundido corto (0 ms con reduce-motion).
-                        if root.msg.failed: HorizontalLayout {
-                            spacing: 6px;
-                            padding-top: 2px;
-                            alignment: start;
+                        if root.msg.failed: FlexboxLayout {
+                            spacing: 4px;
+                            padding-top: 4px;
                             opacity: 0;
                             init => { self.opacity = 1; }
                             animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
                             VerticalLayout {
+                                height: 28px;
                                 alignment: center;
                                 Path {
                                     width: 14px;
@@ -1056,6 +1256,7 @@ export component MessageRow inherits Rectangle {
                                 }
                             }
                             Text {
+                                height: 28px;
                                 text: @tr("No se envió.");
                                 color: Theme.danger;
                                 font-size: Theme.font-size-small;
@@ -1063,15 +1264,18 @@ export component MessageRow inherits Rectangle {
                                 vertical-alignment: center;
                             }
                             GhostButton {
+                                height: 28px;
                                 text: @tr("Reintentar");
                                 text-color: Theme.accent-hover;
                                 clicked => { root.retry(root.msg.id); }
                             }
                             GhostButton {
+                                height: 28px;
                                 text: @tr("Editar");
                                 clicked => { root.recover(root.msg.id); }
                             }
                             GhostButton {
+                                height: 28px;
                                 text: @tr("Descartar");
                                 clicked => { root.discard(root.msg.id); }
                             }
@@ -1084,7 +1288,7 @@ export component MessageRow inherits Rectangle {
                             padding-top: 4px;
                             for reaction in root.msg.reactions: ReactionChip {
                                 bounce: Theme.bounce-reactions && !Theme.reduce-motion && reaction.key == root.bouncing-key
-                                    ? Theme.curve(root.bounce) : 1;
+                                    ? clamp(Motion.curve(root.bounce), 0, 1) : 1;
                                 reaction: reaction;
                                 clicked => { root.react(root.msg.id, reaction.key); }
                                 inspect => { PluginShop.reactors(root.msg.id, reaction.key); }
@@ -1098,7 +1302,7 @@ export component MessageRow inherits Rectangle {
         // Acciones: solo existen mientras el ratón está encima.
         if touch.has-hover && !root.msg.pending && !root.msg.failed: QuickBar {
             x: parent.width - self.width - 16px;
-            y: -8px;
+            y: 0px;
             message: root.msg.id;
             reply => { root.reply(root.msg.id, root.msg.author); }
             more(x, y) => { root.context-menu(x, y); }

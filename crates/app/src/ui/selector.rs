@@ -3,17 +3,20 @@
 //! la vista; al cerrarlo se suelta todo, también los GIF animados.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::io::Cursor;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use dl_core::media::{self, Gif, StickerInfo, USE_EXTERNAL_EMOJIS, USE_EXTERNAL_STICKERS};
 use dl_core::model::Sticker;
 use image::codecs::gif::GifDecoder;
-use image::{AnimationDecoder, Frames, ImageDecoder};
+use image::codecs::webp::WebPDecoder;
+use image::{AnimationDecoder, DynamicImage, Frames, ImageDecoder};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
+use super::chat_gif::picker_sources;
 use super::picker::{Pick, guild_emojis};
 use super::voice_notes::next_tag;
 use super::{
@@ -79,6 +82,8 @@ struct Moving {
     frames: Option<Frames<'static>>,
     image: slint::Image,
     due: Instant,
+    /// Una imagen fija: se enseña y no se vuelve a decodificar.
+    still: bool,
 }
 
 #[derive(Default)]
@@ -100,8 +105,14 @@ struct State {
     stickers: Vec<(u64, Vec<StickerInfo>)>,
     /// Petición de lista que se espera; las demás llegan tarde.
     waiting: Option<u32>,
-    /// Descargas pedidas: etiqueta e índice del GIF.
-    files: Vec<(u32, usize)>,
+    /// Descargas pedidas: etiqueta, índice del GIF y cuál de sus
+    /// direcciones es. Etiqueta 0: ya no queda ninguna por probar.
+    files: Vec<(u32, usize, usize)>,
+    /// Petición de enlaces nuevos en curso, y los que ya se pidieron.
+    renewing: Option<u32>,
+    renewed: HashSet<String>,
+    tiles: Vec<Tile>,
+    hover: Option<usize>,
     moving: Vec<Moving>,
     cells: Option<Rc<VecModel<PickCell>>>,
 }
@@ -121,6 +132,71 @@ thread_local! {
 
 fn state<T>(f: impl FnOnce(&mut State) -> T) -> T {
     STATE.with(|s| f(&mut s.borrow_mut()))
+}
+
+#[derive(Clone, Copy)]
+struct Tile {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+/// Dos fotos por línea, con el mismo alto interior y 6 px de separación.
+fn mosaic(entries: &[Entry]) -> Vec<Tile> {
+    let ratio = |e: &Entry| match e {
+        Entry::Gif(g) if g.width > 0 && g.height > 0 => g.width as f32 / g.height as f32,
+        _ => 1.5,
+    };
+    let mut y = 0.;
+    let mut tiles = Vec::with_capacity(entries.len());
+    for pair in entries.chunks(2) {
+        let a = ratio(&pair[0]);
+        let b = pair.get(1).map_or(a, ratio);
+        let h = (368. / (a + b)).clamp(70., 196.) + 6.;
+        let w = (368. * a / (a + b)).clamp(46., 322.) + 6.;
+        tiles.push(Tile { x: 0., y, w, h });
+        if pair.len() == 2 {
+            tiles.push(Tile {
+                x: w,
+                y,
+                w: 380. - w,
+                h,
+            });
+        }
+        y += h;
+    }
+    tiles
+}
+
+impl State {
+    /// Cambia de pestaña. La lista que pidió la anterior ya no se espera: la de
+    /// GIF contaría como los stickers del primer servidor, vacíos.
+    fn turn(&mut self, tab: i32) {
+        if std::mem::replace(&mut self.tab, tab) != tab {
+            self.waiting = None;
+        }
+        self.query.clear();
+    }
+
+    fn range(&self) -> (usize, usize) {
+        if self.tiles.is_empty() {
+            return window(self.row, self.tab, &self.sections, self.entries.len());
+        }
+        let top = self.row as f32 * 16.;
+        (
+            self.tiles.partition_point(|t| t.y + t.h <= top),
+            self.tiles.partition_point(|t| t.y < top + 352.),
+        )
+    }
+
+    fn playing(&self) -> bool {
+        self.hover.is_some_and(|i| {
+            self.moving
+                .iter()
+                .any(|m| m.index == i && !m.still && !m.data.is_empty())
+        })
+    }
 }
 
 /// Columnas, celda (ancho y alto en px) y filas que caben.
@@ -171,12 +247,12 @@ fn window(row: usize, tab: i32, sections: &Sections, total: usize) -> (usize, us
     let (from, to) = (top - h, top + (rows + 2) as f32 * h);
     let (mut first, mut last) = (total, 0);
     for (_, start, end, y) in blocks(tab, sections, total) {
-        for (n, at) in (start..end).step_by(cols).enumerate() {
-            let y = y + n as f32 * h;
-            if y >= from && y < to {
-                first = first.min(at);
-                last = last.max((at + cols).min(end));
-            }
+        let row_at = |edge: f32| ((edge - y) / h).ceil().max(0.) as usize;
+        let start_at = start + row_at(from).min((end - start).div_ceil(cols)) * cols;
+        let end_at = start + row_at(to).min((end - start).div_ceil(cols)) * cols;
+        if start_at < end.min(end_at) {
+            first = first.min(start_at);
+            last = last.max(end.min(end_at));
         }
     }
     (first, last.max(first))
@@ -208,8 +284,44 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
             fill(c);
         });
     });
+    let on = with.clone();
+    g.on_hover_gif(move |index, over| {
+        on(&|c| {
+            let Ok(index) = usize::try_from(index) else {
+                return;
+            };
+            let fetch = state(|s| {
+                if s.tab != GIF || !s.open {
+                    return false;
+                }
+                if over {
+                    s.hover = Some(index);
+                } else if s.hover == Some(index) {
+                    s.hover = None;
+                }
+                for m in &mut s.moving {
+                    if Some(m.index) != s.hover {
+                        m.pause();
+                    }
+                }
+                over && s
+                    .moving
+                    .iter()
+                    .any(|m| m.index == index && !m.still && m.data.is_empty())
+                    && !s.files.iter().any(|f| f.1 == index)
+            });
+            if fetch {
+                ask_file(c, index, 0);
+            }
+            animate(c);
+        })
+    });
+    g.on_row_height(|i| state(|s| s.tiles.get(i as usize).map_or(layout(s.tab).2, |t| t.h)));
     g.on_row_y(|i| {
         state(|s| {
+            if let Some(t) = s.tiles.get(i as usize) {
+                return t.y;
+            }
             place(
                 s.tab,
                 &s.sections,
@@ -498,19 +610,25 @@ fn emoji_entries(c: &Controller, query: &str) -> Vec<Entry> {
     drop(store);
     let mut out = Vec::new();
     if query.is_empty() {
-        let detail: Rc<str> = t!("Frecuentes y recientes").into();
+        let recent: Rc<str> = t!("Frecuentes y recientes").into();
         for pick in recents() {
-            let blocked = match &pick {
+            let (blocked, detail) = match &pick {
                 Pick::Custom { id, .. } => match custom.iter().find(|e| e.1 == *id) {
-                    Some((_, _, Entry::Emoji { blocked, .. })) => blocked,
+                    Some((
+                        _,
+                        _,
+                        Entry::Emoji {
+                            blocked, detail, ..
+                        },
+                    )) => (*blocked, Rc::clone(detail)),
                     // Ya no estamos en su servidor o lo borraron.
                     _ => continue,
                 },
-                _ => "",
+                _ => ("", Rc::clone(&recent)),
             };
             out.push(Entry::Emoji {
                 pick,
-                detail: Rc::clone(&detail),
+                detail,
                 blocked,
             });
         }
@@ -745,6 +863,12 @@ fn ask(c: &Controller, req: dl_core::rest::Request) {
 fn set_entries(c: &Controller, entries: Vec<Entry>, sections: Sections, empty: &str) {
     let none = entries.is_empty();
     let dropped = state(|s| {
+        s.tiles = if s.tab == GIF {
+            mosaic(&entries)
+        } else {
+            Vec::new()
+        };
+        s.hover = None;
         s.entries = entries;
         s.sections = sections;
         s.row = 0;
@@ -820,6 +944,9 @@ fn cell(
         detail: detail.into(),
         blocked: blocked.into(),
         image: req.and_then(|r| picture(&r)).unwrap_or_default(),
+        tile_x: 0.,
+        tile_w: 0.,
+        tile_h: 0.,
         column: 0,
         y: 0.,
     }
@@ -847,7 +974,7 @@ fn show(c: &Controller) {
     let mut missing: Vec<ImageReq> = Vec::new();
     let (tab, first, total, cells, gifs, titles, height) = state(|s| {
         let total = s.entries.len();
-        let (first, last) = window(s.row, s.tab, &s.sections, total);
+        let (first, last) = s.range();
         let mut cache = c.images.borrow_mut();
         let mut picture = |r: &ImageReq| {
             let found = cache.get(&r.key).map(|px| px.image());
@@ -861,6 +988,10 @@ fn show(c: &Controller) {
             .map(|e| cell(e, &mut picture, scale))
             .collect();
         for (i, cell) in cells.iter_mut().enumerate() {
+            if let Some(t) = s.tiles.get(first + i) {
+                (cell.tile_x, cell.y, cell.tile_w, cell.tile_h) = (t.x, t.y, t.w, t.h);
+                continue;
+            }
             let (column, y) = place(s.tab, &s.sections, total, first + i);
             (cell.column, cell.y) = (column as i32, y);
         }
@@ -869,6 +1000,7 @@ fn show(c: &Controller) {
         let height = all
             .last()
             .map_or(0., |b| b.3 + (b.2 - b.1).div_ceil(cols) as f32 * h);
+        let height = s.tiles.last().map_or(height, |t| t.y + t.h);
         let titles: Vec<PickTitle> = all
             .iter()
             .filter(|b| b.1 < last && b.2 > first)
@@ -880,16 +1012,19 @@ fn show(c: &Controller) {
             })
             .collect();
         // Los GIF que salieron de la vista se sueltan.
+        s.hover = s.hover.filter(|i| (first..last).contains(i));
         s.moving.retain(|m| (first..last).contains(&m.index));
         for m in &s.moving {
             cells[m.index - first].image = m.image.clone();
         }
-        let gifs: Vec<(usize, String)> = (first..last)
+        let now = unix_now();
+        let gifs: Vec<usize> = (first..last)
             .filter(|i| !s.moving.iter().any(|m| m.index == *i))
             .filter(|i| !s.files.iter().any(|f| f.1 == *i))
-            .filter_map(|i| match &s.entries[i] {
-                Entry::Gif(g) if !g.src.is_empty() => Some((i, g.src.clone())),
-                _ => None,
+            // Un enlace caducado espera a su renovación.
+            .filter(|i| {
+                matches!(&s.entries[*i], Entry::Gif(g)
+                    if !(media::expired(&g.src, now) && !s.renewed.contains(&g.src)))
             })
             .collect();
         (s.tab, first, total, cells, gifs, titles, height)
@@ -900,44 +1035,149 @@ fn show(c: &Controller) {
     g.set_grid_height(height);
     g.set_columns(cols as i32);
     g.set_cell_w(w);
-    g.set_cell_h(h);
+    g.set_cell_h(if tab == GIF { 16. } else { h });
     g.set_total(i32::try_from(total).unwrap_or(i32::MAX));
     g.set_first(i32::try_from(first).unwrap_or(0));
     if let Some(model) = state(|s| s.cells.clone()) {
         sync_model(&model, cells);
     }
     c.request(missing);
-    for (index, url) in gifs {
-        let tag = next_tag();
-        let op = MediaOp::File {
-            tag,
-            url,
-            max: MAX_GIF,
-            sticky: false,
-        };
-        // Cola llena: se vuelve a pedir al mover la lista.
-        if c.commands.try_send(UiCommand::Media(op)).is_ok() {
-            state(|s| s.files.push((tag, index)));
-        }
+    for index in gifs {
+        ask_file(c, index, 0);
     }
+    renew(c, first);
     animate(c);
+}
+
+/// Pide la dirección `attempt` de la miniatura `index`; si ya no quedan, la
+/// deja apuntada para no repetir.
+fn ask_file(c: &Controller, index: usize, attempt: usize) {
+    let url = state(|s| match s.entries.get(index) {
+        Some(Entry::Gif(g)) => picker_sources(g).into_iter().nth(attempt),
+        _ => None,
+    });
+    let Some(url) = url else {
+        state(|s| s.files.push((0, index, attempt)));
+        return;
+    };
+    let tag = next_tag();
+    let op = MediaOp::File {
+        tag,
+        url,
+        max: MAX_GIF,
+        sticky: false,
+    };
+    // Cola llena: se vuelve a pedir al mover la lista.
+    if c.commands.try_send(UiCommand::Media(op)).is_ok() {
+        state(|s| s.files.push((tag, index, attempt)));
+    }
+}
+
+fn unix_now() -> u64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |d| d.as_secs())
+}
+
+/// Los enlaces de adjuntos caducan en un día. Pide de una vez los nuevos de
+/// lo que se ve y lo que sigue, y solo si hay alguno caducado a la vista.
+fn renew(c: &Controller, first: usize) {
+    let now = unix_now();
+    let urls = state(|s| {
+        let mut out: Vec<String> = Vec::new();
+        if s.renewing.is_some() {
+            return out;
+        }
+        let (_, last) = s.range();
+        for (i, e) in s.entries.iter().enumerate().skip(first) {
+            if i >= last || out.len() == media::MAX_REFRESH {
+                break;
+            }
+            if let Entry::Gif(g) = e
+                && media::expired(&g.src, now)
+                && !s.renewed.contains(&g.src)
+                && !out.contains(&g.src)
+            {
+                out.push(g.src.clone());
+            }
+        }
+        out
+    });
+    if urls.is_empty() {
+        return;
+    }
+    let tag = next_tag();
+    let req = media::refresh_urls(&urls);
+    if c.commands
+        .try_send(UiCommand::Media(MediaOp::List { tag, req }))
+        .is_ok()
+    {
+        state(|s| {
+            s.renewing = Some(tag);
+            // Aunque falle, no se piden otra vez sin fin.
+            s.renewed.extend(urls);
+        });
+    }
+}
+
+/// Llegaron los enlaces nuevos (o no): se siguen cargando las miniaturas.
+/// `url` no cambia: es lo que se envía, y Discord lo renueva por su cuenta.
+fn renewed(c: &Controller, body: &Result<Vec<u8>, String>) {
+    let new = body
+        .as_ref()
+        .map_or_else(|_| Vec::new(), |b| media::parse_refreshed(b));
+    state(|s| {
+        s.renewing = None;
+        let entries = s.entries.iter_mut().filter_map(|e| match e {
+            Entry::Gif(g) => Some(g),
+            _ => None,
+        });
+        let kept = s.favorites.iter_mut().flatten();
+        for g in entries.chain(kept).chain(&mut s.last_gifs) {
+            if let Some((_, u)) = new.iter().find(|p| p.0 == g.src) {
+                g.src.clone_from(u);
+            }
+        }
+    });
+    show(c);
 }
 
 // -------------------------------------------------------------- animación
 
-fn decoder(data: &Arc<[u8]>) -> Option<Frames<'static>> {
-    let mut d = GifDecoder::new(Cursor::new(Arc::clone(data))).ok()?;
-    let (w, h) = d.dimensions();
-    if w == 0 || h == 0 || w > MAX_GIF_SIDE || h > MAX_GIF_SIDE {
-        return None;
-    }
+/// GIF o WebP. `true`: es una imagen fija.
+fn decoder(data: &Arc<[u8]>) -> Option<(Frames<'static>, bool)> {
+    let fits = |(w, h): (u32, u32)| (1..=MAX_GIF_SIDE).contains(&w.max(h)) && w.min(h) > 0;
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(16 * 1024 * 1024);
+    let reader = Cursor::new(Arc::clone(data));
+    if data.starts_with(b"GIF8") {
+        let mut d = GifDecoder::new(reader).ok()?;
+        if !fits(d.dimensions()) {
+            return None;
+        }
+        d.set_limits(limits).ok()?;
+        return Some((d.into_frames(), false));
+    }
+    let mut d = WebPDecoder::new(reader).ok()?;
+    if !fits(d.dimensions()) {
+        return None;
+    }
     d.set_limits(limits).ok()?;
-    Some(d.into_frames())
+    if d.has_animation() {
+        return Some((d.into_frames(), false));
+    }
+    let px = DynamicImage::from_decoder(d).ok()?.into_rgba8();
+    let one = std::iter::once(Ok(image::Frame::new(px)));
+    Some((Frames::new(Box::new(one)), true))
 }
 
 impl Moving {
+    fn pause(&mut self) {
+        self.frames = None;
+        if self.data.len() > 64 * 1024 || self.still {
+            self.data = Arc::from([]);
+        }
+    }
+
     fn new(index: usize, data: Arc<[u8]>) -> Option<Self> {
         let mut m = Moving {
             index,
@@ -945,6 +1185,7 @@ impl Moving {
             frames: None,
             image: slint::Image::default(),
             due: Instant::now(),
+            still: false,
         };
         m.step(Instant::now()).then_some(m)
     }
@@ -955,23 +1196,36 @@ impl Moving {
         let data = Arc::clone(&self.data);
         let mut frames = self.frames.take();
         let next = images::catch_decode(move || {
+            let mut still = false;
             let frame = match frames.as_mut().and_then(Iterator::next) {
                 Some(Ok(f)) => f,
                 _ => {
-                    frames = decoder(&data);
-                    frames.as_mut()?.next()?.ok()?
+                    let (list, one) = decoder(&data)?;
+                    still = one;
+                    frames.insert(list).next()?.ok()?
                 }
             };
-            Some((frame, frames))
+            Some((frame, frames, still))
         });
-        let Ok(Some((frame, frames))) = next else {
+        let Ok(Some((frame, frames, still))) = next else {
             return false;
         };
-        self.frames = frames;
+        self.still = still;
+        self.frames = frames.filter(|_| !still);
+        if still {
+            self.data = Arc::from([]);
+        }
         let (num, den) = frame.delay().numer_denom_ms();
         let delay = Duration::from_millis(u64::from(num / den.max(1)).clamp(60, 2000));
         self.due = now + delay;
         let rgba = frame.into_buffer();
+        let rgba = if rgba.width() > 240 || rgba.height() > 196 {
+            DynamicImage::ImageRgba8(rgba)
+                .thumbnail(240, 196)
+                .into_rgba8()
+        } else {
+            rgba
+        };
         let mut px = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(rgba.width(), rgba.height());
         for (to, from) in px.make_mut_slice().iter_mut().zip(rgba.pixels()) {
             let [r, g, b, a] = from.0;
@@ -983,9 +1237,12 @@ impl Moving {
     }
 }
 
-/// El reloj de los GIF solo corre con alguno a la vista y el foco puesto.
+/// Solo el GIF señalado conserva su decodificador.
 fn animate(c: &Controller) {
-    let wanted = FOCUS.get() && c.visible.get() && state(|s| !s.moving.is_empty());
+    let wanted = FOCUS.get()
+        && c.visible.get()
+        && !c.window.global::<crate::Theme>().get_reduce_motion()
+        && state(|s| s.playing());
     MOVE.with(|t| {
         if wanted == t.running() {
             return;
@@ -1003,44 +1260,55 @@ fn tick() {
         MOVE.with(Timer::stop);
         return;
     };
+    if !FOCUS.get() || !c.visible.get() || c.window.global::<crate::Theme>().get_reduce_motion() {
+        MOVE.with(Timer::stop);
+        return;
+    }
     let now = Instant::now();
-    let changed: Vec<(usize, slint::Image)> = state(|s| {
-        let (first, _) = window(s.row, s.tab, &s.sections, s.entries.len());
-        let (cols, _, _, rows) = layout(s.tab);
-        // Sin las filas de margen.
-        let seen = s.row * cols..(s.row + rows + 1) * cols;
-        let mut out = Vec::new();
-        s.moving.retain_mut(|m| {
-            if m.due > now || !seen.contains(&m.index) {
-                return true;
-            }
-            let ok = m.step(now);
-            if ok {
-                out.push((m.index - first, m.image.clone()));
-            }
-            ok
-        });
-        out
+    let changed = state(|s| {
+        let index = s.hover?;
+        let (first, last) = s.range();
+        if !(first..last).contains(&index) {
+            s.hover = None;
+            return None;
+        }
+        let m = s.moving.iter_mut().find(|m| m.index == index)?;
+        if m.still || m.due > now {
+            return None;
+        }
+        if !m.step(now) {
+            m.still = true;
+            m.pause();
+            return None;
+        }
+        Some((index - first, m.image.clone()))
     });
-    put_images(changed);
+    put_image(changed);
     animate(&c);
 }
 
-fn put_images(changed: Vec<(usize, slint::Image)>) {
+fn put_image(changed: Option<(usize, slint::Image)>) {
+    let Some((row, image)) = changed else { return };
     let Some(model) = state(|s| s.cells.clone()) else {
         return;
     };
-    for (row, image) in changed {
-        if let Some(mut cell) = model.row_data(row) {
-            cell.image = image;
-            model.set_row_data(row, cell);
-        }
+    if let Some(mut cell) = model.row_data(row) {
+        cell.image = image;
+        model.set_row_data(row, cell);
     }
 }
 
 /// El foco de la ventana cambió.
 pub(super) fn focus(c: &Controller, focused: bool) {
     if FOCUS.replace(focused) != focused {
+        if !focused {
+            state(|s| {
+                s.hover = None;
+                for m in &mut s.moving {
+                    m.pause();
+                }
+            });
+        }
         animate(c);
     }
 }
@@ -1049,10 +1317,7 @@ pub(super) fn focus(c: &Controller, focused: bool) {
 
 fn pick_tab(c: &Controller, tab: i32) {
     let tab = tab.clamp(GIF, EMOJIS);
-    state(|s| {
-        s.tab = tab;
-        s.query = String::new();
-    });
+    state(|s| s.turn(tab));
     SEARCH.with(Timer::stop);
     let g = c.window.global::<Ui>();
     g.set_query("".into());
@@ -1177,41 +1442,49 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
             listed(c, body);
             true
         }
+        UiUpdate::Media(MediaReply::List { tag, body }) if state(|s| s.renewing == Some(*tag)) => {
+            renewed(c, body);
+            true
+        }
         UiUpdate::Media(MediaReply::File { tag, body }) => {
-            let index = state(|s| {
+            let asked = state(|s| {
                 let at = s.files.iter().position(|f| f.0 == *tag)?;
-                // Si falla se queda apuntada: no se pide otra vez sin fin.
-                Some(if body.is_some() {
-                    s.files.remove(at).1
-                } else {
-                    s.files[at].1
-                })
+                Some(s.files.remove(at))
             });
-            let Some(index) = index else {
+            let Some((_, index, attempt)) = asked else {
                 return false;
             };
+            // Descartar respuestas tardías antes de abrir el códec.
+            if !c.visible.get()
+                || !state(|s| {
+                    let (a, b) = s.range();
+                    (a..b).contains(&index)
+                })
+            {
+                return true;
+            }
             let moving = body
                 .as_ref()
                 .and_then(|b| Moving::new(index, Arc::clone(b)));
-            if let Some(m) = moving {
+            if let Some(mut m) = moving {
                 let at = state(|s| {
-                    let (first, last) = window(s.row, s.tab, &s.sections, s.entries.len());
+                    let (first, last) = s.range();
                     if !(first..last).contains(&index) {
                         return None;
                     }
                     let image = m.image.clone();
+                    if s.hover != Some(index) {
+                        m.pause();
+                    }
+                    s.moving.retain(|old| old.index != index);
                     s.moving.push(m);
                     Some((index - first, image))
                 });
-                put_images(at.into_iter().collect());
+                put_image(at);
                 animate(c);
             } else {
-                // Formato que no se entiende: apuntada para no repetir.
-                state(|s| {
-                    if !s.files.iter().any(|f| f.1 == index) {
-                        s.files.push((0, index));
-                    }
-                });
+                // No llegó o no se entiende: la dirección siguiente.
+                ask_file(c, index, attempt + 1);
             }
             true
         }
@@ -1427,6 +1700,84 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_gif_list_on_its_way_is_not_taken_for_stickers() {
+        let mut s = State {
+            tab: GIF,
+            query: "gato".into(),
+            waiting: Some(7),
+            ..State::default()
+        };
+        s.turn(STICKERS);
+        assert_eq!((s.tab, s.waiting), (STICKERS, None));
+        assert!(s.query.is_empty());
+        // Volver a pulsar la misma no repite lo que ya viene.
+        s.waiting = Some(8);
+        s.turn(STICKERS);
+        assert_eq!(s.waiting, Some(8));
+    }
+
+    #[test]
+    fn section_windows_match_the_visible_grid() {
+        let sections = vec![(0, "A".into()), (13, "B".into()), (36, "C".into())];
+        for row in 0..20 {
+            let hits: Vec<_> = (0..72)
+                .filter(|&i| {
+                    let y = place(STICKERS, &sections, 72, i).1;
+                    let top = row as f32 * 95.;
+                    (top - 95. ..top + 570.).contains(&y)
+                })
+                .collect();
+            let first = hits.first().copied().unwrap_or(72);
+            assert_eq!(
+                window(row, STICKERS, &sections, 72),
+                (first, hits.last().map_or(first, |i| i + 1))
+            );
+        }
+    }
+
+    #[test]
+    fn two_hundred_gif_rows_only_play_the_hovered_thumbnail() {
+        let entries: Vec<_> = (0..400)
+            .map(|i| {
+                Entry::Gif(Gif {
+                    width: if i % 2 == 0 { 200 } else { 100 },
+                    height: 100,
+                    title: String::new(),
+                    url: String::new(),
+                    src: String::new(),
+                })
+            })
+            .collect();
+        let mut s = State {
+            tiles: mosaic(&entries),
+            entries,
+            tab: GIF,
+            ..Default::default()
+        };
+        for pair in s.tiles.as_chunks::<2>().0 {
+            assert!((pair[0].w + pair[1].w - 380.).abs() < 0.01);
+            assert!(((pair[0].w - 6.) / (pair[0].h - 6.) - 2.).abs() < 0.01);
+            assert_eq!(pair[0].y, pair[1].y);
+        }
+        for i in 0..200 {
+            s.row = (s.tiles[i * 2].y / 16.) as usize;
+            let (first, last) = s.range();
+            assert!((first..last).contains(&(i * 2)));
+            assert!(last - first <= 8);
+        }
+        let index = s.range().0;
+        let mut tile = Moving::new(index, gif(3)).unwrap();
+        tile.pause();
+        assert!(tile.frames.is_none());
+        s.moving.push(tile);
+        assert!(!s.playing());
+        s.hover = Some(index);
+        assert!(s.playing());
+        s.hover = None;
+        assert!(!s.playing());
+    }
+
+    #[test]
     fn only_the_visible_rows_are_handed_out() {
         let none = Sections::new();
         assert_eq!(window(0, EMOJIS, &none, 5000), (0, 100));
@@ -1476,8 +1827,8 @@ mod tests {
     fn reactions_are_local_and_unique() {
         let gifs = ["Wow", "Gato", "Gracias"].map(|title| Gif {
             title: title.into(),
-            src: String::new(),
             url: title.into(),
+            ..Gif::default()
         });
         assert_eq!(reactions(gifs.iter().chain(gifs.iter()), "").len(), 2);
         assert_eq!(reactions(gifs.iter(), "GAT"), vec![gifs[1].clone()]);
@@ -1525,5 +1876,17 @@ mod tests {
         assert!(m.due > Instant::now());
         assert!(Moving::new(0, Arc::from(&b"GIF89a\x00"[..])).is_none());
         assert!(Moving::new(0, Arc::from(&b"nada"[..])).is_none());
+    }
+
+    #[test]
+    fn a_still_webp_is_shown_once() {
+        let mut out = Vec::new();
+        let px = image::RgbaImage::from_pixel(8, 4, image::Rgba([9, 80, 0, 255]));
+        image::codecs::webp::WebPEncoder::new_lossless(&mut out)
+            .encode(&px, 8, 4, image::ExtendedColorType::Rgba8)
+            .unwrap();
+        let m = Moving::new(0, out.into()).unwrap();
+        assert!(m.still && m.frames.is_none() && m.data.is_empty());
+        assert_eq!(m.image.size().width, 8);
     }
 }

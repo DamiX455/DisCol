@@ -23,6 +23,72 @@ const TINY: u32 = 32;
 /// Mensajes destapados que se recuerdan en una conversación.
 const MAX_REVEALED: usize = 200;
 
+#[path = "identity.rs"]
+mod identity;
+pub(super) use identity::{clear as clear_avatars, dm_warning, remember_avatar, warning};
+
+#[derive(Clone, Copy)]
+struct Before {
+    deaf: bool,
+    playing: bool,
+}
+thread_local! {
+    static BEFORE: std::cell::Cell<Option<Before>> = const {std::cell::Cell::new(None)};
+}
+pub(super) fn panic_key(c: &Controller) {
+    if guard::hidden() {
+        c.show_window();
+        return;
+    }
+    let music = c.window.global::<crate::DiscolFy>();
+    let before = Before {
+        deaf: c.panel.borrow().deaf,
+        playing: music.get_playing(),
+    };
+    BEFORE.set(Some(before));
+    guard::PANIC.store(true, std::sync::atomic::Ordering::Relaxed);
+    super::hotkeys::lock_mic(c);
+    c.command(crate::bridge::UiCommand::SetMute(true));
+    c.command(crate::bridge::UiCommand::SetDeaf(true));
+    {
+        let mut p = c.panel.borrow_mut();
+        p.mute = true;
+        p.deaf = true;
+    }
+    c.stop_ring(None);
+    super::call_view::close_overlay();
+    c.balloon_timer.stop();
+    *c.balloons.borrow_mut() = Default::default();
+    // Con el atajo local y sin bandeja debe quedar una vía para volver.
+    if crate::tray::active() {
+        let _ = c.window.hide();
+    } else {
+        c.window.window().set_minimized(true);
+    }
+    c.revoke_video();
+    if before.playing {
+        music.invoke_command("panic-pause".into(), 0, Default::default());
+    }
+    #[cfg(windows)]
+    crate::tray::dismiss_balloons();
+    c.release_rows();
+}
+
+pub(super) fn restore(c: &Controller) {
+    let Some(before) = BEFORE.take() else { return };
+    guard::PANIC.store(false, std::sync::atomic::Ordering::Relaxed);
+    c.panel.borrow_mut().deaf = before.deaf;
+    c.command(crate::bridge::UiCommand::SetDeaf(before.deaf));
+    if before.playing {
+        c.window.global::<crate::DiscolFy>().invoke_command(
+            "panic-resume".into(),
+            0,
+            Default::default(),
+        );
+    }
+    c.refresh_voice();
+}
+
 enum Ask {
     /// Canal al que se llama y a quién se recuerda (persona o grupo).
     Call(u64, u64),
@@ -35,6 +101,9 @@ thread_local! {
 }
 
 pub(super) fn connect(ctrl: &Rc<Controller>) {
+    BEFORE.take();
+    guard::PANIC.store(false, std::sync::atomic::Ordering::Relaxed);
+    identity::clear();
     ASK.take();
     REVEALED.take();
     let g = ctrl.window.global::<Privacy>();
@@ -50,6 +119,16 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
     g.on_forget(move |what, id| on(&|c| forget(c, &what, &id)));
     let on = with.clone();
     g.on_answer(move |go, remember| on(&|c| answer(c, go, remember)));
+    let on = with.clone();
+    g.on_trust_identity(move |id| {
+        on(&|c| {
+            if let Ok(id) = id.parse::<u64>() {
+                guard::change(|p| p.trust_identity(id));
+                c.window.global::<Privacy>().set_card_warning(false);
+                dm_warning(c);
+            }
+        })
+    });
     g.on_reveal(move |id| with(&|c| reveal(c, &id)));
     fill(ctrl);
 }
@@ -65,6 +144,10 @@ fn fill(c: &Controller) {
     g.set_ask_call(p.ask_call);
     g.set_ask_link(p.ask_link);
     g.set_phishing(p.phishing);
+    g.set_detect(p.identities);
+    g.set_reports(p.reports);
+    g.set_connections(p.connections);
+    g.set_trusted_count(p.trusted.len() as i32);
     let people: Vec<TrustRow> = {
         let s = lock(&c.store);
         let name = |id: u64| {
@@ -95,12 +178,43 @@ fn fill(c: &Controller) {
 }
 
 fn set(c: &Controller, what: &str, v: i32) {
-    if what == "load" {
-        // La página se abrió: los nombres pueden haber llegado ya.
-        return fill(c);
+    let g = c.window.global::<Privacy>();
+    match what {
+        "load" => {
+            g.set_report(guard::report().into());
+            g.set_log(guard::services().into());
+            return fill(c);
+        }
+        "refresh" => return g.set_log(guard::services().into()),
+        "erase" => {
+            if guard::erase() {
+                g.set_report(Default::default())
+            } else {
+                c.show_error(t!("No se pudo borrar el informe."));
+            }
+            return;
+        }
+        "copy" => {
+            #[cfg(windows)]
+            if !crate::system::native_hwnd(c.window.window())
+                .is_some_and(|owner| crate::clipboard::put_text(owner, &g.get_report()))
+            {
+                c.show_error(t!("No se pudo copiar el informe."));
+            }
+            return;
+        }
+        "issue" => {
+            crate::system::open_url("https://github.com/DamiX455/DisCol/issues/new");
+            return;
+        }
+        _ => {}
     }
     let on = v != 0;
     guard::change(|p| match what {
+        "detect" => p.identities = on,
+        "reset-identities" => p.trusted.clear(),
+        "reports" => p.reports = on,
+        "connections" => p.connections = on,
         "blur" => p.blur = Blur::from_index(v),
         "strip" => p.strip = on,
         "cache" => p.clean_cache = on,
@@ -110,6 +224,18 @@ fn set(c: &Controller, what: &str, v: i32) {
         _ => {}
     });
     fill(c);
+    guard::configure(&guard::get());
+    if what == "connections" {
+        g.set_log(guard::services().into());
+    }
+    if matches!(what, "detect" | "reset-identities") {
+        if !on && what == "detect" {
+            identity::clear();
+            g.set_card_warning(false);
+        }
+        dm_warning(c);
+        super::card::images_changed(c);
+    }
     if what == "blur" {
         // Lo que ya estaba nítido deja de estarlo en memoria.
         let sharp: Vec<ImageKey> = {

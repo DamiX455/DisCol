@@ -272,6 +272,34 @@ pub fn pick_sound(
     true
 }
 
+/// Pregunta por un archivo en otro hilo, con la ventana como dueña, y sigue
+/// en el de la interfaz si se eligió uno. Abierto en el de la interfaz, la
+/// ventana no se pintaba, Windows se lo pedía sin parar (un núcleo entero) y
+/// los clics de mientras se cumplían juntos al cerrarlo. `false`: no se
+/// pudo abrir.
+#[cfg(windows)]
+pub fn ask(
+    w: &crate::AppWindow,
+    choose: impl FnOnce(rfd::FileDialog) -> Option<PathBuf> + Send + 'static,
+    done: impl FnOnce(&crate::AppWindow, PathBuf) + Send + 'static,
+) -> bool {
+    use slint::ComponentHandle;
+    let owner = crate::system::native_hwnd(w.window());
+    let weak = w.as_weak();
+    std::thread::Builder::new()
+        .name("selector".into())
+        .spawn(move || {
+            let mut dialog = rfd::FileDialog::new();
+            if let Some(owner) = owner.and_then(Owner::new) {
+                dialog = dialog.set_parent(&owner);
+            }
+            if let Some(path) = choose(dialog) {
+                let _ = weak.upgrade_in_event_loop(move |w| done(&w, path));
+            }
+        })
+        .is_ok()
+}
+
 /// The main window's HWND, so the dialog is modal to it.
 #[cfg(windows)]
 struct Owner(raw_window_handle::Win32WindowHandle);
@@ -327,6 +355,31 @@ mod tests {
         assert_eq!(check(&[picked(u64::MAX), picked(u64::MAX)]), Err(TOO_LARGE));
         assert_eq!(check(&vec![picked(1); 10]), Ok(()));
         assert_eq!(check(&vec![picked(1); 11]), Err(TOO_MANY));
+    }
+
+    #[test]
+    fn no_dialog_opens_on_the_ui_thread() {
+        // Estos la abren ya en su propio hilo.
+        let own = ["files.rs", "attachment_tools.rs", "chat_video.rs"];
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut dirs = vec![src];
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs")
+                    && !own.iter().any(|name| path.ends_with(name))
+                {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    assert!(
+                        !text.contains("FileDialog::new()"),
+                        "{} no usa files::ask",
+                        path.display()
+                    );
+                }
+            }
+        }
     }
 
     #[test]

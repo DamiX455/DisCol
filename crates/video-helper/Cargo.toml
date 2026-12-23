@@ -11,7 +11,10 @@ default = ["openh264"]
 openh264 = ["dep:openh264","dep:openh264-sys2"]
 
 [dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_Memory", "Win32_Security"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_System_Memory", "Win32_Security", "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_Diagnostics_ToolHelp",
+] }
 windows-core = "=0.62.2"
 webview2-com = "=0.39.1"
 openh264-sys2 = { version = "=0.9.10", optional = true, default-features = false, features = ["source"] }

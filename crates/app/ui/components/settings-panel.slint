@@ -1,19 +1,23 @@
-import { GalleryCard, ResourceCard, BatteryMode } from "gallery.slint";
-import { ScrollView, ComboBox, Slider } from "std-widgets.slint";
+import { SystemUi } from "system-ui.slint";
+import { GalleryCard, ResourceCard } from "gallery.slint";
+import { ScrollView, ComboBox } from "std-widgets.slint";
+import { Slider } from "slider.slint";
 import { Backdrop, BackdropFluency } from "backdrop.slint";
 import { Theme } from "../theme.slint";
 import { CallVideoSettings } from "call-video-settings.slint";
+import { Diagnostics, DiagnosticsPanel } from "diagnostics.slint";
 import { AudioSettings } from "voice-panel.slint";
-import { Settings, AppPrefs, Action, Field, Toggle, Hint, Heading, Card } from "settings-controls.slint";
+import { Settings, AppPrefs, Action, Field, Toggle, Hint, Heading, Card, KeyCap, Rule } from "settings-controls.slint";
 import { LanguageCard } from "language.slint";
 import { UpdateCard } from "updates.slint";
 import { PluginsList } from "plugins-list.slint";
 import { ColumnsCard } from "columns-card.slint";
 import { HotkeyEditor } from "hotkeys.slint";
-import { Visual } from "visual.slint";
-import { Motion } from "motion.slint";
+import { Adjust, Visual } from "visual.slint";
+import { Panes } from "panes.slint";
+import { MotionSettings } from "motion-settings.slint";
 import { ThemesEditor, Backgrounds } from "themes-editor.slint";
-import { Avatar } from "common.slint";
+import { Avatar, Glyphs, IconButton, KeyAction } from "common.slint";
 import { SpellCard } from "spell.slint";
 import { PrivacyCard, TrustCard } from "privacy.slint";
 import { ModesCard } from "modes.slint";
@@ -22,242 +26,289 @@ import { FontCard, MyNameCard } from "name-style.slint";
 import { Extras, SecretCover, StreamerCard, TranslatorCard, ActivityCard, MonitorCard } from "extras.slint";
 import { AttachmentSettings } from "attachment-options.slint";
 
-component AppSection inherits Card {
+component AppSection inherits VerticalLayout {
     // Punto de integración con las preferencias del agente app.
     in property <int> page;
     if root.page == 3: VerticalLayout {
-        spacing: 10px;
+        spacing: 14px;
         init => { AudioSettings.opened(); }
-        Heading { text: @tr("Micrófono"); }
-        ComboBox {
-            model: AudioSettings.inputs;
-            current-index: AudioSettings.input-index;
-            selected => {
-                AudioSettings.input-index = self.current-index;
-                AudioSettings.pick-input(self.current-index);
+        Card {
+            Heading { text: @tr("Micrófono"); }
+            ComboBox {
+                accessible-label: @tr("Micrófono");
+                model: AudioSettings.inputs;
+                current-index: AudioSettings.input-index;
+                selected => {
+                    AudioSettings.input-index = self.current-index;
+                    AudioSettings.pick-input(self.current-index);
+                }
+            }
+            Heading { text: @tr("Altavoces"); }
+            ComboBox {
+                accessible-label: @tr("Altavoces");
+                model: AudioSettings.outputs;
+                current-index: AudioSettings.output-index;
+                selected => {
+                    AudioSettings.output-index = self.current-index;
+                    AudioSettings.pick-output(self.current-index);
+                }
+            }
+            if AudioSettings.in-call: Hint { text: @tr("Los cambios se aplicarán en la próxima llamada."); }
+            if !AudioSettings.in-call && Diagnostics.running < 0: Action {
+                label: AudioSettings.testing-mic ? @tr("Detener la prueba") : @tr("Escuchar mi voz");
+                clicked => { AudioSettings.test-mic(); }
+            }
+            if !AudioSettings.in-call && Diagnostics.running < 0: Hint {
+                text: AudioSettings.mic-status == "" ? @tr("Habla durante tres segundos. Escucharás la grabación solo en este equipo.") : AudioSettings.mic-status;
             }
         }
-        Heading { text: @tr("Altavoces"); }
-        ComboBox {
-            model: AudioSettings.outputs;
-            current-index: AudioSettings.output-index;
-            selected => {
-                AudioSettings.output-index = self.current-index;
-                AudioSettings.pick-output(self.current-index);
+        if !AudioSettings.testing-mic: Card { DiagnosticsPanel { } }
+        Card { CallVideoSettings { } }
+        Card {
+            Toggle {
+                label: @tr("Cancelar el eco en llamadas");
+                checked: AudioSettings.echo-on;
+                toggled => {
+                    AudioSettings.echo-on = !AudioSettings.echo-on;
+                    AudioSettings.processing-changed(AudioSettings.echo-on, AudioSettings.agc-on);
+                }
             }
-        }
-        if AudioSettings.in-call: Hint { text: @tr("Los cambios se aplicarán en la próxima llamada."); }
-        if !AudioSettings.in-call: Action {
-            label: AudioSettings.testing-mic ? @tr("Detener la prueba") : @tr("Probar el micrófono");
-            clicked => { AudioSettings.test-mic(); }
-        }
-        if !AudioSettings.in-call: Hint {
-            text: AudioSettings.mic-status == "" ? @tr("Habla durante tres segundos. Escucharás la grabación solo en este equipo.") : AudioSettings.mic-status;
-        }
-        Rectangle { height: 1px; background: Theme.divider; }
-        CallVideoSettings { }
-        Heading { text: @tr("Supresión de ruido"); }
-        ComboBox {
-            model: AudioSettings.noise-levels;
-            current-index: AudioSettings.noise-level;
-            accessible-label: @tr("Supresión de ruido");
-            selected => {
-                AudioSettings.noise-level = self.current-index;
-                AudioSettings.noise-changed(self.current-index, AudioSettings.voice-threshold);
+            Hint { text: AudioSettings.echo-status; }
+            Timer {
+                interval: 1s;
+                running: AudioSettings.echo-on && AudioSettings.in-call;
+                triggered => { AudioSettings.refresh-echo(); }
             }
-        }
-        Hint {
-            text: AudioSettings.noise-level == 0 ? @tr("Se transmite el micrófono tal cual.")
+            Toggle {
+                label: @tr("Ajustar la ganancia del micrófono automáticamente");
+                checked: AudioSettings.agc-on;
+                toggled => {
+                    AudioSettings.agc-on = !AudioSettings.agc-on;
+                    AudioSettings.processing-changed(AudioSettings.echo-on, AudioSettings.agc-on);
+                }
+            }
+            Heading { text: @tr("Supresión de ruido"); }
+            ComboBox {
+                model: AudioSettings.noise-levels;
+                current-index: AudioSettings.noise-level;
+                accessible-label: @tr("Supresión de ruido");
+                selected => {
+                    AudioSettings.noise-level = self.current-index;
+                    AudioSettings.noise-changed(self.current-index, AudioSettings.voice-threshold);
+                }
+            }
+            Hint {
+                text: AudioSettings.noise-level == 0 ? @tr("La supresión de ruido está desactivada.")
                 : AudioSettings.noise-level == 1 ? @tr("Quita parte del ruido y deja la voz muy natural.")
                 : AudioSettings.noise-level == 2 ? @tr("Quita ventiladores, teclado y ruido de fondo (RNNoise).")
                 : @tr("Lo más silencioso entre palabras; puede comerse susurros.");
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            Text {
-                text: @tr("Umbral de voz");
-                width: 140px;
-                color: Theme.text;
-                vertical-alignment: center;
             }
-            threshold := Slider {
-                horizontal-stretch: 1;
-                minimum: -70;
-                maximum: -10;
-                step: 1;
-                value: AudioSettings.voice-threshold;
-                accessible-label: @tr("Umbral de voz: por debajo no se transmite");
-                released(value) => {
-                    AudioSettings.voice-threshold = Math.round(value);
-                    AudioSettings.noise-changed(AudioSettings.noise-level, AudioSettings.voice-threshold);
+            HorizontalLayout {
+                height: 34px;
+                spacing: 8px;
+                Text {
+                    text: @tr("Umbral de voz");
+                    width: 140px;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                threshold := Slider {
+                    horizontal-stretch: 1;
+                    minimum: -70;
+                    maximum: -10;
+                    step: 1;
+                    value: AudioSettings.voice-threshold;
+                    accessible-label: @tr("Umbral de voz: por debajo no se transmite");
+                    released(value) => {
+                        AudioSettings.voice-threshold = Math.round(value);
+                        AudioSettings.noise-changed(AudioSettings.noise-level, AudioSettings.voice-threshold);
+                    }
+                }
+                Text {
+                    text: Math.round(threshold.value) + " dB";
+                    width: 52px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
                 }
             }
-            Text {
-                text: Math.round(threshold.value) + " dB";
-                width: 52px;
-                color: Theme.text-muted;
-                horizontal-alignment: right;
-                vertical-alignment: center;
-            }
         }
-        Rectangle { height: 1px; background: Theme.divider; }
-        Heading { text: @tr("Volumen de la llamada"); }
-        HorizontalLayout {
-            spacing: 8px;
-            master := Slider {
-                horizontal-stretch: 1;
-                minimum: 0;
-                maximum: 200;
-                step: 5;
-                value: AudioSettings.output-volume;
-                accessible-label: @tr("Volumen de la llamada");
-                changed(value) => {
-                    AudioSettings.output-volume = Math.round(value);
-                    AudioSettings.set-output-volume(Math.round(value));
+        Card {
+            Heading { text: @tr("Volumen de la llamada"); }
+            HorizontalLayout {
+                height: 30px;
+                spacing: 8px;
+                master := Slider {
+                    horizontal-stretch: 1;
+                    minimum: 0;
+                    maximum: 200;
+                    step: 5;
+                    value: AudioSettings.output-volume;
+                    accessible-label: @tr("Volumen de la llamada");
+                    changed(value) => {
+                        AudioSettings.output-volume = Math.round(value);
+                        AudioSettings.set-output-volume(Math.round(value));
+                    }
+                }
+                Text {
+                    text: Math.round(master.value) + " %";
+                    width: 52px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
                 }
             }
-            Text {
-                text: Math.round(master.value) + " %";
-                width: 52px;
-                color: Theme.text-muted;
-                horizontal-alignment: right;
-                vertical-alignment: center;
-            }
-        }
-        Hint { text: @tr("Lo que oyes de todos. El volumen de cada persona, con clic derecho sobre ella en la llamada."); }
-        Rectangle { height: 1px; background: Theme.divider; }
-        Toggle {
-            label: @tr("Sonidos de la llamada");
-            checked: AudioSettings.cues-on;
-            toggled => {
-                AudioSettings.cues-on = !AudioSettings.cues-on;
-                AudioSettings.cues-changed(AudioSettings.cues-on, AudioSettings.cue-volume);
-            }
-        }
-        if AudioSettings.cues-on: HorizontalLayout {
-            spacing: 8px;
-            Text {
-                text: @tr("Volumen de los sonidos");
-                width: 170px;
-                color: Theme.text;
-                vertical-alignment: center;
-            }
-            cues := Slider {
-                horizontal-stretch: 1;
-                minimum: 0;
-                maximum: 100;
-                step: 5;
-                value: AudioSettings.cue-volume;
-                accessible-label: @tr("Volumen de los sonidos de la llamada");
-                changed(value) => {
-                    AudioSettings.cue-volume = Math.round(value);
+            Hint { text: @tr("Lo que oyes de todos. El volumen de cada persona, con clic derecho sobre ella en la llamada."); }
+            Rule { }
+            Toggle {
+                label: @tr("Sonidos de la llamada");
+                checked: AudioSettings.cues-on;
+                toggled => {
+                    AudioSettings.cues-on = !AudioSettings.cues-on;
                     AudioSettings.cues-changed(AudioSettings.cues-on, AudioSettings.cue-volume);
                 }
             }
-            Text {
-                text: Math.round(cues.value) + " %";
-                width: 52px;
-                color: Theme.text-muted;
-                horizontal-alignment: right;
-                vertical-alignment: center;
+            if AudioSettings.cues-on: HorizontalLayout {
+                height: 34px;
+                spacing: 8px;
+                Text {
+                    text: @tr("Volumen de los sonidos");
+                    width: 170px;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                cues := Slider {
+                    horizontal-stretch: 1;
+                    minimum: 0;
+                    maximum: 100;
+                    step: 5;
+                    value: AudioSettings.cue-volume;
+                    accessible-label: @tr("Volumen de los sonidos de la llamada");
+                    changed(value) => {
+                        AudioSettings.cue-volume = Math.round(value);
+                        AudioSettings.cues-changed(AudioSettings.cues-on, AudioSettings.cue-volume);
+                    }
+                }
+                Text {
+                    text: Math.round(cues.value) + " %";
+                    width: 52px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
             }
+            Hint { text: @tr("Al silenciar o activar el micrófono, ensordecer, entrar o salir de la llamada y cuando alguien entra o sale."); }
         }
-        Hint { text: @tr("Al silenciar o activar el micrófono, ensordecer, entrar o salir de la llamada y cuando alguien entra o sale."); }
-        Rectangle { height: 1px; background: Theme.divider; }
-        Heading { text: @tr("Ventana flotante de la llamada"); }
-        Toggle {
-            label: @tr("Mostrarla al salir de DisCol");
-            checked: AudioSettings.overlay-on;
-            toggled => { AudioSettings.toggle-overlay(); }
+        Card {
+            Heading { text: @tr("Ventana flotante de la llamada"); }
+            Toggle {
+                label: @tr("Mostrarla al salir de DisCol");
+                checked: AudioSettings.overlay-on;
+                toggled => { AudioSettings.toggle-overlay(); }
+            }
+            Hint { text: @tr("Durante una llamada queda encima de las demás ventanas: quién habla, la duración y los botones de silenciar, colgar y volver. Arrástrala a donde quieras."); }
+            Toggle {
+                label: @tr("Superposición para juegos");
+                checked: AudioSettings.game-overlay;
+                toggled => { AudioSettings.toggle-game-overlay(); }
+            }
+            Hint { text: @tr("Sustituye la ventana flotante por los nombres de quienes hablan. Los clics pasan al juego. Usa el modo ventana o sin bordes."); }
         }
-        Hint { text: @tr("Durante una llamada queda encima de las demás ventanas: quién habla, la duración y los botones de silenciar, colgar y volver. Arrástrala a donde quieras."); }
-        Toggle {
-            label: @tr("Superposición para juegos");
-            checked: AudioSettings.game-overlay;
-            toggled => { AudioSettings.toggle-game-overlay(); }
-        }
-        Hint { text: @tr("Sustituye la ventana flotante por los nombres de quienes hablan. Los clics pasan al juego. Usa el modo ventana o sin bordes."); }
     }
     if root.page == 9: VerticalLayout {
-        spacing: 8px;
-        Heading { text: @tr("Tamaño del texto"); }
-        HorizontalLayout {
-            spacing: 8px;
-            Action { width: 40px; label: "−"; clicked => { AppPrefs.zoom-step(-1); } }
-            Text {
-                width: 64px;
-                text: AppPrefs.zoom + " %";
-                color: Theme.text;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: text;
-                accessible-label: @tr("Tamaño {} por ciento", AppPrefs.zoom);
+        spacing: 14px;
+        Card {
+            Heading { text: @tr("Tamaño del texto"); }
+            HorizontalLayout {
+                spacing: 8px;
+                Action { width: 40px; label: "−"; clicked => { AppPrefs.zoom-step(-1); } }
+                Text {
+                    width: 64px;
+                    text: AppPrefs.zoom + " %";
+                    color: Theme.text;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: text;
+                    accessible-label: @tr("Tamaño {} por ciento", AppPrefs.zoom);
+                }
+                Action { width: 40px; label: "+"; clicked => { AppPrefs.zoom-step(1); } }
+                Action { label: @tr("Restablecer"); clicked => { AppPrefs.zoom-step(0); } }
+                Rectangle { horizontal-stretch: 1; }
             }
-            Action { width: 40px; label: "+"; clicked => { AppPrefs.zoom-step(1); } }
-            Action { width: 110px; label: @tr("Restablecer"); clicked => { AppPrefs.zoom-step(0); } }
-            Rectangle { horizontal-stretch: 1; }
+            Hint { text: @tr("Ctrl + y Ctrl − cambian el tamaño; Ctrl 0 lo restablece."); }
         }
-        Hint { text: @tr("Ctrl + y Ctrl − cambian el tamaño; Ctrl 0 lo restablece."); }
-        Rectangle { height: 1px; background: Theme.divider; }
-        Toggle {
-            label: @tr("Mensajes compactos");
-            checked: AppPrefs.compact;
-            toggled => { AppPrefs.toggle("compact"); }
+        Card {
+            Heading { text: @tr("Mensajes"); }
+            Toggle {
+                label: @tr("Mensajes compactos");
+                checked: AppPrefs.compact;
+                toggled => { AppPrefs.toggle("compact"); }
+            }
+            Hint { text: @tr("Hora a la izquierda, sin avatares y menos espacio entre mensajes."); }
+            Toggle {
+                label: @tr("Separadores de día");
+                checked: AppPrefs.day-labels;
+                toggled => { AppPrefs.toggle("days"); }
+            }
+            Toggle {
+                label: @tr("Burbujas de mensaje");
+                checked: AppPrefs.bubbles;
+                toggled => { AppPrefs.toggle("bubbles"); }
+            }
+            Hint { text: @tr("Los mensajes seguidos de una persona van juntos en una burbuja redonda."); }
         }
-        Hint { text: @tr("Hora a la izquierda, sin avatares y menos espacio entre mensajes."); }
-        Toggle {
-            label: @tr("Separadores de día");
-            checked: AppPrefs.day-labels;
-            toggled => { AppPrefs.toggle("days"); }
-        }
-        Toggle {
-            label: @tr("Burbujas de mensaje");
-            checked: AppPrefs.bubbles;
-            toggled => { AppPrefs.toggle("bubbles"); }
-        }
-        Hint { text: @tr("Los mensajes seguidos de una persona van juntos en una burbuja redonda."); }
-        Rectangle { height: 1px; background: Theme.divider; }
-        ColumnsCard { }
+        Card { ColumnsCard { } }
     }
     if root.page == 4: VerticalLayout {
-        spacing: 8px;
+        spacing: 14px;
         Visual { }
-        Heading { text: @tr("Fondos"); }
-        Action { label: @tr("Elegir fondo y movimiento"); clicked => { Settings.go(5); } }
-        Heading { text: @tr("Tema OLED"); }
-        Hint { text: @tr("Negro puro para pantallas OLED. Cambia los colores en Temas."); }
-        Action { label: @tr("Abrir Temas"); clicked => { Settings.go(11); } }
+        Card {
+            Heading { text: @tr("Fondos"); }
+            Hint { text: @tr("Negro puro para pantallas OLED. Cambia los colores en Temas."); }
+            FlexboxLayout {
+                flex-direction: row;
+                flex-wrap: wrap;
+                spacing: 8px;
+                Action { width: self.preferred-width; label: @tr("Elegir fondo y movimiento"); clicked => { Settings.go(5); } }
+                Action { width: self.preferred-width; label: @tr("Abrir Temas"); clicked => { Settings.go(11); } }
+            }
+        }
     }
     if root.page == 5: VerticalLayout {
-        spacing: 8px;
-        Toggle {
-            label: @tr("Reducir movimiento");
-            checked: AppPrefs.reduce-motion || AppPrefs.system-reduce-motion;
-            locked: AppPrefs.system-reduce-motion;
-            toggled => { AppPrefs.toggle("motion"); }
+        spacing: 14px;
+        Card {
+            Toggle {
+                label: @tr("Reducir movimiento");
+                checked: AppPrefs.reduce-motion || AppPrefs.system-reduce-motion;
+                locked: AppPrefs.system-reduce-motion;
+                toggled => { AppPrefs.toggle("motion"); }
+            }
+            Hint { text: AppPrefs.system-reduce-motion ? @tr("Windows tiene apagadas las animaciones: DisCol tampoco se anima.") : @tr("Quita las animaciones de la interfaz."); }
+            if AppPrefs.windows-still: Toggle {
+                label: @tr("Animar DisCol aunque Windows no se anime");
+                checked: AppPrefs.always-animate;
+                toggled => { AppPrefs.toggle("animate"); }
+            }
+            Toggle {
+                label: @tr("Navegación ampliada y detalles de llamada");
+                checked: Panes.enhanced;
+                toggled => { Panes.toggle-enhanced(); }
+            }
+            Toggle { label: @tr("Reproducir GIF en el chat"); checked: Extras.gifs; toggled => { Extras.toggle("gifs"); } }
+            Toggle { label: @tr("Animar avatares y banners del perfil"); checked: Extras.avatars; toggled => { Extras.toggle("avatars"); } }
+            Toggle { label: @tr("Animaciones al pasar el ratón"); checked: Extras.hover; toggled => { Extras.toggle("hover"); } }
         }
-        Hint { text: AppPrefs.system-reduce-motion ? @tr("Windows tiene apagadas las animaciones: DisCol tampoco se anima.") : @tr("Quita las animaciones de la interfaz."); }
-        if AppPrefs.windows-still: Toggle {
-            label: @tr("Animar DisCol aunque Windows no se anime");
-            checked: AppPrefs.always-animate;
-            toggled => { AppPrefs.toggle("animate"); }
-        }
-        Motion { }
-        BatteryMode { }
+        MotionSettings { }
         BackdropFluency { }
-        Toggle { label: @tr("Reproducir GIF en el chat"); checked: Extras.gifs; toggled => { Extras.toggle("gifs"); } }
-        Toggle { label: @tr("Animar avatares y banners del perfil"); checked: Extras.avatars; toggled => { Extras.toggle("avatars"); } }
-        Toggle { label: @tr("Animaciones al pasar el ratón"); checked: Extras.hover; toggled => { Extras.toggle("hover"); } }
     }
-    if root.page == 6: VerticalLayout {
-        spacing: 8px;
+    if root.page == 6: Card {
         Toggle {
             label: @tr("Notificaciones de escritorio");
             checked: AppPrefs.notify-desktop;
             toggled => { AppPrefs.toggle("desktop"); }
         }
         Hint { text: @tr("Avisos de Windows con menciones y mensajes directos."); }
-        Rectangle { height: 1px; background: Theme.divider; }
+        Rule { }
         Toggle {
             label: @tr("Sonido de notificaciones");
             checked: AppPrefs.notify-sound && AppPrefs.notify-desktop;
@@ -265,8 +316,8 @@ component AppSection inherits Card {
             toggled => { AppPrefs.toggle("sound"); }
         }
     }
-    if root.page == 7: VerticalLayout {
-        spacing: 6px;
+    if root.page == 7: Card {
+        Heading { text: @tr("Atajos"); }
         Hint { text: @tr("Solo con la ventana de DisCol activa."); }
         for row in [
             ["Ctrl K", @tr("Buscador rápido")],
@@ -277,32 +328,28 @@ component AppSection inherits Card {
             ["Esc", @tr("Marcar el canal como leído")],
             ["Ctrl + / − / 0", @tr("Tamaño del texto")],
         ]: HorizontalLayout {
+            height: 32px;
             spacing: 12px;
-            Text {
-                width: 150px;
-                text: row[0];
-                color: Theme.text;
-                font-family: "Consolas";
-                font-size: 13px;
-            }
-            Hint { horizontal-stretch: 1; text: row[1]; }
+            Text { horizontal-stretch: 1; text: row[1]; color: Theme.text; vertical-alignment: center; overflow: elide; }
+            VerticalLayout { alignment: center; KeyCap { text: row[0]; } }
         }
     }
-    if root.page == 8: LanguageCard { }
+    if root.page == 8: Card { LanguageCard { } }
 }
 
 component DisColPage inherits VerticalLayout {
-    spacing: 16px;
+    spacing: 14px;
     Card {
         Heading { text: "DisCol   ·   " + Settings.version; }
         Hint { text: @tr("Cliente nativo de Discord con renderizado por software. Los plugins de DisCol funcionan en Rust, sin JavaScript."); }
-    }
-    Heading { text: @tr("Acciones rápidas"); }
-    HorizontalLayout {
-        spacing: 8px;
-        Action { label: @tr("Carpeta de ajustes"); clicked => { Settings.action("open","",""); } }
-        Action { label: @tr("Editar QuickCSS"); clicked => { Settings.go(11); } }
-        Action { label: @tr("Reiniciar DisCol"); clicked => { Settings.action("restart","",""); } }
+        FlexboxLayout {
+            flex-direction: row;
+            flex-wrap: wrap;
+            spacing: 8px;
+            Action { width: self.preferred-width; label: @tr("Carpeta de ajustes"); clicked => { Settings.action("open","",""); } }
+            Action { width: self.preferred-width; label: @tr("Editar QuickCSS"); clicked => { Settings.go(11); } }
+            Action { width: self.preferred-width; label: @tr("Reiniciar DisCol"); clicked => { Settings.action("restart","",""); } }
+        }
     }
     Card {
         Heading { text: @tr("Inicio"); }
@@ -326,7 +373,7 @@ component DisColPage inherits VerticalLayout {
             toggled => { Settings.action("trim","",""); }
         }
         Hint { text: @tr("Evita el recorte de memoria al ocultar la ventana en la bandeja."); }
-        Rectangle { height: 1px; background: Theme.divider; }
+        Rectangle { height: 1px; background: Theme.hairline; }
         Toggle { label: @tr("Usar barra de título del sistema"); checked: !Settings.frameless; toggled => { Settings.action("frame","",""); } }
         Toggle { label: @tr("Sin tamaño mínimo de ventana"); checked: Settings.no-min; toggled => { Settings.action("min","",""); } }
     }
@@ -348,6 +395,8 @@ component WindowDot inherits Rectangle {
         width: 14px;
         height: 14px;
         border-radius: 7px;
+        border-width: Theme.light ? 1px : 0px;
+        border-color: Theme.text;
         background: touch.pressed ? root.tint.darker(0.3) : root.tint;
         if root.reveal: Path {
             width: 8px;
@@ -359,6 +408,7 @@ component WindowDot inherits Rectangle {
             commands: root.glyph;
         }
     }
+    KeyAction { activate => { root.clicked(); } }
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -410,15 +460,16 @@ export component SettingsPanel inherits Rectangle {
     in property <image> avatar;
     in property <string> initials;
     callback profile();
+    callback logout();
     callback closed();
-    property <[string]> sections: [@tr("Mi cuenta"), @tr("Perfiles"), @tr("Privacidad"), @tr("Voz y vídeo"), @tr("Apariencia"), @tr("Fondos y animaciones"), @tr("Notificaciones"), @tr("Atajos"), @tr("Idioma"), @tr("Distribución y DisCol"), @tr("Plugins"), @tr("Temas"), @tr("Actualizador"), @tr("Copia y restauración")];
+    property <[string]> sections: SystemUi.sections;
     // Orden visual independiente de los identificadores usados por Rust y los plugins.
     property <[string]> icons: ["\u{E77B}", "\u{E8D4}", "\u{E72E}", "\u{E720}", "\u{E790}", "\u{E768}", "\u{EA8F}", "\u{E765}", "\u{E774}", "\u{E8A1}", "\u{E74C}", "\u{E771}", "\u{E895}", "\u{E896}"];
     property <[string]> keywords: [
         @tr("Configuración usuario correo cuenta"),
-        @tr("Configuración actividad juego Spotify perfil perfiles de ajustes modo trabajo noche"),
+        @tr("Configuración actividad juego música perfil perfiles de ajustes modo trabajo noche"),
         @tr("Streamer traductor privacidad local analíticas datos difuminar imágenes foto GPS lugar EXIF limpiar caché confirmar antes de llamar enlace desconocido dominios confianza"),
-        @tr("Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones"),
+        @tr("Configuración audio entrada salida micrófono microfono probar prueba retorno altavoces volumen supresión de ruido umbral dispositivos cámara llamada ventana flotante superposición juegos sonido ecualizador graves voz clara bajar el juego cuando alguien habla volumen de otras aplicaciones centro de pruebas diagnóstico red ping Discord altavoz códec vídeo auxiliar YouTube Music eco ganancia"),
         @tr("Diseño visual letras tipografía fuentes estilo nombre fondos OLED transparencia paneles servidores canales chat miembros cabecera editor llamada avatares forma tamaño redondeo esquinas grosor roles gris daltonismo protanopia deuteranopia tritanopia"),
         @tr("Accesibilidad reducir movimiento fondo en movimiento fondo vivo galería descargar fondos efectos fluidez fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre"),
         @tr("Configuración avisos escritorio sonido propio por servidor por amigo entrada a la llamada archivo wav ogg mp3 menciones silenciar"),
@@ -430,6 +481,9 @@ export component SettingsPanel inherits Rectangle {
         @tr("Configuración actualizaciones versión"),
         @tr("Configuración exportar importar JSON copia seguridad restaurar Vencord")
     ];
+    // Con poco ancho el índice queda en iconos y el contenido respira.
+    property <bool> narrow: root.width < 720px;
+    property <length> column: 720px;
     background: Theme.surface-2;
     TouchArea {}
     FocusScope {
@@ -444,53 +498,66 @@ export component SettingsPanel inherits Rectangle {
         }
         HorizontalLayout {
             Rectangle {
-                width: max(232px, (root.width - 820px) / 2 + 194px);
+                // Índice y contenido van centrados juntos en ventanas anchas.
+                width: root.narrow ? 60px : max(236px, (root.width - root.column - 324px) / 2 + 236px);
                 background: Theme.surface;
                 VerticalLayout {
-                    padding-left: max(12px, parent.width - 236px);
-                    padding-right: 12px;
-                    padding-top: 26px;
+                    padding-left: root.narrow ? 10px : max(12px, parent.width - 236px);
+                    padding-right: root.narrow ? 10px : 12px;
+                    padding-top: 24px;
                     padding-bottom: 14px;
-                    spacing: 12px;
-                    search := Field { hint: @tr("Buscar ajustes"); }
+                    spacing: 10px;
+                    search := Field { visible: !root.narrow; height: root.narrow ? 0px : 36px; hint: @tr("Buscar ajustes"); }
                     ScrollView {
                         horizontal-scrollbar-policy: always-off;
                         VerticalLayout {
                             alignment: start;
+                            padding-right: root.narrow ? 0px : 10px;
                             for i in [0, 1, 3, 6, 7, 8, 13, 12, 11, 4, 9, 10, 2, 5]: VerticalLayout {
-                                if (i == 0 || i == 11 || i == 9 || i == 2 || i == 5) && search.value == "": Text {
-                                    height: 38px;
+                                padding-bottom: 2px;
+                                if root.narrow && (i == 11 || i == 9 || i == 2 || i == 5): Rectangle {
+                                    height: 13px;
+                                    Rule { x: 8px; width: parent.width - 16px; }
+                                }
+                                if !root.narrow && (i == 0 || i == 11 || i == 9 || i == 2 || i == 5) && search.value == "": HorizontalLayout {
+                                    padding-left: 10px;
+                                    Text {
+                                    height: i == 0 ? 26px : 40px;
                                     text: i == 0 ? @tr("Configuración") : i == 11 ? @tr("Diseño visual") : i == 9 ? @tr("Diseño de la app") : i == 2 ? @tr("Privacidad") : @tr("Animaciones");
-                                    color: Theme.text-faint;
-                                    font-size: 11px;
-                                    font-weight: Theme.weight-bold;
-                                    vertical-alignment: center;
+                                    color: Theme.text-muted;
+                                    font-size: Theme.font-size-small;
+                                    font-weight: Theme.weight-title;
+                                    vertical-alignment: i == 0 ? center : bottom;
+                                }
                                 }
                                 if Settings.matches(root.sections[i] + " " + root.keywords[i], search.value): Rectangle {
-                                    height: 37px;
-                                    border-radius: Theme.corner(7px);
-                                    background: Settings.page == i ? Theme.selected : hit.has-hover ? Theme.hover : transparent;
+                                    height: root.narrow ? 40px : 36px;
+                                    border-radius: Theme.radius-control;
+                                    background: Settings.page == i ? Theme.fill-hover : hit.pressed ? Theme.fill-hover : hit.has-hover ? Theme.fill : transparent;
                                     accessible-role: button;
-                                    animate background { duration: Theme.hover-duration; }
+                                    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
                                     Text {
-                                        x: 8px;
+                                        x: root.narrow ? (parent.width - self.width) / 2 : 10px;
                                         width: 20px;
                                         text: root.icons[i];
                                         font-family: "Segoe MDL2 Assets";
                                         font-size: 15px;
                                         vertical-alignment: center;
-                                        color: Settings.page == i ? Theme.accent : Theme.text-muted;
+                                        horizontal-alignment: center;
+                                        color: Settings.page == i || hit.has-hover ? Theme.text : Theme.text-muted;
                                     }
                                     accessible-label: root.sections[i];
+                                    accessible-checked: Settings.page == i;
                                     accessible-action-default => { Settings.go(i); }
-                                    Text {
-                                        x: 36px;
-                                        width: parent.width - 40px;
+                                    if !root.narrow: Text {
+                                        x: 40px;
+                                        width: parent.width - 48px;
                                         vertical-alignment: center;
                                         color: Settings.page == i || hit.has-hover ? Theme.text : Theme.text-muted;
                                         text: root.sections[i];
                                         overflow: elide;
                                     }
+                                    KeyAction { activate => { Settings.go(i); } }
                                     hit := TouchArea { mouse-cursor: pointer; clicked => { Settings.go(i); } }
                                 }
                             }
@@ -498,24 +565,77 @@ export component SettingsPanel inherits Rectangle {
                     }
                 }
             }
-            Rectangle { width: 1px; background: Theme.divider; }
+            Rectangle { width: 1px; background: Theme.hairline; }
             VerticalLayout {
-                padding-left: min(44px,root.width * 0.035);
-                padding-right: min(44px,root.width * 0.035);
-                padding-top: 26px;
-                spacing: 18px;
+                max-width: root.column + 2 * self.padding-left;
+                padding-left: root.narrow ? 14px : 40px;
+                padding-right: self.padding-left - 12px;
+                padding-top: 22px;
+                spacing: 16px;
                 HorizontalLayout {
+                    padding-right: 12px;
                     spacing: 12px;
                     Text {
                         text: root.sections[Settings.page];
-                        font-size: 23px;
+                        font-size: Theme.type-display;
                         font-weight: Theme.weight-bold;
                         color: Theme.text;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                         overflow: elide;
                     }
-                    Action { width: 78px; label: "×   Esc"; clicked => { root.closed(); } }
+                    if !root.narrow: VerticalLayout { alignment: center; Text { text: "Esc"; color: Theme.text-muted; font-size: Theme.font-size-small; } }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            width: 36px;
+                            height: 36px;
+                            fill: Theme.fill;
+                            glyph: Glyphs.close;
+                            line: true;
+                            slashed: false;
+                            label: @tr("Cerrar (Esc)");
+                            clicked => { root.closed(); }
+                        }
+                    }
+                }
+                if Theme.live-preview && (Settings.page == 4 || Settings.page == 5 || Settings.page == 11): HorizontalLayout {
+                    padding-right: 12px;
+                    Card {
+                        HorizontalLayout {
+                            spacing: Theme.gap + 12px;
+                            Avatar { size: 38px; source: root.avatar; initials: root.initials; }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 3px;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    spacing: 8px;
+                                    Text { text: root.name; color: Theme.text; font-weight: Theme.weight-title; }
+                                    Text { text: Theme.clock-text; color: Theme.text-faint; font-size: Theme.font-size-small; vertical-alignment: center; }
+                                }
+                                Text { text: @tr("Así se ve tu chat."); color: Theme.text; overflow: elide; }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    spacing: 6px;
+                                    Rectangle {
+                                        width: 46px; height: 24px; border-radius: Theme.radius-control;
+                                        background: Theme.accent.with-alpha(0.16); border-width: 1px; border-color: Theme.accent;
+                                        Text { text: "❤ 3"; color: Theme.accent; font-size: Theme.font-size-small; }
+                                    }
+                                    Text { text: "@DisCol"; color: Theme.accent; vertical-alignment: center; }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Action {
+                                    label: Settings.page == 11 ? @tr("Apariencia") : @tr("Temas");
+                                    clicked => { Settings.go(Settings.page == 11 ? 4 : 11); }
+                                }
+                            }
+                        }
+                    }
                 }
                 scroll := ScrollView {
                     horizontal-scrollbar-policy: always-off;
@@ -530,22 +650,32 @@ export component SettingsPanel inherits Rectangle {
                         if Settings.page == 0: Card {
                             HorizontalLayout {
                                 spacing: 16px;
-                                Avatar { size: 64px; source: root.avatar; initials: root.initials; }
+                                Avatar { size: 72px; source: root.avatar; initials: root.initials; }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text { text: root.name; color: Theme.text; font-size: Theme.type-heading; font-weight: Theme.weight-bold; overflow: elide; }
+                                    Text { text: "@" + Settings.username; color: Theme.text-muted; overflow: elide; }
+                                }
                                 VerticalLayout {
                                     alignment: center;
-                                    spacing: 4px;
-                                    Heading { text: root.name; }
-                                    Hint { text: "@" + Settings.username; }
+                                    Action { label: @tr("Editar perfil"); clicked => { root.profile(); } }
                                 }
                             }
-                            Rectangle { height: 1px; background: Theme.divider; }
-                            Hint { text: @tr("Correo electrónico"); }
-                            Heading {
-                                text: Settings.email;
-                                SecretCover { text: Settings.email; always: true; }
+                            Rule { }
+                            HorizontalLayout {
+                                height: 36px;
+                                spacing: 12px;
+                                Text { text: @tr("Correo electrónico"); color: Theme.text; vertical-alignment: center; }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    Text { width: 100%; height: 100%; text: Settings.email; color: Theme.text-muted; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+                                    SecretCover { text: Settings.email; always: true; }
+                                }
                             }
-                            Action { label: @tr("Editar perfil"); clicked => { root.profile(); } }
                         }
+                        if Settings.page == 0: Action { danger: true; label: @tr("Cerrar sesión"); clicked => { root.logout(); } }
                         if Settings.page == 1: Card {
                             Heading { text: @tr("Tu perfil de Discord"); }
                             Hint { text: @tr("Cambia el nombre visible, el avatar, los pronombres o la biografía."); }

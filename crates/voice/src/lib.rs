@@ -19,6 +19,7 @@ pub mod jitter;
 pub mod loss;
 pub mod mixer;
 pub mod ogg;
+pub mod processing;
 pub mod protocol;
 pub mod resample;
 pub mod rtcp;

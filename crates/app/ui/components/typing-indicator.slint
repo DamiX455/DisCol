@@ -1,3 +1,4 @@
+import { ChatGif } from "gif.slint";
 import { Theme } from "../theme.slint";
 
 // «X está escribiendo…» con tres puntos. Solo se crea mientras alguien escribe
@@ -11,7 +12,7 @@ export component TypingIndicator inherits Rectangle {
 
     Timer {
         interval: Theme.typing-step;
-        running: !Theme.reduce-motion;
+        running: ChatGif.active && root.visible && root.text != "" && !Theme.reduce-motion;
         triggered => { root.phase = Math.mod(root.phase + 1, 3); }
     }
 
@@ -36,6 +37,9 @@ export component TypingIndicator inherits Rectangle {
         }
         Text {
             text: root.text;
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.text;
+            accessible-live-region: polite;
             color: Theme.text-muted;
             font-size: Theme.font-size-small;
             vertical-alignment: center;

@@ -1,5 +1,5 @@
 import { Theme, FadeIn } from "../theme.slint";
-import { AccentButton, GhostButton } from "common.slint";
+import { AccentButton, GhostButton, Glyphs, KeyAction, LineIcon, Raised } from "common.slint";
 import { StatusDot, StatusColors } from "user-panel.slint";
 import { Extras, SecretCover } from "extras.slint";
 import { Activity } from "activity.slint";
@@ -14,9 +14,9 @@ component StatusRow inherits Rectangle {
     callback clicked();
 
     height: max(32px, row.preferred-height + 8px);
-    border-radius: Theme.corner(6px);
-    background: touch.has-hover ? Theme.hover : root.current ? Theme.selected : transparent;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    border-radius: Theme.inner(Theme.radius-card, 6px);
+    background: touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill-hover : root.current ? Theme.fill : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
     accessible-label: StatusColors.label(root.status);
     accessible-checked: root.current;
@@ -31,10 +31,11 @@ component StatusRow inherits Rectangle {
             StatusDot {
                 size: 14px;
                 status: root.status;
-                ring: Theme.surface;
+                ring: Theme.raised;
             }
         }
         VerticalLayout {
+            horizontal-stretch: 1;
             alignment: center;
             Text {
                 text: StatusColors.label(root.status);
@@ -43,12 +44,17 @@ component StatusRow inherits Rectangle {
             }
             if root.detail != "": Text {
                 text: root.detail;
-                color: Theme.text-faint;
+                color: Theme.text-muted;
                 font-size: Theme.font-size-small;
                 wrap: word-wrap;
             }
         }
+        if root.current: VerticalLayout {
+            alignment: center;
+            LineIcon { width: 16px; height: 16px; tint: Theme.text; commands: Glyphs.check; }
+        }
     }
+    KeyAction { ring: root.border-radius; activate => { root.clicked(); } }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -61,9 +67,9 @@ component LinkRow inherits Rectangle {
     in property <bool> back;
     callback clicked();
     height: 34px;
-    border-radius: Theme.corner(6px);
-    background: touch.has-hover ? Theme.hover : transparent;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    border-radius: Theme.inner(Theme.radius-card, 6px);
+    background: touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill-hover : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
@@ -71,7 +77,7 @@ component LinkRow inherits Rectangle {
         padding-left: 8px;
         padding-right: 8px;
         spacing: 8px;
-        if root.back: Text { text: "‹"; color: Theme.text-muted; font-size: 18px; vertical-alignment: center; }
+        if root.back: VerticalLayout { alignment: center; LineIcon { width: 16px; height: 16px; commands: Glyphs.chevron-left; } }
         Text {
             horizontal-stretch: 1;
             text: root.text;
@@ -80,8 +86,9 @@ component LinkRow inherits Rectangle {
             overflow: elide;
             SecretCover { text: root.text; }
         }
-        if !root.back: Text { text: "›"; color: Theme.text-muted; font-size: 18px; vertical-alignment: center; }
+        if !root.back: VerticalLayout { alignment: center; LineIcon { width: 16px; height: 16px; commands: Glyphs.chevron-right; } }
     }
+    KeyAction { ring: root.border-radius; activate => { root.clicked(); } }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -91,8 +98,10 @@ component LinkRow inherits Rectangle {
 component Rule inherits Rectangle {
     height: 9px;
     Rectangle {
+        x: 8px;
+        width: parent.width - 16px;
         height: 1px;
-        background: Theme.divider;
+        background: Theme.hairline;
     }
 }
 
@@ -104,12 +113,12 @@ component Chip inherits Rectangle {
     callback clicked();
 
     height: 26px;
-    width: label.preferred-width + 14px;
+    width: max(30px, label.preferred-width + 18px);
     border-radius: 13px;
-    background: root.chosen ? Theme.accent.with-alpha(0.25) : touch.has-hover ? Theme.hover : Theme.surface-2;
-    border-width: 1px;
-    border-color: root.chosen ? Theme.accent : Theme.divider;
-    animate background, border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    background: root.chosen ? Theme.accent.with-alpha(0.22) : touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    border-width: root.chosen ? 1px : 0px;
+    border-color: Theme.accent;
+    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: button;
     accessible-label: root.text;
     accessible-checked: root.chosen;
@@ -122,6 +131,7 @@ component Chip inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+    KeyAction { ring: root.border-radius; activate => { root.clicked(); } }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -157,10 +167,10 @@ component CustomForm inherits VerticalLayout {
             Rectangle {
                 width: 40px;
                 height: 34px;
-                border-radius: Theme.corner(6px);
-                background: Theme.bg;
+                border-radius: Theme.radius-control;
+                background: Theme.fill;
                 border-width: 1px;
-                border-color: emoji.has-focus ? Theme.accent : Theme.divider;
+                border-color: emoji.has-focus ? Theme.accent : Theme.light ? Theme.divider : Theme.hairline;
                 if emoji.text == "": Text {
                     text: "🙂";
                     opacity: 0.4;
@@ -180,10 +190,10 @@ component CustomForm inherits VerticalLayout {
             Rectangle {
                 horizontal-stretch: 1;
                 height: 34px;
-                border-radius: Theme.corner(6px);
-                background: Theme.bg;
+                border-radius: Theme.radius-control;
+                background: Theme.fill;
                 border-width: 1px;
-                border-color: text.has-focus ? Theme.accent : Theme.divider;
+                border-color: text.has-focus ? Theme.accent : Theme.light ? Theme.divider : Theme.hairline;
                 animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
                 if text.text == "": Text {
                     x: 10px;
@@ -228,7 +238,7 @@ component CustomForm inherits VerticalLayout {
 
         Text {
             text: root.expiry == 0 ? @tr("Borrar después de") : @tr("Duración en esta sesión");
-            color: Theme.text-faint;
+            color: Theme.text-muted;
             font-size: Theme.font-size-small;
         }
         HorizontalLayout {
@@ -284,9 +294,9 @@ component CustomForm inherits VerticalLayout {
 
 // Menú de estado sobre el panel de usuario: la ficha propia, los cuatro
 // estados, el estado personalizado (texto, emoji y caducidad, en su propia
-// hoja) y los interruptores de juego y Spotify. Entra con un fundido y
+// hoja) y los interruptores de juego y música. Entra con un fundido y
 // un desplazamiento corto (0 ms con reduce-motion); sin bucles.
-export component StatusMenu inherits Rectangle {
+export component StatusMenu inherits Raised {
     in property <string> status;
     // Estado personalizado actual, para precargar el formulario.
     in property <string> custom-text;
@@ -305,13 +315,6 @@ export component StatusMenu inherits Rectangle {
 
     width: 280px;
     height: column.preferred-height;
-    border-radius: Theme.corner(10px);
-    background: Theme.surface;
-    border-width: 1px;
-    border-color: Theme.divider;
-    drop-shadow-blur: 20px;
-    drop-shadow-color: Theme.shadow;
-    drop-shadow-offset-y: 4px;
     opacity: popup-fade.progress;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: @tr("Estado");
@@ -320,7 +323,7 @@ export component StatusMenu inherits Rectangle {
     TouchArea { }
 
     column := VerticalLayout {
-        padding: 8px;
+        padding: 6px;
         spacing: 2px;
 
         if !root.editing: VerticalLayout {
@@ -367,7 +370,7 @@ export component StatusMenu inherits Rectangle {
                 spacing: 6px;
                 Text {
                     text: @tr("Perfil de ajustes");
-                    color: Theme.text-faint;
+                    color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                 }
                 ModeButtons { }
@@ -377,15 +380,9 @@ export component StatusMenu inherits Rectangle {
                     toggled => { Extras.toggle("game"); }
                 }
                 Toggle {
-                    label: @tr("Mostrar mi Spotify");
-                    checked: Extras.spotify;
-                    toggled => { Extras.toggle("spotify"); }
-                }
-                if Extras.activity-note != "": Text {
-                    text: Extras.activity-note;
-                    color: Theme.warning;
-                    font-size: Theme.font-size-small;
-                    wrap: word-wrap;
+                    label: @tr("Mostrar mi música");
+                    checked: Extras.music;
+                    toggled => { Extras.toggle("music"); }
                 }
             }
         }

@@ -875,6 +875,9 @@ pub enum ServerOp {
 /// peticiones que guardan llegan hechas: `dl_core` ya las comprobó.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminOp {
+    Security,
+    ActivateRaid(Vec<u64>),
+    RestoreRaid,
     Welcome,
     Counts,
     CreateEmoji(dl_core::rest::Request),
@@ -903,6 +906,14 @@ pub enum AdminOp {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminReply {
+    Security {
+        // Rol, nombre, permisos, gravedad y motivo.
+        findings: Vec<(u64, String, u64, String, String)>,
+        channels: Vec<(u64, String)>,
+        pending: bool,
+        note: String,
+    },
+    RaidResult(String, bool),
     Welcome(dl_core::guild_settings::Welcome),
     Counts(Option<u64>, Option<u64>),
     EmojiCreated(u64, String),

@@ -13,6 +13,9 @@ use dl_core::text::display_line;
 
 use slint::{ComponentHandle, SharedString};
 
+#[path = "flow.rs"]
+mod flow;
+
 use super::{
     AttachmentData, Controller, EmbedData, IMAGE_BOX, ImageReq, THUMB_BOX, attachment_data,
     boxed_req, civil, embed_data, emoji_req, lock, spans_and_emoji,
@@ -34,6 +37,34 @@ const STICKER_SIDE: u32 = 128;
 /// Separa la etiqueta y la URL de un botón de enlace dentro del texto del
 /// trozo `button-link` (U+001F no aparece en etiquetas mostrables).
 pub(super) const LINK_SEP: char = '\u{1f}';
+
+pub(super) fn code_block(lang: Option<&str>, code: &str) -> String {
+    let lang = lang.unwrap_or_default().trim();
+    let code = code.trim_matches('\n');
+    if lang.is_empty() || lang.len() > 32 || lang.contains(char::is_control) {
+        return if code.contains(LINK_SEP) {
+            format!("{LINK_SEP}{code}")
+        } else {
+            code.to_owned()
+        };
+    }
+    format!("{lang}{LINK_SEP}{code}")
+}
+
+pub(super) fn split_code(value: &str) -> (&str, &str) {
+    value
+        .split_once(LINK_SEP)
+        .map_or((value, ""), |(lang, code)| (code, lang))
+}
+
+#[test]
+fn code_header_keeps_the_body_separate() {
+    let body = "  let x = 1;\n// \u{1f}test";
+    let value = code_block(Some("rust"), body);
+    assert_eq!(split_code(&value), (body, "rust"));
+    let plain = code_block(None, body);
+    assert_eq!(split_code(&plain), (body, ""));
+}
 /// Mayor caja de la imagen ampliada, en píxeles físicos (el decodificador
 /// no pasa de `images::MAX_TARGET`).
 pub const LIGHTBOX_MAX: u32 = 1024;
@@ -781,6 +812,7 @@ thread_local! {
 }
 
 pub(super) fn connect(c: &std::rc::Rc<Controller>) {
+    flow::connect(&c.window);
     super::attachment_tools::connect(c);
     let weak = std::rc::Rc::downgrade(c);
     c.window
@@ -1094,6 +1126,46 @@ mod tests {
 
     fn one(m: Value) -> super::super::RowData {
         rows_of(vec![m]).pop().unwrap()
+    }
+
+    #[test]
+    fn a_full_chat_of_photos_only_looks_up_visible_requests() {
+        use std::cell::Cell;
+        let rows = rows_of((0..50).map(|i| json!({
+            "attachments": [{
+                "id": i+1, "filename": "foto.png","content_type": "image/png",
+                "width": 800, "height": 600,
+                "url": format!("https://cdn.discordapp.com/attachments/5/{}/foto.png",i+1),
+                "proxy_url": format!("https://media.discordapp.net/attachments/5/{}/foto.png",i+1)
+            }]
+        })).collect());
+        assert_eq!(rows.len(), 50);
+        let shown = ["147", "148", "149"];
+        for slice in [&rows[..], &rows[47..]] {
+            let checks = Cell::new(0);
+            let requests = super::super::visible_requests(
+                slice,
+                &shown,
+                &|_| {
+                    checks.set(checks.get() + 1);
+                    false
+                },
+                &mut super::super::ImageTracker::default(),
+                std::time::Instant::now(),
+            );
+            assert_eq!(checks.get(), 3);
+            assert_eq!(requests.len(), 3);
+        }
+    }
+
+    #[test]
+    fn code_label_does_not_enter_the_clipboard_body() {
+        use slint::Model;
+        let row = one(json!({"content":"```rust\nlet x = 1;\n```"}));
+        let item = row.to_item(&mut |_| None);
+        let block = item.spans.row_data(0).unwrap();
+        assert_eq!(block.url, "rust");
+        assert_eq!(block.text, "let x = 1;");
     }
 
     #[test]

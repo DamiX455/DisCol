@@ -4,49 +4,7 @@ import { RolesOps } from "roles-editor.slint";
 import { GuildAdmin } from "guild-settings.slint";
 import { SocialOps } from "social.slint";
 import { ThreadOps } from "threads.slint";
-
-// Una opción del menú.
-component MenuRow inherits Rectangle {
-    in property <string> text;
-    in property <bool> enabled: true;
-    in property <bool> indent;
-    // Acción destructiva (salir del servidor): en rojo.
-    in property <bool> danger;
-    callback clicked();
-
-    height: 30px;
-    border-radius: 4px;
-    background: !root.enabled ? transparent : root.danger && touch.has-hover ? Theme.danger-fill : touch.pressed ? Theme.accent-fill-pressed : touch.has-hover ? Theme.accent-fill : transparent;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-    accessible-role: button;
-    accessible-label: root.text;
-    accessible-enabled: root.enabled;
-    accessible-action-default => { if root.enabled { root.clicked(); } }
-
-    Text {
-        x: root.indent ? 20px : 8px;
-        width: parent.width - self.x - 8px;
-        text: root.text;
-        color: !root.enabled ? Theme.text-faint : touch.has-hover ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
-        font-size: Theme.font-size;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
-component MenuSeparator inherits Rectangle {
-    height: 9px;
-    Rectangle {
-        y: 4px;
-        height: 1px;
-        background: Theme.divider;
-    }
-}
+import { Raised, MenuRow, MenuSeparator } from "common.slint";
 
 // Menú del clic derecho sobre un servidor, una categoría, un canal o los
 // MD. Entra con un fundido corto (0 ms con reduce-motion); sin bucles.
@@ -63,7 +21,7 @@ component MenuSeparator inherits Rectangle {
 // 71: abrir al lado (dos chats en paralelo).
 import { Panes } from "panes.slint";
 
-export component ContextMenu inherits Rectangle {
+export component ContextMenu inherits Raised {
     // "server" | "category" | "channel" | "dms"
     in property <string> kind;
     in property <string> name;
@@ -81,15 +39,8 @@ export component ContextMenu inherits Rectangle {
         focus.focus();
     }
 
-    width: 220px;
+    width: 240px;
     height: column.preferred-height;
-    border-radius: Theme.corner(8px);
-    background: Theme.surface;
-    border-width: 1px;
-    border-color: Theme.divider;
-    drop-shadow-blur: 16px;
-    drop-shadow-color: Theme.shadow;
-    drop-shadow-offset-y: 4px;
     opacity: popup-fade.progress;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: @tr("Opciones de {}", root.name);
@@ -111,14 +62,18 @@ export component ContextMenu inherits Rectangle {
     column := VerticalLayout {
         padding: 6px;
         spacing: 0px;
-        Text {
-            height: 24px;
-            text: root.name;
-            color: Theme.text-muted;
-            font-size: Theme.font-size-small;
-            font-weight: Theme.weight-title;
-            vertical-alignment: center;
-            overflow: elide;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            Text {
+                height: 26px;
+                text: root.name;
+                color: Theme.text-muted;
+                font-size: Theme.font-size-small;
+                font-weight: Theme.weight-title;
+                vertical-alignment: center;
+                overflow: elide;
+            }
         }
         MenuRow {
             text: root.kind == "server" || root.kind == "dms" || root.kind == "category" ? @tr("Marcar todo como leído") : @tr("Marcar como leído");
@@ -131,7 +86,7 @@ export component ContextMenu inherits Rectangle {
         }
         if root.can-mute: MenuSeparator { }
         if root.can-mute && root.muted && root.muted-until != "": HorizontalLayout {
-            padding-left: 8px;
+            padding-left: 10px;
             Text {
                 height: 22px;
                 text: root.muted-until;
@@ -145,7 +100,7 @@ export component ContextMenu inherits Rectangle {
             clicked => { root.action(5); }
         }
         if root.can-mute && !root.muted: HorizontalLayout {
-            padding-left: 8px;
+            padding-left: 10px;
             Text {
                 height: 24px;
                 text: @tr("Silenciar {} en esta sesión", root.what);

@@ -51,9 +51,11 @@ pub fn convert_bgra(
     }
     dst.resize(w * h * 3 / 2, 0);
     let (y, uv) = dst.split_at_mut(w * h);
-    let mut columns = vec![0usize; w];
+    // El ancho ya está acotado y cada desplazamiento cabe en el pitch (u32).
+    let mut offsets = [0u32; LIMIT.0 as usize];
+    let columns = &mut offsets[..w];
     for (x, col) in columns.iter_mut().enumerate() {
-        *col = (2 * x + 1) * width as usize / (2 * w) * 4;
+        *col = ((2 * x + 1) as u64 * u64::from(width) / (2 * w) as u64 * 4) as u32;
     }
     // BT.601 de rango limitado. Se promedia la crominancia del bloque de 2 x 2.
     for row in (0..h).step_by(2) {
@@ -65,10 +67,10 @@ pub fn convert_bgra(
             let mut g = 0;
             let mut b = 0;
             for (ix, iy) in [
-                (top + columns[col], pos),
-                (top + columns[col + 1], pos + 1),
-                (bottom + columns[col], pos + w),
-                (bottom + columns[col + 1], pos + w + 1),
+                (top + columns[col] as usize, pos),
+                (top + columns[col + 1] as usize, pos + 1),
+                (bottom + columns[col] as usize, pos + w),
+                (bottom + columns[col + 1] as usize, pos + w + 1),
             ] {
                 let (blue, green, red) = (src[ix] as i32, src[ix + 1] as i32, src[ix + 2] as i32);
                 y[iy] = (16 + ((66 * red + 129 * green + 25 * blue + 128) >> 8)) as u8;
@@ -106,6 +108,17 @@ mod tests {
         assert_eq!(scale_to(1920, 1080, (2560, 1440)), Some((1920, 1080)));
         assert_eq!(scale_to(3440, 1440, (1920, 1080)), Some((1920, 802)));
         assert!(scale_to_720p(u32::MAX, 1).is_none());
+    }
+
+    #[test]
+    fn bgra_scales_the_last_column_at_the_width_limit() {
+        let w = LIMIT.0 as usize;
+        let pitch = w * 8 + 4;
+        let mut src = vec![0; pitch * 2];
+        src[w * 8 - 4..w * 8].fill(255);
+        let mut nv12 = Vec::new();
+        convert_bgra(&src, LIMIT.0 * 2, 2, pitch as u32, (w, 2), &mut nv12).unwrap();
+        assert_eq!(&nv12[w - 2..w + 1], &[16, 235, 16]);
     }
 
     #[test]

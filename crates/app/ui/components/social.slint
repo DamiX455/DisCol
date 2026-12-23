@@ -4,7 +4,8 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme, FadeIn } from "../theme.slint";
-import { AccentButton, GhostButton, Avatar } from "common.slint";
+import { AccentButton, GhostButton, Avatar, KeyAction, Raised, MenuRow, MenuSeparator, CheckMark, CloseButton } from "common.slint";
+import { Action } from "settings-controls.slint";
 import { Field, DangerButton } from "add-server-dialog.slint";
 
 // Una persona que se puede elegir (crear grupo, añadir) o del grupo.
@@ -52,32 +53,6 @@ export global SocialOps {
     callback action(string, string);
 }
 
-component Row inherits Rectangle {
-    in property <string> text;
-    in property <bool> danger;
-    callback clicked();
-    height: 30px;
-    border-radius: 4px;
-    background: !touch.has-hover ? transparent : root.danger ? Theme.danger-fill : Theme.accent-fill;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-    accessible-role: button;
-    accessible-label: root.text;
-    accessible-action-default => { root.clicked(); }
-    Text {
-        x: 10px;
-        width: parent.width - 20px;
-        text: root.text;
-        color: touch.has-hover ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
-        font-size: Theme.font-size-small;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
 // Filas de amistad para el menú de cualquier persona. Nada si no se sabe
 // quién es o somos nosotros.
 export component SocialRows inherits VerticalLayout {
@@ -87,44 +62,41 @@ export component SocialRows inherits VerticalLayout {
         root.done();
         SocialOps.action("user", what);
     }
-    if SocialOps.user-relation >= 0: Rectangle {
-        height: 9px;
-        Rectangle { height: 1px; background: Theme.divider; }
-    }
-    if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: Row {
+    if SocialOps.user-relation >= 0: MenuSeparator { }
+    if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: MenuRow {
         text: @tr("Enviar mensaje");
         clicked => { root.act("message"); }
     }
-    if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: Row {
+    if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: MenuRow {
         text: @tr("Sonidos y voz…");
         clicked => { root.act("sounds"); }
     }
-    if SocialOps.user-relation == 0: Row {
+    if SocialOps.user-relation == 0: MenuRow {
         text: @tr("Añadir amigo");
         clicked => { root.act("ask"); }
     }
-    if SocialOps.user-relation == 3: Row {
+    if SocialOps.user-relation == 3: MenuRow {
         text: @tr("Aceptar solicitud de amistad");
         clicked => { root.act("accept"); }
     }
-    if SocialOps.user-relation == 3 || SocialOps.user-relation == 4: Row {
+    if SocialOps.user-relation == 3 || SocialOps.user-relation == 4: MenuRow {
         text: SocialOps.user-relation == 3 ? @tr("Rechazar solicitud") : @tr("Cancelar solicitud");
         clicked => { root.act("remove"); }
     }
-    if SocialOps.user-relation == 1: Row {
+    if SocialOps.user-relation == 1: MenuRow {
         text: @tr("Cambiar apodo de amigo");
         clicked => { root.act("nick"); }
     }
-    if SocialOps.user-relation == 1: Row {
+    if SocialOps.user-relation == 1: MenuRow {
         text: @tr("Eliminar amigo");
         danger: true;
         clicked => { root.act("ask-remove"); }
     }
-    if SocialOps.user-relation == 2: Row {
+    if SocialOps.user-relation == 2: MenuRow {
         text: @tr("Desbloquear");
         clicked => { root.act("remove"); }
     }
-    if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: Row {
+    if SocialOps.user-relation >= 0 && SocialOps.user-relation != 2: MenuRow {
         text: @tr("Bloquear");
         danger: true;
         clicked => { root.act("ask-block"); }
@@ -142,24 +114,7 @@ export component Check inherits Rectangle {
     accessible-label: root.text;
     accessible-checked: root.checked;
     accessible-action-default => { root.clicked(); }
-    Rectangle {
-        x: 0;
-        width: 18px;
-        height: 18px;
-        border-radius: 4px;
-        border-width: root.checked ? 0px : 1px;
-        border-color: focus.has-focus ? Theme.accent : Theme.text-faint;
-        background: root.checked ? Theme.accent-fill : transparent;
-        if root.checked: Path {
-            width: 12px;
-            height: 12px;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            stroke: Theme.on-accent;
-            stroke-width: 2px;
-            commands: "M4 12 L10 18 L20 6";
-        }
-    }
+    CheckMark { x: 0; checked: root.checked; }
     label := Text {
         x: 26px;
         text: root.text;
@@ -167,15 +122,7 @@ export component Check inherits Rectangle {
         font-size: Theme.font-size-small;
         vertical-alignment: center;
     }
-    focus := FocusScope {
-        key-pressed(event) => {
-            if event.text == " " {
-                root.clicked();
-                return accept;
-            }
-            return reject;
-        }
-    }
+    focus := KeyAction { activate => { root.clicked(); } }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -188,9 +135,10 @@ component PersonPick inherits Rectangle {
     in property <bool> manage;
     property <bool> full: !root.manage && !root.person.picked && SocialOps.room <= 0;
 
-    height: 44px;
-    border-radius: Theme.corner(6px);
-    background: !root.manage && !root.full && touch.has-hover ? Theme.hover : transparent;
+    height: 48px;
+    border-radius: Theme.radius-control;
+    background: !root.manage && !root.full && touch.has-hover ? Theme.fill : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: checkbox;
     accessible-label: root.person.name;
     accessible-checked: root.person.picked;
@@ -200,6 +148,10 @@ component PersonPick inherits Rectangle {
         enabled: !root.manage && !root.full && !SocialOps.busy;
         mouse-cursor: self.enabled ? pointer : default;
         clicked => { SocialOps.action("toggle", root.person.id); }
+    }
+    if !root.manage: KeyAction {
+        enabled: !root.full && !SocialOps.busy;
+        activate => { SocialOps.action("toggle", root.person.id); }
     }
     HorizontalLayout {
         padding-left: 8px;
@@ -224,28 +176,14 @@ component PersonPick inherits Rectangle {
             }
             if root.person.detail != "": Text {
                 text: root.person.detail;
-                color: Theme.text-faint;
+                color: Theme.text-muted;
                 font-size: Theme.font-size-small;
                 overflow: elide;
             }
         }
-        if !root.manage: Rectangle {
-            width: 20px;
-            height: 20px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 4px;
-            border-width: root.person.picked ? 0px : 1px;
-            border-color: Theme.text-faint;
-            background: root.person.picked ? Theme.accent-fill : transparent;
-            if root.person.picked: Path {
-                width: 12px;
-                height: 12px;
-                viewbox-width: 24;
-                viewbox-height: 24;
-                stroke: Theme.on-accent;
-                stroke-width: 2px;
-                commands: "M4 12 L10 18 L20 6";
-            }
+        if !root.manage: VerticalLayout {
+            alignment: center;
+            CheckMark { checked: root.person.picked; }
         }
         if root.manage && root.person.owner: Text {
             text: @tr("Dueño");
@@ -277,7 +215,8 @@ export component SocialDialog inherits Rectangle {
     property <bool> danger: root.page == 1 || root.page == 2 || (root.page >= 8 && root.page <= 10);
     property <bool> ready: !SocialOps.busy && ((root.page != 4 && root.page != 5) || SocialOps.picked > 0);
 
-    background: Theme.scrim;
+    // El velo sobresale lo que se desplaza el diálogo al entrar.
+    Rectangle { width: root.width + 88px; height: root.height + 88px; background: Theme.scrim; }
     opacity: popup-fade.progress;
     init => {
         keys.focus();
@@ -306,25 +245,19 @@ export component SocialDialog inherits Rectangle {
 
         TouchArea { clicked => { root.close(); } }
 
-        Rectangle {
+        Raised {
             x: (parent.width - self.width) / 2;
             y: max(16px, (parent.height - self.height) / 2 - 24px);
             width: min(440px, parent.width - 48px);
             height: min(layout.preferred-height, parent.height - 32px);
-            border-radius: Theme.corner(12px);
-            background: Theme.surface-3;
-            border-width: 1px;
-            border-color: Theme.divider;
-            drop-shadow-blur: 24px;
-            drop-shadow-color: Theme.shadow.with-alpha(0.7);
-            drop-shadow-offset-y: 6px;
+            radius: Theme.radius-panel;
             accessible-role: AccessibleRole.groupbox;
             accessible-label: title.text;
 
             TouchArea { }
 
             layout := VerticalLayout {
-                padding: 18px;
+                padding: 20px;
                 spacing: 12px;
 
                 HorizontalLayout {
@@ -342,31 +275,12 @@ export component SocialDialog inherits Rectangle {
                             : root.page == 10 ? @tr("Quitar a {}", SocialOps.name)
                             : @tr("Discord pide un captcha");
                         color: Theme.text;
-                        font-size: Theme.font-size-title * 1.15;
+                        font-size: Theme.type-heading;
                         font-weight: Theme.weight-bold;
                         vertical-alignment: center;
                         overflow: elide;
                     }
-                    Rectangle {
-                        width: 28px;
-                        height: 28px;
-                        border-radius: 14px;
-                        background: x-touch.has-hover ? Theme.hover : transparent;
-                        accessible-role: button;
-                        accessible-label: @tr("Cerrar");
-                        accessible-action-default => { root.close(); }
-                        Text {
-                            text: "×";
-                            color: Theme.text-muted;
-                            font-size: 20px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        x-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.close(); }
-                        }
-                    }
+                    CloseButton { clicked => { root.close(); } }
                 }
 
                 if root.danger || root.page == 11: Text {
@@ -410,14 +324,14 @@ export component SocialDialog inherits Rectangle {
                         }
                         if SocialOps.status != "": Text {
                             text: SocialOps.status;
-                            color: Theme.text-faint;
+                            color: Theme.text-muted;
                             font-size: Theme.font-size-small;
                         }
                     }
                 }
 
                 if root.page == 3 || root.page == 4 || root.page == 6: Field {
-                    label: root.page == 3 ? @tr("APODO") : @tr("NOMBRE DEL GRUPO");
+                    label: root.page == 3 ? @tr("Apodo") : @tr("Nombre del grupo");
                     placeholder: root.page == 3 ? SocialOps.name : @tr("Opcional: los nombres de quienes están");
                     text <=> SocialOps.text;
                     accepted => { root.submit(); }
@@ -426,12 +340,12 @@ export component SocialDialog inherits Rectangle {
                 if root.page == 3: Text {
                     text: @tr("Se guarda solo en este equipo. Déjalo vacío para quitarlo.");
                     wrap: word-wrap;
-                    color: Theme.text-faint;
+                    color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                 }
 
                 if root.page == 4 || root.page == 5: Field {
-                    label: @tr("BUSCA ENTRE TUS AMIGOS");
+                    label: @tr("Busca entre tus amigos");
                     placeholder: @tr("Nombre");
                     text <=> SocialOps.query;
                     edited => { SocialOps.action("search", ""); }
@@ -452,7 +366,7 @@ export component SocialDialog inherits Rectangle {
                         : SocialOps.room <= 0 ? @tr("El grupo está completo: 10 personas como máximo.")
                         : SocialOps.picked > 0 ? @tr("{}{} · caben {} más", SocialOps.picked, (SocialOps.picked == 1 ? @tr(" elegida") : @tr(" elegidas")), SocialOps.room)
                         : @tr("Caben {} personas.", SocialOps.room);
-                    color: Theme.text-faint;
+                    color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                 }
 
@@ -467,9 +381,9 @@ export component SocialDialog inherits Rectangle {
                 HorizontalLayout {
                     spacing: 8px;
                     Rectangle { horizontal-stretch: 1; }
-                    if root.page != 7: GhostButton {
-                        y: (parent.height - self.height) / 2;
-                        text: @tr("Cancelar");
+                    if root.page != 7: Action {
+                        height: 36px;
+                        label: @tr("Cancelar");
                         clicked => { root.close(); }
                     }
                     if root.page == 7: AccentButton {

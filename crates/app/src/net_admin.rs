@@ -15,6 +15,9 @@ use super::servers::{apply, failure};
 use super::{Emit, NetError, Rest, lock};
 use crate::bridge::{AdminOp, AdminReply, ServerReply, UiUpdate};
 
+#[path = "guild_security.rs"]
+mod security;
+
 /// Error con su causa para la interfaz, o la sesión caducada.
 enum Stop {
     Session,
@@ -24,6 +27,9 @@ enum Stop {
 /// Lo que se intentaba, para el texto del error.
 fn what(op: &AdminOp) -> &'static str {
     match op {
+        AdminOp::Security | AdminOp::ActivateRaid(_) | AdminOp::RestoreRaid => {
+            t!("No se pudo completar la operación de seguridad")
+        }
         AdminOp::Welcome => t!("No se pudo leer la bienvenida. Puede estar desactivada"),
         AdminOp::Counts => t!("No se pudieron leer los recuentos"),
         AdminOp::CreateEmoji(_) => t!("No se pudo crear el emoji"),
@@ -92,6 +98,9 @@ async fn answer(
     op: AdminOp,
 ) -> Result<AdminReply, Stop> {
     Ok(match op {
+        AdminOp::Security | AdminOp::ActivateRaid(_) | AdminOp::RestoreRaid => {
+            security::run(call, store, guild, op).await?
+        }
         AdminOp::Welcome => {
             let body = call.send(&gs::get_welcome(guild)).await?;
             AdminReply::Welcome(call.read(gs::parse_welcome(&body))?)

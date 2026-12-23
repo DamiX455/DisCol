@@ -5,7 +5,8 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme, FadeIn } from "../theme.slint";
-import { AccentButton, GhostButton } from "common.slint";
+import { AccentButton, KeyAction, Raised, MenuRow, MenuSeparator, CheckMark } from "common.slint";
+import { Action } from "settings-controls.slint";
 import { Field, DangerButton } from "add-server-dialog.slint";
 import { SocialRows } from "social.slint";
 import { NameArt } from "name-style.slint";
@@ -56,64 +57,31 @@ export global ModOps {
     callback action(string, string);
 }
 
-component ModRow inherits Rectangle {
-    in property <string> text;
-    in property <bool> enabled: true;
-    in property <bool> danger;
-    callback clicked();
-    height: 30px;
-    border-radius: 4px;
-    background: !root.enabled || !touch.has-hover ? transparent : root.danger ? Theme.danger-fill : Theme.accent-fill;
-    animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-    accessible-role: button;
-    accessible-label: root.text;
-    accessible-enabled: root.enabled;
-    accessible-action-default => { if root.enabled { root.clicked(); } }
-    Text {
-        x: 10px;
-        width: parent.width - 20px;
-        text: root.text;
-        color: !root.enabled ? Theme.text-faint : touch.has-hover ? Theme.on-accent : root.danger ? Theme.danger : Theme.text;
-        opacity: root.enabled ? 1 : 0.6;
-        font-size: Theme.font-size-small;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
 // Filas de moderación para poner dentro de cualquier menú de una persona
 // (tras `ModOps.load`). Sin permisos no ocupa nada. El alto no cambia al
 // llegar los datos: las filas que esperan salen apagadas.
 export component ModerationRows inherits VerticalLayout {
     callback done();
     spacing: 1px;
-    if ModOps.any: Rectangle {
-        height: 9px;
-        Rectangle { height: 1px; background: Theme.divider; }
-    }
-    if ModOps.row-roles > 0: ModRow {
+    if ModOps.any: MenuSeparator { }
+    if ModOps.row-roles > 0: MenuRow {
         text: @tr("Roles de {}", ModOps.name);
         enabled: ModOps.row-roles == 2;
         clicked => { root.done(); ModOps.action("roles", ""); }
     }
-    if ModOps.row-timeout > 0: ModRow {
+    if ModOps.row-timeout > 0: MenuRow {
         text: (ModOps.timed-out ? @tr("Quitar aislamiento a ") : @tr("Aislar a ")) + ModOps.name;
         enabled: ModOps.row-timeout == 2;
         danger: !ModOps.timed-out;
         clicked => { root.done(); ModOps.action("timeout", ""); }
     }
-    if ModOps.row-kick > 0: ModRow {
+    if ModOps.row-kick > 0: MenuRow {
         text: @tr("Expulsar a {}", ModOps.name);
         enabled: ModOps.row-kick == 2;
         danger: true;
         clicked => { root.done(); ModOps.action("kick", ""); }
     }
-    if ModOps.row-ban > 0: ModRow {
+    if ModOps.row-ban > 0: MenuRow {
         text: @tr("Banear a {}", ModOps.name);
         enabled: ModOps.row-ban == 2;
         danger: true;
@@ -140,6 +108,7 @@ export component UserMenu inherits Rectangle {
         }
     }
     clip := TextInput {
+        accessible-role: none;
         width: 0px;
         height: 0px;
         opacity: 0;
@@ -155,31 +124,31 @@ export component UserMenu inherits Rectangle {
             return reject;
         }
     }
-    Rectangle {
+    Raised {
         x: max(4px, min(ModOps.menu-x, root.width - self.width - 8px));
         y: max(4px, min(ModOps.menu-y, root.height - self.height - 8px));
-        width: 220px;
+        width: 240px;
         height: items.preferred-height;
-        border-radius: Theme.corner(6px);
-        border-width: 1px;
-        border-color: Theme.divider;
-        background: Theme.surface-3;
         accessible-role: AccessibleRole.list;
         accessible-label: @tr("Opciones de {}", ModOps.name);
         TouchArea { }
         items := VerticalLayout {
-            padding: 4px;
+            padding: 6px;
             spacing: 1px;
-            Text {
-                height: 24px;
-                text: "  " + ModOps.name;
-                color: Theme.text-muted;
-                font-size: Theme.font-size-small;
-                font-weight: Theme.weight-title;
-                vertical-alignment: center;
-                overflow: elide;
+            Rectangle {
+                height: 28px;
+                Text {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    text: ModOps.name;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-size-small;
+                    font-weight: Theme.weight-title;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
             }
-            ModRow {
+            MenuRow {
                 text: @tr("Copiar ID de usuario");
                 clicked => {
                     clip.text = ModOps.menu-id;
@@ -188,7 +157,7 @@ export component UserMenu inherits Rectangle {
                     root.close();
                 }
             }
-            ModRow {
+            MenuRow {
                 text: @tr("Estilo del nombre");
                 clicked => {
                     NameArt.open-name = ModOps.name;
@@ -211,10 +180,11 @@ component ChoiceChip inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
     callback clicked();
-    border-radius: Theme.corner(6px);
-    border-width: root.selected || focus.has-focus ? 2px : 1px;
-    border-color: root.selected || focus.has-focus ? Theme.accent : Theme.divider;
-    background: root.selected ? Theme.accent.with-alpha(0.16) : touch.has-hover ? Theme.hover : Theme.card;
+    border-radius: Theme.radius-control;
+    border-width: focus.has-focus ? 2px : root.selected ? 1px : 0px;
+    border-color: focus.has-focus ? Theme.focus : Theme.accent;
+    background: root.selected ? Theme.accent.with-alpha(0.20) : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: AccessibleRole.radio-button;
     accessible-label: root.text;
     accessible-checked: root.selected;
@@ -248,8 +218,9 @@ component RoleCheck inherits Rectangle {
     callback clicked();
     property <bool> can: root.enabled && !root.role.locked;
     height: 34px;
-    border-radius: Theme.corner(6px);
-    background: root.can && touch.has-hover ? Theme.hover : transparent;
+    border-radius: Theme.radius-control;
+    background: root.can && touch.has-hover ? Theme.fill : transparent;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: checkbox;
     accessible-label: root.role.name;
     accessible-checked: root.role.given;
@@ -260,23 +231,9 @@ component RoleCheck inherits Rectangle {
         padding-right: 8px;
         spacing: 10px;
         opacity: root.role.locked ? 0.5 : 1;
-        Rectangle {
-            width: 18px;
-            height: 18px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 4px;
-            border-width: root.role.given ? 0px : 1px;
-            border-color: Theme.text-faint;
-            background: root.role.given ? Theme.accent-fill : transparent;
-            if root.role.given: Path {
-                width: 12px;
-                height: 12px;
-                viewbox-width: 24;
-                viewbox-height: 24;
-                stroke: Theme.on-accent;
-                stroke-width: 2px;
-                commands: "M4 12 L10 18 L20 6";
-            }
+        VerticalLayout {
+            alignment: center;
+            CheckMark { checked: root.role.given; }
         }
         Rectangle {
             width: 12px;
@@ -293,6 +250,7 @@ component RoleCheck inherits Rectangle {
             overflow: elide;
         }
     }
+    KeyAction { enabled: root.can; activate => { root.clicked(); } }
     touch := TouchArea {
         enabled: root.can;
         mouse-cursor: pointer;
@@ -307,7 +265,8 @@ export component ModerationDialog inherits Rectangle {
     popup-fade := FadeIn { }
     property <int> cols: root.page == 2 ? 2 : 3;
 
-    background: Theme.scrim;
+    // El velo sobresale lo que se desplaza el diálogo al entrar.
+    Rectangle { width: root.width + 88px; height: root.height + 88px; background: Theme.scrim; }
     opacity: popup-fade.progress;
     init => {
         keys.focus();
@@ -348,25 +307,19 @@ export component ModerationDialog inherits Rectangle {
             clicked => { root.close(); }
         }
 
-        Rectangle {
+        Raised {
             x: (parent.width - self.width) / 2;
             y: max(24px, (parent.height - self.height) / 2 - 24px);
             width: min(440px, parent.width - 48px);
             height: layout.preferred-height;
-            border-radius: Theme.corner(12px);
-            background: Theme.surface-3;
-            border-width: 1px;
-            border-color: Theme.divider;
-            drop-shadow-blur: 24px;
-            drop-shadow-color: Theme.shadow.with-alpha(0.7);
-            drop-shadow-offset-y: 6px;
+            radius: Theme.radius-panel;
             accessible-role: AccessibleRole.groupbox;
             accessible-label: title.text;
 
             TouchArea { }
 
             layout := VerticalLayout {
-                padding: 18px;
+                padding: 20px;
                 spacing: 12px;
                 title := Text {
                     text: root.page == 1 ? @tr("Expulsar a «{}»", ModOps.name)
@@ -375,7 +328,7 @@ export component ModerationDialog inherits Rectangle {
                         : root.page == 4 ? @tr("Roles de «{}»", ModOps.name)
                         : @tr("Hecho");
                     color: Theme.text;
-                    font-size: Theme.font-size-title * 1.15;
+                    font-size: Theme.type-heading;
                     font-weight: Theme.weight-bold;
                     overflow: elide;
                 }
@@ -429,7 +382,7 @@ export component ModerationDialog inherits Rectangle {
 
                 if ModOps.error != "": Rectangle {
                     height: err.preferred-height + 16px;
-                    border-radius: Theme.corner(8px);
+                    border-radius: Theme.radius-control;
                     background: Theme.danger.with-alpha(0.12);
                     err := Text {
                         x: 10px;
@@ -448,9 +401,9 @@ export component ModerationDialog inherits Rectangle {
                     Rectangle {
                         horizontal-stretch: 1;
                     }
-                    if root.page < 4: GhostButton {
-                        y: (parent.height - self.height) / 2;
-                        text: @tr("Cancelar");
+                    if root.page < 4: Action {
+                        height: 36px;
+                        label: @tr("Cancelar");
                         clicked => { root.close(); }
                     }
                     if root.page < 4: DangerButton {

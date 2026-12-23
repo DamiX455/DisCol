@@ -6,6 +6,15 @@ import { Theme } from "../theme.slint";
 export global Sidebar {
     in property <bool> folded;
     callback fold(bool);
+    // La ventana no da para la lista y el chat a la vez: se ve plegada, sin
+    // tocar lo que eligió el usuario (lo pone app.slint).
+    in-out property <bool> tight;
+    out property <bool> slim: root.folded || root.tight;
+    in property <int> offline-index: -1;
+    in property <bool> offline-folded: true;
+    callback toggle-offline();
+    in property <bool> awake;
+    callback voice-minutes(string) -> int;
 
     // --- Anchos elegidos. Lo que se ve sale de `channels-fit` y
     // `members-fit`: si no cabe todo, cede la columna y no el chat.
@@ -13,7 +22,7 @@ export global Sidebar {
     out property <length> channels-min: 200px;
     out property <length> members-min: 160px;
     out property <length> column-max: 420px;
-    // Lo mínimo del chat: uno solo, o cada uno de los dos.
+    // Lo mínimo del chat: uno solo o cada columna del mosaico.
     out property <length> chat-min: 320px;
     out property <length> pane-min: 260px;
     out property <length> handle: 6px;
@@ -29,7 +38,7 @@ export global Sidebar {
     // Ancho de la lista de canales con `room` para las dos columnas y el
     // chat, que necesita `chat`. `members`: el otro panel está abierto.
     public pure function channels-fit(room: length, chat: length, members: bool) -> length {
-        if root.folded {
+        if root.slim {
             return 64px;
         }
         let both = members && room - chat - root.channels-min >= root.members-min;
@@ -89,12 +98,30 @@ export component Splitter inherits Rectangle {
     accessible-action-increment => { root.drag(root.value + 16px); Sidebar.resized(); }
     accessible-action-decrement => { root.drag(root.value - 16px); Sidebar.resized(); }
 
+    accessible-action-default => { root.reset(); Sidebar.resized(); }
+    FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Home {
+                root.reset();
+                Sidebar.resized();
+                return accept;
+            }
+            if e.text == Key.LeftArrow || e.text == Key.RightArrow {
+                root.drag(root.value + ((e.text == Key.RightArrow) != root.mirrored ? 16px : -16px));
+                Sidebar.resized();
+                return accept;
+            }
+            return reject;
+        }
+        if self.has-focus: Rectangle { background: Theme.text; }
+    }
     property <length> from-x;
     property <length> from-value;
     Rectangle {
         width: 2px;
         background: touch.has-hover || touch.pressed ? Theme.accent : Theme.edge > 0px ? Theme.rim : transparent;
-        animate background { duration: Theme.fast; }
+        animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     }
     touch := TouchArea {
         mouse-cursor: col-resize;

@@ -6,7 +6,7 @@
 // El renderizador por software no compone capas: la opacidad de un
 // contenedor se multiplica en cada hijo.
 import { Theme } from "../theme.slint";
-import { Action, AppPrefs, Card, Heading, Hint } from "settings-controls.slint";
+import { Action, AppPrefs, Card, Heading, Hint, Segmented } from "settings-controls.slint";
 
 // Una mota: `x`/`y` de 0 a 1 sobre el área. `size` y `len` en px lógicos.
 export struct Mote {
@@ -246,45 +246,53 @@ export component AnimatedBackdrop inherits Rectangle {
     }
 }
 
+// `Choice` (visual.slint) no se puede usar aquí: importa este archivo.
+component Row inherits Rectangle {
+    in property <string> label;
+    in property <[string]> options;
+    in property <int> current;
+    callback picked(int);
+    private property <length> lead: min(200px, root.width * 0.42);
+    height: 40px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    Text { x: 0px; width: root.lead - 10px; text: root.label; color: Theme.text; font-size: Theme.font-size; vertical-alignment: center; overflow: elide; }
+    Segmented {
+        x: root.lead;
+        width: root.width - self.x;
+        label: root.label;
+        options: root.options;
+        current: root.current;
+        picked(i) => { root.picked(i); }
+    }
+}
+
 export component WallpaperTools inherits VerticalLayout {
     spacing: 8px;
     property <image> sample;
-    HorizontalLayout {
-        spacing: 8px;
-        Hint { text: @tr("Zoom"); vertical-alignment: center; }
-        for level in [100, 125, 150, 200]: Action {
-            label: level + " %";
-            active: Backdrop.enlarge == level;
-            clicked => { Backdrop.wallpaper-action("zoom", level); }
-        }
+    Row {
+        label: @tr("Zoom");
+        options: ["100 %", "125 %", "150 %", "200 %"];
+        current: Backdrop.enlarge == 100 ? 0 : Backdrop.enlarge == 125 ? 1 : Backdrop.enlarge == 150 ? 2 : Backdrop.enlarge == 200 ? 3 : -1;
+        picked(i) => { Backdrop.wallpaper-action("zoom", i == 0 ? 100 : i == 1 ? 125 : i == 2 ? 150 : 200); }
     }
-    HorizontalLayout {
-        spacing: 8px;
-        Hint { text: @tr("Horizontal"); vertical-alignment: center; }
-        for name[i] in [@tr("Izquierda"), @tr("Centro"), @tr("Derecha")]: Action {
-            label: name;
-            active: Backdrop.anchor-x == i;
-            clicked => { Backdrop.wallpaper-action("x", i); }
-        }
+    Row {
+        label: @tr("Horizontal");
+        options: [@tr("Izquierda"), @tr("Centro"), @tr("Derecha")];
+        current: Backdrop.anchor-x;
+        picked(i) => { Backdrop.wallpaper-action("x", i); }
     }
-    HorizontalLayout {
-        spacing: 8px;
-        Hint { text: @tr("Vertical"); vertical-alignment: center; }
-        for name[i] in [@tr("Arriba"), @tr("Centro"), @tr("Abajo")]: Action {
-            label: name;
-            active: Backdrop.anchor-y == i;
-            clicked => { Backdrop.wallpaper-action("y", i); }
-        }
+    Row {
+        label: @tr("Vertical");
+        options: [@tr("Arriba"), @tr("Centro"), @tr("Abajo")];
+        current: Backdrop.anchor-y;
+        picked(i) => { Backdrop.wallpaper-action("y", i); }
     }
-    HorizontalLayout {
-        spacing: 8px;
-        Hint { text: @tr("Desenfoque"); vertical-alignment: center; }
-        for level[i] in [0, 4, 12]: Action {
-            property <[string]> names: [@tr("Ninguno"), @tr("Suave"), @tr("Intenso")];
-            label: self.names[i];
-            active: Backdrop.softness == level;
-            clicked => { Backdrop.wallpaper-action("blur", level); }
-        }
+    Row {
+        label: @tr("Desenfoque");
+        options: [@tr("Ninguno"), @tr("Suave"), @tr("Intenso")];
+        current: Backdrop.softness == 0 ? 0 : Backdrop.softness == 4 ? 1 : Backdrop.softness == 12 ? 2 : -1;
+        picked(i) => { Backdrop.wallpaper-action("blur", i == 0 ? 0 : i == 1 ? 4 : 12); }
     }
     HorizontalLayout {
         spacing: 8px;
@@ -305,13 +313,10 @@ export component WallpaperTools inherits VerticalLayout {
 export component BackdropFluency inherits Card {
     Heading { text: @tr("Fluidez del fondo"); }
     Hint { text: @tr("Cuántas veces por segundo se mueve el fondo de la ventana. Si tu PC va justo, baja sola y vuelve a subir."); }
-    HorizontalLayout {
-        spacing: 8px;
-        for fps[i] in [15, 30, 60]: Action {
-            property <[string]> names: [@tr("Ahorro (15)"), @tr("Media (30)"), @tr("Suave (60)")];
-            label: self.names[i];
-            active: Backdrop.fluency == fps;
-            clicked => { Backdrop.wallpaper-action("fps", fps); }
-        }
+    Segmented {
+        label: @tr("Fluidez del fondo");
+        options: [@tr("Ahorro (15)"), @tr("Media (30)"), @tr("Suave (60)")];
+        current: Backdrop.fluency == 15 ? 0 : Backdrop.fluency == 30 ? 1 : 2;
+        picked(i) => { Backdrop.wallpaper-action("fps", i == 0 ? 15 : i == 1 ? 30 : 60); }
     }
 }

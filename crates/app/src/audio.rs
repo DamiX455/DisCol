@@ -19,6 +19,7 @@ use std::time::Duration;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample, StreamConfig, StreamError};
 use dl_voice::eq::BANDS;
+use dl_voice::processing::{Echo, Gain};
 use dl_voice::rtp::RtpHeader;
 use dl_voice::{
     CaptureBuffer, Decoder, DeviceLost, E2ee, Encoder, Eq, FRAME_SAMPLES, JitterBuffer, LossWindow,
@@ -30,6 +31,16 @@ use tokio::sync::oneshot;
 use crate::audio_prefs;
 use crate::call_stats;
 use crate::denoise::Stage;
+#[cfg(windows)]
+#[path = "audio_wasapi.rs"]
+mod wasapi;
+
+// Una sola captura de llamada. La prueba de micrófono y las notas de voz
+// abren CPAL directamente y no publican un estado de cancelación.
+static NATIVE_ECHO: AtomicBool = AtomicBool::new(false);
+pub fn native_echo() -> bool {
+    NATIVE_ECHO.load(Ordering::Relaxed)
+}
 
 /// Longest wait for the audio thread to open a device.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(3);
@@ -219,7 +230,7 @@ fn pick_device(ids: &[String], wanted: Option<&str>) -> Pick {
 
 /// The chosen device by id, the default if none is chosen, or `None`
 /// (with `missing` set) if the chosen one is gone: never another device.
-fn choose_device(
+pub(crate) fn choose_device(
     devices: Option<impl Iterator<Item = cpal::Device>>,
     wanted: Option<Choice>,
     default: impl FnOnce() -> Option<cpal::Device>,
@@ -282,21 +293,50 @@ enum Command {
 /// use a fake (slow) device.
 trait Backend {
     type Stream;
+    fn service(_stream: &mut Self::Stream) -> Result<bool, DeviceLost> {
+        Ok(false)
+    }
     fn open_input(&mut self, lost: &Arc<Lost>) -> Result<(Self::Stream, Capture), DeviceLost>;
     fn open_output(&mut self, lost: &Arc<Lost>) -> Result<(Self::Stream, Playback), DeviceLost>;
 }
 
 struct Cpal(cpal::Host);
 
-impl Backend for Cpal {
-    type Stream = cpal::Stream;
+enum CallStream {
+    Ordinary {
+        _stream: cpal::Stream,
+    },
+    #[cfg(windows)]
+    Communications(wasapi::Input),
+}
 
-    fn open_input(&mut self, lost: &Arc<Lost>) -> Result<(cpal::Stream, Capture), DeviceLost> {
-        open_input(&self.0, lost)
+impl Backend for Cpal {
+    type Stream = CallStream;
+
+    fn service(_stream: &mut Self::Stream) -> Result<bool, DeviceLost> {
+        #[cfg(windows)]
+        if let CallStream::Communications(input) = _stream {
+            input.read().map_err(|_| DeviceLost::Input)?;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
-    fn open_output(&mut self, lost: &Arc<Lost>) -> Result<(cpal::Stream, Playback), DeviceLost> {
+    fn open_input(&mut self, lost: &Arc<Lost>) -> Result<(Self::Stream, Capture), DeviceLost> {
+        #[cfg(windows)]
+        if audio_prefs::processing().0
+            && let Some((input, capture)) = wasapi::Input::open(&self.0)
+        {
+            INPUT_MISSING.store(false, Ordering::Relaxed);
+            return Ok((CallStream::Communications(input), capture));
+        }
+        open_input(&self.0, lost)
+            .map(|(_stream, capture)| (CallStream::Ordinary { _stream }, capture))
+    }
+
+    fn open_output(&mut self, lost: &Arc<Lost>) -> Result<(Self::Stream, Playback), DeviceLost> {
         open_output(&self.0, lost)
+            .map(|(_stream, playback)| (CallStream::Ordinary { _stream }, playback))
     }
 }
 
@@ -317,6 +357,8 @@ pub struct Devices {
     lost: Arc<Lost>,
     pub capture: Option<Capture>,
     pub playback: Option<Playback>,
+    echo_requested: bool,
+    processing_generation: u64,
 }
 
 impl Default for Devices {
@@ -339,6 +381,8 @@ impl Devices {
             lost: Arc::default(),
             capture: None,
             playback: None,
+            echo_requested: false,
+            processing_generation: 0,
         }
     }
 
@@ -382,9 +426,20 @@ impl Devices {
     }
 
     pub async fn open_input(&mut self) -> Result<(), DeviceLost> {
+        self.processing_generation = audio_prefs::generation();
+        self.echo_requested = audio_prefs::processing().0;
         self.lost.input.store(false, Ordering::Relaxed);
         self.capture = Some(self.open(Command::OpenInput, DeviceLost::Input).await?);
         Ok(())
+    }
+
+    pub fn reopen_for_echo(&mut self) -> bool {
+        let generation = audio_prefs::generation();
+        if self.capture.is_none() || self.processing_generation == generation {
+            return false;
+        }
+        self.processing_generation = generation;
+        self.echo_requested != audio_prefs::processing().0
     }
 
     pub fn close_input(&mut self) {
@@ -435,7 +490,29 @@ fn device_thread<B: Backend>(
 ) {
     let mut input: Option<B::Stream> = None;
     let mut output: Option<B::Stream> = None;
-    while let Ok(command) = commands.recv() {
+    loop {
+        // WASAPI sin callbacks: consumir paquetes solo con captura activa.
+        // El mismo hilo posee las interfaces COM hasta cerrar el dispositivo.
+        let polling = match input.as_mut().map(B::service) {
+            Some(Ok(polling)) => polling,
+            Some(Err(_)) => {
+                input = None;
+                lost.input.store(true, Ordering::Relaxed);
+                false
+            }
+            None => false,
+        };
+        let command = if polling {
+            match commands.recv_timeout(Duration::from_millis(8)) {
+                Ok(command) => command,
+                Err(std_mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(std_mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        } else if let Ok(command) = commands.recv() {
+            command
+        } else {
+            break;
+        };
         match command {
             Command::OpenInput(reply) => {
                 input = None;
@@ -634,6 +711,10 @@ pub struct Outgoing {
     vad: Vad,
     /// RNNoise and the voice threshold (`crate::denoise`).
     denoise: Stage,
+    echo: Option<Echo>,
+    gain: Option<Gain>,
+    processing_generation: Option<u64>,
+    local_echo: bool,
     capture: Option<CaptureBuffer>,
     /// Device samples not yet consumed (an incomplete L/R pair).
     pending: Vec<f32>,
@@ -657,6 +738,10 @@ impl Outgoing {
             encoder: Encoder::new().ok()?,
             vad: Vad::new(denoise.threshold()),
             denoise,
+            echo: None,
+            gain: None,
+            processing_generation: None,
+            local_echo: false,
             capture: None,
             pending: Vec::new(),
             opus: [0; 1500],
@@ -683,6 +768,9 @@ impl Outgoing {
     pub fn set_format(&mut self, format: Option<(u32, u16)>) -> bool {
         let was = self.vad.is_speaking();
         self.denoise.reset();
+        self.echo = None;
+        self.gain = None;
+        self.processing_generation = None;
         self.held_len = 0;
         self.vad = Vad::new(self.denoise.threshold());
         self.capture = format.and_then(|(rate, channels)| CaptureBuffer::new(rate, channels));
@@ -772,6 +860,28 @@ impl Outgoing {
         total - input.len()
     }
 
+    pub fn reference(&mut self, mix: &StereoFrame) {
+        if let Some(echo) = &mut self.echo {
+            echo.reference(mix);
+        }
+    }
+
+    fn refresh_processing(&mut self) {
+        let generation = audio_prefs::generation();
+        if self.processing_generation != Some(generation) {
+            let (echo, agc) = audio_prefs::processing();
+            self.local_echo = echo;
+            if agc != self.gain.is_some() {
+                self.gain = agc.then(Gain::default);
+            }
+            self.processing_generation = Some(generation);
+        }
+        let active = self.local_echo && !native_echo();
+        if active != self.echo.is_some() {
+            self.echo = active.then(Echo::default);
+        }
+    }
+
     /// One 20 ms frame at 48 kHz mono; its packets are held until
     /// [`Self::flush`]. Over [`HELD_PACKETS`] they are dropped.
     fn frame(&mut self, pcm: &MonoFrame, transport: &mut Transport, mut e2ee: Option<&mut E2ee>) {
@@ -780,7 +890,25 @@ impl Outgoing {
         if let Some(threshold) = self.denoise.refresh() {
             self.vad.set_threshold(threshold);
         }
-        let pcm = self.denoise.apply(pcm);
+        self.refresh_processing();
+        let mut clean;
+        let pcm = if let Some(echo) = &mut self.echo {
+            clean = *pcm;
+            echo.cancel(&mut clean);
+            &clean
+        } else {
+            pcm
+        };
+        let threshold = self.denoise.threshold();
+        let detected = self.denoise.apply(pcm);
+        let mut adjusted;
+        let pcm = if let Some(gain) = &mut self.gain {
+            adjusted = *detected;
+            gain.apply(&mut adjusted, threshold);
+            &adjusted
+        } else {
+            detected
+        };
         self.power = self.power.max(power(pcm));
         let Some(len) = self.encoder.encode(pcm, &mut self.opus) else {
             self.ts = self.ts.wrapping_add(FRAME_SAMPLES as u32);
@@ -789,30 +917,31 @@ impl Outgoing {
         let (ssrc, seq, ts) = (self.ssrc, &mut self.seq, &mut self.ts);
         let (dave, held, held_len) = (&mut self.dave, &mut self.held, &mut self.held_len);
         let mut sent = false;
-        self.vad.process_encoded(pcm, &self.opus[..len], |opus| {
-            let payload: &[u8] = match e2ee.as_deref_mut() {
-                Some(e2ee) => {
-                    if !e2ee.encrypt_opus(opus, dave) {
-                        return;
+        self.vad
+            .process_encoded(detected, &self.opus[..len], |opus| {
+                let payload: &[u8] = match e2ee.as_deref_mut() {
+                    Some(e2ee) => {
+                        if !e2ee.encrypt_opus(opus, dave) {
+                            return;
+                        }
+                        dave
                     }
-                    dave
+                    None => opus,
+                };
+                let header = RtpHeader {
+                    seq: *seq,
+                    ts: *ts,
+                    ssrc,
+                };
+                if let Some(slot) = held.get_mut(*held_len)
+                    && transport.seal(header, payload, slot).is_some()
+                {
+                    *held_len += 1;
                 }
-                None => opus,
-            };
-            let header = RtpHeader {
-                seq: *seq,
-                ts: *ts,
-                ssrc,
-            };
-            if let Some(slot) = held.get_mut(*held_len)
-                && transport.seal(header, payload, slot).is_some()
-            {
-                *held_len += 1;
-            }
-            *seq = seq.wrapping_add(1);
-            *ts = ts.wrapping_add(FRAME_SAMPLES as u32);
-            sent = true;
-        });
+                *seq = seq.wrapping_add(1);
+                *ts = ts.wrapping_add(FRAME_SAMPLES as u32);
+                sent = true;
+            });
         if !sent {
             // Time passes for the receivers even when nothing is sent.
             self.ts = self.ts.wrapping_add(FRAME_SAMPLES as u32);

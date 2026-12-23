@@ -36,7 +36,7 @@ fn deadline(now: Instant, seconds: f64, cap: Duration) -> Instant {
 
 #[derive(Debug, Default)]
 pub struct RateLimiter {
-    /// Discord limita por hash de bucket + parámetro mayor (canal).
+    /// Discord limita por hash de bucket + parámetro mayor (canal o servidor).
     buckets: HashMap<Route, Bucket>,
     /// Vencimiento por bucket y canal, o por ruta si aún no se conoce el bucket.
     blocked_until: HashMap<String, Instant>,
@@ -133,7 +133,12 @@ impl RateLimiter {
             .as_deref()
             .filter(|s| (1..=MAX_BUCKET_BYTES).contains(&s.len()))
         {
-            let key = format!("{bucket}:{}", route.channel());
+            let major = route
+                .as_str()
+                .split_once(" /guilds/")
+                .and_then(|(_, path)| path.split('/').next())
+                .unwrap_or_else(|| route.channel());
+            let key = format!("{bucket}:{major}");
             if !self.buckets.contains_key(route) && self.buckets.len() >= MAX_ENTRIES {
                 self.sweep(now, true);
                 if self.buckets.len() >= MAX_ENTRIES {
@@ -470,6 +475,25 @@ mod tests {
         rl.update(&a, &h(0), now);
         assert!(rl.wait_for(&b, now).is_some());
         assert!(rl.wait_for(&c, now).is_some());
+    }
+
+    #[test]
+    fn guild_buckets_isolate_local_but_not_global_limits() {
+        let mut rl = RateLimiter::new();
+        let now = Instant::now();
+        let guild =
+            |id| crate::rest::route_of(crate::rest::Method::Get, &format!("/guilds/{id}/roles"));
+        let h = RateHeaders {
+            bucket: Some("abc".into()),
+            ..Default::default()
+        };
+        rl.update(&guild(1), &h, now);
+        rl.update(&guild(2), &h, now);
+        rl.on_429(&guild(1), 5.0, false, now);
+        assert_eq!(rl.wait_for(&guild(2), now), None);
+        rl.on_429(&guild(1), 2.0, true, now);
+        assert_eq!(rl.wait_for(&guild(2), now), Some(Duration::from_secs(2)));
+        assert_eq!(rl.wait_for(&guild(1), now), Some(Duration::from_secs(5)));
     }
 
     #[test]

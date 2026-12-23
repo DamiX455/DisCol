@@ -90,6 +90,8 @@ export component FindBar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             GhostButton {
+                height: 28px;
+                width: 28px;
                 text: "▲";
                 accessible-label: @tr("Coincidencia anterior");
                 clicked => { root.step(1); }
@@ -98,6 +100,8 @@ export component FindBar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             GhostButton {
+                height: 28px;
+                width: 28px;
                 text: "▼";
                 accessible-label: @tr("Coincidencia siguiente");
                 clicked => { root.step(-1); }
@@ -106,6 +110,8 @@ export component FindBar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             GhostButton {
+                height: 28px;
+                width: 28px;
                 text: "×";
                 accessible-label: @tr("Cerrar la búsqueda");
                 clicked => { root.closed(); }

@@ -189,8 +189,8 @@ struct State {
     panel: Option<(u64, Listing)>,
     create: Option<Create>,
     /// Resumen de los hilos del canal abierto, para saber si cambió algo.
-    /// Una por lado (dos chats en paralelo).
-    summary: [u64; 2],
+    /// Una por columna del mosaico.
+    summary: [u64; 3],
 }
 
 thread_local! {
@@ -946,7 +946,7 @@ pub(super) fn conversation_changed(c: &Controller) {
 
 /// Suelta los hilos de visita, menos los que se ven en algún lado.
 pub(super) fn leave(c: &Controller) {
-    let open = [c.state.borrow().open, panes::idle_open(c)];
+    let open = panes::channels(c);
     let keep: Vec<u64> = open.into_iter().flatten().collect();
     lock(&c.store).leave_threads(&keep);
 }
@@ -1087,10 +1087,9 @@ pub(super) fn on_update(c: &Controller, u: &UiUpdate) -> bool {
             false
         }
         UiUpdate::Messages(ch) => {
-            let in_open = lock(&c.store).thread(*ch).is_some_and(|t| {
-                let parent = Some(t.parent_id);
-                c.state.borrow().open == parent || panes::idle_open(c) == parent
-            });
+            let in_open = lock(&c.store)
+                .thread(*ch)
+                .is_some_and(|t| panes::channels(c).contains(&Some(t.parent_id)));
             if in_open {
                 refresh_summaries(c);
             }

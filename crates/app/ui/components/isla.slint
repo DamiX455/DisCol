@@ -1,0 +1,71 @@
+import { Theme } from "../theme.slint";
+import { KeyAction } from "common.slint";
+import { DiscolFy, Transport } from "discolfy.slint";
+
+// Una entrada por productor. La cola se compacta al terminar cada actividad.
+export global Island {
+    in-out property <string> download;
+}
+
+export component Isla inherits Rectangle {
+    in property <string> call;
+    in property <string> download;
+    in property <string> music;
+    // La canción está a la vista: el hueco crece para dejar sitio a sus botones.
+    out property <bool> on-music: root.music != "" && root.current == root.music;
+    private property <[string]> queue: root.call != ""
+        ? (root.download != "" ? (root.music != "" ? [root.call, root.download, root.music] : [root.call, root.download])
+                              : (root.music != "" ? [root.call, root.music] : [root.call]))
+        : root.download != "" ? (root.music != "" ? [root.download, root.music] : [root.download])
+                              : root.music != "" ? [root.music] : [];
+    private property <int> index;
+    private property <bool> expanded: touch.has-hover || key.has-focus;
+    private property <string> current: root.queue.length > 0 ? root.queue[min(root.index, root.queue.length - 1)] : "";
+    changed queue => { root.index = 0; }
+    callback open-call();
+    callback open-download();
+    function next() {
+        if root.queue.length > 1 { root.index = Math.mod(root.index + 1, root.queue.length); }
+        else if root.call != "" { root.open-call(); }
+        else if root.download != "" { root.open-download(); }
+        else if root.music != "" { DiscolFy.toggle-panel(); }
+    }
+    accessible-role: button;
+    accessible-label: root.queue.length > 1 ? @tr("{} · Mostrar la siguiente actividad", root.current) : root.current;
+    accessible-action-default => { root.next(); }
+    height: 26px;
+    callback hover(bool);
+    changed expanded => { root.hover(root.expanded); }
+    border-radius: 13px;
+    background: touch.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    border-color: Theme.rim;
+    border-width: Theme.contrast ? 1px : 0px;
+    if !root.on-music: Rectangle { x: 11px; width: 6px; height: 6px; border-radius: 3px; background: root.current == root.call ? Theme.voice : Theme.accent; }
+    if root.on-music: Rectangle {
+        x: 3px; width: 20px; height: 20px; border-radius: 10px; clip: true;
+        background: Theme.fill-pressed;
+        Image { source: DiscolFy.art; width: 100%; height: 100%; image-fit: cover; }
+    }
+    Text {
+        x: root.on-music ? 30px : 24px;
+        width: max(0px, parent.width - self.x - (transport.visible ? 104px : 8px));
+        text: root.current;
+        vertical-alignment: center;
+        font-size: Theme.font-size-small;
+        color: Theme.text;
+        overflow: elide;
+    }
+    key := KeyAction { ring: 13px; activate => { root.next(); } }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.next(); }
+        // Dentro del área: pasar por los botones no encoge la isla.
+        transport := Transport {
+            x: parent.width - self.width - 5px;
+            width: 92px;
+            size: 24px;
+            visible: root.on-music && root.width >= 220px;
+        }
+    }
+}

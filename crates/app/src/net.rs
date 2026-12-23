@@ -438,6 +438,7 @@ pub fn browser_request(
 ) -> Option<tokio_tungstenite::tungstenite::handshake::client::Request> {
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
     use tokio_tungstenite::tungstenite::http::HeaderValue as WsValue;
+    crate::guard::contact(url, t!("Eventos y voz"));
     let mut req = url.into_client_request().ok()?;
     if url.starts_with("wss://") {
         let id = dl_core::identity::current();
@@ -523,7 +524,7 @@ async fn run(
     // texts, channel opening or read marks.
     let mut upload_rest = rest.sibling();
     let (uploads, mut upload_jobs) = mpsc::channel(UPLOAD_QUEUE);
-    let activity = activity_loop(rest.sibling(), &store, &search_tx.presence);
+    let activity = activity_loop(&store, &search_tx.presence);
     let exit = tokio::select! {
         e = gateway(&config, &mut session, &store, emit, save, link) => e,
         e = command_loop(&mut rest, &store, emit, &mut commands, &mut images, &voice_events, &uploads, &stop, &search_tx) => e,
@@ -1972,6 +1973,7 @@ impl Rest {
                 }
             }
             let builder = template.try_clone().ok_or(NetError::BadRequest)?;
+            crate::guard::contact(&self.base, t!("Mensajes y servidores"));
             let resp = builder.send().await.map_err(|e| {
                 if e.is_timeout() {
                     NetError::Timeout
@@ -2685,19 +2687,10 @@ async fn set_presence(
     rest.call_detailed(&p::patch_settings(&new)).await.map(drop)
 }
 
-/// Our game and Spotify (see `activity`): op 3 with the current status.
-async fn activity_loop(mut rest: Rest, store: &Mutex<Store>, presence: &PresenceTx) {
+/// Our game and music (see `activity`): op 3 with the current status.
+async fn activity_loop(store: &Mutex<Store>, presence: &PresenceTx) {
     use dl_core::presence as p;
     crate::activity::run(
-        async |req: Request| {
-            rest.call(&req).await.map_err(|e| match e {
-                NetError::RateLimited | NetError::Network | NetError::Timeout => {
-                    crate::activity::Fail::Later
-                }
-                NetError::Status(s) if s >= 500 => crate::activity::Fail::Later,
-                _ => crate::activity::Fail::Refused,
-            })
-        },
         || lock(store).me().id,
         |activities| {
             let s = lock(store);

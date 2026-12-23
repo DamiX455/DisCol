@@ -61,6 +61,8 @@ mod card;
 mod chat_gif;
 #[path = "ui/chat_video.rs"]
 mod chat_video;
+#[path = "ui/diagnostics.rs"]
+pub(crate) mod diagnostics;
 #[path = "ui/editor.rs"]
 mod editor;
 #[path = "ui/extras.rs"]
@@ -95,10 +97,14 @@ mod moderation;
 mod modes_ui;
 #[path = "ui/names.rs"]
 mod names;
+#[path = "ui/navigation.rs"]
+mod navigation;
 #[path = "ui/panes.rs"]
 mod panes;
 #[path = "ui/people.rs"]
 mod people;
+#[path = "ui/photo_color.rs"]
+mod photo_color;
 #[path = "ui/picker.rs"]
 mod picker;
 #[path = "ui/privacy_ui.rs"]
@@ -724,7 +730,7 @@ fn spans_and_emoji(
             Span::Italic(t) => ("italic", t.to_owned()),
             Span::Strike(t) => ("strike", t.to_owned()),
             Span::Code(t) => ("code", t.to_owned()),
-            Span::CodeBlock { code, .. } => ("codeblock", code.trim_matches('\n').to_owned()),
+            Span::CodeBlock { lang, code } => ("codeblock", messages::code_block(lang, code)),
             Span::Spoiler(t) => ("spoiler", t.to_owned()),
             // Con su id, para abrir su ficha.
             Span::UserMention(id) => (
@@ -991,6 +997,7 @@ pub fn format_size(bytes: u32) -> String {
 /// An attachment as the UI shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct AttachmentData {
+    pub placeholder: Option<[u8; 3]>,
     pub clip: Option<chat_video::Clip>,
     pub name: String,
     pub size: String,
@@ -1041,6 +1048,7 @@ pub fn attachment_data(a: &Attachment) -> AttachmentData {
         })
         .flatten();
     AttachmentData {
+        placeholder: a.placeholder.as_deref().and_then(photo_color::thumbhash),
         name: display_line(&a.filename),
         size: format_size(a.size),
         url: if cdn::allowed(&a.url) {
@@ -1305,7 +1313,19 @@ pub fn visible_requests<'a>(
     now: Instant,
 ) -> Vec<&'a ImageReq> {
     let mut out = Vec::new();
-    for row in rows.iter().filter(|r| shown.contains(&r.id.as_str())) {
+    // build_rows conserva el orden numérico de Discord y añade p<secuencia>
+    // al final. Comparar longitud y dígitos evita convertir cada id a u64.
+    fn order(id: &str) -> (bool, usize, &str) {
+        (id.starts_with('p'), id.len(), id)
+    }
+    for (n, &id) in shown.iter().enumerate() {
+        if shown[..n].contains(&id) {
+            continue;
+        }
+        let Ok(index) = rows.binary_search_by(|r| order(&r.id).cmp(&order(id))) else {
+            continue;
+        };
+        let row = &rows[index];
         for req in row.images() {
             if !cached(&req.key)
                 && !out.iter().any(|r: &&ImageReq| r.key == req.key)
@@ -1477,6 +1497,7 @@ pub struct RowData {
     pub spans: Vec<(&'static str, String)>,
     pub edited: bool,
     pub reply_to: String,
+    pub reply_avatar: Option<Box<ImageReq>>,
     pub reactions: Vec<ReactionData>,
     pub group_start: bool,
     pub mentions_me: bool,
@@ -1554,6 +1575,7 @@ fn span_items(
             // A link button carries «label␟url» and a mention «@name␟id»;
             // the rest have no URL.
             let (text, url) = match *k {
+                "codeblock" => messages::split_code(t),
                 "button-link" | "mention" => t.split_once(messages::LINK_SEP).unwrap_or((t, "")),
                 _ => (t.as_str(), ""),
             };
@@ -1595,6 +1617,7 @@ impl RowData {
     pub fn images(&self) -> impl Iterator<Item = &ImageReq> {
         self.avatar
             .iter()
+            .chain(self.reply_avatar.as_deref())
             .chain(self.emojis.iter().flatten())
             .chain(self.attachments.iter().filter_map(|a| a.image.as_ref()))
             .chain(self.embeds.iter().flat_map(|e| {
@@ -1672,6 +1695,7 @@ impl RowData {
                 .iter()
                 .enumerate()
                 .map(|(i, a)| AttachmentItem {
+                    photo_color: photo_color::get(a),
                     gif: if a.gif.is_empty() {
                         SharedString::default()
                     } else {
@@ -1773,6 +1797,7 @@ impl RowData {
             spans,
             edited: self.edited,
             reply_to: self.reply_to.as_str().into(),
+            reply_avatar: image_of(self.reply_avatar.as_deref(), img),
             reactions,
             group_start: self.group_start,
             mentions_me: self.mentions_me,
@@ -2096,7 +2121,12 @@ fn reply_line(
     chan: &dyn Fn(u64) -> Option<String>,
 ) -> String {
     use crate::compose::{Mentions, Named, collapse};
-    let (author, text) = match (msgs.iter().find(|x| x.id == id), quoted) {
+    let (author, text) = match (
+        msgs.binary_search_by_key(&id, |m| m.id)
+            .ok()
+            .map(|i| &msgs[i]),
+        quoted,
+    ) {
         (Some(x), _) => (&x.author, dl_core::message_extra::quote(x)),
         (None, Some(q)) if store.is_blocked(q.author.id) => return t!("Mensaje bloqueado").into(),
         (None, Some(q)) => (&q.author, q.text.clone()),
@@ -2130,6 +2160,25 @@ pub fn build_rows(
     let guild = store.channel_ref(channel).and_then(|c| c.guild);
     let known = |id: u64| user_name(store, guild, Some(channel), id);
     let chan = |id: u64| channel_name(store, id);
+    let reply_avatar = |id, quoted: Option<&dl_core::message_extra::Quoted>| {
+        let user = msgs
+            .binary_search_by_key(&id, |m| m.id)
+            .ok()
+            .map(|i| &msgs[i].author)
+            .or_else(|| quoted.map(|q| &q.author))?;
+        if store.is_blocked(user.id) {
+            return None;
+        }
+        let (_, hash) = store.user_look(guild, user);
+        let hash = hash.as_deref()?;
+        let side = scaled(16, scale);
+        Some(Box::new(ImageReq {
+            url: cdn::avatar(user.id, hash, side)?,
+            key: ImageKey::Avatar(user.id, hash.into(), side_key(side)),
+            w: side,
+            h: side,
+        }))
+    };
     let mut rows = Vec::with_capacity(msgs.len() + pending.len());
     let mut prev: Option<(u64, u64)> = None;
     for m in msgs {
@@ -2200,6 +2249,9 @@ pub fn build_rows(
         rows.push(RowData {
             key,
             id: m.id.to_string(),
+            reply_avatar: m
+                .referenced_id
+                .and_then(|id| reply_avatar(id, extra.and_then(|x| x.quoted.as_deref()))),
             author_id: m.author.id,
             initials: initials(&author).chars().take(2).collect(),
             avatar: avatar_req(m.author.id, avatar.as_deref(), scale),
@@ -2272,6 +2324,7 @@ pub fn build_rows(
             invites: Vec::new(),
             spans,
             edited: false,
+            reply_avatar: p.reply_to.and_then(|id| reply_avatar(id, None)),
             reply_to: match p.reply_to {
                 Some(r) => reply_line(store, guild, r, msgs, None, &known, &chan),
                 None => String::new(),
@@ -2810,6 +2863,7 @@ fn thumb_image(t: &files::Thumb) -> slint::Image {
 
 #[derive(Default)]
 struct State {
+    history: navigation::History,
     selection: Option<Selection>,
     open: Option<u64>,
     /// Mirror of the messages model: row key and fingerprint.
@@ -2868,6 +2922,7 @@ struct Controller {
     /// Rows of the active chat (`panes` swaps it with the other side's).
     messages: RefCell<Rc<VecModel<MessageItem>>>,
     typing_timer: RefCell<Timer>,
+    announcement: Timer,
     /// The second chat, when there are two side by side.
     panes: panes::Sides,
     /// Runs only while there are pending rows.
@@ -3009,6 +3064,15 @@ fn current() -> Option<Rc<Controller>> {
     CURRENT.with(|c| c.borrow().clone())
 }
 
+/// Canción de muestra, sin red ni YouTube Music.
+#[cfg(feature = "mock")]
+#[allow(dead_code)] // solo la app falsa
+pub fn music_script(mode: &str) {
+    if let Some(c) = current() {
+        crate::music::demo(&c.window, mode);
+    }
+}
+
 #[cfg(windows)]
 pub(crate) fn season_changed() {
     if let Some(c) = current() {
@@ -3077,7 +3141,7 @@ pub fn show_main() {
     }
 }
 
-/// Our own game or Spotify changed (`activity`, on the UI thread).
+/// Our own game or music changed (`activity`, on the UI thread).
 pub fn activity_changed() {
     if let Some(c) = current() {
         extras::activity_changed(&c);
@@ -3408,6 +3472,7 @@ pub fn quit_app() {
 fn close_all() -> Option<JoinHandle<()>> {
     crate::music::shutdown();
     let join = CURRENT.with(|c| c.borrow_mut().take()).and_then(|c| {
+        panes::hide_float(&c);
         c.stop.shutdown();
         c.balloon_timer.stop();
         chat_video::stop(&c);
@@ -3527,6 +3592,7 @@ pub fn show_login(spawner: Spawner, notice: &str) -> Result<(), slint::PlatformE
     idioma::bundle();
     names::apply_font(&login.global::<crate::Theme>());
     visual::login(&login.global::<crate::Theme>());
+    crate::plugins::login_theme(&login);
     login.set_error(notice.into());
     start_qr(Rc::clone(&spawner));
     let weak = login.as_weak();
@@ -3568,6 +3634,7 @@ pub fn show_login(spawner: Spawner, notice: &str) -> Result<(), slint::PlatformE
         CloseRequestResponse::HideWindow
     });
     login.show()?;
+    crate::season::titlebar::palette(login.window(), &login.global::<crate::Theme>());
     LOGIN.with(|l| *l.borrow_mut() = Some(login));
     Ok(())
 }
@@ -3731,6 +3798,7 @@ pub fn open_app(spawner: Spawner, token: Token) -> Result<(), slint::PlatformErr
         channels,
         messages: RefCell::new(messages),
         typing_timer: RefCell::default(),
+        announcement: Timer::default(),
         panes: panes::Sides::default(),
         pending_timer: Timer::default(),
         offset_min: crate::system::utc_offset_minutes(),
@@ -4105,6 +4173,7 @@ impl Controller {
         // window, so they never act outside it (no global hook).
         let weak_c: Weak<Controller> = Rc::downgrade(self);
         let mut pinch = attachment_tools::Pinch::default();
+        let mut navigation = navigation::Input::default();
         let mut wheel = scroll::Wheel::default();
         w.window().on_winit_window_event(move |_, event| {
             let Some(c) = weak_c.upgrade() else {
@@ -4119,9 +4188,15 @@ impl Controller {
             if crate::season::input(&c.window, event) || hotkeys::input(&c, event) {
                 return EventResult::PreventDefault;
             }
+            if navigation.handle(&c, event) {
+                return EventResult::PreventDefault;
+            }
             sidebar::input(&c, event);
             match event {
                 WindowEvent::Focused(focused) => {
+                    if *focused && crate::guard::hidden() && !tray::active() {
+                        c.show_window();
+                    }
                     hotkeys::focus(&c, *focused);
                     c.keys.borrow_mut().focus(*focused);
                     crate::animated_bg::set_focused(*focused);
@@ -4213,6 +4288,7 @@ impl Controller {
         visual::connect(self);
         call_view::connect(self);
         audio_ui::connect(self);
+        diagnostics::connect(&self.window);
         image_rest::connect(self);
         editor::connect(self);
         extras::connect(self);
@@ -4229,6 +4305,7 @@ impl Controller {
         messages::connect(self);
         soundboard::connect(self);
         sounds_ui::connect(self);
+        crate::sounds::connect(&self.window);
         privacy_ui::connect(self);
         modes_ui::connect(self);
         spell_ui::connect(self);
@@ -4252,14 +4329,19 @@ impl Controller {
 
     /// Frees the message rows while hidden; the Store keeps the data.
     fn release_rows(&self) {
+        panes::hide_float(self);
         crate::season::hidden(&self.window);
         hotkeys::focus(self, false);
         crate::system::remember_window(self.window.window());
         self.visible.set(false);
+        self.window.global::<crate::Sidebar>().set_awake(false);
         crate::animated_bg::hidden();
+        self.window.global::<crate::Gallery>().invoke_close();
         names::hidden(self);
         chat_video::stop(self);
-        chat_gif::stop(self);
+        crate::music::window(None);
+        chat_gif::focus(self, false);
+        photo_color::clear();
         menu::hidden();
         extras::hidden(self);
         voice_notes::hidden(self);
@@ -4275,6 +4357,7 @@ impl Controller {
         self.clear_messages(open);
         panes::in_idle(self, || self.clear_rows());
         self.images.borrow_mut().clear();
+        privacy_ui::clear_avatars();
         self.owners.borrow_mut().clear();
         self.state.borrow_mut().images = ImageTracker::default();
         // The icons in the lists hold their pixels too.
@@ -4302,10 +4385,13 @@ impl Controller {
             self.visible.set(!was_hidden);
             return false;
         }
+        chat_gif::focus(self, true);
+        privacy_ui::restore(self);
         // The window was rebuilt on show (`system::prepare_process`).
         crate::system::after_show(self.window.window());
         if let Some(h) = crate::system::native_hwnd(self.window.window()) {
             crate::system::bring_to_front(h);
+            crate::music::window(Some(h));
         }
         if was_hidden {
             arrivals::discard(self, self.state.borrow().open);
@@ -4326,7 +4412,7 @@ impl Controller {
         if self.focused() == Some(ch) {
             return !panes::visiting(self) || self.window.get_dual();
         }
-        panes::idle_open(self) == Some(ch)
+        panes::idle_side(self, ch).is_some()
             && !panes::visiting(self)
             && self.window.get_dual()
             && self.focused_window()
@@ -4339,14 +4425,16 @@ impl Controller {
 
     fn focused(&self) -> Option<u64> {
         let visible = self.visible.get();
-        let focus = visible
-            && crate::system::is_foreground(crate::system::native_hwnd(self.window.window()));
+        let focus = self.focused_window() || (!panes::visiting(self) && panes::float_focused(self));
         focused_channel(visible, focus, self.state.borrow().open)
     }
 
     /// A message `should_notify` accepted (see `net::notification`); it is
     /// dropped when its channel is the one in the focused window.
     fn notify(&self, note: Note) {
+        if crate::guard::hidden() {
+            return;
+        }
         if !self.still_wanted(&note) {
             return;
         }
@@ -4423,16 +4511,16 @@ impl Controller {
     fn show_balloon(&self, note: Note) {
         // Un aviso con sonido propio va sin el de Windows.
         let own = crate::sounds::notice(note.guild, note.author);
-        self.channel_balloon(note.channel, &note.title, &note.body, own.is_none());
-        if let Some(choice) = own
-            && crate::notify::prefs().sound
+        let windows = crate::notify::prefs().sound
             && crate::sounds::may_sound()
-        {
-            crate::sounds::play(&choice);
-        }
+            && crate::sounds::notification(note.mentions != Default::default(), own);
+        self.channel_balloon(note.channel, &note.title, &note.body, windows);
     }
 
     fn channel_balloon(&self, channel: u64, title: &str, body: &str, sound: bool) {
+        if crate::guard::hidden() {
+            return;
+        }
         let (title, body) = extras::balloon(self, title, body);
         let destination = tray::Destination {
             generation: self.generation,
@@ -4459,6 +4547,9 @@ impl Controller {
                 self.show_error(&note);
             }
         }
+        if matches!(&update, UiUpdate::MemberList) {
+            sidebar::sync_offline(self, &lock(&self.store));
+        }
         if matches!(&update, UiUpdate::MemberList) && crate::plugins::enabled("MemberCount") {
             self.refresh_plugin_title();
         }
@@ -4482,6 +4573,7 @@ impl Controller {
         }
         forum::on_update(self, &update);
         sounds_ui::on_update(self, &update);
+        crate::sounds::on_update(&update);
         match update {
             UiUpdate::Ready => {
                 crate::plugins::account(&self.window, &lock(&self.store).me().username);
@@ -4503,8 +4595,9 @@ impl Controller {
                         self.enforce_access();
                         self.refresh_channels();
                         // The active one last: its pictures go first.
-                        let open = self.state.borrow().open;
-                        for open in [panes::idle_open(self), open] {
+                        let mut visible = panes::channels(self);
+                        visible.swap(panes::side(self), 2);
+                        for open in visible {
                             if let Some(cmd) = reopen_command(open, |ch| self.can_open(ch)) {
                                 self.command(cmd);
                             }
@@ -4567,7 +4660,7 @@ impl Controller {
                 self.refresh_servers();
             }
             UiUpdate::Messages(ch) => {
-                if self.state.borrow().open != Some(ch) && panes::idle_open(self) != Some(ch) {
+                if self.state.borrow().open != Some(ch) && panes::idle_side(self, ch).is_none() {
                     rich::wrote(self, ch);
                 }
                 self.names.borrow_mut().clear();
@@ -4703,7 +4796,12 @@ impl Controller {
             // Voz, selector y soundboard ya miraron si era suyo.
             UiUpdate::Media(_) => {}
             UiUpdate::VoiceStates { channel, users } => {
+                sidebar::voice_changed(channel, !users.is_empty());
                 let changed = self.speaking.borrow_mut().set(channel, &users);
+                if self.panel.borrow().channel == Some(channel) {
+                    let me = lock(&self.store).me().id;
+                    crate::music::duck(users.iter().any(|u| u.0 != me && u.1));
+                }
                 // A VOICE_STATE_UPDATE may bring a new nick or avatar.
                 let renamed = {
                     let s = lock(&self.store);
@@ -4760,6 +4858,7 @@ impl Controller {
                 if let Some(ch) = old {
                     self.speaking.borrow_mut().clear(ch);
                 }
+                crate::music::duck(false);
                 {
                     let mut v = self.video.borrow_mut();
                     v.focus = None;
@@ -4981,20 +5080,12 @@ impl Controller {
     /// The editor's text in the side the state describes.
     fn draft(&self) -> SharedString {
         let g = self.window.global::<crate::Panes>();
-        if panes::side(self) == 0 {
-            g.get_draft_main()
-        } else {
-            g.get_draft_side()
-        }
+        panes::draft(&g, panes::side(self))
     }
 
     fn set_draft(&self, text: impl Into<SharedString>) {
         let g = self.window.global::<crate::Panes>();
-        if panes::side(self) == 0 {
-            g.set_draft_main(text.into());
-        } else {
-            g.set_draft_side(text.into());
-        }
+        panes::set_draft(&g, panes::side(self), text.into());
     }
 
     /// Stops the clip that plays in the chat if its message is one of these.
@@ -5006,6 +5097,7 @@ impl Controller {
     }
 
     fn logged_out(&self, notice: &str) {
+        panes::hide_float(self);
         chat_video::stop(self);
         // The thread is ending (it sent LoggedOut or NetStopped): reaped
         // apart, so the UI never waits for it (final review I4).
@@ -5032,7 +5124,7 @@ impl Controller {
     /// on to the next readable channel; a channel the user chose gets a
     /// notice; a late answer for a channel already left is ignored.
     fn channel_denied(&self, ch: u64) {
-        if panes::idle_open(self) == Some(ch) {
+        if panes::idle_side(self, ch).is_some() {
             self.show_error(t!(NO_ACCESS));
             panes::enforce_idle(self);
             return;
@@ -5072,8 +5164,14 @@ impl Controller {
     /// commands take the one ordered wish channel (E02, C1): hanging up,
     /// muting or stopping a share gets through at once, in order.
     fn command(&self, cmd: UiCommand) -> bool {
+        let outgoing = matches!(&cmd, UiCommand::RingCall { .. });
         match crate::net::route(&self.stop, &self.commands, cmd) {
-            crate::net::Routed::Sent => true,
+            crate::net::Routed::Sent => {
+                if outgoing {
+                    crate::sounds::outgoing();
+                }
+                true
+            }
             crate::net::Routed::Full => {
                 self.show_error(t!(QUEUE_FULL));
                 false
@@ -5169,6 +5267,10 @@ impl Controller {
         if let Some(Selection::Guild(g)) = sel {
             self.fill_voice(&s, g, &mut items, &mut wanted);
         }
+        self.window
+            .global::<crate::Sidebar>()
+            .set_awake(self.visible.get());
+        sidebar::sync_offline(self, &s);
         sidebar::dress(&mut items);
         wanted.extend(sidebar::banner(self, &s, sel));
         menu::after_channels(self, &s, sel);
@@ -5181,7 +5283,7 @@ impl Controller {
         // The call screen is in the main side, whichever shows its DM.
         let in_call = self.panel.borrow().channel;
         let here = sel == Some(Selection::Dms) && open.is_some() && open == in_call;
-        let aside = in_call.filter(|_| panes::idle_open(self) == in_call);
+        let aside = in_call.filter(|&ch| panes::idle_side(self, ch).is_some());
         let aside = aside.is_some_and(|ch| lock(&self.store).dm(ch).is_some());
         self.window.set_call_open(here);
         self.window.set_call_here(here || aside);
@@ -5212,6 +5314,7 @@ impl Controller {
         w.set_composer_locked(lock_text.into());
         w.set_thread_open(is_thread);
         w.set_dm_open(sel == Some(Selection::Dms));
+        privacy_ui::dm_warning(self);
     }
 
     /// The video stage: who is in the call, with camera or Go Live, and
@@ -5329,6 +5432,9 @@ impl Controller {
     /// `toggle`: the button (stops a running share, and asks the quality
     /// before a screen share); otherwise only starts.
     fn share(&self, target: ShareTarget, toggle: bool) {
+        if crate::guard::hidden() {
+            return;
+        }
         let on = {
             let v = self.video.borrow();
             match target {
@@ -5625,6 +5731,9 @@ impl Controller {
     /// Mute or deafen (buttons or keyboard), also outside a call: the
     /// network thread keeps the flags for the next one.
     fn shortcut(&self, action: Shortcut) {
+        if crate::guard::hidden() {
+            return;
+        }
         if action == Shortcut::Mute && hotkeys::manual(self) {
             return;
         }
@@ -5640,6 +5749,9 @@ impl Controller {
 
     /// `IncomingCall`: balloon, ring window and tone, for at most 30 s.
     fn incoming_call(&self, channel: u64, from: Option<u64>) {
+        if crate::guard::hidden() {
+            return;
+        }
         let in_call = self.panel.borrow().channel;
         // Do Not Disturb silences the tone only: balloon and window stay.
         let dnd = dnd(&lock(&self.store));
@@ -5871,8 +5983,7 @@ impl Controller {
             readable.clear();
         }
         // Nor what the other side already shows.
-        let aside = panes::idle_open(self);
-        readable.retain(|ch| Some(*ch) != aside);
+        readable.retain(|ch| panes::idle_side(self, *ch).is_none());
         let first = (!readable.is_empty()).then(|| readable.remove(0));
         {
             let mut st = self.state.borrow_mut();
@@ -5920,6 +6031,11 @@ impl Controller {
             if st.open != open {
                 // A new opening: failed images get their retry back.
                 st.images.new_channel();
+                if let Some(ch) = open
+                    && self.window.global::<crate::Theme>().get_history_nav()
+                {
+                    st.history.visit(ch);
+                }
             }
             st.open = open;
         }
@@ -5958,8 +6074,8 @@ impl Controller {
         }
         quick::visited(ch);
         // Already in the other side: that one becomes the active.
-        if panes::idle_open(self) == Some(ch) {
-            panes::activate(self, 1 - panes::side(self));
+        if let Some(i) = panes::idle_side(self, ch) {
+            panes::activate(self, i);
             return;
         }
         if self.state.borrow().open != Some(ch) {
@@ -6020,6 +6136,7 @@ impl Controller {
                 self.scale(),
             )
         };
+        let incoming = batch.messages;
         arrivals::present(&self.window, batch);
         let mut rows = rows;
         threads::decorate(self, ch, &mut rows);
@@ -6028,6 +6145,9 @@ impl Controller {
         invites::dress(self, &mut rows);
         gallery::arrange(&mut rows);
         privacy_ui::blur_rows(self, &mut rows);
+        if incoming[0] != 0 {
+            navigation::announce(self, &incoming, &rows);
+        }
         let unread = messages::mark_unread(&mut rows, st.unread_mark);
         self.window
             .set_unread_index(unread.map_or(-1, |i| i32::try_from(i).unwrap_or(-1)));
@@ -6154,7 +6274,18 @@ impl Controller {
             .into_iter()
             .partition(|id| panes::idle_index(self, id).is_some());
         if !aside.is_empty() {
-            panes::in_idle(self, || self.side_shown(&aside));
+            panes::in_idle(self, || {
+                let rows = self.state.borrow();
+                let mine: Vec<_> = aside
+                    .iter()
+                    .filter(|id| row_index(&rows.data, id).is_some())
+                    .cloned()
+                    .collect();
+                drop(rows);
+                if !mine.is_empty() {
+                    self.side_shown(&mine);
+                }
+            });
         }
         self.side_shown(&ids);
         image_rest::arm(self);
@@ -6209,7 +6340,7 @@ impl Controller {
             messages::lightbox_arrived(self, &key, pixels);
             return;
         }
-        let open = {
+        {
             let mut st = self.state.borrow_mut();
             if !self.visible.get() {
                 // Freed with the window; asked again when it shows.
@@ -6217,8 +6348,7 @@ impl Controller {
                 return;
             }
             st.images.loaded(&key);
-            st.open
-        };
+        }
         if let ImageKey::Clip(hash) = key {
             card::clip_arrived(self, hash);
             return;
@@ -6231,9 +6361,11 @@ impl Controller {
             | ImageKey::Activity(..) => DIRTY_CHANNELS,
             _ => DIRTY_MESSAGES,
         };
-        for ch in [open, panes::idle_open(self)].into_iter().flatten() {
+        for ch in panes::channels(self).into_iter().flatten() {
             self.owners.borrow_mut().add(&key, ch);
         }
+        privacy_ui::remember_avatar(&key, &pixels);
+        photo_color::remember(&key, &pixels);
         if !self.images.borrow_mut().insert(key, pixels) {
             return;
         }
@@ -6264,6 +6396,7 @@ impl Controller {
         }
         if dirty & (DIRTY_CHANNELS | DIRTY_MESSAGES) != 0 {
             self.refresh_people_images();
+            privacy_ui::dm_warning(self);
         }
         if dirty & DIRTY_REASK != 0 {
             self.reask_rows();
@@ -6276,7 +6409,7 @@ impl Controller {
 
     /// M6: frees the images of channels whose messages left the Store.
     fn release_emptied(&self) {
-        let open = [self.state.borrow().open, panes::idle_open(self)];
+        let open = panes::channels(self);
         let freed = {
             let s = lock(&self.store);
             let cache = self.images.borrow();
@@ -6401,6 +6534,9 @@ impl Controller {
         if !self.command(cmd) {
             return false;
         }
+        self.window
+            .global::<crate::Replies>()
+            .set_outgoing_id(slint::format!("p{seq}"));
         self.state.borrow_mut().pending.push(Pending {
             seq,
             channel: ch,
@@ -7104,6 +7240,7 @@ mod tests {
             time: "10:00".into(),
             spans: vec![("text", text.into())],
             edited: false,
+            reply_avatar: None,
             reply_to: String::new(),
             reactions: Vec::new(),
             group_start: true,
@@ -7565,6 +7702,25 @@ mod tests {
         r.emojis = vec![emoji_req(900 + user, 1.0)];
         r.spans.push(("emoji-img", ":e:".into()));
         r
+    }
+
+    #[test]
+    fn visible_requests_cross_decimal_and_pending_boundaries() {
+        let rows = ["9", "10", "999", "p2", "p10"]
+            .map(|id| avatar_row(id, id.trim_start_matches('p').parse().unwrap()));
+        let calls = Cell::new(0);
+        let requests = visible_requests(
+            &rows,
+            &["p10", "9", "p2", "p2", "99"],
+            &|_| {
+                calls.set(calls.get() + 1);
+                false
+            },
+            &mut ImageTracker::default(),
+            Instant::now(),
+        );
+        assert_eq!(calls.get(), 6);
+        assert_eq!(requests.len(), 6);
     }
 
     #[test]
@@ -8087,6 +8243,28 @@ mod tests {
     }
 
     #[test]
+    fn two_hundred_rows_do_not_mount_hidden_updates() {
+        let h = list_harness(200);
+        tick(40);
+        h.shown.borrow_mut().clear();
+        for i in 0..100 {
+            let mut row = message_item(i);
+            row.attachments = ModelRc::new(VecModel::from(vec![picture(120)]));
+            h.model.set_row_data(i, row);
+        }
+        tick(40);
+        assert!(
+            h.shown
+                .borrow()
+                .iter()
+                .all(|id| id.parse::<usize>().unwrap() >= 100)
+        );
+        h.shown.borrow_mut().clear();
+        tick(60);
+        assert!(h.shown.borrow().is_empty());
+    }
+
+    #[test]
     fn wheel_leaves_bottom_and_reaches_older() {
         let h = list_harness(80);
         assert!(
@@ -8368,10 +8546,9 @@ mod tests {
         assert!(wheel_up_until_older(&h, 120.0, 20, 16, 200));
     }
 
-    /// Only a GIF on screen of an uncovered window reports, so nothing
-    /// keeps downloading or waking up for the others.
+    /// Neither a visible GIF nor the other 199 rows wake up without hover.
     #[test]
-    fn gifs_report_only_while_on_screen() {
+    fn gifs_are_idle_without_hover() {
         let h = list_harness(0);
         let g = h.window.global::<crate::ChatGif>();
         let seen = Rc::new(Cell::new(0));
@@ -8392,7 +8569,7 @@ mod tests {
             tick(n);
             seen.get()
         };
-        assert!(reports(60) >= 2);
+        assert_eq!(reports(60), 0);
         g.set_active(false);
         tick(20);
         assert_eq!(reports(60), 0);
@@ -8401,8 +8578,8 @@ mod tests {
         tick(20);
         assert_eq!(reports(60), 0, "still until the pointer is over it");
         h.window.set_reduce_motion(false);
-        assert!(reports(60) >= 1);
-        for i in 1..60 {
+        assert_eq!(reports(60), 0);
+        for i in 1..200 {
             h.model.push(message_item(i));
         }
         tick(60);

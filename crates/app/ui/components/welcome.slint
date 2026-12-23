@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { Raised } from "common.slint";
 
 // La muestra en Ajustes también se detiene al perder el foco.
 export global SnowState {
@@ -21,7 +22,9 @@ export component Snowfall inherits Rectangle {
         width: (2.5 + self.depth * 1.25) * 1px;
         height: self.width;
         border-radius: self.width / 2;
-        background: Theme.text.with-alpha(0.26 + self.depth * 0.1);
+        property <color> tint: Theme.active-season == 1 ? #fa802f
+            : Theme.active-season == 3 ? #f3ac28 : Theme.text;
+        background: self.tint.with-alpha(0.26 + self.depth * 0.1);
         x: root.width * (mod(617 * i + 43, 1000) / 1000)
             + 9px * sin(root.tick * 2.1deg + i * 133deg);
         y: (root.height + self.height) * (mod(i * 479 + root.tick * (1 + self.depth), 1200) / 1200) - self.height;
@@ -36,7 +39,7 @@ export component Welcome inherits Rectangle {
     property <float> phase: 0;
     property <float> progress: Theme.reduce-motion || Theme.static-welcome ? 1 : Theme.curve(root.phase);
     property <bool> exiting;
-    height: 84px;
+    height: 72px;
     init => { root.phase = 1; }
     animate phase { duration: Theme.static-welcome ? 0ms : Theme.motion-duration; easing: linear; }
     Timer {
@@ -45,33 +48,25 @@ export component Welcome inherits Rectangle {
         triggered => { root.exiting = true; root.phase = 0; }
     }
     opacity: clamp(root.progress, 0, 1);
-    Rectangle {
+    Raised {
         width: root.width;
         height: root.height;
-        y: (1 - root.progress) * 16px;
-        background: Theme.surface-3;
-        border-width: 1px;
-        border-color: Theme.divider;
-        border-radius: Theme.corner(16px);
+        y: (1 - root.progress) * 12px;
+        radius: Theme.radius-panel;
         label := Text {
+            accessible-role: AccessibleRole.text;
+            accessible-label: self.text;
+            accessible-live-region: polite;
             x: 16px;
             width: parent.width - 32px;
-            height: parent.height - 6px;
+            height: parent.height;
             text: Theme.phrase != "" ? Theme.phrase : @tr("¡{}, {}!", Theme.greeting-text, root.name);
             horizontal-alignment: center;
             vertical-alignment: center;
             overflow: elide;
             color: Theme.text;
-            font-size: 30px;
-            font-weight: 800;
-        }
-        Rectangle {
-            width: max(0px, (parent.width - 48px) * 0.60 * root.progress);
-            x: (parent.width - self.width) / 2;
-            y: parent.height - 13px;
-            height: 3px;
-            border-radius: 1.5px;
-            background: Theme.accent;
+            font-size: Theme.type-display;
+            font-weight: Theme.weight-bold;
         }
     }
 }

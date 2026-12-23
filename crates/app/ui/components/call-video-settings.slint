@@ -14,6 +14,7 @@ export component CallVideoSettings inherits VerticalLayout {
     }
     Heading { text: @tr("Códec de pantalla compartida"); }
     ComboBox {
+        accessible-label: @tr("Códec de pantalla compartida");
         model: [@tr("H.264"), @tr("HEVC"), @tr("AV1")];
         current-index: max(0, ShareOps.codec - 1);
         selected => { ShareOps.codec = self.current-index + 1; ShareOps.pick-codec(self.current-index + 1); }

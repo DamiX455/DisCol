@@ -1,8 +1,8 @@
 import { ShopList } from "plugin-shop.slint";
 import { ComboBox } from "std-widgets.slint";
-import { IconButton } from "common.slint";
+import { Glyphs, IconButton } from "common.slint";
 import { Theme } from "../theme.slint";
-import { Settings, PluginRow, Action, Field, Card, Heading, Hint, Toggle } from "settings-controls.slint";
+import { Settings, PluginRow, Action, Field, Card, Heading, Hint, Segmented, Toggle } from "settings-controls.slint";
 
 component PluginCard inherits Card {
     in property <PluginRow> item;
@@ -15,19 +15,23 @@ component PluginCard inherits Card {
             checked: root.item.enabled;
             toggled => { Settings.action("toggle", root.item.name, ""); }
         }
-        IconButton {
-            glyph: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z";
-            slashed: false;
-            active-tint: Theme.accent;
-            label: @tr("Opciones de {}", root.item.name);
-            active: Settings.details == root.item.name;
-            clicked => { Settings.action("details", root.item.name, ""); }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                glyph: Glyphs.gear;
+                line: true;
+                slashed: false;
+                active-tint: Theme.accent;
+                label: @tr("Opciones de {}", root.item.name);
+                active: Settings.details == root.item.name;
+                clicked => { Settings.action("details", root.item.name, ""); }
+            }
         }
     }
     Hint { text: root.item.description; }
     if Settings.details == root.item.name: VerticalLayout {
         spacing: 8px;
-        Rectangle { height: 1px; background: Theme.divider; }
+        Rectangle { height: 1px; background: Theme.hairline; }
         if root.item.external: Action {
             danger: true;
             label: @tr("Desinstalar");
@@ -43,6 +47,7 @@ component PluginCard inherits Card {
             }
             if option.kind != "bool": Hint { text: option.label; }
             if option.kind == "list": ComboBox {
+                accessible-label: option.label;
                 model: option.choices;
                 current-index: option.index;
                 selected => { Settings.action("option",option.key,self.current-index + ""); }
@@ -67,20 +72,17 @@ export component PluginsList inherits VerticalLayout {
     HorizontalLayout {
         spacing: 8px;
         search-box := Field { horizontal-stretch: 1; hint: @tr("Buscar plugins"); }
-        if root.filter != 3: Action { width: 132px; label: @tr("Instalar archivo"); clicked => { Settings.action("install","",""); } }
-        if root.filter != 3: Action { width: 94px; label: @tr("Carpeta"); clicked => { Settings.action("folder","",""); } }
+        if root.filter != 3: Action { label: @tr("Instalar archivo"); clicked => { Settings.action("install","",""); } }
+        if root.filter != 3: Action { label: @tr("Carpeta"); clicked => { Settings.action("folder","",""); } }
     }
-    HorizontalLayout {
-        spacing: 6px;
-        alignment: start;
-        for label[i] in [@tr("Todos"), @tr("Activados"), @tr("Desactivados"), @tr("Tienda")]: Action {
-            label: label;
-            primary: i == root.filter;
-            clicked => {
-                if i == 3 { Settings.action("store", "open", ""); }
-                else if root.filter == 3 { Settings.action("store", "close", ""); }
-                root.filter = i;
-            }
+    Segmented {
+        label: @tr("Plugins");
+        options: [@tr("Todos"), @tr("Activados"), @tr("Desactivados"), @tr("Tienda")];
+        current: root.filter;
+        picked(i) => {
+            if i == 3 { Settings.action("store", "open", ""); }
+            else if root.filter == 3 { Settings.action("store", "close", ""); }
+            root.filter = i;
         }
     }
     if root.filter == 3: ShopList { query: search-box.value; }

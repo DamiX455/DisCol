@@ -68,8 +68,13 @@ slint::include_modules!();
 fn main() -> Result<(), slint::PlatformError> {
     // Before any thread or window: Slint's memory settings.
     system::prepare_process();
+    #[cfg(windows)]
+    if updater::rescue() {
+        return Ok(());
+    }
     // First of all: outside an image decode a panic aborts, even before
     // the tray icon exists (the tray adds its own hook on top).
+    guard::configure(&guard::get());
     tray::install_base_panic_hook();
     // A second launch brings the running instance to the front and exits.
     if tray::signal_running_instance() {
@@ -82,8 +87,6 @@ fn main() -> Result<(), slint::PlatformError> {
     ui::install_tray();
     // Si la vez anterior se cortó con otra aplicación bajada, la devuelve.
     duck::recover();
-    #[cfg(windows)]
-    music::recover();
     ui::start(spawner)?;
     // Hands idle memory back to Windows after start-up and on minimize.
     system::start_memory_care();

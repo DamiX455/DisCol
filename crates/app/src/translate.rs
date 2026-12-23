@@ -157,6 +157,7 @@ async fn one(http: &reqwest::Client, base: &str, text: &str, to: &str) -> Result
     let pair = format!("Autodetect|{to}");
     let url = reqwest::Url::parse_with_params(base, [("q", text), ("langpair", pair.as_str())])
         .map_err(|_| Error::Response)?;
+    crate::guard::contact(base, t!("Traducción"));
     let mut r = http.get(url).send().await.map_err(|_| Error::Network)?;
     if r.status().as_u16() == 429 {
         return Err(Error::Quota);

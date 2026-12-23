@@ -13,6 +13,10 @@ use std::time::Duration;
 
 use dl_voice::{CHIMES, Clip, Cue, CuePlayer, FRAME_SAMPLES, SAMPLE_RATE, StereoFrame};
 
+#[path = "sound_events.rs"]
+pub(crate) mod events;
+pub(crate) use events::{connect, notification, on_update, outgoing};
+
 use crate::voice_note::Speaker;
 use crate::{audio_prefs, prefs};
 
@@ -266,6 +270,7 @@ static TURN: AtomicU64 = AtomicU64::new(0);
 enum Source {
     Cue(CuePlayer),
     Clip(Clip),
+    Ring(u64),
 }
 
 impl Source {
@@ -291,6 +296,15 @@ impl Source {
                 }
                 p.mix_into(out, gain);
             }
+            Source::Ring(at) => {
+                if *at >= crate::call::RING_ON.as_millis() as u64 * u64::from(SAMPLE_RATE) / 1000 {
+                    return false;
+                }
+                for pair in out.as_chunks_mut::<2>().0 {
+                    pair.fill(crate::call::ring_sample(*at, SAMPLE_RATE) * gain);
+                    *at += 1;
+                }
+            }
             Source::Clip(c) => {
                 if !c.frame(out) {
                     return false;
@@ -306,25 +320,38 @@ impl Source {
 
 /// Hace sonar una elección en su propio hilo, con el volumen de los sonidos.
 pub fn play(choice: &Choice) {
-    let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
     if *choice == Choice::Silent {
         return;
     }
     let choice = choice.clone();
     let gain = f32::from(audio_prefs::get().cue_volume) / 100.;
-    let _ = std::thread::Builder::new()
-        .name("aviso".into())
-        .spawn(move || playing(turn, &choice, gain));
+    spawn(gain, move || Source::of(&choice));
 }
 
-fn playing(turn: u64, choice: &Choice, gain: f32) {
-    let (Some(mut source), Some(mut speaker)) = (Source::of(choice), Speaker::open()) else {
+fn spawn(gain: f32, make: impl FnOnce() -> Option<Source> + Send + 'static) {
+    if gain <= 0. || crate::guard::hidden() {
+        return;
+    }
+    let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
+    let _ = std::thread::Builder::new()
+        .name("aviso".into())
+        .spawn(move || {
+            if TURN.load(Ordering::Relaxed) == turn
+                && let Some(source) = make()
+            {
+                playing(turn, source, gain);
+            }
+        });
+}
+
+fn playing(turn: u64, mut source: Source, gain: f32) {
+    let Some(mut speaker) = Speaker::open() else {
         return;
     };
     let mut frame = [0.; 2 * FRAME_SAMPLES];
     let mut left = MAX_SECONDS * 50 + 25;
     loop {
-        if TURN.load(Ordering::Relaxed) != turn || speaker.lost() {
+        if crate::guard::hidden() || TURN.load(Ordering::Relaxed) != turn || speaker.lost() {
             return;
         }
         for _ in 0..speaker.wanted() {
@@ -343,6 +370,9 @@ fn playing(turn: u64, choice: &Choice, gain: f32) {
 /// ¿Deja Windows sonar un aviso ahora? No durante un juego a pantalla
 /// completa, una presentación o las horas de silencio.
 pub fn may_sound() -> bool {
+    if crate::guard::hidden() {
+        return false;
+    }
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::Shell::{
@@ -362,7 +392,7 @@ pub fn may_sound() -> bool {
 mod tests {
     use super::*;
 
-    fn wav(seconds: f32) -> Vec<u8> {
+    pub(super) fn wav(seconds: f32) -> Vec<u8> {
         let n = (8000. * seconds) as u32;
         let mut v = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
         v.extend(16u32.to_le_bytes());

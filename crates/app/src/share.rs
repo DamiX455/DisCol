@@ -325,7 +325,7 @@ impl ShareManager {
             cmd.args(["--max-size", &format!("{}x{}", max.0, max.1)]);
         }
         if let Some((flag, value)) = picked_argument(kind, source)? {
-            cmd.args([flag, &value]);
+            cmd.args(["--effects", "on", flag, &value]);
             if audio {
                 cmd.args(["--audio", "on"]);
             }
@@ -341,6 +341,10 @@ impl ShareManager {
         cancelled: Arc<AtomicBool>,
     ) -> io::Result<(Self, Receiver<ShareFrame>)> {
         check_limits(bitrate, fps)?;
+        let effects = cmd
+            .get_args()
+            .any(|arg| arg == "--effects")
+            .then(|| crate::video_quality::EFFECTS.subscribe());
         let source = match kind {
             ShareKind::Screen => "screen",
             ShareKind::Window => "window",
@@ -396,6 +400,7 @@ impl ShareManager {
                     extra: extra_tx,
                 };
                 let input = Inputs {
+                    effects,
                     control,
                     orders: &mut pending,
                     idr: &requests,
@@ -1166,6 +1171,7 @@ struct Outputs {
 
 /// Lo que ese hilo escribe al auxiliar.
 struct Inputs<'a> {
+    effects: Option<watch::Receiver<crate::video_quality::effects::Effects>>,
     control: watch::Receiver<bool>,
     orders: &'a mut Receiver<Vec<u8>>,
     idr: &'a Notify,
@@ -1200,6 +1206,14 @@ async fn read_frames(
             continue;
         }
         if frame.flags == ipc::PREVIEW {
+            if frame.ts == 1 {
+                if let Ok(mut slot) = crate::video_quality::PROTECTED_PREVIEW.lock() {
+                    let rgb = slot.get_or_insert_with(Vec::new);
+                    rgb.clear();
+                    rgb.extend_from_slice(frame.data);
+                }
+                continue;
+            }
             // Solo la última: si la app va atrasada, esta se pierde.
             if out.extra.capacity() == EXTRA_QUEUE {
                 let _ = out.extra.try_send(Extra::Preview(frame.data.to_vec()));
@@ -1245,11 +1259,16 @@ async fn read_frames(
 async fn commands(
     mut writer: impl AsyncWrite + Unpin,
     Inputs {
+        mut effects,
         mut control,
         orders,
         idr,
     }: Inputs<'_>,
 ) -> io::Result<()> {
+    if let Some(settings) = &mut effects {
+        let initial = settings.borrow_and_update().encode()?;
+        writer.write_all(&initial).await?;
+    }
     let mut paused = false;
     let mut next_idr = Instant::now();
     loop {
@@ -1257,6 +1276,22 @@ async fn commands(
         // ráfaga y el plazo empieza al escribir, incluso si el pipe se atasca.
         let cmd = tokio::select! {
             biased;
+            () = async {
+                if let Some(settings)=&mut effects {
+                    let _=settings.changed().await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            } => {
+                if let Some(settings)=&mut effects {
+                    let cmd={
+                        let s=settings.borrow_and_update();
+                        [ipc::Command::Zoom as u8,s.zoom,u8::from(s.follow) | (u8::from(s.instant)<<1)]
+                    };
+                    writer.write_all(&cmd).await?;
+                }
+                continue;
+            }
             changed = control.changed() => {
                 if changed.is_err() { return Ok(()); }
                 let wanted = *control.borrow_and_update();
@@ -1301,10 +1336,14 @@ async fn transfer(
         ));
     }
     let (reader, writer) = tokio::io::split(&mut *pipe);
+    let desktop = input.effects.is_some();
     let result = tokio::select! {
         result = read_frames(reader, out, input.idr) => result,
         result = commands(writer, input) => result,
     };
+    if desktop && let Ok(mut slot) = crate::video_quality::PROTECTED_PREVIEW.lock() {
+        *slot = None;
+    }
     // Solo al cliente autenticado. Si no lee órdenes, desconectar igualmente
     // sin perder el error original ni bloquear la supervisión.
     let _ = time::timeout(
@@ -1719,6 +1758,45 @@ mod tests {
 
     /// Las órdenes con datos salen enteras y en orden.
     #[tokio::test]
+    async fn privacy_precedes_live_zoom_and_control() {
+        let (writer, mut reader) = tokio::io::duplex(256);
+        let (_paused, control) = watch::channel(false);
+        let (_tx, mut orders) = mpsc::channel(8);
+        let idr = Notify::new();
+        let rules = crate::video_quality::effects::Effects {
+            apps: vec!["privada.exe".into()],
+            ..Default::default()
+        };
+        let (settings, effects) = watch::channel(rules.clone());
+        let input = Inputs {
+            control,
+            effects: Some(effects),
+            orders: &mut orders,
+            idr: &idr,
+        };
+        let check = async {
+            let size = reader.read_u16_le().await.unwrap();
+            let mut buf = vec![0; size as usize];
+            reader.read_exact(&mut buf).await.unwrap();
+            assert_eq!(
+                crate::video_quality::effects::Effects::decode(&buf).unwrap(),
+                rules
+            );
+            settings.send_modify(|s| {
+                s.zoom = 35;
+                s.instant = true;
+            });
+            let mut zoom = [0; 3];
+            reader.read_exact(&mut zoom).await.unwrap();
+            assert_eq!(zoom, [13, 35, 3]);
+        };
+        tokio::select! {
+            _=commands(writer,input)=>unreachable!(),
+            result=time::timeout(Duration::from_secs(2),check)=>result.unwrap(),
+        }
+    }
+
+    #[tokio::test]
     async fn live_orders_reach_the_helper_whole() {
         let (writer, mut output) = tokio::io::duplex(256);
         let (_paused, control) = watch::channel(false);
@@ -1738,6 +1816,7 @@ mod tests {
         tx.send(bytes).await.unwrap();
         tx.send(vec![ipc::Command::AudioOff as u8]).await.unwrap();
         let input = Inputs {
+            effects: None,
             control,
             orders: &mut orders,
             idr: &idr,

@@ -3,6 +3,8 @@ use crate::{AppWindow, Backdrop, Settings, Theme};
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle;
 use std::io::Read;
+#[cfg(windows)]
+use std::path::PathBuf;
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -102,22 +104,25 @@ fn apply(w: &AppWindow, p: Portable) {
 }
 
 #[cfg(windows)]
-pub(super) fn dialog(w: &AppWindow, import: bool) -> std::io::Result<()> {
-    use std::{fs, io};
-    let d = rfd::FileDialog::new().add_filter(t!("Tema de DisCol"), &["discoltema"]);
+pub(super) fn choose(dialog: rfd::FileDialog, import: bool) -> Option<PathBuf> {
+    let dialog = dialog.add_filter(t!("Tema de DisCol"), &["discoltema"]);
     if import {
-        let Some(file) = d.pick_file() else {
-            return Ok(());
-        };
+        dialog.pick_file()
+    } else {
+        dialog.set_file_name("DisCol.discoltema").save_file()
+    }
+}
+
+#[cfg(windows)]
+pub(super) fn exchange(w: &AppWindow, file: PathBuf, import: bool) -> std::io::Result<()> {
+    use std::{fs, io};
+    if import {
         let mut bytes = Vec::new();
         fs::File::open(file)?
             .take(LIMIT + 1)
             .read_to_end(&mut bytes)?;
         apply(w, parse(&bytes).ok_or(io::ErrorKind::InvalidData)?);
     } else {
-        let Some(file) = d.set_file_name("DisCol.discoltema").save_file() else {
-            return Ok(());
-        };
         if !file
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("discoltema"))

@@ -1158,6 +1158,8 @@ pub(crate) fn embeds<'de, D: Deserializer<'de>>(d: D) -> Result<SmallVec<[Embed;
 /// A file attached to a message. URLs over 2048 characters are empty.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Attachment {
+    #[serde(default, deserialize_with = "optional_text::<_, 128>")]
+    pub placeholder: Option<CompactString>,
     #[serde(deserialize_with = "snowflake::deserialize")]
     pub id: u64,
     #[serde(default, deserialize_with = "bounded_text::<_, MAX_FILENAME_CHARS>")]

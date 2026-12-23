@@ -311,6 +311,7 @@ async fn fetch(client: &reqwest::Client, path: &str, max: usize) -> Result<Strin
 }
 async fn fetch_bytes(client: &reqwest::Client, path: &str, max: usize) -> Result<Vec<u8>> {
     let error = t!("No se pudo descargar el archivo de GitHub.");
+    crate::guard::contact(BASE, t!("Complementos"));
     let mut response = client
         .get(format!("{BASE}{path}"))
         .send()

@@ -497,6 +497,7 @@ pub struct Depacketizer {
     next_seq: Option<u16>,
     closed: Option<u32>,
     old_packets: u8,
+    last_old_seq: u16,
     frames: Vec<Frame>,
     need_idr: bool,
     gap_pli: bool,
@@ -512,6 +513,7 @@ impl Depacketizer {
             next_seq: None,
             closed: None,
             old_packets: 0,
+            last_old_seq: 0,
             frames: Vec::new(),
             need_idr: true,
             gap_pli: false,
@@ -530,7 +532,12 @@ impl Depacketizer {
         self.need_idr = true;
     }
 
-    fn note_old_packet(&mut self) {
+    fn note_old_packet(&mut self, seq: u16) {
+        // Las copias de una misma RTX no indican un reinicio del emisor.
+        if self.old_packets != 0 && seq == self.last_old_seq {
+            return;
+        }
+        self.last_old_seq = seq;
         self.old_packets += 1;
         if self.old_packets == OLD_PACKET_LIMIT {
             // Reinicio del emisor con el mismo SSRC. Conservar los relojes RTCP.
@@ -619,7 +626,7 @@ impl Depacketizer {
         }
         let mut distance = seq.wrapping_sub(*self.next_seq.get_or_insert(seq));
         if (distance as i16) < 0 {
-            self.note_old_packet();
+            self.note_old_packet(seq);
             return None;
         }
         if let Some(last) = self.closed
@@ -632,14 +639,14 @@ impl Depacketizer {
             if ts == last {
                 self.old_packets = 0;
             } else {
-                self.note_old_packet();
+                self.note_old_packet(seq);
             }
             return self.take_ready();
         }
         let before_window =
             self.frames.len() == MAX_IN_FLIGHT && (ts.wrapping_sub(self.frames[0].ts) as i32) < 0;
         if before_window {
-            self.note_old_packet();
+            self.note_old_packet(seq);
             return None;
         }
         self.old_packets = 0;
@@ -880,6 +887,17 @@ mod tests {
         }
         assert!(rx.push(p(66, 10, true, &[0x65, 2])).is_none());
         assert!(rx.push(p(67, 11, true, &[0x65, 3])).is_some());
+    }
+
+    #[test]
+    fn repeated_old_packets_do_not_restart_across_wrap() {
+        let mut rx = Depacketizer::new(7, 9);
+        assert!(rx.push(p(u16::MAX, u32::MAX, true, &[0x65, 1])).is_some());
+        for _ in 0..OLD_PACKET_LIMIT {
+            assert!(rx.push(p(u16::MAX, u32::MAX, true, &[0x65, 1])).is_none());
+        }
+        assert!(rx.take_pli(Instant::now()).is_none());
+        assert!(rx.push(p(0, 0, true, &[0x41, 2])).is_some());
     }
 
     #[test]

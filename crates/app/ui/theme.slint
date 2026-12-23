@@ -3,6 +3,21 @@
 // activo pasan a 0 ms y la interfaz cambia sin transición.
 
 export global Theme {
+    in-out property <bool> history-nav: true;
+    in-out property <bool> announce-messages: true;
+    in-out property <int> speed-percent: 100;
+    in-out property <int> panel-gap;
+    in-out property <int> border-size: -1;
+    in-out property <int> module-order: 1234567;
+    in-out property <bool> show-title: true;
+    in-out property <bool> show-island: true;
+    in-out property <bool> show-music: true;
+    in-out property <bool> show-controls: true;
+    in-out property <bool> live-preview: true;
+    in-out property <bool> search-extras: true;
+    in-out property <length> origin-x;
+    in-out property <length> origin-y;
+    out property <length> gap: root.panel-gap * 1px;
     in-out property <bool> glass: false;
     in-out property <bool> contrast: false;
     in-out property <bool> auto-accent: false;
@@ -29,28 +44,39 @@ export global Theme {
     in-out property <string> local-font;
     callback pick-local-font(int);
     callback share-theme(bool);
+    callback refresh-appearance();
+    in-out property <string> palette-credits;
+    in-out property <int> appearance-mode;
+    in-out property <bool> light-slot;
+    in-out property <int> season-choice;
+    in-out property <int> active-season;
     callback apply-layers(bool);
     callback sync-clock();
     in-out property <bool> scrolling;
     in-out property <float> banner-opacity: 1;
-    out property <length> edge: root.contrast ? 2px : root.glass ? 1px : 0px;
-    out property <color> rim: root.contrast ? #fff : #ffffff45;
+    out property <length> edge: root.contrast ? 2px : root.border-size >= 0 ? root.border-size * 1px : root.glass ? 1px : 0px;
+    out property <color> rim: root.contrast ? #fff : root.light ? #34445a80 : #ffffff45;
     in-out property <bool> reduce-motion: false;
 
+    // Los fondos fotográficos se oscurecen para OLED. En claro se usan
+    // superficies opacas salvo si se ha pedido una transparencia concreta.
+    public pure function panel-alpha(custom: int) -> int {
+        return root.contrast || root.ultra ? 0 : root.glass ? 48 : root.light && custom < 0 ? 0 : custom;
+    }
     in-out property <int> custom-servers-alpha: -1;
-    out property <int> servers-alpha: root.contrast || root.ultra ? 0 : root.glass ? 48 : root.custom-servers-alpha;
+    out property <int> servers-alpha: root.panel-alpha(root.custom-servers-alpha);
     in-out property <int> custom-channels-alpha: -1;
-    out property <int> channels-alpha: root.contrast || root.ultra ? 0 : root.glass ? 48 : root.custom-channels-alpha;
+    out property <int> channels-alpha: root.panel-alpha(root.custom-channels-alpha);
     in-out property <int> custom-chat-alpha: -1;
-    out property <int> chat-alpha: root.contrast || root.ultra ? 0 : root.glass ? 48 : root.custom-chat-alpha;
+    out property <int> chat-alpha: root.panel-alpha(root.custom-chat-alpha);
     in-out property <int> custom-members-alpha: -1;
-    out property <int> members-alpha: root.contrast || root.ultra ? 0 : root.glass ? 48 : root.custom-members-alpha;
+    out property <int> members-alpha: root.panel-alpha(root.custom-members-alpha);
     in-out property <int> custom-header-alpha: -1;
-    out property <int> header-alpha: root.contrast || root.ultra ? 0 : root.glass ? 48 : root.custom-header-alpha;
+    out property <int> header-alpha: root.panel-alpha(root.custom-header-alpha);
     in-out property <int> custom-editor-alpha: -1;
-    out property <int> editor-alpha: root.contrast || root.ultra ? 0 : root.glass ? 48 : root.custom-editor-alpha;
+    out property <int> editor-alpha: root.panel-alpha(root.custom-editor-alpha);
     in-out property <int> custom-call-alpha: -1;
-    out property <int> call-alpha: root.contrast || root.ultra ? 0 : root.glass ? 48 : root.custom-call-alpha;
+    out property <int> call-alpha: root.panel-alpha(root.custom-call-alpha);
     in-out property <int> discolfy-alpha: 100;
     in-out property <int> discolfy-player-alpha: 20;
     in-out property <int> avatar-shape: 0;
@@ -93,9 +119,9 @@ export global Theme {
         return root.avatar-shape == 0 ? side / 2 : root.avatar-shape == 1 ? side * root.avatar-round / 100 : 0px;
     }
     public pure function role(c: color) -> color {
-        return root.vision == 0 ? c : root.accessible-role-color(c, root.vision);
+        return root.light ? root.accessible-role-color(c, root.vision + 4) : root.vision == 0 ? c : root.accessible-role-color(c, root.vision);
     }
-    out property <duration> motion-duration: root.reduce-motion ? 0ms : root.movement == 1 ? 120ms : root.movement == 2 ? 240ms : 180ms;
+    out property <duration> motion-duration: root.reduce-motion ? 0ms : (root.movement == 1 ? 120ms : root.movement == 2 ? 200ms : 180ms) * 100 / root.speed-percent;
     // Progreso lineal de entrada. La curva elástica sobrepasa el destino un 8 %.
     public pure function curve(t: float) -> float {
         if root.movement == 2 {
@@ -105,7 +131,10 @@ export global Theme {
         return t * t * (3 - 2 * t);
     }
 
-    out property <color> mention-text: root.vision == 0 ? root.accent-hover : root.vision == 3 ? #9edfff : #e0c1ff;
+    out property <bool> light: root.surface-2.to-hsv().value > 0.72 && root.surface-2.to-hsv().saturation < 0.4;
+    out property <color> stage-bg: #07090e;
+    out property <color> on-status: #ffffff;
+    out property <color> mention-text: root.vision == 0 ? root.accent-hover : root.light ? (root.vision == 3 ? #004970 : #552288) : root.vision == 3 ? #9edfff : #e0c1ff;
     out property <color> mention-line: root.vision == 0 ? root.accent : root.mention-text;
     out property <color> chat-outline: root.outline(root.text, root.surface-2, root.chat-alpha);
     out property <color> channels-outline: root.outline(root.text-muted, root.surface, root.channels-alpha);
@@ -127,7 +156,7 @@ export global Theme {
     // Elementos elevados: menús, píldoras, campos, botones secundarios.
     in-out property <color> surface-3: #121316;
     // Al pasar el ratón sobre algo que ya está en surface-3.
-    in-out property <color> surface-3-hover: #1c1e23;
+    in-out property <color> surface-3-hover: root.light ? #dce4f0 : #1c1e23;
     // Tarjetas dentro del chat (adjuntos, embeds, reacciones, barra de
     // acciones): un punto sobre el negro para que se vea su borde.
     in-out property <color> card: #0e0f12;
@@ -145,33 +174,61 @@ export global Theme {
     in-out property <color> on-accent: #ffffff;
     // Peligro: texto e iconos (7:1 sobre negro); el relleno lleva texto
     // blanco (5:1).
-    out property <color> danger: root.vision == 1 ? #ff9c75 : root.vision == 2 ? #ff9580 : root.vision == 3 ? #ff8da7 : root.base-danger;
+    out property <color> danger: root.light && root.vision != 0 ? (root.vision == 3 ? #961243 : #922e0a) : root.vision == 1 ? #ff9c75 : root.vision == 2 ? #ff9580 : root.vision == 3 ? #ff8da7 : root.base-danger;
     in-out property <color> base-danger: #ff5d5d;
     out property <color> danger-fill: root.vision == 1 ? #a53a13 : root.vision == 2 ? #ad341b : root.vision == 3 ? #ae2452 : root.base-danger-fill;
     in-out property <color> base-danger-fill: #c93b3b;
     // Voz: anillo de «hablando» y estado conectado; relleno de «aceptar».
-    out property <color> voice: root.vision == 1 ? #68caff : root.vision == 2 ? #65caff : root.vision == 3 ? #52e3ca : root.base-voice;
+    out property <color> voice: root.light && root.vision != 0 ? (root.vision == 3 ? #00594d : #004e78) : root.vision == 1 ? #68caff : root.vision == 2 ? #65caff : root.vision == 3 ? #52e3ca : root.base-voice;
     in-out property <color> base-voice: #3fbf6f;
     out property <color> voice-fill: root.vision == 1 ? #16669c : root.vision == 2 ? #11679c : root.vision == 3 ? #007663 : root.base-voice-fill;
     in-out property <color> base-voice-fill: #248046;
-    out property <color> warning: root.vision == 1 ? #ffda61 : root.vision == 2 ? #ffe16e : root.vision == 3 ? #ffcf91 : root.base-warning;
+    out property <color> warning: root.light && root.vision != 0 ? #714000 : root.vision == 1 ? #ffda61 : root.vision == 2 ? #ffe16e : root.vision == 3 ? #ffcf91 : root.base-warning;
     in-out property <color> base-warning: #f0b232;
-    out property <color> mention-bg: root.vision == 1 ? #cba4ff45 : root.vision == 2 ? #d8baff45 : root.vision == 3 ? #9edfff45 : root.base-mention-bg;
+    out property <color> mention-bg: root.light && root.vision != 0 ? (root.vision == 3 ? #0878ba19 : #6826ac19) : root.vision == 1 ? #cba4ff45 : root.vision == 2 ? #d8baff45 : root.vision == 3 ? #9edfff45 : root.base-mention-bg;
     in-out property <color> base-mention-bg: #5b8cff26;
     in-out property <color> hover: #ffffff0d;
     in-out property <color> selected: #ffffff1a;
     in-out property <color> divider: #ffffff14;
     // Bloques de código: un punto sobre el negro del chat para que se lean
     // como bloque.
-    in-out property <color> code-bg: #0c0d10;
+    in-out property <color> code-bg: root.light ? #e8eef7 : #0c0d10;
     // Velo de los diálogos y sombras.
-    in-out property <color> scrim: #000000b3;
-    in-out property <color> shadow: #000000;
+    in-out property <color> scrim: root.light ? #d9e1efea : #000000b3;
+    in-out property <color> shadow: root.light ? #24334a52 : #000000;
     // Fondo del QR: blanco para que cualquier móvil lo lea.
     in-out property <color> qr-bg: #ffffff;
     // Pulgar de la barra de desplazamiento: 3,3:1 sobre negro (WCAG 1.4.11).
     in-out property <color> scroll-thumb: #5a606a;
-    in-out property <color> scroll-thumb-active: #7d848f;
+    in-out property <color> scroll-thumb-active: root.light ? #34445a : #7d848f;
+
+    // --- Superficies y estados derivados. Salen de los colores de arriba, así
+    // que cualquier tema importado los hereda sin definir nada más.
+    // Lo que flota (menús, fichas, diálogos): un paso por encima de las
+    // tarjetas en oscuro y blanco con sombra en claro.
+    out property <color> raised: root.light ? root.surface-2 : root.surface-3.mix(root.text, 0.97);
+    // Raya que solo separa. La que delimita un campo sigue siendo `divider`.
+    out property <color> hairline: root.contrast ? root.divider : root.light ? root.divider.with-alpha(0.26) : root.divider;
+    // Borde de lo que flota.
+    out property <color> raised-rim: root.contrast ? root.divider : root.light ? root.divider.with-alpha(0.34) : #ffffff1f;
+    // Relleno de los controles: translúcido, se ve igual sobre el chat, una
+    // tarjeta o un menú.
+    out property <color> fill: root.text.with-alpha(root.light ? 0.06 : 0.08);
+    out property <color> fill-hover: root.text.with-alpha(root.light ? 0.10 : 0.13);
+    out property <color> fill-pressed: root.text.with-alpha(root.light ? 0.14 : 0.17);
+    // Interruptor apagado: gris de verdad, para no confundirlo con encendido.
+    out property <color> track-off: root.light ? root.text-faint.with-alpha(0.62) : root.text.with-alpha(0.26);
+    // Anillo del foco del teclado (2 px en todos los controles).
+    out property <color> focus: root.contrast ? root.text : root.accent-hover;
+
+    // --- Radios. Por dentro, el de fuera menos el margen (`inner`).
+    // control 8 · tarjeta y menú 12 · diálogo y cajón 16.
+    out property <length> radius-control: root.corner(8px);
+    out property <length> radius-card: root.corner(12px);
+    out property <length> radius-panel: root.corner(16px);
+    public pure function inner(outer: length, margin: length) -> length {
+        return max(min(outer, 2px), outer - margin);
+    }
 
     // Tamaño del texto (Ctrl +/−/0 y «Ajustes de la app»): 0,8–1,5. Escala
     // las tres medidas de abajo y el texto sin tamaño propio.
@@ -186,6 +243,12 @@ export global Theme {
     out property <length> font-size: 14px * root.zoom;
     out property <length> font-size-small: 12px * root.zoom;
     out property <length> font-size-title: 16px * root.zoom;
+    // Escala completa: rótulo 11 · pequeña 12 · control 13 · texto 14 ·
+    // título 16 · encabezado 20 · portada 26.
+    out property <length> type-micro: 11px * root.zoom;
+    out property <length> type-label: 13px * root.zoom;
+    out property <length> type-heading: 20px * root.zoom;
+    out property <length> type-display: 26px * root.zoom;
     // Las seis familias incluidas tienen eje wght 400–700.
     out property <bool> system-font: root.font-family == "Segoe UI";
     out property <int> weight: root.system-font ? root.body-weight : clamp(root.body-weight, 400, 700);
@@ -197,9 +260,9 @@ export global Theme {
     // (el tipo easing no se puede exponer en un global).
     in-out property <bool> animate-hover: true;
     out property <duration> hover-duration: root.animate-hover ? root.fast : 0ms;
-    out property <duration> fast: root.reduce-motion ? 0ms : 120ms;
-    out property <duration> normal: root.reduce-motion ? 0ms : 160ms;
-    out property <duration> slow: root.reduce-motion ? 0ms : 200ms;
+    out property <duration> fast: root.reduce-motion ? 0ms : 120ms * 100 / root.speed-percent;
+    out property <duration> normal: root.reduce-motion ? 0ms : 160ms * 100 / root.speed-percent;
+    out property <duration> slow: root.reduce-motion ? 0ms : 200ms * 100 / root.speed-percent;
     out property <duration> toast-hold: 4s;
     out property <duration> typing-step: 320ms;
     out property <length> enter-offset: 6px;

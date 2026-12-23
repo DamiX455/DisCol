@@ -1,7 +1,13 @@
-- DiscolFy (antes YuTify): música de Spotify rehecha dentro de DisCol, con inicio, biblioteca, listas, álbumes, artistas, búsqueda, cola, letras, dispositivos y «me gusta». Inicias sesión en la página oficial de Spotify, que también admite Google. Spotify solo deja usar el Client ID incluido a 5 cuentas autorizadas; el resto pone uno propio en «Avanzado». YouTube Music se retira.
-- Compartir pantalla dentro de la tarjeta: sin franja arriba, vista previa en tu tarjeta y controles al pasar el ratón. Quien mira lo amplía con doble clic.
-- Galería de fondos animados descargables desde la tienda firmada, a 15, 30 o 60 fps.
-- Reloj y fecha en la barra de título, reloj grande en reposo, saludo, barra que se oculta sola y RAM/CPU arriba.
-- Modo cristal, acento según el fondo, alto contraste, fuentes a elegir, modo ultraligero y temas que se exportan e importan.
-- Discord más completo: foros, encuestas, apodos privados, estado con caducidad, silenciar por un tiempo, AutoMod, bienvenida del servidor, traducir, corrector, ir al primer no leído, modo streamer y aviso de enlaces peligrosos.
-- Llamadas: prueba de micrófono, pausar directo, audio de una sola ventana, superposición de quién habla, modo batería y panel de consumo.
+- DiscolFy ahora es YouTube Music: la página oficial dentro de DisCol, con controles propios en la isla de la barra, vinilo, progreso ondulado, letra sincronizada y karaoke a pantalla completa. Spotify se retira.
+- Diseño nuevo: isla de actividad, centro de control, barra con módulos ordenables, chat flotante, tres chats a la vez, ventanas que nacen del botón y paletas Catppuccin, Nord, Gruvbox, Tokyo Night y Rosé Pine.
+- Tema claro, claro u oscuro según Windows, temas de temporada y paleta tomada del fondo.
+- Ctrl+K también encuentra ajustes, acciones, cálculos y canciones.
+- 17 sonidos propios, cada uno con su interruptor y su volumen.
+- Llamadas: cancelación de eco, ganancia automática, y la música baja cuando alguien habla.
+- Directos: tapar ventanas privadas, lupa y cambiar de ventana sin cortar.
+- Seguridad: tecla de pánico, revisión de permisos, aviso de suplantación, lista de conexiones y modo antirraid.
+- Centro de pruebas, informe de errores local y vuelta a la versión anterior.
+- Texto con formato al escribir, GIF favoritos que se ven, lector de pantalla y teclado mejorados.
+- Los 17 fondos de la galería ahora se mueven de verdad.
+- Todas las pantallas repasadas, en oscuro y en claro, y más de 35 fallos corregidos en voz, mensajes, música y archivos.
+- «Cerrar sesión» está ahora en Ajustes › Mi cuenta y en el icono de la bandeja.

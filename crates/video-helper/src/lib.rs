@@ -7,6 +7,7 @@ mod background;
 mod capture;
 mod decode;
 pub mod dipc;
+pub mod effects;
 mod encoder;
 mod gpu;
 pub mod ipc;
@@ -15,6 +16,7 @@ mod mf;
 mod pipe;
 mod play;
 mod play_wire;
+mod privacy;
 mod rate;
 mod scale;
 #[cfg(test)]
@@ -35,6 +37,33 @@ use std::{
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 pub type Result<T> = std::result::Result<T, Error>;
 
+// El apartamento se cierra en el mismo hilo, después de soltar sus interfaces.
+struct Apartment(unsafe fn(), std::marker::PhantomData<*const ()>);
+
+impl Apartment {
+    fn login() -> Result<Self> {
+        use windows::Win32::System::Com::*;
+        // SAFETY: hilo de la ventana, puntero reservado nulo.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
+        Ok(Self(CoUninitialize, std::marker::PhantomData))
+    }
+
+    fn playback() -> Result<Self> {
+        use windows::Win32::System::WinRT::*;
+        // SAFETY: hilo dedicado del reproductor, sin apartamento previo.
+        unsafe { RoInitialize(RO_INIT_MULTITHREADED)? };
+        Ok(Self(RoUninitialize, std::marker::PhantomData))
+    }
+}
+
+impl Drop for Apartment {
+    fn drop(&mut self) {
+        // SAFETY: cada constructor guarda el cierre de su inicialización exitosa.
+        // El marcador impide trasladar la guardia a otro hilo.
+        unsafe { (self.0)() };
+    }
+}
+
 pub fn exit_code(error: &Error) -> std::process::ExitCode {
     match error.downcast_ref::<capture::SelectionError>() {
         Some(capture::SelectionError::Refused(_)) => 4.into(),
@@ -48,6 +77,8 @@ pub fn exit_code(error: &Error) -> std::process::ExitCode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Source {
     Probe,
+    CheckHelper,
+    CheckCodec,
     Screen,
     Window,
     Camera,
@@ -60,6 +91,7 @@ enum Source {
 }
 
 struct Options {
+    configured: bool,
     adaptive: bool,
     mode: u8,
     codec: u8,
@@ -99,6 +131,7 @@ fn check_limits(fps: u32, kbps: u32, max: (u32, u32)) -> Result<()> {
 
 impl Options {
     fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Self> {
+        let mut configured = false;
         let mut adaptive = true;
         let mut mode = 0;
         let mut codec = 0;
@@ -113,6 +146,7 @@ impl Options {
             let flag = utf8(flag)?;
             let value = utf8(args.next().ok_or("falta un valor de argumento")?)?;
             match flag.as_str() {
+                "--effects" if value == "on" => configured = true,
                 "--fixed" if value == "on" => adaptive = false,
                 "--text" if value == "on" => mode = 2,
                 "--game" if value == "on" => mode = 1,
@@ -136,6 +170,8 @@ impl Options {
                 "--source" if source.is_none() => {
                     source = Some(match value.as_str() {
                         "probe" => Source::Probe,
+                        "check-helper" => Source::CheckHelper,
+                        "check-codec" => Source::CheckCodec,
                         "screen" => Source::Screen,
                         "window" => Source::Window,
                         "camera" => Source::Camera,
@@ -191,6 +227,8 @@ impl Options {
             (
                 Some(
                     Source::Probe
+                    | Source::CheckHelper
+                    | Source::CheckCodec
                     | Source::Camera
                     | Source::Decode
                     | Source::Background
@@ -206,6 +244,7 @@ impl Options {
             return Err("la pantalla o la ventana no corresponde al origen".into());
         }
         Ok(Self {
+            configured,
             adaptive,
             mode,
             codec,
@@ -222,10 +261,38 @@ impl Options {
     }
 }
 
+/// La prueba no abre dispositivos. Solo sale un byte por el pipe, jamás la imagen.
+fn check_codec(codec: u8) -> Result<bool> {
+    let _media = mf::Media::start()?;
+    let config = Config {
+        width: 640,
+        height: 360,
+        fps: 30,
+        bitrate: 1_000_000,
+        text: false,
+        codec,
+    };
+    let mut encoder = Encoder::new(config, None)?;
+    let mut image = Image {
+        width: config.width,
+        height: config.height,
+        data: vec![128; config.width * config.height * 3 / 2],
+        native: None,
+    };
+    let mut packets = encoder.push(&mut image, 0, true, &Control::default())?;
+    packets.extend(encoder.finish()?);
+    Ok(packets.iter().any(|p| p.keyframe && !p.data.is_empty()))
+}
+
 /// Ejecutar en un proceso dedicado. El lector del pipe termina el proceso en
 /// cuanto llega Stop o se desconecta el servidor, incluso durante la selección.
 pub fn run() -> Result<()> {
     let opts = Options::parse(std::env::args_os().skip(1))?;
+    if matches!(opts.source, Source::CheckHelper | Source::CheckCodec) {
+        let (pipe, _parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
+        let ok = opts.source == Source::CheckHelper || check_codec(opts.codec).unwrap_or(false);
+        return pipe.send(&[u8::from(ok)]);
+    }
     if opts.source == Source::Probe {
         let (pipe, _parent) = Pipe::open(&opts.pipe, opts.parent_pid)?;
         let _media = mf::Media::start()?;
@@ -266,7 +333,7 @@ pub fn run() -> Result<()> {
         let _media = mf::Media::start()?;
         return decode::run(pipe, parent);
     }
-    let (pipe, control, changes) = Pipe::connect(&opts.pipe, opts.parent_pid)?;
+    let (pipe, control, changes) = Pipe::configured(opts.configured, &opts.pipe, opts.parent_pid)?;
     let _media = mf::Media::start()?;
     let (tx, rx) = mpsc::channel();
     let latest = Latest::default();
@@ -375,13 +442,38 @@ fn dual_camera_and_restart_limit() {
     assert!(!can_restart(Duration::from_millis(4999)));
     assert!(can_restart(Duration::from_secs(5)));
 }
+// El MFT asíncrono aún puede devolver paquetes de la fuente anterior.
+fn crossed(boundary: &mut Option<u32>, ts: u32, key: bool) -> bool {
+    if let Some(first) = *boundary {
+        if !key || ts.wrapping_sub(first) > i32::MAX as u32 {
+            return false;
+        }
+        *boundary = None;
+    }
+    true
+}
+
+#[test]
+fn switch_waits_for_new_source_idr() {
+    let mut start = Some(2);
+    assert!(!crossed(&mut start, u32::MAX, true));
+    assert!(!crossed(&mut start, 2, false));
+    assert!(crossed(&mut start, 3, true));
+    assert!(crossed(&mut start, 4, false));
+}
+
 fn stream(
     opts: &Options,
     ctl: &Control,
     rx: Receiver<Event>,
-    latest: Latest,
+    mut latest: Latest,
     mut send: impl FnMut(Vec<u8>) -> Result<()>,
 ) -> Result<()> {
+    let mut picked = opts.picked;
+    let mut effects = ctl.effects.clone();
+    let mut lens = privacy::Effects::default();
+    let mut magnified = Image::default();
+    let mut boundary = None;
     let mut image = Image::default();
     let mut encoder: Option<(Config, Encoder)> = None;
     let mut first = None;
@@ -455,6 +547,7 @@ fn stream(
             if compact != dual && (compact || restarted.is_none_or(|t| can_restart(t.elapsed()))) {
                 dual = compact;
                 Ok(Event::Changed {
+                    replacement: None,
                     fps: if dual { 15 } else { opts.fps },
                     bitrate: if dual { 800_000 } else { opts.bitrate },
                     mode: opts.mode,
@@ -468,6 +561,9 @@ fn stream(
                     && let Ok(packets) = enc.finish()
                 {
                     for p in packets {
+                        if !crossed(&mut boundary, p.ts, p.keyframe) {
+                            continue;
+                        }
                         if let Some(wire) = emit(p, mean, &mut recover, &mut awaiting_idr, epoch)? {
                             send(wire)?;
                         }
@@ -477,6 +573,7 @@ fn stream(
             }
             Ok(Event::Failure(e)) => return Err(e),
             Ok(Event::Changed {
+                replacement,
                 fps: f,
                 bitrate: b,
                 mode: t,
@@ -484,6 +581,14 @@ fn stream(
                 if first.is_some() {
                     // Las marcas siguen creciendo con el ritmo nuevo.
                     base = ts + 90_000 / u64::from(fps);
+                }
+                if let Some((source, slot)) = replacement {
+                    picked = Some(source);
+                    latest = slot;
+                    image = Image::default();
+                    lens = privacy::Effects::default();
+                    awaiting_idr = true;
+                    boundary = Some(base as u32);
                 }
                 (fps, bitrate, mean, mode) = (f, b, b, t);
                 ctl.downscale
@@ -513,9 +618,14 @@ fn stream(
         if opts.source == Source::Camera && (image.width == 640) != dual {
             continue;
         }
+        let options = ctl.zoom.load(Ordering::Acquire);
+        effects.follow = options & 256 != 0;
+        effects.instant = options & 512 != 0;
+        let zoom = options as u8;
+        let enlarging = zoom >= 15 || lens.animating();
         if !rate::due(
             mode == 2,
-            fresh || awaiting_idr || change,
+            fresh || awaiting_idr || change || enlarging,
             last.map_or(Duration::MAX, |t| t.elapsed()),
         ) {
             continue;
@@ -523,8 +633,32 @@ fn stream(
         if image.data.is_empty() && image.native.is_none() {
             continue;
         }
-        if opts.source == Source::Camera
-            && let Some(wire) = preview.take(&image, Instant::now())
+        // Conservar el original ya protegido para animar incluso en un escritorio inmóvil.
+        let image = if let Some(source) = picked
+            && enlarging
+        {
+            (magnified.width, magnified.height) = (image.width, image.height);
+            if let Some(native) = &image.native {
+                native.download(&mut magnified.data)?;
+            } else {
+                magnified.data.clone_from(&image.data);
+            }
+            effects.zoom = zoom;
+            lens.zoom(
+                &mut magnified.data,
+                (image.width, image.height),
+                source,
+                &effects,
+            );
+            &mut magnified
+        } else {
+            magnified.data = Vec::new();
+            &mut image
+        };
+        let desktop_preview = opts.configured && (effects.private() || enlarging);
+        preview.desktop = desktop_preview;
+        if (opts.source == Source::Camera || desktop_preview)
+            && let Some(wire) = preview.take(image, Instant::now())
         {
             send(wire)?;
         }
@@ -553,7 +687,7 @@ fn stream(
             let enc = if compact_camera {
                 Encoder::fallback(config)?
             } else {
-                start_encoder(config, &image)?
+                start_encoder(config, image)?
             };
             encoder = Some((config, enc));
             awaiting_idr = true;
@@ -570,7 +704,10 @@ fn stream(
         }
         let begin = Instant::now();
         last = Some(begin);
-        for p in enc.push(&mut image, ts, force, ctl)? {
+        for p in enc.push(image, ts, force, ctl)? {
+            if !crossed(&mut boundary, p.ts, p.keyframe) {
+                continue;
+            }
             if let Some(wire) = emit(p, mean, &mut recover, &mut awaiting_idr, epoch)? {
                 send(wire)?;
                 let now = Instant::now();
@@ -648,6 +785,7 @@ fn network_warning_tracks_applied_rate() {
 /// Nuestra cámara en pequeño para la app, sin pasar por el codificador.
 #[derive(Default)]
 struct Preview {
+    desktop: bool,
     last: Option<Instant>,
     nv12: Vec<u8>,
     rgb: Vec<u8>,
@@ -660,10 +798,14 @@ impl Preview {
     /// La trama lista para enviar, si ya toca otra. Un fallo aquí no es un
     /// motivo para dejar de emitir.
     fn take(&mut self, image: &Image, now: Instant) -> Option<Vec<u8>> {
-        if self
-            .last
-            .is_some_and(|t| now.duration_since(t) < Self::EVERY)
-        {
+        if self.last.is_some_and(|t| {
+            now.duration_since(t)
+                < if self.desktop {
+                    Duration::from_millis(240)
+                } else {
+                    Self::EVERY
+                }
+        }) {
             return None;
         }
         self.last = Some(now);
@@ -685,12 +827,14 @@ impl Preview {
         let size = (w as u16, h as u16);
         decode::nv12_to_rgb(nv12, image.width, image.height, area, size, &mut self.rgb).ok()?;
         // En espejo, como se ve uno siempre.
-        for row in self.rgb.chunks_exact_mut(w as usize * 3) {
-            row.as_chunks_mut::<3>().0.reverse();
+        if !self.desktop {
+            for row in self.rgb.chunks_exact_mut(w as usize * 3) {
+                row.as_chunks_mut::<3>().0.reverse();
+            }
         }
         let frame = ipc::Frame {
             flags: ipc::PREVIEW,
-            ts: 0,
+            ts: u32::from(self.desktop),
             data: &self.rgb,
         };
         frame.encode().ok()
@@ -731,6 +875,27 @@ mod tests {
     use super::*;
     fn parse(args: &str) -> Result<Options> {
         Options::parse(args.split_whitespace().map(OsString::from))
+    }
+
+    #[test]
+    fn apartment_is_released_before_switching_thread_model() {
+        thread::spawn(|| {
+            drop(Apartment::login().unwrap());
+            drop(Apartment::playback().unwrap());
+            drop(Apartment::login().unwrap());
+        })
+        .join()
+        .unwrap();
+    }
+
+    #[test]
+    fn diagnostics_never_capture() {
+        for mode in ["check-helper", "check-codec"] {
+            let args = format!("--parent-pid 1 --pipe p --source {mode}");
+            assert!(parse(&args).is_ok());
+            assert!(parse(&format!("{args} --audio on")).is_err());
+            assert!(parse(&format!("{args} --monitor-at 0:0")).is_err());
+        }
     }
 
     #[test]
@@ -828,6 +993,14 @@ mod tests {
         assert_eq!(frame.flags, ipc::PREVIEW);
         let last = ipc::PREVIEW_SIZE.0 as usize * 3 - 3;
         assert!(frame.data[0] < 10 && frame.data[last] > 245);
+        let mut desktop = Preview {
+            desktop: true,
+            ..Preview::default()
+        };
+        let wire = desktop.take(&image, now).unwrap();
+        let frame = ipc::Frame::decode(&wire).unwrap();
+        assert_eq!(frame.ts, 1);
+        assert!(frame.data[0] > 245 && frame.data[last] < 10);
         assert!(
             preview
                 .take(&image, now + Duration::from_millis(33))

@@ -16,6 +16,19 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
     let w = &ctrl.window;
     let audio = w.global::<AudioSettings>();
     connect_mic_test(w);
+    let weak = w.as_weak();
+    audio.on_processing_changed(move |echo, agc| {
+        audio_prefs::set_processing(echo, agc);
+        if let Some(w) = weak.upgrade() {
+            echo_status(&w);
+        }
+    });
+    let weak = w.as_weak();
+    audio.on_refresh_echo(move || {
+        if let Some(w) = weak.upgrade() {
+            echo_status(&w);
+        }
+    });
     audio.on_set_volume(|id, percent| {
         if let Ok(user) = id.parse() {
             audio_prefs::set_user_volume(user, percent_u16(percent));
@@ -157,6 +170,22 @@ fn connect_mic_test(window: &AppWindow) {
     });
 }
 
+fn echo_status(w: &AppWindow) {
+    let audio = w.global::<AudioSettings>();
+    let message = if !audio.get_echo_on() {
+        t!("Cancelación de eco desactivada.")
+    } else if !audio.get_in_call() {
+        t!(
+            "Al abrir el micrófono se probará la cancelación de Windows y, si hace falta, se usará la local."
+        )
+    } else if crate::audio::native_echo() {
+        t!("Windows confirma que la cancelación de eco está activa.")
+    } else {
+        t!("Cancelación local seleccionada. Se adapta al sonido de los altavoces mientras hablas.")
+    };
+    audio.set_echo_status(message.into());
+}
+
 /// Los valores guardados, en los ajustes de audio (al arrancar y al
 /// abrirlos).
 pub(super) fn fill(w: &AppWindow) {
@@ -165,6 +194,9 @@ pub(super) fn fill(w: &AppWindow) {
     audio.set_noise_level(noise.level.index());
     audio.set_voice_threshold(noise.threshold_db);
     let p = audio_prefs::get();
+    audio.set_echo_on(p.echo);
+    audio.set_agc_on(p.agc);
+    echo_status(w);
     audio.set_output_volume(i32::from(p.output));
     audio.set_cues_on(p.cues);
     audio.set_cue_volume(i32::from(p.cue_volume));

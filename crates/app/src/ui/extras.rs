@@ -117,7 +117,7 @@ fn fill(c: &Controller) {
         g.set_hover(e.hover);
         c.window.global::<crate::Theme>().set_animate_hover(e.hover);
         g.set_game(e.game);
-        g.set_spotify(e.spotify);
+        g.set_music(e.music);
         g.set_consent(e.translate_ok);
         g.set_lang_index(i32::try_from(e.lang).unwrap_or(0));
         // La lista solo existe en pantalla con la página abierta.
@@ -128,7 +128,6 @@ fn fill(c: &Controller) {
             .collect();
         g.set_games(ModelRc::new(VecModel::from(names)));
     });
-    g.set_activity_note(activity::note().into());
     g.set_activity_text(activity::summary().into());
     streamer_changed(c);
     meter(c);
@@ -144,7 +143,7 @@ fn toggle(c: &Controller, key: &str) {
             "avatars" => &mut e.avatars,
             "hover" => &mut e.hover,
             "game" => &mut e.game,
-            "spotify" => &mut e.spotify,
+            "music" => &mut e.music,
             "consent" => &mut e.translate_ok,
             _ => return,
         };
@@ -157,15 +156,14 @@ fn toggle(c: &Controller, key: &str) {
     if key == "avatars" {
         super::card::animate(c);
     }
-    if matches!(key, "game" | "spotify") {
+    if matches!(key, "game" | "music") {
         activity::changed();
     }
 }
 
-/// `activity` publicó otra cosa o tiene un aviso.
+/// `activity` publicó otra cosa.
 pub(super) fn activity_changed(c: &Controller) {
     let g = c.window.global::<Ui>();
-    g.set_activity_note(activity::note().into());
     g.set_activity_text(activity::summary().into());
     rich::own_changed();
     members::refresh(c);

@@ -1,0 +1,17 @@
+import { Theme } from "../theme.slint";
+
+export global SystemUi {
+    out property <[string]> sections: [@tr("Mi cuenta"), @tr("Perfiles"), @tr("Privacidad"), @tr("Voz y vídeo"), @tr("Apariencia"), @tr("Fondos y animaciones"), @tr("Notificaciones"), @tr("Atajos"), @tr("Idioma"), @tr("Distribución y DisCol"), @tr("Plugins"), @tr("Temas"), @tr("Actualizador"), @tr("Copia y restauración")];
+    out property <[string]> actions: [@tr("Centro de control"), @tr("Silenciar o activar el micrófono"), @tr("Alternar No molestar"), @tr("Aumentar el tamaño del texto"), @tr("Reducir el tamaño del texto")];
+    in-out property <bool> controls;
+    in-out property <string> previous-status: "online";
+    pure callback filter(string, [string], [string]) -> [int];
+    pure callback calculate(string) -> string;
+    pure callback order(int) -> [int];
+    pure callback move-module(int, int, int) -> int;
+    out property <[int]> modules: self.order(Theme.module-order);
+    public function move-at(i: int, delta: int) {
+        Theme.module-order = self.move-module(Theme.module-order, i, delta);
+        Theme.save-visual();
+    }
+}

@@ -58,13 +58,13 @@
 //! `fake_helper.exe` from `cargo build -p app --examples --features
 //! mock`, which loops the same clip: never the real screen, no picker.
 //!
-//! Extras: `DL_MOCK_EXTRAS=streamer,monitor,game,spotify,consent,streamer-auto`
+//! Extras: `DL_MOCK_EXTRAS=streamer,monitor,game,music,consent,streamer-auto`
 //! flips those switches at 1 s. `DL_MOCK_SECRETOS` adds messages with
 //! invented private data and one in English; `DL_MOCK_TRADUCIR=<s>` presses
 //! «Traducir» on the newest one and `DL_MOCK_TRADUCIR_SI=<s>` accepts the
 //! notice (the translator is this local server; `DL_MOCK_TRADUCIR_FALLO`
 //! answers «quota»). `DL_MOCK_JUEGO` lists this very program as a game and
-//! `DL_MOCK_SIN_SPOTIFY` answers without a linked account.
+//! `DL_MOCK_MUSICA=isla|sonando|letra|ajustes|karaoke` shows a sample song.
 //! Friends, DM groups and the inbox: `DL_MOCK_AMIGOS=<n>` (support/social.rs).
 //! `DL_MOCK_MI_FICHA=<s>` opens our own card and `DL_MOCK_ESCRIBE` makes Rocky
 //! type in the DM. `DL_MOCK_EMOJI_SERVIDOR` starts with a server emoji.
@@ -1809,20 +1809,8 @@ fn fake_http() -> String {
                             "Buenos días @…, el nuevo cliente es realmente ligero. Escribe a […] o mira […]"},
                             "responseStatus": 200}).to_string()
                     }
-                } else if line.starts_with("GET /users/@me/connections/spotify/") {
-                    r#"{"access_token":"falso"}"#.to_owned()
                 } else if line.starts_with("GET /users/@me/connections ") {
-                    if std::env::var_os("DL_MOCK_SIN_SPOTIFY").is_some() {
-                        "[]".to_owned()
-                    } else {
-                        r#"[{"type":"spotify","id":"cuenta_falsa","revoked":false}]"#.to_owned()
-                    }
-                } else if line.starts_with("GET /sonando ") {
-                    json!({"is_playing": true, "progress_ms": 30_000, "item": {
-                        "id": "pista", "name": "Canción de prueba", "duration_ms": 200_000,
-                        "artists": [{"name": "Grupo Inventado"}],
-                        "album": {"name": "Disco", "images": [{"url": "https://i.scdn.co/image/ab67616d"}]}}})
-                    .to_string()
+                    "[]".to_owned()
                 } else if line.starts_with("PATCH /users/@me/guilds/") {
                     mock_guild_settings(&line, &small)
                 } else if line.starts_with("GET /channels/") && line.contains("/pins ") {
@@ -2314,7 +2302,6 @@ fn main() -> Result<(), slint::PlatformError> {
     let api_base = fake_http();
     let cdn_base = fake_cdn();
     translate::use_server(format!("{api_base}/get"));
-    activity::use_server(format!("{api_base}/sonando"));
     let spawner: ui::Spawner = Rc::new(move |token, on_update, commands| {
         let config = net::NetConfig {
             gateway_url: gateway_url.clone(),
@@ -2788,7 +2775,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 "streamer-auto",
                 "monitor",
                 "game",
-                "spotify",
+                "music",
                 "consent",
             ] {
                 if list.split(',').any(|k| k == key) {
@@ -2796,6 +2783,10 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
             }
         });
+    }
+    #[cfg(feature = "mock")]
+    if let Ok(mode) = std::env::var("DL_MOCK_MUSICA") {
+        slint::Timer::single_shot(Duration::from_secs(2), move || ui::music_script(&mode));
     }
     #[cfg(feature = "mock")]
     for (name, action) in [

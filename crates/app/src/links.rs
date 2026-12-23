@@ -4,29 +4,20 @@
 
 use reqwest::Url;
 
-/// Descarta parámetros de seguimiento antes de consultar oEmbed o reproducir.
-pub fn spotify_track(raw: &str) -> Option<String> {
+/// Canción de YouTube Music de un enlace del chat, sin el resto de parámetros.
+pub fn song(raw: &str) -> Option<String> {
     let url = Url::parse(raw).ok()?;
     if url.scheme() != "https"
-        || url.host_str()? != "open.spotify.com"
+        || url.host_str()? != "music.youtube.com"
         || url.port().is_some()
         || !url.username().is_empty()
         || url.password().is_some()
+        || url.path() != "/watch"
     {
         return None;
     }
-    let path = url.path().trim_end_matches('/');
-    let path = if let Some(localized) = path.strip_prefix("/intl-") {
-        let (lang, rest) = localized.split_once('/')?;
-        if lang.len() != 2 || !lang.bytes().all(|b| b.is_ascii_alphabetic()) {
-            return None;
-        }
-        rest
-    } else {
-        path.strip_prefix('/')?
-    };
-    let id = path.strip_prefix("track/")?;
-    (id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric())).then(|| id.to_owned())
+    let id = url.query_pairs().find(|(k, _)| k == "v")?.1.into_owned();
+    dl_music::video_id(&id).then_some(id)
 }
 
 /// Solo se ofrece la invitación para el enlace exacto del mensaje.
@@ -418,21 +409,24 @@ fn punycode(s: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn spotify_links_are_canonical() {
-        let id = "6rqhFgbbKwnb9MLmUQDhG6";
-        for prefix in ["", "intl-es/"] {
-            let raw = format!("https://open.spotify.com/{prefix}track/{id}?si=abc");
-            assert_eq!(super::spotify_track(&raw).as_deref(), Some(id));
-        }
-        for invalid in [
-            "http://open.spotify.com/track/",
-            "https://open.spotify.com.ejemplo.org/track/",
-            "https://a@open.spotify.com/track/",
-            "https://open.spotify.com:8443/track/",
-            "https://open.spotify.com/album/",
-            "https://open.spotify.com/track/x",
+    fn song_links_are_canonical() {
+        let id = "dQw4w9WgXcQ";
+        for raw in [
+            format!("https://music.youtube.com/watch?v={id}&si=abc"),
+            format!("https://music.youtube.com/watch?list=RD&v={id}"),
         ] {
-            assert_eq!(super::spotify_track(&format!("{invalid}{id}")), None);
+            assert_eq!(super::song(&raw).as_deref(), Some(id));
+        }
+        for bad in [
+            "http://music.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://music.youtube.com.ejemplo.org/watch?v=dQw4w9WgXcQ",
+            "https://a@music.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://music.youtube.com:8443/watch?v=dQw4w9WgXcQ",
+            "https://music.youtube.com/playlist?list=x",
+            "https://music.youtube.com/watch?v=corto",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        ] {
+            assert_eq!(super::song(bad), None, "{bad}");
         }
     }
 

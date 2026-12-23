@@ -354,6 +354,7 @@ fn save(url: &str, name: &str) -> bool {
             .timeout(Duration::from_secs(15 * 60))
             .build()
             .ok()?;
+        crate::guard::contact(url, t!("Descargas"));
         let mut response = client.get(url).send().await.ok()?;
         if !response.status().is_success() {
             return None;

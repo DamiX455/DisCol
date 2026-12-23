@@ -20,6 +20,8 @@ use crate::{ShareCard, ShareOps};
 
 /// El diálogo abierto: lo que hay detrás de cada tarjeta y lo elegido.
 struct Open {
+    programs: Vec<(isize, u32, String)>,
+    effects: video_quality::effects::Effects,
     sources: Vec<(Source, String)>,
     /// La pantalla principal en `sources`.
     primary: usize,
@@ -30,6 +32,7 @@ struct Open {
 }
 
 thread_local! {
+    static LAST_ZOOM: std::cell::Cell<u8> = const { std::cell::Cell::new(20) };
     static OPEN: RefCell<Option<Open>> = const { RefCell::new(None) };
     /// La vista previa de una ventana que se emite, dibujada por Windows.
     #[cfg(windows)]
@@ -167,6 +170,22 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
         }
     };
     let cb = with.clone();
+    g.on_mask(move |index| cb(&|c| c.share_masks(Some(index))));
+    let cb = with.clone();
+    g.on_magnify(move |zoom, follow, instant| cb(&|c| c.magnify(zoom as u8, follow, instant)));
+    let cb = with.clone();
+    g.on_toggle_zoom(move |instant| {
+        cb(&|c| {
+            let g = c.window.global::<ShareOps>();
+            let zoom = if g.get_zoom() > 10 {
+                10
+            } else {
+                LAST_ZOOM.get()
+            };
+            c.magnify(zoom, g.get_follow(), instant);
+        })
+    });
+    let cb = with.clone();
     g.on_toggle_hq(move || {
         cb(&|c| {
             let on = !video_quality::hq_audio();
@@ -232,7 +251,8 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
                 top: px(top),
                 bottom: px(bottom),
             };
-            let windows = c.window.global::<ShareOps>().get_tab() == 0;
+            let g = c.window.global::<ShareOps>();
+            let windows = g.get_tab() == 0 && !g.get_protected_view();
             OPEN.with_borrow_mut(|o| {
                 if let Some(o) = o {
                     o.previews.show(windows.then_some(grid));
@@ -242,12 +262,103 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
     });
 }
 
+fn toggle_rule<T: PartialEq>(rules: &mut Vec<T>, value: T) {
+    if let Some(i) = rules.iter().position(|v| *v == value) {
+        rules.swap_remove(i);
+    } else {
+        rules.push(value);
+    }
+}
+
+#[test]
+fn same_program_is_one_rule() {
+    let mut rules = Vec::new();
+    toggle_rule(&mut rules, "uno.exe");
+    toggle_rule(&mut rules, "dos.exe");
+    toggle_rule(&mut rules, "uno.exe");
+    assert_eq!(rules, ["dos.exe"]);
+}
+
 impl Controller {
+    fn magnify(&self, zoom: u8, follow: bool, instant: bool) {
+        if !matches!(zoom, 10 | 15..=40) {
+            return;
+        }
+        if zoom > 10 {
+            LAST_ZOOM.set(zoom);
+        }
+        let g = self.window.global::<ShareOps>();
+        g.set_zoom(i32::from(zoom));
+        g.set_follow(follow);
+        let set = |s: &mut video_quality::effects::Effects| {
+            s.zoom = zoom;
+            s.follow = follow;
+            s.instant = instant;
+        };
+        OPEN.with_borrow_mut(|o| {
+            if let Some(o) = o {
+                set(&mut o.effects)
+            }
+        });
+        if self.video.borrow().screen {
+            self.drop_self_view();
+            video_quality::EFFECTS.send_modify(set);
+        }
+    }
+
+    fn share_masks(&self, index: Option<i32>) {
+        let g = self.window.global::<ShareOps>();
+        let apps = g.get_tab() == 3;
+        OPEN.with_borrow_mut(|o| {
+            let Some(o) = o else {
+                return;
+            };
+            let s = &mut o.effects;
+            if let Some(index) = index
+                && !g.get_changing()
+            {
+                if index == -1 {
+                    s.windows.clear();
+                    s.apps.clear();
+                } else if let Some((hwnd, pid, exe)) = o.programs.get(index as usize) {
+                    if apps {
+                        toggle_rule(&mut s.apps, exe.clone());
+                    } else {
+                        toggle_rule(&mut s.windows, (*hwnd, *pid));
+                    }
+                }
+            }
+            #[cfg(windows)]
+            if s.private() || g.get_tab() != 0 {
+                o.previews.show(None);
+            }
+            let flags: Vec<bool> = o
+                .programs
+                .iter()
+                .map(|(hwnd, pid, exe)| {
+                    if apps {
+                        s.apps.contains(exe)
+                    } else {
+                        s.windows.contains(&(*hwnd, *pid))
+                    }
+                })
+                .collect();
+            g.set_marked(ModelRc::new(VecModel::from(flags)));
+            g.set_protected_view(s.private());
+        });
+    }
+
     /// «Compartir pantalla», y «Cambiar» con una emisión en marcha.
     pub(super) fn open_share_dialog(&self) {
         self.close_share_dialog();
+        let mut effects = video_quality::EFFECTS.borrow().clone();
+        effects.instant = self.window.global::<crate::Theme>().get_reduce_motion();
         let screens = video_quality::screens();
         let windows = video_quality::windows();
+        let programs = windows
+            .iter()
+            .map(|w| (w.hwnd, w.pid, w.exe.clone()))
+            .collect();
         let primary = screens.iter().position(|s| s.primary).unwrap_or(0);
         let screen_cards: Vec<ShareCard> = screens
             .iter()
@@ -256,7 +367,11 @@ impl Controller {
                 ShareCard {
                     title: title.into(),
                     detail: detail.into(),
-                    picture: picture_of(s),
+                    picture: if effects.private() {
+                        Image::default()
+                    } else {
+                        picture_of(s)
+                    },
                     ..ShareCard::default()
                 }
             })
@@ -302,7 +417,12 @@ impl Controller {
             }))
             .collect();
         let quality = video_quality::chosen();
+        let ops = self.window.global::<ShareOps>();
+        ops.set_zoom(effects.zoom.into());
+        ops.set_follow(effects.follow);
         OPEN.set(Some(Open {
+            programs,
+            effects,
             sources,
             primary,
             pick: None,
@@ -336,11 +456,15 @@ impl Controller {
         let pick = OPEN.with_borrow_mut(|o| {
             let o = o.as_mut()?;
             o.pick = None;
+            if tab >= 2 {
+                return None;
+            }
             let all: Vec<Source> = o.sources.iter().map(|s| s.0).collect();
             marked(&all, video_quality::source(), o.primary, tab == 1)
         });
         let g = self.window.global::<ShareOps>();
         g.set_tab(tab);
+        self.share_masks(None);
         g.set_audio_note(t!("Solo el sonido del programa que elijas.").into());
         self.window.set_share_source(-1);
         if let Some(pick) = pick {
@@ -400,13 +524,18 @@ impl Controller {
         let chosen = OPEN.with_borrow(|o| {
             let o = o.as_ref()?;
             let (source, name) = o.sources.get(o.pick?)?;
-            Some((*source, name.clone(), o.quality))
+            Some((*source, name.clone(), o.quality, o.effects.clone()))
         });
         self.close_share_dialog();
-        let Some((source, name, quality)) = chosen else {
+        let Some((source, name, quality, effects)) = chosen else {
             return;
         };
         self.drop_self_view();
+        #[cfg(windows)]
+        if let Ok(mut slot) = video_quality::PROTECTED_PREVIEW.lock() {
+            *slot = None;
+        }
+        video_quality::EFFECTS.send_replace(effects);
         video_quality::set_source(Some(source));
         video_quality::set_name(name);
         video_quality::choose(quality);
@@ -424,6 +553,7 @@ impl Controller {
         w.set_share_notice(SharedString::default());
         w.set_share_sources(ModelRc::default());
         let g = w.global::<ShareOps>();
+        g.set_marked(ModelRc::default());
         g.set_screens(ModelRc::default());
         g.set_windows(ModelRc::default());
         OPEN.set(None);
@@ -465,6 +595,22 @@ impl Controller {
                 },
             );
         });
+        let protected = {
+            let s = video_quality::EFFECTS.borrow();
+            s.private() || s.zoom > 10
+        };
+        if protected {
+            SELF_VIEW.set(None);
+            g.set_live_window(false);
+            if let Ok(slot) = video_quality::PROTECTED_PREVIEW.lock()
+                && let Some(rgb) = slot.as_ref()
+            {
+                g.set_live_picture(Image::from_rgb8(
+                    slint::SharedPixelBuffer::clone_from_slice(rgb, 320, 180),
+                ));
+            }
+            return;
+        }
         match video_quality::source() {
             Some(source @ Source::Window { hwnd, .. }) => {
                 let [x, y, width, height] = at.map(|l| (l * self.scale()).round() as i32);
@@ -542,6 +688,10 @@ impl Controller {
         }
         g.set_live(live);
         if !live {
+            #[cfg(windows)]
+            if let Ok(mut slot) = video_quality::PROTECTED_PREVIEW.lock() {
+                *slot = None;
+            }
             video_quality::set_paused(false);
             g.set_paused(false);
             g.set_sending(false);

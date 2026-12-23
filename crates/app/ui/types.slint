@@ -93,6 +93,7 @@ export struct SpanItem {
 // Adjunto. Imagen (`is-image`): caja de `w`×`h` px reservada antes de cargar.
 // Si no, tarjeta con nombre, tamaño y enlace. `url` abre el original.
 export struct AttachmentItem {
+    photo-color: color,
     clip: int,
     duration: string,
     name: string,
@@ -197,6 +198,7 @@ export struct MessageItem {
     spans: [SpanItem],
     edited: bool,
     reply-to: string,
+    reply-avatar: image,
     reactions: [ReactionItem],
     group-start: bool,
     mentions-me: bool,

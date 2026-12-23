@@ -6,6 +6,7 @@ fn main() {
         .with_bundled_translations("lang")
         .with_default_translation_context(slint_build::DefaultTranslationContext::None);
     slint_build::compile_with_config("ui/app.slint", config).expect("compile slint");
+    sound_bank();
     helper_hash();
     windows_manifest();
     exe_icon();
@@ -70,4 +71,28 @@ fn helper_hash() {
     if hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         println!("cargo::rustc-env=DL_HELPER_SHA256={hex}");
     }
+}
+
+include!("src/sound_names.rs");
+
+/// Solo incluye los WAV entregados. El resto conserva el sonido de reserva.
+fn sound_bank() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sonidos");
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    println!("cargo::rerun-if-changed=src/sound_names.rs");
+    println!("cargo::rerun-if-changed={}", root.display());
+    let mut code = String::from("[");
+    for name in NAMES {
+        let path = root.join(format!("{name}.wav"));
+        if path
+            .metadata()
+            .is_ok_and(|m| m.is_file() && m.len() <= 1024 * 1024)
+        {
+            code.push_str(&format!("Some(&include_bytes!({path:?})[..]),"));
+        } else {
+            code.push_str("None,");
+        }
+    }
+    code.push(']');
+    std::fs::write(out.join("sound_bank.rs"), code).expect("escribir el índice de sonidos");
 }

@@ -4,7 +4,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { AccentButton, GhostButton } from "common.slint";
+import { KeyAction, AccentButton, GhostButton } from "common.slint";
 import { TagRow, Chip, ChipFlow, Pager, ListNote } from "threads.slint";
 
 export struct PostRow {
@@ -67,6 +67,7 @@ component Post inherits Rectangle {
     accessible-role: button;
     accessible-label: @tr("{}, {} respuestas", root.post.title, root.post.replies);
     accessible-action-default => { ForumUi.action("open", root.post.id); }
+    KeyAction { activate => { ForumUi.action("open", root.post.id); } }
 
     Rectangle {
         y: 0px;

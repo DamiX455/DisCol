@@ -97,6 +97,7 @@ pub enum Event {
     Failure(crate::Error),
     /// Otra fuente u otra calidad desde ya: fps y bits por segundo.
     Changed {
+        replacement: Option<(Picked, Latest)>,
         mode: u8,
         fps: u32,
         bitrate: u32,
@@ -216,6 +217,7 @@ pub fn start(source: Source, picked: Option<Picked>, mut feed: Feed, live: Live)
     if source == Source::Camera {
         return camera(feed, live.camera);
     }
+    crate::privacy::enable_dpi();
     let mut picked = picked.ok_or("falta la pantalla o la ventana")?;
     let Live {
         changes,
@@ -245,21 +247,29 @@ pub fn start(source: Source, picked: Option<Picked>, mut feed: Feed, live: Live)
             })
             .ok()
     };
-    let begin = |item, target: &Target, feed: &Feed| -> Result<Session> {
+    let begin = |item, target: &Target, feed: &Feed, source: Picked| -> Result<Session> {
         if let Target::Window(hwnd) = target
             && hidden(*hwnd)
         {
             let _ = pipe.note(ipc::Note::Hidden);
         }
         let black = Black::new(pipe.clone(), matches!(target, Target::Window(_)));
+        let mut effects = crate::privacy::Effects::default();
+        if let Target::Monitor(m) = target {
+            effects.bind_monitor(m.0 as isize);
+        }
         Session::start(
             &gpu,
             item,
             feed.fps,
-            Desktop::new(gpu.clone(), feed.clone(), Some(black)),
+            Desktop {
+                effects,
+                source: Some(source),
+                ..Desktop::new(gpu.clone(), feed.clone(), Some(black))
+            },
         )
     };
-    let mut session = begin(item, &target, &feed)?;
+    let mut session = begin(item, &target, &feed, picked)?;
     let mut sound = listen(wanted, picked);
     // El canal solo se cierra con el proceso.
     while let Ok(change) = changes.recv() {
@@ -287,19 +297,31 @@ pub fn start(source: Source, picked: Option<Picked>, mut feed: Feed, live: Live)
                         continue;
                     }
                 };
-                // La anterior termina antes: nunca dos publican a la vez.
+                // La candidata publica en otro buzón. Si WGC no arranca,
+                // la sesión anterior y su audio siguen intactos.
+                let candidate = Feed {
+                    latest: Latest::default(),
+                    fps: order.fps,
+                    max: order.size,
+                    ..feed.clone()
+                };
+                let Ok(new_session) = begin(item, &target, &candidate, next) else {
+                    let _ = pipe.note(ipc::Note::Kept);
+                    continue;
+                };
                 if next != picked {
                     drop(sound.take());
                 }
                 drop(session);
-                feed.fps = order.fps;
-                feed.max = order.size;
+                session = new_session;
+                feed = candidate;
                 feed.tx.send(Event::Changed {
+                    replacement: Some((next, feed.latest.clone())),
                     mode: order.mode,
                     fps: order.fps,
                     bitrate: order.kbps * 1000,
                 })?;
-                session = begin(item, &target, &feed)?;
+
                 if next != picked {
                     picked = next;
                     sound = listen(wanted, picked);
@@ -526,6 +548,8 @@ impl Resize {
 }
 
 struct Desktop {
+    source: Option<Picked>,
+    effects: crate::privacy::Effects,
     gpu: Option<Gpu>,
     black: Option<Black>,
     feed: Feed,
@@ -549,6 +573,8 @@ impl Desktop {
 
     fn from_feed(feed: Feed) -> Self {
         Self {
+            source: None,
+            effects: Default::default(),
             gpu: None,
             black: None,
             feed,
@@ -640,6 +666,11 @@ impl Desktop {
             match gpu(self, active) {
                 Ok(Some(surface)) => {
                     self.staging = None;
+                    if self.protected() {
+                        let (w, h) = surface.size;
+                        surface.download(&mut self.data)?;
+                        return self.publish((w, h), input);
+                    }
                     return self.feed.latest.publish_native(Native::Desktop(surface));
                 }
                 Ok(None) => return Ok(()),
@@ -666,6 +697,25 @@ impl Desktop {
         }
         let output = scale_to(active.0, active.1, self.limit()).ok_or("tamaño WGC inválido")?;
         cpu(self, output)?;
+        self.publish(output, input)
+    }
+
+    fn protected(&self) -> bool {
+        self.source.is_some() && self.feed.control.effects.private()
+    }
+
+    fn publish(&mut self, output: (usize, usize), input: (u32, u32)) -> Result<()> {
+        if self.protected()
+            && let Some(source) = self.source
+        {
+            self.effects.mask(
+                &mut self.data,
+                output,
+                source,
+                &self.feed.control.effects,
+                input,
+            );
+        }
         self.feed.latest.publish(output.0, output.1, &mut self.data)
     }
 }

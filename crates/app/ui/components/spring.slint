@@ -1,0 +1,19 @@
+import { Theme } from "../theme.slint";
+
+export component SpringTrack inherits Rectangle {
+    in property <bool> checked;
+    in property <color> active-color: Theme.accent-fill;
+    width: 38px;
+    height: 22px;
+    border-radius: self.height / 2;
+    background: root.checked ? root.active-color : Theme.track-off;
+    animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    Rectangle {
+        x: root.checked ? parent.width - self.width - 3px : 3px;
+        width: parent.height - 6px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.checked ? Theme.on-accent : Theme.on-status;
+        animate x { duration: Theme.slow; easing: cubic-bezier(0.22, 1.38, 0.44, 1); }
+    }
+}

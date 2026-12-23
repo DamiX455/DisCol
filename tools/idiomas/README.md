@@ -1,5 +1,7 @@
 # Idiomas de DisCol
 
+Para proponer una corrección, sigue la [guía de contribución](../../.github/CONTRIBUTING.md).
+
 La interfaz se escribe en español y se traduce al inglés y al portugués de
 Brasil. Esta herramienta marca los textos, los reúne y genera lo que va dentro
 del ejecutable. Solo hace falta Python 3 (y `rustfmt`, que viene con Rust).

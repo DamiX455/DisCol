@@ -1,7 +1,6 @@
-// Dos chats en paralelo. El estado suelto de la ventana (`messages`,
-// `channel-title`…) es siempre el del lado activo; el otro espera en
-// `Panes.idle` y Rust los intercambia al cambiar de lado (`ui/panes.rs`).
-import { Theme, FadeIn } from "../theme.slint";
+// La ventana describe el chat activo. Cada columna conserva su propio editor.
+import { Motion } from "motion.slint";
+import { Theme } from "../theme.slint";
 import { MessageItem, FileChip, SuggestItem } from "../types.slint";
 import { MessageList } from "message-list.slint";
 import { Composer } from "composer.slint";
@@ -33,8 +32,18 @@ export struct PaneView {
 }
 
 export global Panes {
+    in-out property <bool> enhanced <=> Motion.enhanced;
+    callback toggle-enhanced();
+    callback float-chat();
+    callback sync-float();
+    in property <bool> floating;
+    in property <bool> triple;
+    in property <PaneView> parked-main;
+    in property <PaneView> parked-third;
+    in-out property <string> draft-third;
+    in-out property <float> third-share: 0.333333;
     in property <bool> split;
-    // Lado activo: 0 el principal (donde va la llamada), 1 el segundo.
+    // Lado activo: 0 el principal (donde va la llamada), 1 el segundo y 2 el tercero.
     in property <int> active;
     // El segundo está a la izquierda.
     in property <bool> flipped;
@@ -60,7 +69,7 @@ export component PaneBar inherits Rectangle {
     in property <bool> active;
     // Nombre del foro que tapa este lado.
     in property <string> page;
-    // Solo cabe uno: botón para ver el otro.
+    // Solo cabe uno: botón para avanzar por las columnas.
     in property <bool> alone;
     callback other();
     callback flip();
@@ -75,7 +84,7 @@ export component PaneBar inherits Rectangle {
         height: 2px;
         background: Theme.accent;
         opacity: root.active ? 1 : 0;
-        animate opacity { duration: Theme.fast; }
+        animate opacity { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     }
     HorizontalLayout {
         padding-left: 16px;
@@ -96,7 +105,7 @@ export component PaneBar inherits Rectangle {
                 width: 26px;
                 height: 26px;
                 glyph: "M7 4h14v12h-3V7H7V4zM3 8h13v12H3V8z";
-                label: @tr("Ver el otro chat");
+                label: Panes.triple ? @tr("Ver el chat siguiente") : @tr("Ver el otro chat");
                 slashed: false;
                 clicked => { root.other(); }
             }
@@ -107,7 +116,7 @@ export component PaneBar inherits Rectangle {
                 width: 26px;
                 height: 26px;
                 glyph: "M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z";
-                label: @tr("Intercambiar los lados");
+                label: Panes.triple ? @tr("Intercambiar los dos primeros chats") : @tr("Intercambiar los lados");
                 slashed: false;
                 clicked => { root.flip(); }
             }
@@ -170,7 +179,18 @@ export component ChatColumn inherits Rectangle {
     }
 
     property <color> chat-layer: Backdrop.active && Theme.chat-alpha < 0 ? transparent : Backdrop.layer(Theme.surface-2, Theme.chat-alpha);
-    channel-fade := FadeIn { channel: root.view.channel; enabled: Theme.switch-channels; }
+    property <string> conversation: root.view.channel;
+    property <bool> restarting;
+    property <float> phase: root.restarting ? 0 : 1;
+    animate phase { duration: root.restarting ? 0ms : Motion.fast; easing: linear; }
+    changed conversation => {
+        root.restarting = Theme.switch-channels && !Theme.reduce-motion && root.conversation != "";
+    }
+    Timer {
+        running: root.restarting;
+        interval: 1ms;
+        triggered => { root.restarting = false; }
+    }
 
     VerticalLayout {
         if root.view.empty != "": Text {
@@ -186,7 +206,7 @@ export component ChatColumn inherits Rectangle {
         if root.view.empty == "": MessageList {
             background: root.chat-layer;
             snowing: root.snowing;
-            opacity: channel-fade.progress;
+            opacity: Theme.switch-channels && !Theme.reduce-motion ? min(1, Motion.curve(root.phase)) : 1;
             vertical-stretch: 1;
             active: root.active;
             messages: root.view.messages;

@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { KeyAction } from "common.slint";
 
 // Una muestra de color redonda; marcada con un anillo del texto.
 component Swatch inherits Rectangle {
@@ -11,14 +12,15 @@ component Swatch inherits Rectangle {
     height: 24px;
     border-radius: 12px;
     background: root.fill;
-    border-width: root.chosen ? 2px : touch.has-hover ? 1px : 0px;
-    border-color: Theme.text;
-    animate border-width { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    // El borde fino deja ver el negro sobre negro y el blanco sobre blanco.
+    border-width: root.chosen ? 2px : 1px;
+    border-color: root.chosen || touch.has-hover ? Theme.text : Theme.text.with-alpha(0.22);
     accessible-role: button;
     accessible-label: root.label;
     accessible-checked: root.chosen;
     accessible-action-default => { root.clicked(); }
 
+    KeyAction { ring: 12px; activate => { root.clicked(); } }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -57,9 +59,10 @@ export component ColorPicker inherits VerticalLayout {
         font-weight: Theme.weight-title;
     }
 
-    HorizontalLayout {
+    FlexboxLayout {
+        flex-direction: row;
+        flex-wrap: wrap;
         spacing: 6px;
-        alignment: start;
         if root.allow-none: Rectangle {
             width: 24px;
             height: 24px;
@@ -79,6 +82,7 @@ export component ColorPicker inherits VerticalLayout {
                 stroke-width: 2px;
                 commands: "M4 4 L20 20";
             }
+            KeyAction { ring: 12px; activate => { root.value = ""; hex.text = ""; root.edited(""); } }
             TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
@@ -104,19 +108,19 @@ export component ColorPicker inherits VerticalLayout {
         spacing: 8px;
         alignment: start;
         Rectangle {
-            width: 24px;
-            height: 24px;
-            border-radius: 6px;
+            width: 32px;
+            height: 32px;
+            border-radius: Theme.radius-control;
             background: root.value == "" ? transparent : root.to-color(root.value);
             border-width: 1px;
-            border-color: Theme.divider;
-            animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+            border-color: Theme.hairline;
+            animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
         }
         Rectangle {
             width: 110px;
-            height: 28px;
-            border-radius: 6px;
-            background: Theme.bg;
+            height: 32px;
+            border-radius: Theme.radius-control;
+            background: Theme.light ? Theme.surface-2 : Theme.fill;
             border-width: 1px;
             border-color: hex.has-focus ? Theme.accent : Theme.divider;
             animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -124,7 +128,7 @@ export component ColorPicker inherits VerticalLayout {
                 x: 8px;
                 height: parent.height;
                 text: "#rrggbb";
-                color: Theme.text-faint;
+                color: Theme.text-muted;
                 vertical-alignment: center;
             }
             hex := TextInput {

@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 import bucles
+import galeria_escenas
 import numpy as np
 from PIL import Image, ImageOps
 from scipy.ndimage import gaussian_filter1d
@@ -89,17 +90,24 @@ def generar(origen, salida, segundos=6):
     serie = json.loads(catalogo.read_bytes())["serie"] if catalogo.exists() else 0
     fondos = []
     for numero, fuente in entradas:
-        img = componer(fuente)
+        # Con receta propia, una escena: se mueve igual a cualquier cadencia.
+        escena = numero in galeria_escenas.ENCUADRE
+        if escena:
+            datos, img = galeria_escenas.escena(origen, numero)
+        else:
+            img = componer(fuente)
         mini = salida / f"fondo-{numero}.jpg"
         Image.fromarray((img * 255).astype(np.uint8)).resize(
             (160, 90), Image.Resampling.LANCZOS).save(mini, quality=82)
-        cuadro = animar(img, numero)
+        cuadro = None if escena else animar(img, numero)
         variantes = []
         for fps in (15, 30, 60):
             ruta = salida / f"fondo-{numero}-{fps}.bucle"
-            n = segundos * fps
-            frames = (cuadro(i / n) for i in range(n))
-            bucles.escribir(ruta, frames, fps)
+            if escena:
+                datos.escribir(ruta, 88)
+            else:
+                n = segundos * fps
+                bucles.escribir(ruta, (cuadro(i / n) for i in range(n)), fps)
             variantes.append(dict(fps=fps, **archivo(ruta, 48 << 20)))
         fondos.append(dict(id=numero, mini=archivo(mini, 32 << 10), variantes=variantes))
     datos = dict(serie=serie, fondos=fondos)

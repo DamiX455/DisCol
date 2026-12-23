@@ -5,6 +5,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+#[path = "guard_session.rs"]
+mod session;
+pub use session::*;
 const FILE: &str = "privacidad.ini";
 /// Personas y dominios que se recuerdan; el más antiguo se olvida.
 const MAX_PEOPLE: usize = 200;
@@ -47,6 +50,10 @@ pub struct Prefs {
     pub people: Vec<u64>,
     pub ask_link: bool,
     pub phishing: bool,
+    pub identities: bool,
+    pub trusted: Vec<u64>,
+    pub reports: bool,
+    pub connections: bool,
     pub domains: Vec<String>,
 }
 
@@ -60,6 +67,10 @@ impl Default for Prefs {
             people: Vec::new(),
             ask_link: true,
             phishing: true,
+            identities: true,
+            trusted: Vec::new(),
+            reports: true,
+            connections: true,
             domains: Vec::new(),
         }
     }
@@ -93,6 +104,14 @@ impl Prefs {
                 ("confirmar_llamada", Some(on)) => p.ask_call = on,
                 ("phishing", Some(on)) => p.phishing = on,
                 ("avisar_enlaces", Some(on)) => p.ask_link = on,
+                ("detectar", Some(on)) => p.identities = on,
+                ("informes", Some(on)) => p.reports = on,
+                ("conexiones", Some(on)) => p.connections = on,
+                ("identidad", _) => {
+                    if let Ok(id) = v.parse() {
+                        p.trust_identity(id)
+                    }
+                }
                 ("persona", _) => {
                     if let Ok(id) = v.parse() {
                         p.trust_person(id);
@@ -115,6 +134,13 @@ impl Prefs {
             u8::from(self.ask_link),
             u8::from(self.phishing),
         );
+        s.push_str(&format!(
+            "detectar={}\ninformes={}\nconexiones={}\n",
+            self.identities as u8, self.reports as u8, self.connections as u8
+        ));
+        for id in &self.trusted {
+            s.push_str(&format!("identidad={id}\n"));
+        }
         for id in &self.people {
             s.push_str(&format!("persona={id}\n"));
         }
@@ -124,6 +150,14 @@ impl Prefs {
         s
     }
 
+    pub fn trust_identity(&mut self, id: u64) {
+        if id != 0 && !self.trusted.contains(&id) {
+            if self.trusted.len() >= MAX_PEOPLE {
+                self.trusted.remove(0);
+            }
+            self.trusted.push(id);
+        }
+    }
     pub fn trust_person(&mut self, id: u64) {
         if id != 0 && !self.people.contains(&id) {
             if self.people.len() == MAX_PEOPLE {
@@ -156,6 +190,12 @@ pub fn get() -> Prefs {
     with(|p| p.clone())
 }
 
+pub fn detect() -> bool {
+    with(|p| p.identities)
+}
+pub fn check_identity(id: u64) -> bool {
+    with(|p| p.identities && !p.trusted.contains(&id))
+}
 pub fn blur() -> Blur {
     with(|p| p.blur)
 }
@@ -232,6 +272,7 @@ mod tests {
             phishing: false,
             ..Prefs::default()
         };
+        p.trust_identity(42);
         p.trust_person(7);
         p.trust_person(7);
         p.trust_domain("ejemplo.org");

@@ -3,7 +3,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme, FadeIn } from "../theme.slint";
-import { GhostButton } from "common.slint";
+import { KeyAction, GhostButton } from "common.slint";
 import { Chip, Pager, ListNote } from "threads.slint";
 
 export struct SearchHint {
@@ -51,7 +51,7 @@ component HintRow inherits Rectangle {
     callback clicked();
     height: 30px;
     border-radius: 4px;
-    background: root.current ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    background: touch.pressed || root.current ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
     accessible-role: button;
     accessible-label: root.hint.title + " " + root.hint.detail;
     accessible-action-default => { root.clicked(); }
@@ -88,6 +88,7 @@ component Hit inherits Rectangle {
     accessible-role: button;
     accessible-label: root.hit.author + ", " + root.hit.time + ": " + root.hit.text;
     accessible-action-default => { SearchUi.action("open", root.index); }
+    KeyAction { z: 1; activate => { SearchUi.action("open", root.index); } }
     body := VerticalLayout {
         y: 0px;
         spacing: 4px;
@@ -113,7 +114,7 @@ component Hit inherits Rectangle {
             VerticalLayout {
                 padding: 10px;
                 padding-right: 8px;
-                spacing: 3px;
+                spacing: 4px;
                 HorizontalLayout {
                     spacing: 8px;
                     Text {
@@ -133,8 +134,10 @@ component Hit inherits Rectangle {
                         overflow: elide;
                     }
                     GhostButton {
+                        height: 28px;
                         text: root.hit.waiting ? @tr("Cargando…") : root.hit.around.length > 0 ? @tr("Ocultar") : @tr("Contexto");
-                        clicked => { SearchUi.action("context", root.index); }
+                        accessible-enabled: !root.hit.waiting;
+                        clicked => { if !root.hit.waiting { SearchUi.action("context", root.index); } }
                     }
                 }
                 if root.hit.text != "": Text {
@@ -191,7 +194,7 @@ export component SearchPanel inherits Rectangle {
         padding: 12px;
         spacing: 8px;
         HorizontalLayout {
-            height: 26px;
+            height: 28px;
             Text {
                 horizontal-stretch: 1;
                 text: @tr("Buscar en {}", SearchUi.place);
@@ -201,6 +204,7 @@ export component SearchPanel inherits Rectangle {
                 overflow: elide;
             }
             GhostButton {
+                height: 28px;
                 text: @tr("Cerrar");
                 clicked => { root.closed(); }
             }
@@ -289,7 +293,7 @@ export component SearchPanel inherits Rectangle {
             }
         }
         if SearchUi.hits.length > 0 || SearchUi.total != "": HorizontalLayout {
-            height: 26px;
+            height: 28px;
             spacing: 6px;
             Text {
                 horizontal-stretch: 1;

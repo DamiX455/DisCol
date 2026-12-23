@@ -1,11 +1,5 @@
-//! Dos chats en paralelo.
-//!
-//! El estado de la ventana y `Controller::state` son siempre los del lado
-//! activo: todo lo demás de la interfaz trabaja como con un solo chat. El
-//! otro lado espera entero en [`Parked`] y se intercambia con [`swap`] al
-//! cambiar de lado, o un momento para ponerlo al día ([`in_idle`]). Con un
-//! solo chat `Parked` no existe, y al cerrar el segundo se suelta con sus
-//! mensajes y sus imágenes.
+//! Hasta tres chats. Solo el activo ocupa el estado principal.
+//! Las otras columnas conservan sus modelos por índice, sin copiar filas.
 
 use std::mem::swap as exchange;
 
@@ -29,8 +23,9 @@ struct Parked {
 
 #[derive(Default)]
 pub(super) struct Sides {
-    parked: RefCell<Option<Box<Parked>>>,
-    /// Lado que describe ahora el estado: 0 el principal, 1 el segundo.
+    parked: RefCell<[Option<Box<Parked>>; 3]>,
+    floating: RefCell<Option<crate::ChatFloat>>,
+    /// Índice de la columna cuyo estado se está usando, de 0 a 2.
     side: Cell<usize>,
     /// Poniendo al día el lado que no es el activo.
     visiting: Cell<bool>,
@@ -42,14 +37,31 @@ fn ui(c: &Controller) -> Panes<'_> {
     c.window.global::<Panes>()
 }
 
-/// Hay dos chats.
-pub(super) fn split(c: &Controller) -> bool {
-    c.panes.parked.borrow().is_some()
+fn count(c: &Controller) -> usize {
+    1 + c.panes.parked.borrow().iter().flatten().count()
 }
 
-/// Conversación del lado que no es el activo.
-pub(super) fn idle_open(c: &Controller) -> Option<u64> {
-    c.panes.parked.borrow().as_ref()?.state.open
+pub(super) fn split(c: &Controller) -> bool {
+    count(c) > 1
+}
+
+pub(super) fn channels(c: &Controller) -> [Option<u64>; 3] {
+    let mut ids = c
+        .panes
+        .parked
+        .borrow()
+        .each_ref()
+        .map(|p| p.as_ref().and_then(|p| p.state.open));
+    ids[side(c)] = c.state.borrow().open;
+    ids
+}
+
+pub(super) fn idle_side(c: &Controller, ch: u64) -> Option<usize> {
+    c.panes
+        .parked
+        .borrow()
+        .iter()
+        .position(|p| p.as_ref().is_some_and(|p| p.state.open == Some(ch)))
 }
 
 /// Lado que describe el estado (para lo que se guarda por lado).
@@ -68,38 +80,80 @@ pub(super) fn any_row<T>(c: &Controller, f: &dyn Fn(&RowData) -> Option<T>) -> O
     let here = c.state.borrow().data.iter().find_map(f);
     here.or_else(|| {
         let p = c.panes.parked.borrow();
-        p.as_ref()?.state.data.iter().find_map(f)
+        p.iter()
+            .flatten()
+            .find_map(|v| v.state.data.iter().find_map(f))
     })
 }
 
 /// Posición de un mensaje en el otro lado.
 pub(super) fn idle_index(c: &Controller, id: &str) -> Option<i32> {
     let p = c.panes.parked.borrow();
-    row_index(&p.as_ref()?.state.data, id)
+    p.iter()
+        .flatten()
+        .find_map(|v| row_index(&v.state.data, id))
 }
 
 /// Las filas del otro lado, para soltar las imágenes que no se ven.
 pub(super) fn with_idle_rows(c: &Controller, f: &mut dyn FnMut(&mut VecDeque<String>, &[RowData])) {
-    if let Some(p) = c.panes.parked.borrow_mut().as_mut() {
+    for p in c.panes.parked.borrow_mut().iter_mut().flatten() {
         f(&mut p.state.shown, &p.state.data);
     }
 }
 
 // ------------------------------------------------------------ intercambio
 
+fn parked_view(g: &Panes<'_>, i: usize) -> PaneView {
+    match i {
+        0 => g.get_parked_main(),
+        1 => g.get_idle(),
+        _ => g.get_parked_third(),
+    }
+}
+
+fn park(g: &Panes<'_>, i: usize, v: PaneView) {
+    match i {
+        0 => g.set_parked_main(v),
+        1 => g.set_idle(v),
+        _ => g.set_parked_third(v),
+    }
+}
+
+pub(super) fn draft(g: &Panes<'_>, i: usize) -> SharedString {
+    match i {
+        0 => g.get_draft_main(),
+        1 => g.get_draft_side(),
+        _ => g.get_draft_third(),
+    }
+}
+
+pub(super) fn set_draft(g: &Panes<'_>, i: usize, v: SharedString) {
+    match i {
+        0 => g.set_draft_main(v),
+        1 => g.set_draft_side(v),
+        _ => g.set_draft_third(v),
+    }
+}
+
 /// Cambia una conversación por la otra, en el estado y en la ventana.
-fn swap(c: &Controller) {
+fn swap(c: &Controller, to: usize) {
+    let from = side(c);
     let mut parked = c.panes.parked.borrow_mut();
-    let Some(p) = parked.as_mut() else { return };
+    let Some(mut p) = parked[to].take() else {
+        return;
+    };
     swap_state(&mut c.state.borrow_mut(), &mut p.state);
     exchange(&mut *c.messages.borrow_mut(), &mut p.messages);
     exchange(&mut *c.file_chips.borrow_mut(), &mut p.chips);
     exchange(&mut *c.typing_timer.borrow_mut(), &mut p.typing_timer);
+    parked[from] = Some(p);
     drop(parked);
-    let next = ui(c).get_idle();
-    ui(c).set_idle(view(&c.window));
+    let g = ui(c);
+    let next = parked_view(&g, to);
+    park(&g, from, view(&c.window));
+    park(&g, to, PaneView::default());
     show(&c.window, next);
-    c.panes.side.set(1 - c.panes.side.get());
+    c.panes.side.set(to);
 }
 
 /// Lo que es de cada conversación. El resto (envíos pendientes, imágenes
@@ -107,6 +161,7 @@ fn swap(c: &Controller) {
 fn swap_state(a: &mut State, b: &mut State) {
     exchange(&mut a.selection, &mut b.selection);
     exchange(&mut a.open, &mut b.open);
+    exchange(&mut a.history, &mut b.history);
     exchange(&mut a.rows, &mut b.rows);
     exchange(&mut a.aliases, &mut b.aliases);
     exchange(&mut a.typing_user, &mut b.typing_user);
@@ -163,38 +218,181 @@ fn show(w: &AppWindow, v: PaneView) {
     w.set_upload_status(v.upload);
 }
 
-/// `f` sobre el otro lado, sin activarlo. Con un solo chat no hace nada.
-/// No se llama con el estado prestado.
-pub(super) fn in_idle(c: &Controller, f: impl FnOnce()) {
-    if visiting(c) || !split(c) {
-        return;
-    }
+fn visit(c: &Controller, to: usize, f: impl FnOnce()) {
+    let original = side(c);
     c.panes.visiting.set(true);
-    swap(c);
+    swap(c, to);
     f();
-    swap(c);
+    swap(c, original);
     c.panes.visiting.set(false);
 }
 
-/// `f` sobre el lado que tenga abierto `ch`, si hay alguno.
+pub(super) fn in_idle(c: &Controller, mut f: impl FnMut()) {
+    if visiting(c) {
+        return;
+    }
+    for i in 0..count(c) {
+        if i != side(c) {
+            visit(c, i, &mut f);
+        }
+    }
+}
+
 pub(super) fn on_channel(c: &Controller, ch: u64, f: impl FnOnce()) -> bool {
     if c.state.borrow().open == Some(ch) {
         f();
         return true;
     }
-    if visiting(c) || idle_open(c) != Some(ch) {
-        return false;
+    if !visiting(c)
+        && let Some(i) = idle_side(c, ch)
+    {
+        visit(c, i, f);
+        return true;
     }
-    in_idle(c, f);
-    true
+    false
 }
 
 // ---------------------------------------------------------- lado activo
+
+pub(super) fn hide_float(c: &Controller) {
+    ui(c).set_floating(false);
+    let window = c.panes.floating.borrow_mut().take();
+    if let Some(w) = window {
+        let _ = w.hide();
+    }
+}
+
+pub(super) fn float_focused(c: &Controller) -> bool {
+    c.panes
+        .floating
+        .borrow()
+        .as_ref()
+        .is_some_and(|w| crate::system::is_foreground(crate::system::native_hwnd(w.window())))
+}
+
+fn sync_float(c: &Controller) {
+    if visiting(c) {
+        return;
+    }
+    let v = c.window.get_current();
+    if v.channel.is_empty() || extras::streamer_on(c) || crate::guard::hidden() {
+        hide_float(c);
+        return;
+    }
+    if let Some(w) = c.panes.floating.borrow().as_ref() {
+        if w.get_view() != v {
+            w.set_view(v);
+        }
+        let draft = c.draft();
+        if w.get_draft() != draft {
+            w.set_draft(draft);
+        }
+    }
+}
+
+// Otra vista del modelo activo. La identidad del canal se valida también
+// entre un cambio de panel y la siguiente actualización de Slint.
+fn float(c: &Controller) {
+    if c.panes.floating.borrow().is_some()
+        || c.window.get_composer_channel().is_empty()
+        || extras::streamer_on(c)
+        || crate::guard::hidden()
+    {
+        return;
+    }
+    let Ok(w) = crate::ChatFloat::new() else {
+        c.show_error(t!("No se pudo abrir el chat flotante."));
+        return;
+    };
+    crate::plugins::inherit(&c.window, &w.global::<crate::Theme>());
+    w.set_max_chars(c.window.get_max_message_chars());
+    w.set_view(c.window.get_current());
+    w.set_draft(c.draft());
+    let generation = c.generation;
+    let live = move || current().filter(|c| c.generation == generation);
+    w.on_edited(move |channel, text| {
+        if let Some(c) = live().filter(|c| c.window.get_composer_channel() == channel) {
+            c.set_draft(text);
+        }
+    });
+    w.on_act(move |channel, what, id, data| {
+        if let Some(c) = live().filter(|c| c.window.get_composer_channel() == channel) {
+            let typing = what == "typing";
+            c.window
+                .invoke_pane_act(ui(&c).get_active(), what, id, data);
+            // El editor notifica que se está escribiendo antes de enviar el nuevo texto.
+            if !typing {
+                sync_float(&c);
+            }
+        }
+    });
+    w.on_load(move |older| {
+        if let Some(c) = live() {
+            if older {
+                c.window.invoke_load_older()
+            } else {
+                c.window.invoke_load_newer()
+            }
+        }
+    });
+    w.on_shown(move |id| {
+        if let Some(c) = live() {
+            c.window.invoke_message_shown(id)
+        }
+    });
+    w.on_index_of(move |id| live().map_or(-1, |c| c.window.invoke_message_index(id)));
+    w.on_copy_text_of(move |what, id| {
+        live()
+            .map(|c| c.window.invoke_message_copy(what, id))
+            .unwrap_or_default()
+    });
+    w.on_paste(move || live().is_some_and(|c| c.window.invoke_paste_files()));
+    w.window().on_close_requested(move || {
+        if let Some(c) = live() {
+            hide_float(&c);
+        }
+        slint::CloseRequestResponse::HideWindow
+    });
+    if w.show().is_err() {
+        c.show_error(t!("No se pudo mostrar el chat flotante."));
+        return;
+    }
+    *c.panes.floating.borrow_mut() = Some(w);
+    ui(c).set_floating(true);
+}
 
 pub(super) fn connect(c: &Rc<Controller>) {
     let g = ui(c);
     let generation = c.generation;
     let live = move || current().filter(|c| c.generation == generation);
+    g.set_enhanced(crate::prefs::read("navegacion.ini").as_deref() != Some("0"));
+    g.on_toggle_enhanced(move || {
+        if let Some(c) = live() {
+            let g = ui(&c);
+            let enabled = !g.get_enhanced();
+            g.set_enhanced(enabled);
+            crate::prefs::save("navegacion.ini", if enabled { "1" } else { "0" });
+            if !enabled {
+                hide_float(&c);
+            }
+            c.refresh_channels();
+            c.refresh_voice();
+        }
+    });
+    g.on_sync_float(move || {
+        if let Some(c) = live() {
+            sync_float(&c)
+        }
+    });
+    g.on_float_chat(move || {
+        if let Some(c) = live() {
+            if ui(&c).get_floating() {
+                hide_float(&c)
+            } else {
+                float(&c)
+            }
+        }
+    });
     g.on_activate(move |side| {
         if let (Some(c), Ok(side)) = (live(), usize::try_from(side)) {
             activate(&c, side);
@@ -223,11 +421,9 @@ pub(super) fn connect(c: &Rc<Controller>) {
     g.on_load(move |which, older| {
         let Some(c) = live() else { return };
         // Solo hace falta su canal: no se activa ni se intercambia nada.
-        let open = if usize::try_from(which) == Ok(side(&c)) {
-            c.state.borrow().open
-        } else {
-            idle_open(&c)
-        };
+        let open = usize::try_from(which)
+            .ok()
+            .and_then(|i| channels(&c).get(i).copied().flatten());
         if let Some(ch) = open {
             c.command(if older {
                 UiCommand::LoadOlder(ch)
@@ -252,10 +448,10 @@ pub(super) fn pressed(c: &Controller, x: f32, y: f32) {
 /// El lado `to` pasa a ser el activo: el teclado, los atajos, la cabecera
 /// y las listas de canales y miembros van con él.
 pub(super) fn activate(c: &Controller, to: usize) {
-    if visiting(c) || !split(c) || to > 1 || to == side(c) {
+    if visiting(c) || !split(c) || to >= count(c) || to == side(c) {
         return;
     }
-    switch(c);
+    switch(c, to);
     c.window.invoke_focus_composer();
     let open = c.state.borrow().open;
     if let Some(ch) = open {
@@ -268,7 +464,7 @@ pub(super) fn activate(c: &Controller, to: usize) {
 }
 
 /// [`activate`] sin mover el foco ni dar nada por leído.
-fn switch(c: &Controller) {
+fn switch(c: &Controller, target: usize) {
     c.close_picker();
     c.clear_suggestions();
     menu::conversation_changed(c);
@@ -278,8 +474,8 @@ fn switch(c: &Controller) {
         let st = c.state.borrow();
         (st.open, st.selection)
     };
-    swap(c);
-    ui(c).set_active(i32::from(side(c) == 1));
+    swap(c, target);
+    ui(c).set_active(target as i32);
     let (to, now) = {
         let st = c.state.borrow();
         (st.open, st.selection)
@@ -312,13 +508,13 @@ fn settle_selection(c: &Controller) {
 
 /// Se puede abrir al lado: un canal con mensajes que no está ya a la vista.
 pub(super) fn can_open_aside(c: &Controller, ch: u64) -> bool {
-    c.can_open(ch) && c.state.borrow().open != Some(ch) && idle_open(c) != Some(ch)
+    c.can_open(ch) && c.state.borrow().open != Some(ch) && idle_side(c, ch).is_none()
 }
 
-/// «Abrir al lado»: en el otro lado, que se crea si no existe.
+/// Añade una columna hasta el límite y después reutiliza la siguiente.
 pub(super) fn open_aside(c: &Controller, ch: u64) {
-    if idle_open(c) == Some(ch) {
-        activate(c, 1 - side(c));
+    if let Some(i) = idle_side(c, ch) {
+        activate(c, i);
         return;
     }
     let open = c.state.borrow().open;
@@ -334,106 +530,129 @@ pub(super) fn open_aside(c: &Controller, ch: u64) {
         menu::go_to(c, ch);
         return;
     }
-    if !split(c) {
+    let n = count(c);
+    let limit = if ui(c).get_enhanced() { 3 } else { 2 };
+    let target = if n < limit {
         let p = Box::<Parked>::default();
         let g = ui(c);
-        g.set_idle(PaneView {
-            messages: ModelRc::from(Rc::clone(&p.messages)),
-            files: ModelRc::from(Rc::clone(&p.chips)),
-            unread_index: -1,
-            ..Default::default()
-        });
-        g.set_draft_side(SharedString::new());
-        *c.panes.parked.borrow_mut() = Some(p);
+        park(
+            &g,
+            n,
+            PaneView {
+                messages: ModelRc::from(Rc::clone(&p.messages)),
+                files: ModelRc::from(Rc::clone(&p.chips)),
+                unread_index: -1,
+                ..Default::default()
+            },
+        );
+        set_draft(&g, n, SharedString::new());
+        c.panes.parked.borrow_mut()[n] = Some(p);
         g.set_split(true);
-    }
-    switch(c);
+        g.set_triple(n == 2);
+        n
+    } else {
+        (side(c) + 1) % n
+    };
+    switch(c, target);
     menu::go_to(c, ch);
     c.window.invoke_focus_composer();
 }
 
-/// Cierra un lado. El que queda es el principal y el activo.
+/// Al cerrar se desplazan las columnas siguientes con sus borradores.
 pub(super) fn close(c: &Controller, which: usize) {
-    if visiting(c) || !split(c) || which > 1 {
+    let n = count(c);
+    if visiting(c) || n < 2 || which >= n {
         return;
     }
     if which == side(c) {
-        switch(c);
+        switch(c, if which == 0 { 1 } else { 0 });
     }
     let g = ui(c);
     let forum_here = forum::shown().is_some() && c.panes.page.get() == which;
-    let closed = idle_open(c);
+    let gone = c.panes.parked.borrow_mut()[which].take();
+    let closed = gone.as_ref().and_then(|p| p.state.open);
     if let Some(ch) = closed {
-        // Su borrador se queda para cuando se vuelva a abrir.
-        let text = if which == 0 {
-            g.get_draft_main()
-        } else {
-            g.get_draft_side()
-        };
-        c.keep_draft(ch, &text);
-        c.stop_clip_of(&|id| idle_index(c, id).is_some());
+        c.keep_draft(ch, &draft(&g, which));
+        c.stop_clip_of(&|id| {
+            gone.as_ref()
+                .is_some_and(|p| row_index(&p.state.data, id).is_some())
+        });
     }
-    let draft = c.draft();
-    let gone = c.panes.parked.borrow_mut().take();
     drop(gone);
-    c.panes.side.set(0);
-    c.panes.page.set(0);
-    g.set_draft_main(draft);
-    g.set_draft_side(SharedString::new());
-    g.set_active(0);
-    g.set_page_side(0);
-    g.set_split(false);
-    g.set_flipped(false);
-    g.set_idle(PaneView::default());
+    c.panes.parked.borrow_mut()[which..n].rotate_left(1);
+    for i in which..n - 1 {
+        park(&g, i, parked_view(&g, i + 1));
+        set_draft(&g, i, draft(&g, i + 1));
+    }
+    park(&g, n - 1, PaneView::default());
+    set_draft(&g, n - 1, SharedString::new());
+    let shifted = |i: usize| i - usize::from(i > which);
+    c.panes.side.set(shifted(side(c)));
+    c.panes.page.set(if forum_here {
+        0
+    } else {
+        shifted(c.panes.page.get())
+    });
+    g.set_active(side(c) as i32);
+    g.set_page_side(c.panes.page.get() as i32);
+    g.set_triple(false);
+    g.set_split(n == 3);
+    if n == 2 {
+        g.set_flipped(false);
+    }
     if forum_here {
         forum::left(c);
     }
-    {
-        let mut s = lock(&c.store);
-        match closed {
-            Some(ch) => s.close_channel(ch),
-            None => s.set_viewed([None; 2]),
-        }
+    if let Some(ch) = closed {
+        lock(&c.store).close_channel(ch);
+    }
+    if n == 3 {
+        changed(c)
+    } else {
+        lock(&c.store).set_viewed([None; 3]);
+        sidebar::set_pair(None);
     }
     threads::leave(c);
     c.release_emptied();
     c.refresh_channels();
     c.refresh_files();
     image_rest::arm(c);
-    sidebar::set_pair(None);
     c.window.invoke_focus_composer();
     Timer::single_shot(SETTLE, crate::system::compact_heap);
 }
 
-/// El otro lado ya no se puede ver (permisos, canal borrado): se cierra.
 pub(super) fn enforce_idle(c: &Controller) {
-    let Some(ch) = idle_open(c).filter(|&ch| !visiting(c) && !c.can_open(ch)) else {
-        return;
-    };
-    close(c, 1 - side(c));
-    // Como al perder el acceso con un solo chat: sin borrador.
-    c.drafts.borrow_mut().retain(|d| d.0 != ch);
-}
-
-/// Cambió la conversación del lado activo: el historial de las dos se queda
-/// en memoria y la pareja se recuerda.
-pub(super) fn changed(c: &Controller) {
-    if !split(c) {
+    if visiting(c) {
         return;
     }
-    let open = c.state.borrow().open;
-    lock(&c.store).set_viewed([open, idle_open(c)]);
-    remember(c);
+    for (i, ch) in channels(c).into_iter().enumerate().rev() {
+        if i != side(c)
+            && let Some(ch) = ch
+            && !c.can_open(ch)
+        {
+            close(c, i);
+            c.drafts.borrow_mut().retain(|d| d.0 != ch);
+        }
+    }
 }
 
-/// El foro se abrió en el lado activo.
+pub(super) fn changed(c: &Controller) {
+    if split(c) {
+        lock(&c.store).set_viewed(channels(c));
+        remember(c);
+    }
+}
+
 pub(super) fn page_opened(c: &Controller) {
-    if !page_here(c) && idle_open(c).is_none() {
-        // Solo hay un foro a la vez: el otro lado se queda sin el suyo.
-        in_idle(c, || c.window.set_empty_text(t!(PICK_ONE).into()));
+    if !page_here(c) {
+        in_idle(c, || {
+            if c.state.borrow().open.is_none() {
+                c.window.set_empty_text(t!(PICK_ONE).into())
+            }
+        });
     }
     c.panes.page.set(side(c));
-    ui(c).set_page_side(i32::from(side(c) == 1));
+    ui(c).set_page_side(side(c) as i32);
 }
 
 /// El foro abierto es del lado activo (o hay un solo chat).
@@ -444,11 +663,9 @@ pub(super) fn page_here(c: &Controller) -> bool {
 // ------------------------------------------------------------- recordarlos
 
 fn remember(c: &Controller) {
-    let open = c.state.borrow().open;
-    let (Some(a), Some(b)) = (open, idle_open(c)) else {
+    let [Some(main), Some(second), _] = channels(c) else {
         return;
     };
-    let (main, second) = if side(c) == 0 { (a, b) } else { (b, a) };
     sidebar::set_pair(Some(sidebar::Pair {
         main,
         second,
@@ -557,9 +774,15 @@ mod tests {
     #[test]
     fn sides_swap_only_their_conversation() {
         let (mut a, mut b) = (conversation(1), conversation(2));
+        a.history.visit(7);
+        a.history.visit(1);
+        b.history.visit(8);
+        b.history.visit(2);
         a.shown.push_back("9".into());
         swap_state(&mut a, &mut b);
         assert_eq!((a.open, b.open), (Some(2), Some(1)));
+        assert_eq!(a.history.step(false, |_| true), Some(8));
+        assert_eq!(b.history.step(false, |_| true), Some(7));
         assert_eq!(a.selection, Some(Selection::Guild(20)));
         assert_eq!(a.rows, [("2".to_owned(), 2)]);
         assert_eq!((a.unread_mark, b.unread_mark), (Some(3), Some(2)));
@@ -604,6 +827,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn float_observes_changes_in_the_original_model() {
+        i_slint_backend_testing::init_no_event_loop();
+        let w = crate::ChatFloat::new().unwrap();
+        let rows = Rc::new(VecModel::<MessageItem>::default());
+        w.set_view(PaneView {
+            messages: ModelRc::from(Rc::clone(&rows)),
+            ..Default::default()
+        });
+        rows.push(MessageItem {
+            id: "42".into(),
+            ..Default::default()
+        });
+        assert_eq!(w.get_view().messages.row_data(0).unwrap().id, "42");
+        rows.remove(0);
+        assert_eq!(w.get_view().messages.row_count(), 0);
+    }
+
     /// La ventana cambia de lado y vuelve sin perder nada, con su borrador,
     /// y por debajo de 900 px solo se ve el activo.
     #[test]
@@ -632,14 +873,28 @@ mod tests {
 
         let (old, idle) = (view(&w), g.get_idle());
         assert!(old == view_of_same(&w) && old != idle);
-        g.set_idle(old.clone());
+        g.set_parked_main(old.clone());
+        g.set_idle(PaneView::default());
         show(&w, idle.clone());
         g.set_active(1);
         tick();
         assert_eq!(w.get_channel_title(), "dos");
         assert_eq!(g.get_draft_main(), "borrador uno");
         assert_eq!(g.get_draft_side(), "borrador dos");
-        assert!(view(&w) == idle && g.get_idle() == old);
+        assert!(view(&w) == idle && g.get_parked_main() == old);
+
+        w.window().set_size(slint::LogicalSize::new(1500., 700.));
+        g.set_triple(true);
+        g.set_parked_third(view_of("tres"));
+        set_draft(&g, 2, "borrador tres".into());
+        tick();
+        assert_eq!(w.invoke_pane_at(1470., 300.), 2);
+        assert_eq!(draft(&g, 2), "borrador tres");
+        assert_eq!(draft(&g, 1), "borrador dos");
+        g.set_third_share(0.45);
+        tick();
+        assert_eq!(w.invoke_pane_at(1030., 300.), 2);
+        assert_eq!(w.invoke_pane_at(350., 300.), 0);
 
         w.window().set_size(slint::LogicalSize::new(760., 700.));
         tick();

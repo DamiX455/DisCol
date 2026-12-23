@@ -21,11 +21,13 @@ pub enum Action {
     Work,
     Night,
     Back,
+    Magnify,
+    Panic,
 }
 use Action::*;
-pub const ALL: [Action; 17] = [
+pub const ALL: [Action; 19] = [
     Mute, Deaf, Talk, Silence, Hang, Answer, Camera, Screen, Main, Overlay, Up, Down, Noise, Game,
-    Work, Night, Back,
+    Work, Night, Back, Magnify, Panic,
 ];
 pub const N: usize = ALL.len();
 
@@ -51,6 +53,8 @@ impl Action {
             Game => t!("Poner o quitar el perfil Juego"),
             Work => t!("Poner o quitar el perfil Trabajo"),
             Night => t!("Poner o quitar el perfil Noche"),
+            Magnify => t!("Activar o desactivar la lupa del directo"),
+            Panic => t!("Pánico · ocultar y silenciar o volver"),
             Back => t!("Quitar el perfil y volver a lo de antes"),
         }
     }
@@ -123,6 +127,11 @@ impl Default for Config {
                 global: false,
             };
         }
+        keys[Magnify as usize] = Binding {
+            key: 76,
+            mods: 3,
+            global: false,
+        };
         Self { keys, delay: 200 }
     }
 }
@@ -237,6 +246,10 @@ pub struct Gate {
     pub manual: bool,
 }
 impl Gate {
+    pub fn panic_lock(&mut self) {
+        self.cancel();
+        self.manual = true;
+    }
     pub fn muted(&self, ptt: bool) -> bool {
         self.manual || self.silence || (ptt && !self.talk)
     }
@@ -497,7 +510,23 @@ pub mod native {
 mod tests {
     use super::*;
     #[test]
+    fn panic_blocks_even_global_talk_after_focus_returns() {
+        let mut gate = Gate {
+            talk: true,
+            ..Default::default()
+        };
+        gate.panic_lock();
+        assert!(!gate.talk);
+        gate.release(true, true);
+        gate.talk = true;
+        assert!(gate.muted(true) && gate.muted(false));
+    }
+    #[test]
     fn defaults_and_damaged_ini() {
+        assert_eq!(Config::default().active(Panic), None);
+        let panic = Config::parse("Panic=80,3,1");
+        assert!(panic.active(Panic).unwrap().global);
+        assert_eq!(Config::parse(&panic.text()), panic);
         let p = Config::parse("delay=999\nMute=4,0,1\nTalk=5,0,1\nDeaf=65,16,1\nNoise=65,0,yes\n?");
         assert_eq!(p.delay, 500);
         assert_eq!(p.active(Mute), Config::default().active(Mute));
@@ -505,6 +534,14 @@ mod tests {
         assert_eq!(p.active(Noise), None);
         assert_eq!(Config::parse(&p.text()), p);
         assert_eq!(Config::default().delay, 200);
+        assert_eq!(
+            p.active(Magnify),
+            Some(Binding {
+                key: 76,
+                mods: 3,
+                global: false
+            })
+        );
         assert!(Config::default().keys.iter().all(|b| !b.global));
     }
     #[test]

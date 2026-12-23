@@ -1,5 +1,5 @@
 import { Theme, FadeIn } from "../theme.slint";
-import { GhostButton } from "common.slint";
+import { Raised, KeyAction, GhostButton } from "common.slint";
 
 // Un mensaje fijado: `id` del mensaje, autor, fecha ya escrita y texto en
 // una línea (recortado por Rust).
@@ -21,6 +21,7 @@ component PinRow inherits Rectangle {
     accessible-role: button;
     accessible-label: root.item.author + ", " + root.item.time + ": " + root.item.text;
     accessible-action-default => { root.clicked(); }
+    KeyAction { activate => { root.clicked(); } }
 
     col := VerticalLayout {
         x: 10px;
@@ -58,7 +59,7 @@ component PinRow inherits Rectangle {
 // Mensajes fijados del canal abierto, bajo la chincheta de la cabecera.
 // Entra con un fundido corto (0 ms con reduce-motion). Rust suelta la
 // lista al cerrarlo.
-export component PinsPanel inherits Rectangle {
+export component PinsPanel inherits Raised {
     in property <[PinItem]> pins;
     in property <bool> loading;
     in property <string> error-text;
@@ -71,13 +72,6 @@ export component PinsPanel inherits Rectangle {
     }
 
     width: 360px;
-    border-radius: Theme.corner(8px);
-    background: Theme.surface;
-    border-width: 1px;
-    border-color: Theme.divider;
-    drop-shadow-blur: 16px;
-    drop-shadow-color: Theme.shadow;
-    drop-shadow-offset-y: 4px;
     opacity: popup-fade.progress;
     clip: true;
     accessible-role: AccessibleRole.groupbox;
@@ -110,6 +104,7 @@ export component PinsPanel inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     GhostButton {
+                        height: 28px;
                         text: @tr("Cerrar");
                         clicked => { root.closed(); }
                     }
@@ -118,7 +113,7 @@ export component PinsPanel inherits Rectangle {
             Rectangle {
                 y: parent.height - 1px;
                 height: 1px;
-                background: Theme.divider;
+                background: Theme.hairline;
             }
         }
         if root.loading || root.error-text != "" || root.pins.length == 0: Text {

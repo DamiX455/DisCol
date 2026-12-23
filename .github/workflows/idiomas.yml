@@ -1,0 +1,16 @@
+name: Catálogos de idiomas
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Probar el validador
+        run: python3 tools/idiomas/test_idiomas.py
+      - name: Comprobar claves, marcadores, vacíos y archivos generados
+        run: python3 tools/idiomas/idiomas.py comprueba

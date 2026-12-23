@@ -24,6 +24,18 @@ use windows::{
 const PUMP_TIMEOUT: Duration = Duration::from_millis(700);
 const MAX_PENDING: usize = 8;
 
+// El plazo de espera del MFT asíncrono no limita los bytes que puede
+// entregar de golpe. Aplicar el mismo presupuesto en los dos modos.
+fn check_output(packets: &mut Vec<Packet>) -> Result<()> {
+    if packets.len() > MAX_PENDING
+        || packets.iter().map(|p| p.data.len()).sum::<usize>() > 4 * 1024 * 1024
+    {
+        packets.clear();
+        return Err("exceso de salida del codificador".into());
+    }
+    Ok(())
+}
+
 // Un MFT puede pedir cambios de formato sin entregar nunca una muestra.
 // El plazo limita el tiempo sin progreso. Una llamada nativa que no regresa
 // requiere supervisión externa.
@@ -35,12 +47,7 @@ fn pump_sync(
     for _ in 0..32 {
         let before = packets.len();
         let more = output(packets)?;
-        if packets.len() > MAX_PENDING
-            || packets.iter().map(|p| p.data.len()).sum::<usize>() > 4 * 1024 * 1024
-        {
-            packets.clear();
-            return Err("exceso de salida del codificador síncrono".into());
-        }
+        check_output(packets)?;
         if !more {
             return Ok(());
         }
@@ -643,6 +650,7 @@ impl Mft {
                 self.credits += 1;
             } else if kind == METransformHaveOutput.0 {
                 self.output(packets)?;
+                check_output(packets)?;
             } else if kind == METransformDrainComplete.0 {
                 return Ok(());
             }
@@ -728,6 +736,21 @@ mod tests {
         });
         assert!(result.is_err());
         assert!(calls <= 32);
+    }
+
+    #[test]
+    fn output_burst_releases_packets_above_the_budget() {
+        let mut packets = Vec::new();
+        for _ in 0..=MAX_PENDING {
+            check_output(&mut packets).unwrap();
+            packets.push(Packet {
+                data: vec![1],
+                ts: 0,
+                keyframe: false,
+            });
+        }
+        assert!(check_output(&mut packets).is_err());
+        assert!(packets.is_empty());
     }
 
     #[test]

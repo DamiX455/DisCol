@@ -1,24 +1,36 @@
 import { Theme } from "../theme.slint";
+import { Raised } from "common.slint";
 
 // Aviso de error: entra deslizándose desde arriba y se va solo a los 4 s.
 // El temporizador solo corre mientras el aviso está a la vista.
-export component Toast inherits Rectangle {
+export component Toast inherits Raised {
     in property <string> text;
     in-out property <bool> shown;
+    // El sitio que hay: en una ventana estrecha baja a otra línea.
+    in property <length> room: 420px;
 
-    width: min(420px, label.preferred-width + 32px);
+    width: min(min(420px, root.room), label.preferred-width + 60px);
     // Una causa larga baja a otra línea: nunca se corta.
-    height: max(40px, label.preferred-height + 20px);
+    height: max(42px, label.preferred-height + 22px);
     y: root.shown ? 12px : -self.height - 8px;
     opacity: root.shown ? 1 : 0;
     animate y, opacity { duration: Theme.slow; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     accessible-role: AccessibleRole.text;
     accessible-label: @tr("Error: {}", root.text);
+    accessible-live-region: polite;
+    accessible-action-default => { root.shown = false; }
 
-    border-radius: Theme.corner(8px);
-    background: Theme.danger-fill;
-
+    // El rojo va en el icono: el texto se lee como texto.
+    Rectangle {
+        x: 14px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: Theme.danger-fill;
+        Rectangle { y: 4px; width: 2px; height: 6px; border-radius: 1px; background: Theme.on-status; }
+        Rectangle { y: 12px; width: 2px; height: 2px; border-radius: 1px; background: Theme.on-status; }
+    }
     // Muestra el aviso y vuelve a contar los 4 s aunque ya estuviera visible.
     public function show() {
         root.shown = true;
@@ -32,12 +44,11 @@ export component Toast inherits Rectangle {
     }
 
     label := Text {
-        x: 16px;
-        width: parent.width - 32px;
+        x: 42px;
+        width: parent.width - 58px;
         text: root.text;
-        color: Theme.on-accent;
+        color: Theme.text;
         font-size: Theme.font-size;
-        font-weight: Theme.weight-title;
         vertical-alignment: center;
         wrap: word-wrap;
     }

@@ -1,0 +1,183 @@
+import { Theme } from "../theme.slint";
+import { PopupEntry } from "motion.slint";
+import { SystemUi } from "system-ui.slint";
+import { Isla, Island } from "isla.slint";
+import { DiscolFy, DiscolFyMini } from "discolfy.slint";
+import { Action, Heading, Settings } from "settings-controls.slint";
+import { AudioSettings } from "voice-panel.slint";
+import { Slider } from "slider.slint";
+import { Glyphs, IconButton, KeyAction, LineIcon, Raised } from "common.slint";
+
+export component SystemBar inherits HorizontalLayout {
+    in property <string> caption;
+    in property <string> monitor;
+    in property <string> call;
+    in property <string> download;
+    in property <int> download-page: 5;
+    property <string> transfer: Island.download != "" ? Island.download : root.download;
+    property <bool> island-on: Theme.show-island && (root.call != "" || root.transfer != "" || root.song != "");
+    property <string> song: DiscolFy.active ? (DiscolFy.title != "" ? DiscolFy.title : "DiscolFy") : "";
+    private property <bool> island-music;
+    // Conservar espacio para los botones de ventana y para arrastrar el marco.
+    private property <bool> expanded;
+    private property <length> island-width: root.island-music ? (root.expanded ? 300px : 176px) : root.expanded ? 196px : 122px;
+    animate island-width { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    private property <bool> date-on: Theme.show-date && root.width >= 780px;
+    private property <bool> monitor-on: Theme.monitor-top && root.monitor != "" && root.width >= 660px;
+    private property <bool> music-on: Theme.show-music && root.width >= (DiscolFy.active ? 640px : 510px)
+        // Con música, el reproductor vive en la isla; aquí solo si está apagada.
+        && !(DiscolFy.active && Theme.show-island);
+    private property <length> music-width: DiscolFy.active ? 304px : 94px * max(1, Theme.zoom) + 8px;
+    private property <length> title-space: max(0px, root.width - 36px
+        - (Theme.show-clock ? 108px : 0px) - (root.date-on ? 108px : 0px)
+        - (root.island-on ? root.island-width + 8px : 0px) - (root.music-on ? root.music-width : 0px)
+        - (root.monitor-on ? 152px : 0px) - (Theme.show-controls ? 38px : 0px));
+    changed island-on => { root.expanded = false; root.island-music = false; }
+    alignment: start;
+    for id in SystemUi.modules: Rectangle {
+        property <string> label: id == 1 && Theme.show-clock ? Theme.clock-text
+            : id == 2 && root.date-on ? Theme.date-text
+            : id == 3 && Theme.show-title ? root.caption
+            : id == 4 && root.monitor-on ? root.monitor : "";
+        property <bool> music-on: id == 6 && root.music-on;
+        property <bool> controls-on: id == 7 && Theme.show-controls;
+        property <bool> island-slot: id == 5 && root.island-on;
+        width: self.controls-on ? 38px : self.island-slot ? root.island-width + 8px : self.music-on ? root.music-width
+            : self.label == "" ? 0px : id == 3 ? root.title-space : min(id == 4 ? 152px : 108px, module-text.preferred-width + 12px);
+        clip: true;
+        module-text := Text {
+            width: max(0px, parent.width - 8px);
+            text: parent.label;
+            // El reloj manda; fecha, título y monitor acompañan.
+            color: id == 1 ? Theme.text : Theme.text-muted;
+            font-size: id == 4 ? Theme.type-micro : Theme.type-label;
+            font-weight: id == 1 ? Theme.weight-title : Theme.weight;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if self.island-slot: Isla {
+            width: root.island-width;
+            hover(on) => { root.expanded = on; }
+            call: root.call;
+            download: root.transfer;
+            music: root.song;
+            changed on-music => { root.island-music = self.on-music; }
+            init => { root.island-music = self.on-music; }
+            open-call => { SystemUi.controls = true; }
+            open-download => { Settings.shown = true; Settings.go(root.download-page); }
+        }
+        if self.music-on: DiscolFyMini { x: 0px; }
+        if self.controls-on: IconButton {
+            x: 0px;
+            width: 32px;
+            height: 26px;
+            glyph: Glyphs.sliders;
+            line: true;
+            slashed: false;
+            label: @tr("Centro de control");
+            clicked => { SystemUi.controls = true; }
+        }
+    }
+}
+
+// Ficha del centro de control: icono en un círculo, nombre y estado. Encendida,
+// el círculo se rellena.
+component ControlTile inherits Rectangle {
+    in property <string> glyph;
+    in property <string> name;
+    in property <string> label: root.name;
+    in property <bool> on;
+    callback toggled();
+    height: 60px;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 100px;
+    border-radius: Theme.radius-card;
+    background: touch.pressed ? Theme.fill-pressed : touch.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(); }
+    Rectangle {
+        x: 12px;
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        background: root.on ? Theme.accent-fill : Theme.fill-hover;
+        animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        LineIcon { tint: root.on ? Theme.on-accent : Theme.text-muted; commands: root.glyph; }
+    }
+    VerticalLayout {
+        x: 58px;
+        width: parent.width - 66px;
+        alignment: center;
+        Text { text: root.name; color: Theme.text; font-size: Theme.type-label; font-weight: Theme.weight-title; overflow: elide; }
+        Text { text: root.on ? @tr("Activado") : @tr("Desactivado"); color: Theme.text-muted; font-size: Theme.font-size-small; overflow: elide; }
+    }
+    KeyAction { ring: root.border-radius; activate => { root.toggled(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggled(); } }
+}
+
+export component ControlCenter inherits FocusScope {
+    in property <bool> muted;
+    in property <bool> dnd;
+    callback mute();
+    callback quiet();
+    callback closed();
+    init => { root.focus(); }
+    capture-key-pressed(e) => {
+        if e.text == Key.Escape { root.closed(); return accept; }
+        return reject;
+    }
+    entrance := PopupEntry { center-y: 144px; }
+    TouchArea { clicked => { root.closed(); } }
+    Raised {
+        radius: Theme.radius-panel;
+        width: min(340px * max(1, Theme.zoom), parent.width - 24px);
+        height: column.preferred-height;
+        // Bajo el botón que lo abre; si se abre desde el teclado, a la derecha.
+        x: entrance.start-x == 0px ? parent.width - self.width - 12px
+            : min(parent.width - self.width - 12px, max(12px, entrance.start-x - self.width / 2));
+        y: 42px + entrance.dy;
+        opacity: entrance.progress;
+        accessible-role: groupbox;
+        accessible-label: @tr("Centro de control");
+        TouchArea { }
+        column := VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            HorizontalLayout {
+                padding-left: 4px;
+                Heading { horizontal-stretch: 1; vertical-alignment: center; text: @tr("Centro de control"); }
+                IconButton { glyph: Glyphs.close; line: true; slashed: false; label: @tr("Cerrar"); clicked => { root.closed(); } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ControlTile { glyph: Glyphs.mic-line; name: @tr("Micrófono"); label: @tr("Micrófono activo"); on: !root.muted; toggled => { root.mute(); } }
+                ControlTile { glyph: Glyphs.moon; name: @tr("No molestar"); on: root.dnd; toggled => { root.quiet(); } }
+            }
+            Rectangle {
+                height: 72px;
+                border-radius: Theme.radius-card;
+                background: Theme.fill;
+                Text { x: 14px; y: 12px; text: @tr("Volumen de voz"); color: Theme.text; font-size: Theme.type-label; font-weight: Theme.weight-title; }
+                Text { x: parent.width - self.width - 14px; y: 12px; text: AudioSettings.output-volume + " %"; color: Theme.text-muted; font-size: Theme.type-label; }
+                LineIcon { x: 12px; y: 40px; commands: Glyphs.speaker; }
+                Slider {
+                    x: 42px;
+                    y: 39px;
+                    width: parent.width - 56px;
+                    height: 22px;
+                    minimum: 0;
+                    maximum: 200;
+                    step: 5;
+                    value: AudioSettings.output-volume;
+                    accessible-label: @tr("Volumen de voz");
+                    changed(v) => { AudioSettings.output-volume = v; AudioSettings.set-output-volume(v); }
+                }
+            }
+            Action { label: @tr("Cambiar fondo"); clicked => { root.closed(); Settings.shown = true; Settings.go(5); } }
+        }
+    }
+}
