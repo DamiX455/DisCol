@@ -15,6 +15,8 @@ use super::*;
 thread_local! {
     /// Un canal por motor abierto, del más viejo al más nuevo.
     static OPENED: RefCell<Vec<Receiver<String>>> = const { RefCell::new(Vec::new()) };
+    /// Los enlaces que se habrían abierto fuera.
+    pub(super) static WENT: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
 fn open(_: u64) -> Result<Client, Phase> {
@@ -23,12 +25,12 @@ fn open(_: u64) -> Result<Client, Phase> {
     Ok(client)
 }
 
-fn opened() -> usize {
+pub(super) fn opened() -> usize {
     OPENED.with_borrow(Vec::len)
 }
 
 /// Lo que se le ha pedido al último motor desde la vez anterior.
-fn heard() -> Vec<Order> {
+pub(super) fn heard() -> Vec<Order> {
     OPENED.with_borrow(|all| {
         let inbox = all.last().expect("no se abrió ningún motor");
         let read = |line: String| serde_json::from_str(&line).unwrap();
@@ -37,20 +39,20 @@ fn heard() -> Vec<Order> {
 }
 
 /// El número de la única orden que cumple `is`.
-fn only(orders: &[Order], is: impl Fn(&Cmd) -> bool) -> u64 {
+pub(super) fn only(orders: &[Order], is: impl Fn(&Cmd) -> bool) -> u64 {
     let ids: Vec<u64> = orders.iter().filter(|o| is(&o.cmd)).map(|o| o.id).collect();
     assert_eq!(ids.len(), 1, "{orders:?}");
     ids[0]
 }
 
-fn music() -> Music {
+pub(super) fn music() -> Music {
     let mut m = Music::new(Weak::default(), false);
     m.launch = open;
     m
 }
 
 /// Con el motor abierto y contestando.
-fn ready() -> Music {
+pub(super) fn ready() -> Music {
     let mut m = music();
     assert!(m.ensure());
     event(&mut m, Event::Ready { version: 1 });
@@ -58,20 +60,20 @@ fn ready() -> Music {
     m
 }
 
-fn event(m: &mut Music, event: Event) {
+pub(super) fn event(m: &mut Music, event: Event) {
     m.receive(Message::Event(event));
 }
 
-fn reply(m: &mut Music, id: u64, answer: Answer) {
+pub(super) fn reply(m: &mut Music, id: u64, answer: Answer) {
     m.receive(Message::Reply(Reply::new(id, Ok(answer))));
 }
 
-fn refuse(m: &mut Music, id: u64) {
+pub(super) fn refuse(m: &mut Music, id: u64) {
     let fault = Fault::new(Code::Disk, "x");
     m.receive(Message::Reply(Reply::new(id, Err(fault))));
 }
 
-fn tracks(list: &[&str]) -> Answer {
+pub(super) fn tracks(list: &[&str]) -> Answer {
     Answer::Tracks {
         tracks: songs_of(list),
         total: list.len() as u32,
@@ -79,7 +81,7 @@ fn tracks(list: &[&str]) -> Answer {
     }
 }
 
-fn song(id: &str) -> Track {
+pub(super) fn song(id: &str) -> Track {
     Track {
         source: Source::Audius,
         id: id.into(),
@@ -93,11 +95,11 @@ fn song(id: &str) -> Track {
     }
 }
 
-fn songs_of(list: &[&str]) -> Vec<Track> {
+pub(super) fn songs_of(list: &[&str]) -> Vec<Track> {
     list.iter().map(|id| song(id)).collect()
 }
 
-fn sounds(m: &mut Music, id: &str, status: Status) {
+pub(super) fn sounds(m: &mut Music, id: &str, status: Status) {
     let state = Event::State {
         track: Some(song(id)),
         pos_ms: 30_000,
@@ -110,7 +112,7 @@ fn sounds(m: &mut Music, id: &str, status: Status) {
     event(m, state);
 }
 
-fn queue(m: &mut Music, list: &[&str], index: u32) {
+pub(super) fn queue(m: &mut Music, list: &[&str], index: u32) {
     let queue = Queue {
         tracks: songs_of(list),
         index: Some(index),

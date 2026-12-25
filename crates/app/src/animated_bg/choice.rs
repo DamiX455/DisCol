@@ -70,19 +70,33 @@ fn built(id: &str) -> What {
     catalog::find(id).map_or(What::None, What::Built)
 }
 
-/// Los fondos de antes y el que ocupa su lugar.
-const RETIRED: [(&str, &str); 11] = [
-    ("agujero", "eclipse"),
-    ("agua", "marea"),
-    ("humo", "santuario"),
-    ("niebla", "tren"),
-    ("nebulosa", "medusas"),
-    ("lluvia", "lluvia-neon"),
-    ("nieve", "marea"),
-    ("sakura", "petalos"),
-    ("estrellas", "eclipse"),
-    ("ceniza", "brasas"),
-    ("tinta", "dragon"),
+/// Los fondos de antes y el que ocupa su lugar: siempre uno que lleve el instalador.
+pub const RETIRED: [(&str, &str); 25] = [
+    ("agujero", "agujero-negro"),
+    ("agua", "horizonte-negro"),
+    ("humo", "mirada"),
+    ("niebla", "cerezo-blanco"),
+    ("nebulosa", "agujero-negro"),
+    ("lluvia", "vagabundo"),
+    ("nieve", "cerezo-blanco"),
+    ("sakura", "cerezo-rosa"),
+    ("estrellas", "agujero-negro"),
+    ("ceniza", "caballero"),
+    ("tinta", "ronin"),
+    ("eclipse", "horizonte-negro"),
+    ("marea", "horizonte-negro"),
+    ("azotea", "cerezo-luna"),
+    ("lluvia-neon", "vagabundo"),
+    ("tren", "vagabundo"),
+    ("petalos", "cerezo-rosa"),
+    ("dragon", "ronin"),
+    ("medusas", "agujero-negro"),
+    ("aurora", "perfil-luz"),
+    ("santuario", "cascada"),
+    ("brasas", "caballero"),
+    ("ojos", "mirada"),
+    ("papel", "cruz-tatuaje"),
+    ("nubes-claras", "cruz-tatuaje"),
 ];
 
 pub fn renamed(old: &str) -> What {
@@ -125,7 +139,9 @@ impl Choice {
         let own = |name: &str| dir.map(|d| Source::File(d.join(name)));
         match &self.what {
             What::None => None,
-            What::Built(i) => catalog::all().get(*i).map(|a| Source::Built(a.video)),
+            What::Built(i) => catalog::all()
+                .get(*i)
+                .map(|a| Source::File(a.video.clone())),
             What::Image => own(import::IMAGE),
             What::Clip => dir.and_then(|d| own(import::newest(d))),
             What::Folder(name) => own("fondos").map(|s| s.join(name)),
@@ -153,11 +169,10 @@ impl Choice {
             "imagen" => What::Image,
             "clip" => What::Clip,
             v => match v.strip_prefix("bucle:") {
-                Some(name) if old && from_gallery(name) => built("eclipse"),
+                Some(name) if old && from_gallery(name) => built("agujero-negro"),
                 Some(name) if import::safe_name(name) => What::Folder(name.into()),
                 Some(_) => What::None,
-                None if old => renamed(v),
-                None => built(v),
+                None => renamed(v),
             },
         });
         c.fps = get("fps")
@@ -345,10 +360,10 @@ mod tests {
         let dir = temp("elige");
         let ini = dir.join("ventana.ini");
         for (old_id, new) in [
-            ("agujero", "eclipse"),
-            ("agua", "marea"),
-            ("brasas", "brasas"),
-            ("aurora", "aurora"),
+            ("agujero", "agujero-negro"),
+            ("agua", "horizonte-negro"),
+            ("brasas", "caballero"),
+            ("aurora", "perfil-luz"),
         ] {
             fs::write(&ini, old(old_id)).unwrap();
             let c = Choice::load(&dir);
@@ -395,7 +410,7 @@ mod tests {
         let bought = "galeria-3-60-00ff.bucle";
         fs::copy(file("mar.bucle"), file(bought)).unwrap();
         fs::write(dir.join("ventana.ini"), old(&format!("bucle:{bought}"))).unwrap();
-        assert_eq!(id(&Choice::load(&dir)), "eclipse");
+        assert_eq!(id(&Choice::load(&dir)), "agujero-negro");
         // Lo suyo sigue puesto, aunque de los efectos solo quede la imagen.
         for name in [
             "mar.bucle",
@@ -418,8 +433,8 @@ mod tests {
         let dir = temp("efecto");
         let effect = dir.join("fondo.ini");
         for (text, new) in [
-            ("tema=nebulosa\ndonde=0\n", "medusas"),
-            ("tema=sakura\n", "petalos"),
+            ("tema=nebulosa\ndonde=0\n", "agujero-negro"),
+            ("tema=sakura\n", "cerezo-rosa"),
             ("tema=sakura\ndonde=2\n", ""),
             ("tema=ninguno\ndonde=1\n", ""),
             ("", ""),
@@ -437,12 +452,12 @@ mod tests {
         fs::write(&effect, "tema=sakura\nvelocidad=0\n").unwrap();
         fs::write(dir.join("ventana.ini"), old("ninguno")).unwrap();
         let c = Choice::load(&dir);
-        assert_eq!((id(&c), c.fps, c.force), ("petalos", 0, true));
+        assert_eq!((id(&c), c.fps, c.force), ("cerezo-rosa", 0, true));
         // Debajo de un fondo de ventana no se veía: manda la ventana.
         fs::write(&effect, "tema=lluvia\n").unwrap();
         fs::write(dir.join("ventana.ini"), "fondo=papel\nintensidad=1\n").unwrap();
         let c = Choice::load(&dir);
-        assert_eq!((id(&c), c.strength), ("papel", 1));
+        assert_eq!((id(&c), c.strength), ("cruz-tatuaje", 1));
         fs::remove_dir_all(dir).unwrap();
     }
 

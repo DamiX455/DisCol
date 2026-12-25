@@ -23,11 +23,12 @@ pub enum Action {
     Back,
     Magnify,
     Panic,
+    Find,
 }
 use Action::*;
-pub const ALL: [Action; 19] = [
+pub const ALL: [Action; 20] = [
     Mute, Deaf, Talk, Silence, Hang, Answer, Camera, Screen, Main, Overlay, Up, Down, Noise, Game,
-    Work, Night, Back, Magnify, Panic,
+    Work, Night, Back, Magnify, Panic, Find,
 ];
 pub const N: usize = ALL.len();
 
@@ -56,6 +57,7 @@ impl Action {
             Magnify => t!("Activar o desactivar la lupa del directo"),
             Panic => t!("Pánico · ocultar y silenciar o volver"),
             Back => t!("Quitar el perfil y volver a lo de antes"),
+            Find => t!("Abrir o cerrar el buscador flotante de música"),
         }
     }
 }
@@ -524,6 +526,7 @@ mod tests {
     #[test]
     fn defaults_and_damaged_ini() {
         assert_eq!(Config::default().active(Panic), None);
+        assert_eq!(Config::default().active(Find), None);
         let panic = Config::parse("Panic=80,3,1");
         assert!(panic.active(Panic).unwrap().global);
         assert_eq!(Config::parse(&panic.text()), panic);

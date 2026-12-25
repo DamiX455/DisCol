@@ -1,0 +1,201 @@
+// La página de un artista (10): foto con su autor, lo más escuchado, su
+// discografía y los créditos de su último disco.
+
+import { Theme } from "../theme.slint";
+import { KeyAction } from "common.slint";
+import { Lily, LilyLook, LilyIcons, LilyIcon, LilyText, LilyKey, LilyButton, LilyCover } from "lily.slint";
+import { LilyFind, FindLook, FindIcons, FindItem, FindRow, FindGrid, FindWaiting, FindHeading, FindScene, FindFoot, FindHold, FindScroll, LilyKeys, LilyRise } from "lily-find.slint";
+
+// Botón grande de una cabecera: el principal, en tinta.
+export component FindAction inherits Rectangle {
+    in property <string> text;
+    in property <string> line;
+    in property <string> solid;
+    in property <bool> main;
+    in property <bool> enabled: true;
+    callback clicked();
+    private property <color> ink: root.main ? FindLook.chip-ink : LilyLook.ink;
+    private property <length> left: root.line != "" || root.solid != "" ? 41px : 20px;
+    height: 40px * FindLook.zoom;
+    preferred-width: root.left + word.preferred-width + 20px;
+    min-width: 44px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    opacity: root.enabled ? 1 : 0.45;
+    background: root.main ? (touch.has-hover && root.enabled ? FindLook.chip.mix(LilyLook.violet-soft, 0.86) : FindLook.chip) : touch.has-hover && root.enabled ? LilyLook.press : LilyLook.glass-hover;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    if root.line != "" || root.solid != "": LilyIcon { x: 17px; width: 17px; line: root.line; solid: root.solid; ink: root.ink; }
+    word := Text { x: root.left; width: max(0px, parent.width - root.left - 16px); text: root.text; color: root.ink; font-size: Theme.font-size + 1px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+    KeyAction { enabled: root.enabled; ring: root.height / 2; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: root.enabled ? pointer : default; clicked => { if root.enabled { root.clicked(); } } }
+}
+
+// Volver a la página de antes.
+export component FindBack inherits HorizontalLayout {
+    alignment: start;
+    vertical-stretch: 0;
+    if LilyFind.can-back: Rectangle {
+        width: word.preferred-width + 44px;
+        height: 32px * FindLook.zoom;
+        border-radius: self.height / 2;
+        background: area.has-hover ? LilyLook.glass-hover : LilyLook.glass;
+        accessible-role: button;
+        accessible-label: word.text;
+        accessible-action-default => { Lily.act("back", 0, ""); }
+        LilyIcon { x: 9px; width: 17px; line: LilyIcons.back; ink: LilyLook.ink; }
+        word := LilyText { x: 29px; text: @tr("Volver"); font-size: Theme.type-label; font-weight: 600; }
+        KeyAction { ring: 16px; activate => { Lily.act("back", 0, ""); } }
+        area := TouchArea { mouse-cursor: pointer; clicked => { Lily.act("back", 0, ""); } }
+    }
+    if !LilyFind.can-back: Rectangle { height: 32px * FindLook.zoom; width: 0px; }
+}
+
+// Dónde más está, con el nombre de cada servicio.
+export component FindPlaces inherits FlexboxLayout {
+    in property <FindItem> item;
+    in property <string> what;
+    flex-wrap: wrap;
+    for i in 4: Rectangle {
+        property <int> how: LilyFind.link(root.item, i);
+        // Los que no lo tienen no dejan hueco.
+        width: self.how > 0 ? open.preferred-width + 8px : 0px;
+        height: self.how > 0 ? open.height + 4px : 0px;
+        visible: self.how > 0;
+        open := LilyButton { x: 0px; width: self.preferred-width; enabled: parent.how > 0; line: FindIcons.outside; text: LilyFind.service(i); name: @tr("Abrir en {}", LilyFind.service(i)); clicked => { Lily.act(root.what, i, ""); } }
+    }
+}
+
+// Sus discos, los más nuevos primero.
+component Works inherits VerticalLayout {
+    in property <int> columns: 4;
+    in property <int> most: 8;
+    in property <length> above: 26px;
+    private property <bool> all;
+    private property <int> ring: keys.ring;
+    // Con las flechas se señaló una tarjeta: dónde está y cuánto mide.
+    callback lit(length, length);
+    changed ring => { if self.ring >= 0 { root.lit(grid.absolute-position.y + grid.ring-y, grid.step); } }
+    alignment: start;
+    FindHeading { title: @tr("Discografía"); note: LilyFind.artist-late ? @tr("Puede que falten discos") : ""; above: root.above; below: 5px; action: LilyFind.works.length > root.most ? (root.all ? @tr("Ver menos") : @tr("Ver los {}", LilyFind.works.length)) : ""; clicked => { root.all = !root.all; } }
+    Rectangle {
+        height: grid.height;
+        vertical-stretch: 0;
+        keys := LilyKeys { count: root.all ? LilyFind.works.length : min(root.most, LilyFind.works.length); columns: root.columns; picked(i) => { Lily.act("album", i, "works"); } }
+        grid := FindGrid { width: 100%; items: LilyFind.works; list: "works"; columns: root.columns; most: root.all ? 0 : root.most; ring: keys.ring; picked(i) => { Lily.act("album", i, "works"); } }
+    }
+}
+
+export component ArtistPage inherits Rectangle {
+    in property <bool> narrow;
+    in property <bool> grab;
+    in property <length> pad: 32px;
+    in property <length> top: 26px;
+    private property <length> wide: self.width - 2 * root.pad;
+    private property <bool> two: root.wide >= 820px;
+    private property <length> face: root.narrow ? 104px : 180px;
+    // Con el autor de la foto debajo, lo siguiente va más cerca.
+    private property <length> gap: LilyFind.photo-by != "" && !root.narrow ? 12px : 26px;
+    private property <length> first: root.two ? (root.wide - 26px) / 2.9 : root.wide;
+    private property <int> songs: min(5, LilyFind.fame.length);
+    // Mientras llega, la cabecera es la de su tarjeta: después no salta nada.
+    private property <bool> ready: LilyFind.artist-state == 1;
+    hold := FindHold { grab: root.grab; }
+    if LilyFind.artist-state > 1: Rectangle {
+        FindBack { x: root.pad; y: root.top; width: root.wide; height: 32px * FindLook.zoom; }
+        FindScene {
+            width: min(460px, root.wide);
+            y: (parent.height - self.height) / 2 - 40px;
+            kind: LilyFind.artist-state == 3 ? 1 : 2;
+            title: LilyFind.artist-state == 2 ? @tr("Sin conexión") : LilyFind.artist-state == 4 ? @tr("El catálogo no contesta") : @tr("No encontramos a ese artista");
+            note: LilyFind.artist-state == 2 ? @tr("La página de un artista necesita internet.") : LilyFind.artist-state == 4 ? @tr("Está saturado. Prueba otra vez en unos segundos.") : @tr("Puede que el catálogo lo tenga con otro nombre.");
+            action: LilyFind.artist-state == 3 ? @tr("Buscar sus canciones") : @tr("Reintentar");
+            clicked => { Lily.act(LilyFind.artist-state == 3 ? "artist-songs" : "artist-again", 0, ""); }
+        }
+    }
+    if LilyFind.artist-state < 2: view := FindScroll {
+        body := VerticalLayout {
+            alignment: start;
+            padding-left: root.pad;
+            padding-right: root.pad;
+            padding-top: root.top;
+            padding-bottom: LilyLook.tail;
+            LilyRise {
+                n: 0;
+                if LilyFind.can-back: FindBack {}
+                HorizontalLayout {
+                    spacing: root.narrow ? 16px : 24px;
+                    padding-top: LilyFind.can-back ? 14px : root.narrow ? 8px : 20px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        LilyCover { width: root.face; height: root.face; radius: self.width / 2; art: LilyFind.artist.art; tint: LilyFind.artist.tint; }
+                        // Obligatorio por su licencia: quién hizo la foto.
+                        if LilyFind.photo-by != "": LilyText { width: root.face; horizontal-alignment: center; text: @tr("Foto: {}", LilyFind.photo-by); color: LilyLook.faint; font-size: Theme.type-micro; wrap: word-wrap; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        spacing: root.narrow ? 4px : 2px;
+                        LilyText { text: LilyFind.artist-line + (LilyFind.artist-line != "" && LilyFind.artist.note != "" ? " · " : "") + LilyFind.artist.note; color: LilyLook.muted; font-size: Theme.type-label; }
+                        Text { text: LilyFind.artist.title; color: LilyLook.ink; font-family: FindLook.font-family; font-size: root.narrow ? 32px : LilyFind.artist.title.character-count > 22 ? 40px : LilyFind.artist.title.character-count > 13 ? 52px : 66px; font-weight: 800; letter-spacing: root.narrow ? -0.6px : -1.6px; wrap: word-wrap; }
+                        Rectangle { height: root.narrow ? 8px : 2px; }
+                        FlexboxLayout {
+                            flex-direction: row;
+                            flex-wrap: wrap;
+                            spacing: 8px;
+                            FindAction { main: true; solid: LilyIcons.play; text: @tr("Reproducir"); enabled: root.ready && LilyFind.artist.here != ""; clicked => { Lily.act("play-artist", 0, ""); } }
+                            FindAction { line: LilyIcons.radio; text: @tr("Mezcla parecida"); enabled: root.ready; clicked => { Lily.act("mix-artist", 0, ""); } }
+                        }
+                        if root.ready && LilyFind.artist.here == "": LilyText { text: @tr("Sus canciones no suenan enteras aquí. «Mezcla parecida» pone música libre de su estilo."); color: LilyLook.muted; font-size: Theme.type-label; wrap: word-wrap; }
+                    }
+                }
+            }
+            LilyRise {
+                n: 1;
+                if !root.ready: FindHeading { title: @tr("Lo más escuchado"); note: @tr("Buscando su música…"); above: root.gap; }
+                if !root.ready: FindWaiting { width: root.wide; }
+                HorizontalLayout {
+                    spacing: 26px;
+                    if LilyFind.fame.length > 0: VerticalLayout {
+                        alignment: start;
+                        width: root.first;
+                        FindHeading { title: @tr("Lo más escuchado"); above: root.gap; }
+                        for item[i] in LilyFind.fame: Rectangle {
+                            property <bool> lit: songs-keys.ring == i;
+                            changed lit => { if self.lit { view.reveal(self.absolute-position.y, self.height); } }
+                            height: i < root.songs ? song.height + 5px : 0px;
+                            if i < root.songs: Rectangle {}
+                            song := FindRow { y: 0px; width: 100%; visible: i < root.songs; item: item; list: "fame"; index: i; linked: false; second: ""; ring: parent.lit; }
+                        }
+                        songs-keys := LilyKeys { height: 0px; grab: hold.has-focus; count: root.songs; picked(i) => { Lily.song("fame", i, "play"); } }
+                    }
+                    if root.two && LilyFind.works.length > 0: VerticalLayout {
+                        alignment: start;
+                        horizontal-stretch: 1;
+                        Works { width: root.wide - root.first - 26px; above: root.gap; columns: 4; most: 8; lit(y, tall) => { view.reveal(y, tall); } }
+                    }
+                }
+            }
+            if !root.two && LilyFind.works.length > 0: LilyRise {
+                n: 2;
+                Works { columns: root.wide < 480px ? 2 : 3; most: 12; lit(y, tall) => { view.reveal(y, tall); } }
+            }
+            if LilyFind.credits != "": LilyRise {
+                n: 3;
+                FindHeading { title: @tr("Créditos de «{}»", LilyFind.credits-of); above: 26px; }
+                LilyText { text: LilyFind.credits; color: LilyLook.muted; font-size: Theme.font-size + 1px; wrap: word-wrap; }
+            }
+            if LilyFind.goes-out(LilyFind.artist): LilyRise {
+                n: 4;
+                FindHeading { title: @tr("También está en"); above: 26px; }
+                FindPlaces { item: LilyFind.artist; what: "artist-open"; }
+            }
+            if root.ready: FindFoot {}
+        }
+    }
+}

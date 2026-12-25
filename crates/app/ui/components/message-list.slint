@@ -305,6 +305,14 @@ export component MessageList inherits Rectangle {
         root.jumping-chip = true;
         root.bounce = 1;
     }
+    // Entradas de mensajes en este momento. Con más de tres seguidas nada se
+    // anima, tampoco lo que estaba a medias. El reloj solo corre tras una.
+    property <int> rush;
+    Timer {
+        interval: max(400ms, 2 * Motion.pop);
+        running: root.rush > 0;
+        triggered => { root.rush = 0; }
+    }
     property <bool> stick-bottom: true;
     // El usuario está moviendo la lista (rueda, touchpad o barra).
     property <bool> driving: false;
@@ -502,9 +510,12 @@ export component MessageList inherits Rectangle {
                     claim(id) => {
                         let outgoing = id != "" && id == Replies.outgoing-id;
                         if outgoing { Replies.outgoing-id = ""; }
-                        return root.active && root.stick-bottom && !root.driving && !root.seeking && !root.jumping
+                        let enters = root.active && root.stick-bottom && !root.driving && !root.seeking && !root.jumping
                             && Theme.enter-messages && !Theme.reduce-motion && (outgoing || RowProbe.claim-live(id));
+                        if enters { root.rush += 1; }
+                        return enters && root.rush <= 3;
                     }
+                    hurry: root.rush > 3;
                     bouncing-key: msg.id == RowProbe.reaction-id ? RowProbe.reaction-key : "";
                     bounce: self.bouncing-key != "" ? root.bounce : 1;
                     // Fin del grupo: ahí cierra la burbuja.

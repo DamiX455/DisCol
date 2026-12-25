@@ -1,0 +1,189 @@
+// Imágenes de un mensaje (56): la caja de una sola y el mosaico de varias. El
+// mosaico es una pieza: redondea las esquinas de fuera y deja un hueco fino
+// dentro. Qué casilla toca a cada imagen lo decide Rust (`ui/mosaic.rs`), que
+// también pide cada una al tamaño de su casilla: aquí no se guarda nada más.
+
+import { AttachmentOptions } from "attachment-options.slint";
+import { Viewer } from "lightbox.slint";
+import { Theme } from "../theme.slint";
+import { AttachmentItem } from "../types.slint";
+import { FadeImage, KeyAction } from "common.slint";
+import { GifLayer } from "gif.slint";
+import { Privacy } from "privacy.slint";
+
+// El menú nativo de Slint intercepta solo el botón derecho.
+export component AttachmentMenu inherits ContextMenuArea {
+    in property <string> url;
+    in property <bool> picture;
+    in property <image> cached;
+    enabled: AttachmentOptions.enabled && root.url != "";
+    Menu {
+        MenuItem { title: @tr("Copiar enlace"); activated => { Viewer.action("link", root.url, root.cached); } }
+        if root.picture: MenuItem { title: @tr("Copiar imagen"); activated => { Viewer.action("image", root.url, root.cached); } }
+        MenuItem { title: @tr("Abrir"); activated => { Viewer.action("open", root.url, root.cached); } }
+        MenuItem { title: @tr("Guardar como…"); activated => { Viewer.action("save", root.url, root.cached); } }
+    }
+}
+
+// Rótulo centrado sobre una imagen tapada.
+component Veil inherits Rectangle {
+    in property <string> text;
+    width: words.preferred-width + 24px;
+    height: 28px;
+    border-radius: 14px;
+    background: Theme.scrim;
+    words := Text {
+        text: root.text;
+        color: Theme.text;
+        font-size: Theme.font-size-small;
+        font-weight: Theme.weight-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Caja de imagen de tamaño fijo, reservado antes de cargar.
+export component ImageBox inherits Rectangle {
+    in property <string> file-url;
+    in property <color> photo-color;
+    in property <image> source;
+    in property <string> label;
+    // Sin URL no es un botón: ni cursor de enlace ni acción.
+    in property <bool> link: true;
+    // Spoiler: tapada hasta el primer clic.
+    in property <bool> spoiler: false;
+    // Difuminada por privacidad: el mensaje que destapa un clic.
+    in property <string> reveal;
+    // GIF: se mueve solo mientras está entre estos bordes de la ventana.
+    in property <string> gif;
+    in property <length> top-edge;
+    in property <length> bottom-edge;
+    // Imágenes del mensaje que no caben en el mosaico.
+    in property <int> more;
+    // Radio de las cuatro esquinas, o de cada una.
+    in property <length> radius: Theme.corner(14px);
+    in property <length> top-left: root.radius;
+    in property <length> top-right: root.radius;
+    in property <length> bottom-left: root.radius;
+    in property <length> bottom-right: root.radius;
+    property <bool> hovered: false;
+    property <bool> revealed: false;
+    property <bool> covered: root.spoiler && !root.revealed;
+    callback clicked();
+
+    function press() {
+        if root.covered || root.reveal != "" {
+            root.revealed = true;
+            if root.reveal != "" {
+                Privacy.reveal(root.reveal);
+            }
+        } else if root.link {
+            root.clicked();
+        }
+    }
+
+    accessible-role: button;
+    accessible-enabled: root.link || root.covered || root.reveal != "";
+    accessible-label: root.covered ? @tr("Spoiler: mostrar imagen") : root.reveal != "" ? @tr("Imagen difuminada: pulsa para verla") : root.more > 0 ? @tr("{}, y {} más", root.label, root.more) : root.label;
+    accessible-action-default => { root.press(); }
+    KeyAction { z: 1; ring: max(root.top-left, 4px); enabled: root.link || root.covered || root.reveal != ""; activate => { root.press(); } }
+
+    border-top-left-radius: root.top-left;
+    border-top-right-radius: root.top-right;
+    border-bottom-left-radius: root.bottom-left;
+    border-bottom-right-radius: root.bottom-right;
+    clip: true;
+    background: root.spoiler || root.reveal != "" || root.photo-color == transparent ? Theme.surface-3 : root.photo-color;
+    FadeImage {
+        width: parent.width;
+        height: parent.height;
+        radius: 0px;
+        source: root.source;
+    }
+    if root.gif != "" && !root.covered && !Theme.reduce-motion: GifLayer {
+        key: root.gif;
+        hovered: root.hovered;
+        top-edge: root.top-edge;
+        bottom-edge: root.bottom-edge;
+    }
+    if root.reveal != "" && !root.spoiler && root.more == 0 && root.width > 100px && root.height > 50px: Veil {
+        text: @tr("Pulsa para ver");
+    }
+    if root.more > 0: Rectangle {
+        background: Theme.scrim;
+        Text {
+            text: "+\{root.more}";
+            color: Theme.text;
+            font-size: 24px;
+            font-weight: Theme.weight-bold;
+        }
+    }
+    // Tapa opaca (el renderer por software no desenfoca): se va con un fundido.
+    if root.spoiler: Rectangle {
+        background: Theme.surface-3;
+        opacity: root.covered ? 1 : 0;
+        animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        Veil { text: @tr("SPOILER"); }
+    }
+    // Filo de un px: separa del chat una foto tan oscura como el fondo.
+    Rectangle {
+        border-width: 1px;
+        border-color: Theme.hairline;
+        border-top-left-radius: root.top-left;
+        border-top-right-radius: root.top-right;
+        border-bottom-left-radius: root.bottom-left;
+        border-bottom-right-radius: root.bottom-right;
+    }
+    if root.link || root.covered || root.reveal != "": TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.press(); }
+        changed has-hover => { root.hovered = self.has-hover; }
+    }
+    if root.file-url != "" && !root.covered && root.reveal == "": AttachmentMenu {
+        url: root.file-url;
+        picture: true;
+        cached: root.source;
+    }
+}
+
+// Varias imágenes de un mensaje, en las casillas que da Rust sobre 400 px.
+export component Mosaic inherits Rectangle {
+    in property <[AttachmentItem]> tiles;
+    // Alto del mosaico entero, en las mismas unidades que las casillas.
+    in property <int> tall;
+    in property <length> top-edge;
+    in property <length> bottom-edge;
+    callback open(string);
+    // En una ventana estrecha el mosaico entero encoge a lo que cabe.
+    in property <length> limit: 400px;
+    property <float> k: min(1, root.limit / 400px);
+    property <length> outer: Theme.corner(17px);
+    property <length> inner: min(4px, root.outer);
+    width: 400px * root.k;
+    height: root.tall * root.k * 1px;
+    for tile in root.tiles: ImageBox {
+        // Una esquina de la casilla es del mosaico si toca dos de sus bordes.
+        property <bool> right: tile.x + tile.w >= 400;
+        property <bool> low: tile.y + tile.h >= root.tall;
+        top-left: tile.x == 0 && tile.y == 0 ? root.outer : root.inner;
+        top-right: self.right && tile.y == 0 ? root.outer : root.inner;
+        bottom-left: tile.x == 0 && self.low ? root.outer : root.inner;
+        bottom-right: self.right && self.low ? root.outer : root.inner;
+        x: tile.x * root.k * 1px;
+        y: tile.y * root.k * 1px;
+        width: tile.w * root.k * 1px;
+        height: tile.h * root.k * 1px;
+        source: tile.image;
+        photo-color: tile.photo-color;
+        file-url: tile.url;
+        label: tile.name;
+        link: tile.url != "";
+        spoiler: tile.spoiler;
+        reveal: tile.reveal;
+        gif: tile.gif;
+        more: tile.more;
+        top-edge: root.top-edge;
+        bottom-edge: root.bottom-edge;
+        clicked => { root.open(tile.url); }
+    }
+}

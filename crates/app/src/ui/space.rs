@@ -387,7 +387,10 @@ mod tests {
                 layered.contains(what)
                     || clear.contains(what)
                     // Estas dos ya miran `covered`, que incluye el bloqueo.
-                    || matches!(what, "root.idle-visible" | "root.greeting-visible"),
+                    || matches!(what, "root.idle-visible" | "root.greeting-visible")
+                    // La intro es opaca y va encima de todo: al irse deja ver
+                    // la pantalla de bloqueo, no lo que hay detrás.
+                    || what == "!root.intro-done",
                 "«{when}» no está en `layered`"
             );
         }

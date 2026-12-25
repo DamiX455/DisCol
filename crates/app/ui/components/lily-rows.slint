@@ -15,6 +15,10 @@ export global LilyMenuState {
     in-out property <length> y;
     // Se ven tus listas en vez de las acciones.
     in-out property <bool> adding;
+    // Es del buscador: se puede ir a su artista y a su álbum.
+    in-out property <bool> found;
+    // Suena aquí. Si no, ni cola, ni favoritas, ni listas.
+    in-out property <bool> plays: true;
     public function show(list: string, index: int, title: string, online: bool, liked: bool, x: length, y: length) {
         root.list = list;
         root.index = index;
@@ -24,6 +28,8 @@ export global LilyMenuState {
         root.x = x;
         root.y = y;
         root.adding = false;
+        root.found = false;
+        root.plays = true;
         root.open = true;
     }
     public function pick(action: string) {
@@ -45,7 +51,7 @@ component MenuLine inherits Rectangle {
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
     LilyIcon { x: 10px; width: 17px; line: root.line; ink: root.danger ? LilyLook.coral : LilyLook.muted; }
-    LilyText { x: 37px; width: parent.width - 60px; text: root.text; color: root.danger ? LilyLook.coral : LilyLook.ink; font-size: Theme.type-label; font-weight: 600; }
+    LilyText { x: 37px; width: parent.width - (root.next ? 60px : 44px); text: root.text; color: root.danger ? LilyLook.coral : LilyLook.ink; font-size: Theme.type-label; font-weight: 600; }
     if root.next: LilyIcon { x: parent.width - 24px; width: 14px; line: LilyIcons.forward; }
     KeyAction { ring: 9px; activate => { root.clicked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -79,10 +85,13 @@ export component LilyMenu inherits Rectangle {
                 LilyText { height: 28px; text: "  " + LilyMenuState.title; color: LilyLook.faint; font-size: Theme.font-size-small; font-weight: 600; }
                 if !LilyMenuState.adding: VerticalLayout {
                     spacing: 1px;
-                    MenuLine { text: @tr("Sonar a continuación"); line: LilyIcons.queue; clicked => { LilyMenuState.pick("next"); } }
-                    if LilyMenuState.list != "queue": MenuLine { text: @tr("Añadir a la cola"); line: LilyIcons.plus; clicked => { LilyMenuState.pick("add"); } }
-                    MenuLine { text: LilyMenuState.liked ? @tr("Quitar de favoritas") : @tr("Guardar en favoritas"); line: LilyIcons.heart; clicked => { LilyMenuState.pick("like"); } }
-                    MenuLine { text: @tr("Añadir a una lista"); line: LilyIcons.library; next: true; clicked => { LilyMenuState.adding = true; } }
+                    if LilyMenuState.plays: MenuLine { text: @tr("Sonar a continuación"); line: LilyIcons.queue; clicked => { LilyMenuState.pick("next"); } }
+                    if LilyMenuState.plays && LilyMenuState.list != "queue": MenuLine { text: @tr("Añadir a la cola"); line: LilyIcons.plus; clicked => { LilyMenuState.pick("add"); } }
+                    if LilyMenuState.plays: MenuLine { text: LilyMenuState.liked ? @tr("Quitar de favoritas") : @tr("Guardar en favoritas"); line: LilyIcons.heart; clicked => { LilyMenuState.pick("like"); } }
+                    if LilyMenuState.plays: MenuLine { text: @tr("Añadir a una lista"); line: LilyIcons.library; next: true; clicked => { LilyMenuState.adding = true; } }
+                    if !LilyMenuState.plays: MenuLine { text: @tr("Dónde se puede oír"); line: LilyIcons.share; clicked => { LilyMenuState.pick("play"); } }
+                    if LilyMenuState.found: MenuLine { text: @tr("Ver el artista"); line: LilyIcons.friends; clicked => { LilyMenuState.pick("artist"); } }
+                    if LilyMenuState.found: MenuLine { text: @tr("Ver el álbum"); line: LilyIcons.note; clicked => { LilyMenuState.pick("album"); } }
                     if LilyMenuState.online: MenuLine { text: @tr("Preparar tarjeta para el chat"); line: LilyIcons.share; clicked => { LilyMenuState.pick("card"); } }
                     if LilyMenuState.online: MenuLine { text: @tr("Copiar el enlace"); line: LilyIcons.copy; clicked => { LilyMenuState.pick("copy"); } }
                     if LilyMenuState.list == "queue": MenuLine { text: @tr("Subir un puesto"); line: LilyIcons.back; clicked => { LilyMenuState.pick("up"); } }

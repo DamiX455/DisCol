@@ -2,22 +2,33 @@
 //! de las carpetas del usuario. Se lee por páginas y con poca memoria.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use lily_proto::{
-    Code, Fault, LyricHit, MAX_PAGE, MAX_TRACKS, Playlist, Source, Stats, Top, TopTrack, Track,
+    Code, Fault, LyricHit, MAX_PAGE, MAX_TRACKS, Playlist, Rights, Source, Stats, Top, TopTrack,
+    Track,
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde::{Deserialize, Serialize};
 
 use crate::net::Result;
+use crate::sources::Hit;
 use crate::text;
 
-pub struct Db(Mutex<Connection>);
+/// La base, y si lo que se busca se guarda en el disco.
+pub struct Db(Mutex<Connection>, AtomicBool);
 
 /// Canciones de una lista, como mucho.
 const MAX_LIST: u32 = 10_000;
 /// Listas, como mucho.
 const MAX_LISTS: u32 = 1_000;
+/// Respuestas del catálogo guardadas, y lo que ocupan entre todas.
+const MAX_CACHE: (u32, u32) = (400, 6 << 20);
+/// Lo mismo en memoria, si no se quieren guardar.
+const MAX_BRIEF: (u32, u32) = (40, 1 << 20);
+/// Canciones con la letra tocada por el usuario.
+const MAX_SHEETS: u32 = 5_000;
 
 const SCHEMA: &str = "
 CREATE TABLE tracks(
@@ -42,6 +53,36 @@ CREATE TABLE lyrics(track INTEGER PRIMARY KEY, synced TEXT NOT NULL, plain TEXT 
 CREATE VIRTUAL TABLE words USING fts5(line, tokenize='unicode61 remove_diacritics 2');
 CREATE TABLE folders(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE);
 PRAGMA user_version=1;
+";
+
+/// Lo que añadió la versión 2: licencias, ondas y lo que se sabe del catálogo.
+/// La música local se vuelve a leer en el próximo repaso, por el año y demás.
+const SECOND: &str = "
+ALTER TABLE tracks ADD COLUMN license TEXT NOT NULL DEFAULT '';
+ALTER TABLE tracks ADD COLUMN license_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE tracks ADD COLUMN author TEXT NOT NULL DEFAULT '';
+ALTER TABLE tracks ADD COLUMN wave BLOB;
+ALTER TABLE tracks ADD COLUMN year INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tracks ADD COLUMN bpm INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tracks ADD COLUMN language TEXT NOT NULL DEFAULT '';
+ALTER TABLE tracks ADD COLUMN isrc TEXT NOT NULL DEFAULT '';
+CREATE TABLE sheets(key TEXT PRIMARY KEY, offset_ms INTEGER NOT NULL, synced TEXT, plain TEXT,
+  translation TEXT, at INTEGER NOT NULL);
+CREATE TABLE cache(key TEXT PRIMARY KEY, at INTEGER NOT NULL, data BLOB NOT NULL);
+UPDATE tracks SET modified=-1 WHERE folder IS NOT NULL;
+PRAGMA user_version=2;
+";
+
+/// En memoria y hasta cerrar: las licencias de lo último que se vio, las ondas
+/// de lo que sonó sin estar en la biblioteca y, con el historial apagado, lo
+/// que contestó el catálogo.
+const LOOSE: &str = "
+PRAGMA temp_store=MEMORY;
+CREATE TEMP TABLE terms(id INTEGER PRIMARY KEY, source TEXT, sid TEXT, license TEXT, url TEXT,
+  author TEXT, UNIQUE(source, sid) ON CONFLICT REPLACE);
+CREATE TEMP TABLE waves(id INTEGER PRIMARY KEY, source TEXT, sid TEXT, wave BLOB,
+  UNIQUE(source, sid) ON CONFLICT REPLACE);
+CREATE TEMP TABLE brief(key TEXT PRIMARY KEY, at INTEGER NOT NULL, data BLOB NOT NULL);
 ";
 
 const COLUMNS: &str = "t.source,t.sid,t.title,t.artist,t.album,t.dur_ms,t.art,t.genre,t.link";
@@ -74,11 +115,21 @@ fn track(row: &Row) -> rusqlite::Result<Option<Track>> {
 
 /// Una canción de una carpeta del usuario.
 pub struct LocalFile {
-    pub track: Track,
+    pub hit: Hit,
     pub path: PathBuf,
     pub modified: i64,
 }
 
+/// Lo que el usuario cambió en una letra. `None`: nada.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Touched {
+    pub offset_ms: i32,
+    pub synced: Option<String>,
+    pub plain: Option<String>,
+    pub translation: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lyrics {
     pub synced: String,
     pub plain: String,
@@ -130,10 +181,14 @@ impl Db {
         )?;
         conn.set_prepared_statement_cache_capacity(4);
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version == 0 {
-            conn.execute_batch(&format!("BEGIN;{SCHEMA}COMMIT;"))?;
-        }
-        Ok(Self(Mutex::new(conn)))
+        let old = match version {
+            0 => format!("BEGIN;{SCHEMA}{SECOND}COMMIT;"),
+            1 => format!("BEGIN;{SECOND}COMMIT;"),
+            _ => String::new(),
+        };
+        conn.execute_batch(&old)?;
+        conn.execute_batch(LOOSE)?;
+        Ok(Self(Mutex::new(conn), AtomicBool::new(true)))
     }
 
     fn lock(&self) -> MutexGuard<'_, Connection> {
@@ -155,12 +210,23 @@ impl Db {
             )
             .optional()
             .map_err(disk)?;
-        if t.source == Source::Local {
-            return found
-                .ok_or_else(|| Fault::new(Code::NotFound, "Ese archivo no está en tu música."));
+        match t.source {
+            Source::Local => {
+                return found.ok_or_else(|| {
+                    Fault::new(Code::NotFound, "Ese archivo no está en tu música.")
+                });
+            }
+            // Las condiciones de Apple: escuchar, y nada más.
+            Source::Preview => {
+                return Err(Fault::new(
+                    Code::Unsupported,
+                    "Un fragmento no se puede guardar.",
+                ));
+            }
+            _ => {}
         }
         let find = text::fold(&format!("{} {} {}", t.title, t.artist, t.album));
-        match found {
+        let id = match found {
             Some(id) => {
                 conn.execute(
                     "UPDATE tracks SET title=iif(?2='',title,?2), artist=iif(?3='',artist,?3),
@@ -169,7 +235,7 @@ impl Db {
                     params![id, t.title, t.artist, t.album, t.dur_ms as i64, t.art, t.genre, t.link, find],
                 )
                 .map_err(disk)?;
-                Ok(id)
+                id
             }
             None => {
                 conn.execute(
@@ -189,9 +255,23 @@ impl Db {
                     ],
                 )
                 .map_err(disk)?;
-                Ok(conn.last_insert_rowid())
+                conn.last_insert_rowid()
             }
-        }
+        };
+        // Con su licencia y su onda, si se conocen.
+        conn.execute(
+            "UPDATE tracks SET license=n.license, license_url=n.url, author=n.author
+             FROM temp.terms n WHERE tracks.id=?1 AND n.source=?2 AND n.sid=?3",
+            params![id, t.source.name(), t.id],
+        )
+        .map_err(disk)?;
+        conn.execute(
+            "UPDATE tracks SET wave=n.wave FROM temp.waves n
+             WHERE tracks.id=?1 AND n.source=?2 AND n.sid=?3",
+            params![id, t.source.name(), t.id],
+        )
+        .map_err(disk)?;
+        Ok(id)
     }
 
     fn id(conn: &Connection, t: &Track) -> Option<i64> {
@@ -246,8 +326,41 @@ impl Db {
 
     pub fn clear_history(&self) -> Result<()> {
         let conn = self.lock();
-        conn.execute_batch("DELETE FROM plays;").map_err(disk)?;
+        // Lo que se buscó también es historial.
+        conn.execute_batch("DELETE FROM plays; DELETE FROM cache; DELETE FROM brief;")
+            .map_err(disk)?;
         Self::sweep(&conn)
+    }
+
+    /// Los artistas que más se oyeron en los últimos tres meses y los de las
+    /// favoritas, sin repetir.
+    pub fn listened_artists(&self, limit: u32) -> Result<Vec<String>> {
+        let conn = self.lock();
+        let mut query = conn
+            .prepare(
+                "SELECT artist FROM (
+                   SELECT t.artist, sum(p.ms) AS ms FROM plays p JOIN tracks t ON t.id=p.track
+                   WHERE p.at>=?1 AND t.source<>'radio' AND t.artist<>'' GROUP BY lower(t.artist)
+                   UNION ALL
+                   SELECT t.artist, 60000 FROM favorites f JOIN tracks t ON t.id=f.track
+                   WHERE t.source<>'radio' AND t.artist<>'')
+                 GROUP BY lower(artist) ORDER BY sum(ms) DESC LIMIT ?2",
+            )
+            .map_err(disk)?;
+        let since = unix() - 90 * 86_400;
+        let rows = query
+            .query_map(params![since, limit], |r| r.get(0))
+            .map_err(disk)?;
+        rows.collect::<rusqlite::Result<_>>().map_err(disk)
+    }
+
+    /// La fecha de hace `days` días: «2026-12-24».
+    pub fn day(&self, days: u32) -> String {
+        let conn = self.lock();
+        conn.query_row("SELECT date('now',?1)", [format!("-{days} days")], |r| {
+            r.get(0)
+        })
+        .unwrap_or_default()
     }
 
     /// Olvida las canciones que ya no usa nadie, con sus letras.
@@ -679,6 +792,172 @@ impl Db {
         Ok(hits)
     }
 
+    /// Lo que el usuario cambió en la letra de una canción.
+    pub fn touched(&self, key: &str) -> Touched {
+        let conn = self.lock();
+        conn.query_row(
+            "SELECT offset_ms,synced,plain,translation FROM sheets WHERE key=?1",
+            [key],
+            |r| {
+                Ok(Touched {
+                    offset_ms: r.get(0)?,
+                    synced: r.get(1)?,
+                    plain: r.get(2)?,
+                    translation: r.get(3)?,
+                })
+            },
+        )
+        .unwrap_or_default()
+    }
+
+    pub fn save_touched(&self, key: &str, t: &Touched) -> Result<()> {
+        let conn = self.lock();
+        if *t == Touched::default() {
+            conn.execute("DELETE FROM sheets WHERE key=?1", [key])
+                .map_err(disk)?;
+            return Ok(());
+        }
+        conn.execute(
+            "INSERT OR REPLACE INTO sheets VALUES(?1,?2,?3,?4,?5,?6)",
+            params![key, t.offset_ms, t.synced, t.plain, t.translation, unix()],
+        )
+        .map_err(disk)?;
+        conn.execute(
+            "DELETE FROM sheets WHERE key IN (SELECT key FROM sheets ORDER BY at DESC LIMIT -1 OFFSET ?1)",
+            [MAX_SHEETS],
+        )
+        .map_err(disk)?;
+        Ok(())
+    }
+
+    // ---- Licencias
+
+    /// Recuerda con qué permiso se oye lo que se acaba de encontrar.
+    pub fn remember(&self, hits: &[Hit]) {
+        let conn = self.lock();
+        for h in hits.iter().filter(|h| !h.rights.is_empty()) {
+            let r = &h.rights;
+            let _ = conn.execute(
+                "INSERT INTO temp.terms(source,sid,license,url,author) VALUES(?1,?2,?3,?4,?5)",
+                params![h.track.source.name(), h.track.id, r.license, r.url, r.by],
+            );
+        }
+        let _ = conn.execute_batch(
+            "DELETE FROM temp.terms WHERE id<=(SELECT max(id) FROM temp.terms)-300;",
+        );
+    }
+
+    /// `None` si no se sabe: hay que preguntar a la fuente.
+    pub fn rights(&self, t: &Track) -> Option<Rights> {
+        let conn = self.lock();
+        let read = |sql: &str| {
+            conn.query_row(sql, params![t.source.name(), t.id], |r| {
+                Ok(Rights {
+                    license: r.get(0)?,
+                    url: r.get(1)?,
+                    by: r.get(2)?,
+                })
+            })
+            .ok()
+            .filter(|r| !r.is_empty())
+        };
+        read("SELECT license,url,author FROM temp.terms WHERE source=?1 AND sid=?2").or_else(|| {
+            read("SELECT license,license_url,author FROM tracks WHERE source=?1 AND sid=?2")
+        })
+    }
+
+    pub fn save_rights(&self, t: &Track, r: &Rights) {
+        let _ = self.lock().execute(
+            "UPDATE tracks SET license=?3, license_url=?4, author=?5 WHERE source=?1 AND sid=?2",
+            params![t.source.name(), t.id, r.license, r.url, r.by],
+        );
+    }
+
+    // ---- Ondas
+
+    pub fn wave(&self, t: &Track) -> Option<Vec<u8>> {
+        let conn = self.lock();
+        let read = |sql: &str| {
+            let wave = conn.query_row(sql, params![t.source.name(), t.id], |r| {
+                r.get::<_, Option<Vec<u8>>>(0)
+            });
+            wave.ok().flatten()
+        };
+        read("SELECT wave FROM tracks WHERE source=?1 AND sid=?2")
+            .or_else(|| read("SELECT wave FROM temp.waves WHERE source=?1 AND sid=?2"))
+    }
+
+    /// En la canción si está en la biblioteca y, si no, hasta cerrar.
+    pub fn save_wave(&self, t: &Track, wave: &[u8]) {
+        let conn = self.lock();
+        let kept = conn.execute(
+            "UPDATE tracks SET wave=?3 WHERE source=?1 AND sid=?2",
+            params![t.source.name(), t.id, wave],
+        );
+        if !matches!(kept, Ok(1..)) {
+            let _ = conn.execute(
+                "INSERT INTO temp.waves(source,sid,wave) VALUES(?1,?2,?3)",
+                params![t.source.name(), t.id, wave],
+            );
+            let _ = conn.execute_batch(
+                "DELETE FROM temp.waves WHERE id<=(SELECT max(id) FROM temp.waves)-32;",
+            );
+        }
+    }
+
+    // ---- Respuestas del catálogo
+
+    /// Lo guardado con ese nombre, y hace cuántos segundos.
+    pub fn cached(&self, key: &str) -> Option<(Vec<u8>, i64)> {
+        let conn = self.lock();
+        ["brief", "cache"].iter().find_map(|table| {
+            let sql = format!("SELECT data,at FROM {table} WHERE key=?1");
+            conn.query_row(&sql, [key], |r| {
+                Ok((r.get(0)?, unix() - r.get::<_, i64>(1)?))
+            })
+            .ok()
+        })
+    }
+
+    /// En el disco o, con el historial apagado, solo hasta cerrar.
+    pub fn cache(&self, key: &str, data: &[u8]) {
+        let conn = self.lock();
+        let (table, (many, size)) = if self.keeps() {
+            ("cache", MAX_CACHE)
+        } else {
+            ("brief", MAX_BRIEF)
+        };
+        // La de memoria se mira antes: que no tape a la nueva.
+        let _ = conn.execute("DELETE FROM brief WHERE key=?1", [key]);
+        let _ = conn.execute(
+            &format!("INSERT OR REPLACE INTO {table} VALUES(?1,?2,?3)"),
+            params![key, unix(), data],
+        );
+        let _ = conn.execute(
+            &format!(
+                "DELETE FROM {table} WHERE rowid IN (SELECT id FROM (
+                   SELECT rowid AS id, row_number() OVER last AS n,
+                     sum(length(data)) OVER last AS size
+                   FROM {table} WINDOW last AS (ORDER BY at DESC, rowid DESC))
+                 WHERE n>?1 OR size>?2)"
+            ),
+            [many, size],
+        );
+    }
+
+    /// Enciende o apaga el historial. Apagado, lo buscado se olvida.
+    pub fn keep(&self, on: bool) {
+        let conn = self.lock();
+        self.1.store(on, Ordering::Relaxed);
+        if !on {
+            let _ = conn.execute_batch("DELETE FROM cache; DELETE FROM brief;");
+        }
+    }
+
+    pub fn keeps(&self) -> bool {
+        self.1.load(Ordering::Relaxed)
+    }
+
     // ---- Volumen medido
 
     pub fn lufs(&self, t: &Track) -> Option<f32> {
@@ -755,19 +1034,22 @@ impl Db {
         let mut conn = self.lock();
         let tx = conn.transaction().map_err(disk)?;
         for f in files {
-            let Some(t) = f.track.clone().clean() else {
+            let Some(h) = f.hit.clone().clean() else {
                 continue;
             };
+            let t = h.track;
             let find = text::fold(&format!("{} {} {}", t.title, t.artist, t.album));
             tx.execute(
-                "INSERT INTO tracks(source,sid,title,artist,album,dur_ms,art,genre,link,find,path,folder,modified)
-                 VALUES('local',?1,?2,?3,?4,?5,'',?6,'',?7,?8,?9,?10)
+                "INSERT INTO tracks(source,sid,title,artist,album,dur_ms,art,genre,link,find,path,folder,modified,
+                   year,bpm,language,isrc)
+                 VALUES('local',?1,?2,?3,?4,?5,'',?6,'',?7,?8,?9,?10,?11,?12,?13,?14)
                  ON CONFLICT(source,sid) DO UPDATE SET title=excluded.title, artist=excluded.artist,
                    album=excluded.album, dur_ms=excluded.dur_ms, genre=excluded.genre, find=excluded.find,
-                   path=excluded.path, folder=excluded.folder, modified=excluded.modified, lufs=NULL",
+                   path=excluded.path, folder=excluded.folder, modified=excluded.modified, year=excluded.year,
+                   bpm=excluded.bpm, language=excluded.language, isrc=excluded.isrc, lufs=NULL, wave=NULL",
                 params![
                     t.id, t.title, t.artist, t.album, t.dur_ms as i64, t.genre, find,
-                    f.path.to_string_lossy(), folder, f.modified
+                    f.path.to_string_lossy(), folder, f.modified, h.year, h.bpm, h.language, h.isrc
                 ],
             )
             .map_err(disk)?;
@@ -866,7 +1148,8 @@ impl Db {
         ))
     }
 
-    pub fn search_local(&self, query: &str, limit: u32, offset: u32) -> Result<Vec<Track>> {
+    /// Busca en la música del disco, con lo que se sabe de cada archivo.
+    pub fn local_hits(&self, query: &str, limit: u32, offset: u32) -> Result<Vec<Hit>> {
         let folded = text::fold(query);
         let mut words = folded
             .split(' ')
@@ -878,14 +1161,31 @@ impl Db {
         if folded.is_empty() {
             return Ok(Vec::new());
         }
-        Self::list(
-            &self.lock(),
-            &format!(
-                "SELECT {COLUMNS} FROM tracks t WHERE folder IS NOT NULL AND find LIKE ?1 AND find LIKE ?2
+        let conn = self.lock();
+        let mut query = conn
+            .prepare(&format!(
+                "SELECT {COLUMNS}, t.year, t.bpm, t.language, t.isrc FROM tracks t
+                 WHERE folder IS NOT NULL AND find LIKE ?1 AND find LIKE ?2
                  AND find LIKE ?3 AND find LIKE ?4 ORDER BY title COLLATE NOCASE, id LIMIT ?5 OFFSET ?6"
-            ),
-            args,
-        )
+            ))
+            .map_err(disk)?;
+        let rows = query
+            .query_map(args, |r| {
+                let Some(track) = track(r)? else {
+                    return Ok(None);
+                };
+                Ok(Some(Hit {
+                    year: r.get(9)?,
+                    bpm: r.get(10)?,
+                    language: r.get(11)?,
+                    isrc: r.get(12)?,
+                    ..Hit::from(track)
+                }))
+            })
+            .map_err(disk)?;
+        rows.filter_map(|r| r.transpose())
+            .collect::<rusqlite::Result<_>>()
+            .map_err(disk)
     }
 }
 
@@ -1052,13 +1352,21 @@ pub mod tests {
         assert!(db.favorite(&t, true).is_err());
         let folder = db.add_folder("C:\\Música").unwrap();
         let file = LocalFile {
-            track: t.clone(),
+            hit: Hit {
+                year: 1997,
+                bpm: 120,
+                isrc: "QZ-AB1-23-00001".into(),
+                ..Hit::from(t.clone())
+            },
             path: "C:\\Música\\rio.mp3".into(),
             modified: 5,
         };
         db.save_local(folder, &[file]).unwrap();
-        assert_eq!(titles(&db.search_local("rio ana", 10, 0).unwrap()), ["Río"]);
-        assert!(db.search_local("%", 10, 0).unwrap().is_empty());
+        let hits = db.local_hits("rio ana", 10, 0).unwrap();
+        assert_eq!((hits.len(), hits[0].track.title.as_str()), (1, "Río"));
+        assert_eq!((hits[0].year, hits[0].bpm), (1997, 120));
+        assert_eq!(hits[0].isrc, "QZAB12300001");
+        assert!(db.local_hits("%", 10, 0).unwrap().is_empty());
         assert_eq!(db.local_modified(&t.id), Some(5));
         assert!(db.local_by_path("C:\\Música\\rio.mp3").is_some());
         db.favorite(&t, true).unwrap();
@@ -1066,6 +1374,144 @@ pub mod tests {
         assert!(db.local(&t.id).is_err());
         assert_eq!(db.favorites(0, 5).unwrap().1, 1);
         assert_eq!(db.all_local(0, 5).unwrap().1, 0);
+    }
+
+    #[test]
+    fn an_old_library_keeps_everything() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(&format!("BEGIN;{SCHEMA}COMMIT;"))
+            .unwrap();
+        conn.execute_batch(
+            "INSERT INTO folders VALUES(1,'C:\\Música');
+             INSERT INTO tracks(id,source,sid,title,artist,album,dur_ms,art,genre,link,find,path,folder,modified)
+             VALUES(1,'local','0123456789abcdef0123456789abcdef','Río','Ana','',9,'','','','rio ana','C:\\Música\\rio.mp3',1,5);
+             INSERT INTO favorites VALUES(1,7);",
+        )
+        .unwrap();
+        let db = Db::try_open(conn).unwrap();
+        assert_eq!(titles(&db.favorites(0, 5).unwrap().0), ["Río"]);
+        // El archivo no ha cambiado, pero hay que volver a leerlo.
+        assert_eq!(
+            db.local_modified("0123456789abcdef0123456789abcdef"),
+            Some(-1)
+        );
+        assert_eq!(db.local_hits("rio", 5, 0).unwrap()[0].year, 0);
+    }
+
+    #[test]
+    fn licenses_and_waves_stay_with_the_song() {
+        let db = Db::memory();
+        let (a, b) = (song("A", "Uno", "Ana"), song("B", "Dos", "Eva"));
+        let hit = |t: &Track| Hit {
+            rights: Rights {
+                license: "CC BY 4.0".into(),
+                url: "https://creativecommons.org/licenses/by/4.0/".into(),
+                by: t.artist.clone(),
+            },
+            ..Hit::from(t.clone())
+        };
+        assert!(db.rights(&a).is_none());
+        db.remember(&[hit(&a), hit(&b)]);
+        assert_eq!(db.rights(&a).unwrap().by, "Ana");
+        db.save_wave(&a, &[7; 160]);
+        db.favorite(&a, true).unwrap();
+        // Lo de la favorita ya no depende de lo último que se vio.
+        let many: Vec<Hit> = (0..400)
+            .map(|i| hit(&song(&format!("X{i}"), "x", "y")))
+            .collect();
+        db.remember(&many);
+        assert_eq!(db.rights(&a).unwrap().license, "CC BY 4.0");
+        assert!(db.rights(&b).is_none());
+        for i in 0..40 {
+            db.save_wave(&song(&format!("X{i}"), "x", "y"), &[1; 160]);
+        }
+        assert_eq!(db.wave(&a).unwrap(), [7; 160]);
+        assert!(db.wave(&song("X0", "", "")).is_none());
+        assert!(db.wave(&song("X39", "", "")).is_some());
+
+        // Un fragmento de Apple no se guarda en ninguna parte.
+        let piece = Track {
+            source: Source::Preview,
+            id: "1109731797".into(),
+            ..a.clone()
+        };
+        assert_eq!(
+            db.favorite(&piece, true).unwrap_err().code,
+            Code::Unsupported
+        );
+        assert!(db.add_play(&piece, 1, 1).is_err());
+        assert_eq!(db.create_playlist("x", &[piece]).unwrap().count, 0);
+    }
+
+    #[test]
+    fn answers_are_kept_with_a_limit() {
+        let db = Db::memory();
+        db.cache("a", b"1");
+        assert_eq!(db.cached("a").unwrap().0, b"1");
+        for i in 0..500 {
+            db.cache(&format!("k{i}"), b"x");
+        }
+        assert!(db.cached("a").is_none() && db.cached("k499").is_some());
+        assert_eq!(Db::count(&db.lock(), "SELECT count(*) FROM cache"), 400);
+        for i in 0..10 {
+            db.cache(&format!("big{i}"), &vec![0; 1 << 20]);
+        }
+        let size = Db::count(&db.lock(), "SELECT sum(length(data)) FROM cache");
+        assert!(size <= MAX_CACHE.1, "{size}");
+        assert!(db.cached("big9").is_some());
+        // Borrar el historial borra también lo que se buscó.
+        db.clear_history().unwrap();
+        assert!(db.cached("big9").is_none());
+
+        // Sin historial no toca el disco: solo se recuerda hasta cerrar.
+        db.cache("antes", b"x");
+        db.keep(false);
+        assert!(db.cached("antes").is_none());
+        for i in 0..60 {
+            db.cache(&format!("k{i}"), &vec![0; 60_000]);
+        }
+        assert_eq!(Db::count(&db.lock(), "SELECT count(*) FROM cache"), 0);
+        let size = Db::count(&db.lock(), "SELECT sum(length(data)) FROM brief");
+        assert!((900_000..=MAX_BRIEF.1).contains(&size), "{size}");
+        assert!(db.cached("k59").is_some() && db.cached("k0").is_none());
+        db.keep(true);
+        db.cache("k59", b"nueva");
+        assert_eq!(db.cached("k59").unwrap().0, b"nueva");
+        db.keep(false);
+        assert!(db.cached("k58").is_none() && db.cached("k59").is_none());
+    }
+
+    #[test]
+    fn what_the_user_wrote_in_a_lyric_outlives_the_history() {
+        let db = Db::memory();
+        assert_eq!(db.touched("x"), Touched::default());
+        let mine = Touched {
+            offset_ms: -300,
+            plain: Some("a\nb".into()),
+            ..Touched::default()
+        };
+        db.save_touched("x", &mine).unwrap();
+        db.clear_history().unwrap();
+        assert_eq!(db.touched("x"), mine);
+        db.save_touched("x", &Touched::default()).unwrap();
+        assert_eq!(Db::count(&db.lock(), "SELECT count(*) FROM sheets"), 0);
+    }
+
+    #[test]
+    fn new_music_comes_from_the_artists_one_hears() {
+        let db = Db::memory();
+        let now = unix();
+        db.add_play(&song("A", "Uno", "Ana"), now, 100_000).unwrap();
+        db.add_play(&song("B", "Dos", "Eva"), now, 200_000).unwrap();
+        db.add_play(&song("C", "Tres", "Old"), now - 200 * 86_400, 900_000)
+            .unwrap();
+        db.favorite(&song("D", "Cuatro", "Luz"), true).unwrap();
+        db.favorite(&song("E", "Cinco", "ana"), true).unwrap();
+        let artists = db.listened_artists(10).unwrap();
+        assert_eq!(artists.len(), 3, "{artists:?}");
+        assert_eq!(artists[0], "Eva");
+        assert_eq!(db.day(0).len(), 10);
+        assert!(db.day(60) < db.day(0));
     }
 
     #[test]

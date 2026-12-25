@@ -95,7 +95,7 @@ export component Backgrounds inherits VerticalLayout {
         Hint {
             text: AppPrefs.reduce-motion ? @tr("Quieto por «Reducir movimiento» (Animaciones).")
                 : AppPrefs.system-reduce-motion && !Backdrop.force-motion ? @tr("Quieto: Windows tiene apagadas las animaciones.")
-                : @tr("Vienen todos con DisCol. Pasa el puntero por uno para verlo en movimiento.");
+                : @tr("Pasa el puntero por uno para verlo en movimiento.");
         }
         grid := Rectangle {
             property <int> across: self.width < 480px ? 2 : 3;

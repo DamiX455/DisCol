@@ -1,0 +1,461 @@
+// Piezas de «Sonando»: el fondo vivo, los bordes que laten, el carrusel, la
+// onda y la carátula que vuela. Slint dibuja por software, sin giros ni
+// desenfoques: eso llega hecho de Rust (`music/palette.rs`) y aquí se coloca.
+
+import { Theme } from "../theme.slint";
+import { KeyAction } from "common.slint";
+import { Lily, LilyIcons, LilyIcon, LilyCover } from "lily.slint";
+import { LilyFind } from "lily-find.slint";
+
+// Colores y tiempos de toda la pantalla. `ink` y `muted` son los mismos que
+// `INK` y `MUTED` en `music/palette.rs`, que cuida su contraste.
+export global LilyStageLook {
+    out property <color> ink: Theme.light ? #1d1538 : #fbf8ff;
+    out property <color> muted: Theme.contrast ? root.ink : Theme.light ? #504672 : #c6bdda;
+    out property <color> on-ink: Theme.light ? #ffffff : #170f2b;
+    out property <color> pane: root.ink.with-alpha(0.075);
+    out property <color> pane-over: root.ink.with-alpha(0.15);
+    // Lo que va encima de otras cosas: opaco, del color del fondo.
+    out property <color> slab: Theme.light ? Lily.ground.mix(#ffffff, 0.35) : Lily.ground.mix(#ffffff, 0.92);
+    out property <string> face: Theme.system-font ? "Segoe UI Variable Display" : Theme.font-family;
+    // Los títulos: por este nombre, a partir de 750 sale la más gruesa.
+    out property <string> heavy: Theme.system-font ? "Segoe UI Variable" : Theme.font-family;
+    // Los estilos de letra, con fuentes que Windows ya trae. Si falta una,
+    // Windows pone otra.
+    pure public function family(style: int, weight: int) -> string {
+        return style == 1 ? "Consolas" : style == 3 ? "Impact" : style == 4 ? "Bahnschrift" : weight >= 750 ? root.heavy : root.face;
+    }
+    // 0 completo, 1 suave, 2 sin movimiento, como `Motion.level`.
+    out property <int> level: Theme.reduce-motion ? 2 : Theme.low-power || Theme.motion-level == 1 ? 1 : 0;
+    pure public function time(full: duration, soft: duration) -> duration {
+        return (root.level == 2 ? 0ms : root.level == 1 ? soft : full) * 100 / Theme.speed-percent;
+    }
+    // La maqueta aprobó hasta 700 ms para carátula, carrusel y letra.
+    out property <duration> cover: root.time(600ms, 220ms);
+    out property <duration> lyric: root.time(700ms, 220ms);
+    out property <duration> quick: root.time(180ms, 140ms);
+    pure public function settle(t: float) -> float { return t <= 0 ? 0 : t >= 1 ? 1 : 1 - pow(2, -10 * t); }
+    pure public function clock(ms: float) -> string {
+        return floor(ms / 60000) + (mod(floor(ms / 1000), 60) < 10 ? ":0" : ":") + mod(floor(ms / 1000), 60);
+    }
+    // `1:04.2`, para poner tiempos.
+    pure public function tenths(ms: int) -> string { return root.clock(ms) + "." + mod(floor(ms / 100), 10); }
+    // A píxel entero de la pantalla (`dot` es 1phx): las imágenes ya vienen a su
+    // tamaño exacto.
+    pure public function snap(x: length, dot: length) -> length { return round(x / dot) * dot; }
+}
+
+component Wash inherits Rectangle {
+    in property <image> field;
+    in property <image> blot;
+    in property <length> spare;
+    in property <length> dx;
+    in property <length> dy;
+    Image { x: root.dx - root.spare; y: root.dy - root.spare; width: parent.width + 2 * root.spare; height: parent.height + 2 * root.spare; source: root.field; }
+    // La segunda mancha va al revés que el resto: así el color cambia.
+    Image {
+        width: parent.width * 1.12;
+        height: self.width;
+        x: parent.width * 0.125 - self.width / 2 - root.dx * 1.6;
+        y: parent.height * 0.15 + parent.width * 0.375 - self.height / 2 - root.dy * 1.6;
+        source: root.blot;
+    }
+}
+
+// Fondo vivo. Se mueve tan despacio que con un paso por segundo no se nota el
+// salto: cada paso repinta la ventana, así que no va a 60 por segundo. Al
+// cambiar de canción, un fundido de diecisiete pasos.
+export component LilyBackdrop inherits Rectangle {
+    private property <image> none;
+    private property <image> now: Lily.backdrop;
+    private property <image> field;
+    private property <image> blot;
+    private property <image> old-field;
+    private property <image> old-blot;
+    private property <float> mix: 1;
+    private property <length> spare: self.width * 0.07;
+    private property <length> dx: LilyStageLook.snap(self.spare * 0.95 * sin(Lily.drift * 1rad), 1phx);
+    private property <length> dy: LilyStageLook.snap(self.spare * 0.95 * cos(Lily.drift * 0.83rad), 1phx);
+    function change() {
+        if self.field.width > 0 && LilyStageLook.level < 2 {
+            self.old-field = self.field;
+            self.old-blot = self.blot;
+            self.mix = 0;
+        }
+        self.field = Lily.backdrop;
+        self.blot = Lily.blot;
+    }
+    init => { self.change(); }
+    changed now => { self.change(); }
+    Timer {
+        interval: 60ms;
+        running: root.mix < 1;
+        triggered => {
+            root.mix = Lily.seen ? min(1, root.mix + 0.06) : 1;
+            if root.mix >= 1 { root.old-field = root.none; root.old-blot = root.none; }
+        }
+    }
+    clip: true;
+    background: Lily.ground;
+    if root.mix < 1: Wash { width: 100%; height: 100%; field: root.old-field; blot: root.old-blot; spare: root.spare; dx: root.dx; dy: root.dy; }
+    Wash { width: 100%; height: 100%; opacity: root.mix; field: root.field; blot: root.blot; spare: root.spare; dx: root.dx; dy: root.dy; }
+}
+
+component Edge inherits Rectangle {
+    in property <angle> toward;
+    background: @linear-gradient(root.toward, Lily.glow.with-alpha(0.92) 0%, Lily.glow.mix(Lily.shade, 0.6).with-alpha(0.6) 16%, Lily.shade.with-alpha(0.3) 42%, Lily.shade.with-alpha(0.09) 70%, Lily.shade.with-alpha(0) 100%);
+}
+
+// El filo de la ventana late con los graves. Cambian dos tiras cada vez: con
+// las cuatro a la vez, el dibujo por zonas repintaría la ventana entera.
+export component LilyEdges inherits Rectangle {
+    private property <float> level: LilyStageLook.level == 0 ? 0.1 + 0.55 * Lily.pulse * Lily.feel-beat : LilyStageLook.level == 1 ? 0.2 : 0.14;
+    private property <float> rows: self.level;
+    private property <float> columns: self.level;
+    private property <length> deep: clamp(self.height * 0.1, 48px, 92px);
+    changed level => { self.rows = self.level; later.running = true; }
+    later := Timer { interval: 40ms; running: false; triggered => { self.running = false; root.columns = root.level; } }
+    Edge { y: 0px; height: root.deep; toward: 180deg; opacity: root.rows; }
+    Edge { y: parent.height - self.height; height: root.deep; toward: 0deg; opacity: root.rows; }
+    Edge { x: 0px; width: root.deep; toward: 90deg; opacity: root.columns; }
+    Edge { x: parent.width - self.width; width: root.deep; toward: 270deg; opacity: root.columns; }
+}
+
+// Dibujos de estas pantallas, con el mismo trazo que `LilyIcons`.
+export global LilyNowIcons {
+    out property <string> next: "M6 5.800l9.200 6.200-9.200 6.200z M18.500 5.500v13";
+    out property <string> prev: "M18 5.800l-9.200 6.200 9.200 6.200z M5.500 5.500v13";
+    out property <string> pencil: "M5 19l1-4.200L16.300 4.500a1.700 1.700 0 0 1 2.400 0l.8.800a1.700 1.700 0 0 1 0 2.400L9.200 18z M14.200 6.600l3.200 3.200";
+    out property <string> desk: "M5 4.500h14A1.500 1.500 0 0 1 20.500 6v9A1.500 1.500 0 0 1 19 16.500H5A1.500 1.500 0 0 1 3.500 15V6A1.500 1.500 0 0 1 5 4.500z M8.500 20h7 M12 16.500V20 M7.500 9h9 M7.500 12.200h5";
+    out property <string> moon: "M19.500 14.200A8 8 0 1 1 9.800 4.500a6.500 6.500 0 0 0 9.700 9.700z";
+    out property <string> undo: "M8.500 5l-4 4 4 4 M4.500 9H14a5 5 0 0 1 0 10H9.500";
+    out property <string> lock: "M6.500 10.500h11A1.500 1.500 0 0 1 19 12v6.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 18.500V12a1.500 1.500 0 0 1 1.500-1.500z M8 10.500V8a4 4 0 0 1 8 0v2.500";
+    out property <string> flag: "M6 4.500v15.500 M6 5.500h11.500l-2.800 3.500 2.800 3.500H6";
+    out property <string> insert: "M4 6.500h16 M12 11v9 M7.500 15.500h9";
+    out property <string> minus: "M5.500 12h13";
+    out property <string> spread: "M4 6.500h16 M4 12h16 M4 17.500h16 M8 3.500v3 M16 9v3 M11 14.500v3";
+}
+
+// Pastilla con texto: elegida, se rellena.
+export component LilyPill inherits Rectangle {
+    in property <string> text;
+    in property <string> line;
+    in property <string> name: root.text;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    // Se queda puesta: hay que decir si lo está.
+    in property <bool> checkable;
+    callback clicked();
+    private property <length> lead: root.line == "" ? 14px : 36px;
+    private property <color> ink: root.on ? LilyStageLook.on-ink : LilyStageLook.ink;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.on;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    height: 32px * max(1, Theme.zoom);
+    min-width: root.text == "" ? self.height : 0px;
+    preferred-width: root.text == "" ? self.height : label.preferred-width + root.lead + 14px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    opacity: root.enabled ? 1 : 0.45;
+    background: root.on ? LilyStageLook.ink : touch.has-hover && root.enabled ? LilyStageLook.pane-over : LilyStageLook.pane;
+    animate background { duration: LilyStageLook.quick; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+    if root.line != "": LilyIcon { x: root.text == "" ? (parent.width - self.width) / 2 : 12px; width: 17px; line: root.line; ink: root.ink; }
+    label := Text {
+        x: root.lead;
+        y: (parent.height - self.height) / 2 + (touch.pressed && LilyStageLook.level < 2 ? 1px : 0px);
+        text: root.text;
+        color: root.ink;
+        font-family: LilyStageLook.face;
+        font-size: 13.5px * max(1, Theme.zoom);
+        font-weight: 650;
+    }
+    KeyAction { enabled: root.enabled; ring: root.height / 2; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: root.enabled ? pointer : default; clicked => { if root.enabled { root.clicked(); } } }
+}
+
+// Botón redondo del reproductor. `main`, el de reproducir: relleno.
+export component LilyRound inherits Rectangle {
+    in property <string> line;
+    in property <string> solid;
+    in property <string> name;
+    in property <bool> main;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <length> size: 40px;
+    in property <length> glyph: root.main ? root.size * 0.5 : 20px;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-enabled: root.enabled;
+    accessible-checked: root.on;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    width: root.size;
+    height: root.size;
+    horizontal-stretch: 0;
+    border-radius: root.size / 2;
+    opacity: root.enabled ? 1 : 0.4;
+    background: root.main ? (touch.has-hover ? LilyStageLook.ink.mix(Theme.light ? #5641c8 : #ffffff, 0.85) : LilyStageLook.ink) : touch.has-hover && root.enabled ? LilyStageLook.pane-over : transparent;
+    animate background { duration: LilyStageLook.quick; }
+    LilyIcon {
+        width: root.glyph;
+        y: (parent.height - self.height) / 2 + (touch.pressed && LilyStageLook.level < 2 ? 1px : 0px);
+        line: root.line;
+        solid: root.solid;
+        bold: 2;
+        ink: root.main ? LilyStageLook.on-ink : root.on ? Lily.glow : LilyStageLook.ink;
+    }
+    KeyAction { enabled: root.enabled; ring: root.size / 2; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: root.enabled ? pointer : default; clicked => { if root.enabled { root.clicked(); } } }
+}
+
+// De dónde sale y a dónde llega la carátula que vuela. Quien la enseña en
+// pequeño llama a `leave` antes de abrir «Sonando», que mantiene `to-*` al día.
+// Al salir de allí vuelve sola a la isla (`home-*` de `LilyFlight`).
+export global LilyFly {
+    in-out property <length> from-x;
+    in-out property <length> from-y;
+    in-out property <length> from-side;
+    in-out property <length> from-round;
+    in-out property <length> to-x;
+    in-out property <length> to-y;
+    in-out property <length> to-side;
+    in-out property <length> to-round: 24px;
+    in-out property <int> turn;
+    // En el aire: el destino esconde la suya mientras tanto.
+    in-out property <bool> aloft;
+    // De vuelta: el destino es la isla.
+    in-out property <bool> homing;
+    public function leave(x: length, y: length, side: length, round: length) {
+        self.homing = false;
+        self.take-off(x, y, side, round);
+    }
+    public function return() {
+        self.homing = true;
+        self.take-off(self.to-x, self.to-y, self.to-side, self.to-round);
+    }
+    function take-off(x: length, y: length, side: length, round: length) {
+        if LilyStageLook.level < 2 && side > 0px {
+            self.from-x = x;
+            self.from-y = y;
+            self.from-side = side;
+            self.from-round = round;
+            self.aloft = true;
+            self.turn += 1;
+        }
+    }
+}
+
+// La carátula que vuela, encima de todo lo demás. Lee el destino en cada
+// fotograma: si la ventana cambia de tamaño a medio vuelo, llega igual.
+export component LilyFlight inherits Rectangle {
+    in property <image> art: Lily.art;
+    in property <color> tint: Lily.tint;
+    // La carátula de la isla, a donde vuelve; sin lado, no hay isla.
+    in property <length> home-x;
+    in property <length> home-y;
+    in property <length> home-side;
+    in property <length> home-round;
+    private property <length> to-x: LilyFly.homing ? root.home-x : LilyFly.to-x;
+    private property <length> to-y: LilyFly.homing ? root.home-y : LilyFly.to-y;
+    private property <length> to-side: LilyFly.homing ? root.home-side : LilyFly.to-side;
+    private property <length> to-round: LilyFly.homing ? root.home-round : LilyFly.to-round;
+    private property <bool> now: Lily.opened && Lily.page == 6;
+    changed now => { if !self.now && Lily.opened && Lily.page != 13 && self.home-side > 0px { LilyFly.return(); } }
+    private property <int> turn: LilyFly.turn;
+    private property <duration> since;
+    private property <float> way: LilyFly.aloft ? clamp((animation-tick() - self.since) / max(1ms, LilyStageLook.cover), 0, 1) : 1;
+    private property <float> near: LilyStageLook.settle(self.way);
+    function take-off() { self.since = animation-tick(); }
+    changed turn => { self.take-off(); }
+    init => { self.take-off(); }
+    changed way => { if self.way >= 1 { LilyFly.aloft = false; } }
+    if LilyFly.aloft: LilyCover {
+        // Un arco pequeño: en línea recta parece que resbala.
+        x: LilyFly.from-x + (root.to-x - LilyFly.from-x) * root.near - root.absolute-position.x;
+        y: LilyFly.from-y + (root.to-y - LilyFly.from-y) * root.near - root.absolute-position.y - 26px * sin(root.near * 180deg);
+        width: LilyFly.from-side + (root.to-side - LilyFly.from-side) * root.near;
+        height: self.width;
+        radius: LilyFly.from-round + (root.to-round - LilyFly.from-round) * root.near;
+        art: root.art;
+        tint: root.tint;
+    }
+}
+
+// Las carátulas de la cola, en perspectiva. Rust las gira una vez por canción
+// (`deck`); aquí solo se colocan, así que en reposo no cuesta nada.
+export component LilyCarousel inherits Rectangle {
+    in property <length> side: 300px;
+    private property <int> dots: round(root.side / 1phx);
+    private property <length> cx: LilyStageLook.snap(self.absolute-position.x + self.width / 2, 1phx) - self.absolute-position.x;
+    private property <length> cy: LilyStageLook.snap(self.absolute-position.y + self.height / 2, 1phx) - self.absolute-position.y;
+    private property <length> front-x: self.absolute-position.x + self.cx - self.side / 2;
+    private property <length> front-y: self.absolute-position.y + self.cy - self.side / 2;
+    function place() { LilyFly.to-x = self.front-x; LilyFly.to-y = self.front-y; LilyFly.to-side = self.side; LilyFly.to-round = self.side * 0.08; }
+    function pick(step: int) {
+        if Lily.queue-index >= 0 && Lily.queue-index + step >= 0 && Lily.queue-index + step < Lily.queue.length { Lily.song("queue", Lily.queue-index + step, "play"); }
+        else { Lily.send(step > 0 ? "next" : "previous"); }
+    }
+    changed dots => { Lily.act("deck", self.dots, ""); self.place(); }
+    changed front-x => { self.place(); }
+    changed front-y => { self.place(); }
+    init => { Lily.act("deck", self.dots, ""); self.place(); }
+    keys := FocusScope {
+        focus-on-click: false;
+        accessible-role: groupbox;
+        accessible-label: @tr("Canciones de la cola. Flechas para cambiar");
+        key-pressed(e) => {
+            if e.modifiers.control { return reject; }
+            if e.text == Key.LeftArrow { root.pick(-1); return accept; }
+            if e.text == Key.RightArrow { root.pick(1); return accept; }
+            if e.text == Key.Return || e.text == " " { Lily.send("toggle"); return accept; }
+            return reject;
+        }
+    }
+    // La sombra de la de delante respira con los graves.
+    Rectangle {
+        x: root.cx - self.width / 2;
+        y: root.cy - self.height / 2;
+        width: root.side - 6px;
+        height: self.width;
+        border-radius: root.side * 0.08;
+        background: Theme.light ? Lily.glow.mix(#ffffff, 0.35) : #0c0716;
+        visible: !Theme.low-power;
+        // Al aterrizar, aparece sin golpe.
+        opacity: LilyFly.aloft ? 0 : 1;
+        animate opacity { duration: LilyStageLook.quick; }
+        drop-shadow-blur: 56px;
+        drop-shadow-offset-y: 24px;
+        drop-shadow-color: Theme.light ? Lily.shade.with-alpha(0.38) : #00000098;
+    }
+    for card in Lily.deck: Image {
+        x: root.cx + card.x * 1phx;
+        y: root.cy + card.y * 1phx;
+        width: card.art.width * 1phx;
+        height: card.art.height * 1phx;
+        source: card.art;
+        visible: !card.front || !LilyFly.aloft;
+        accessible-role: button;
+        accessible-label: card.name;
+        accessible-item-selected: card.front;
+        accessible-action-default => { if card.front { Lily.send("toggle"); } else { Lily.song("queue", card.song, "play"); } }
+        TouchArea { mouse-cursor: pointer; clicked => { if card.front { Lily.send("toggle"); } else { Lily.song("queue", card.song, "play"); } } }
+    }
+    // Mientras llegan, la que suena con lo que haya.
+    if Lily.deck.length == 0 && !LilyFly.aloft: LilyCover {
+        x: root.cx - self.width / 2;
+        y: root.cy - self.height / 2;
+        width: root.side;
+        height: root.side;
+        radius: root.side * 0.08;
+        art: Lily.art;
+        tint: Lily.tint;
+        live: Lily.live;
+    }
+    if keys.has-focus: Rectangle {
+        x: root.cx - self.width / 2;
+        y: root.cy - self.height / 2;
+        width: root.side + 10px;
+        height: self.width;
+        border-radius: root.side * 0.08 + 5px;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+}
+
+// La onda de la canción: se pulsa, se arrastra y va con el teclado. Sin picos
+// de verdad no se inventan: queda una línea sencilla.
+export component LilyWave inherits Rectangle {
+    in property <[float]> peaks: LilyFind.peaks;
+    in property <bool> can: Lily.active && !Lily.live;
+    in property <length> pitch: 7px;
+    private property <float> held: -1;
+    private property <float> part: root.held >= 0 ? root.held : clamp(Lily.progress, 0, 1);
+    private property <bool> real: root.peaks.length > 0;
+    private property <bool> live: area.has-hover || area.pressed || keys.has-focus;
+    // Barras a píxel entero: si no, unas salen más gordas que otras.
+    private property <length> step: max(1phx, ceil(max(root.pitch, self.width / max(1, root.peaks.length)) / 1phx) * 1phx);
+    private property <int> bars: root.real ? floor((self.width + 2px) / self.step) : 0;
+    // Las que ya sonaron. Aparte y solo al cambiar: si dependiera del avance,
+    // cada aviso del motor repintaría la onda entera.
+    private property <int> played-now: round(root.part * root.bars);
+    private property <int> played;
+    changed played-now => { self.played = self.played-now; }
+    init => { self.played = self.played-now; }
+    private property <float> aim: area.pressed || !area.has-hover ? root.part : clamp(area.mouse-x / max(1px, area.width), 0, 1);
+    function jump(ms: float) {
+        if root.can && Lily.length-ms > 0 { Lily.seek(clamp(Lily.progress + ms / Lily.length-ms, 0, 1)); }
+    }
+    height: 60px;
+    min-width: 60px;
+    accessible-role: slider;
+    accessible-label: @tr("Posición de la canción");
+    accessible-value: Lily.elapsed;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: Lily.length-ms / 1000;
+    accessible-enabled: root.can;
+    accessible-action-increment => { root.jump(5000); }
+    accessible-action-decrement => { root.jump(-5000); }
+    keys := FocusScope {
+        focus-on-click: false;
+        enabled: root.can;
+        key-pressed(e) => {
+            if e.modifiers.control { return reject; }
+            if e.text == Key.LeftArrow { root.jump(e.modifiers.shift ? -15000 : -5000); return accept; }
+            if e.text == Key.RightArrow { root.jump(e.modifiers.shift ? 15000 : 5000); return accept; }
+            if e.text == Key.Home { Lily.seek(0); return accept; }
+            return reject;
+        }
+    }
+    for i in root.bars: Rectangle {
+        property <float> tall: clamp(root.peaks[floor(i * root.peaks.length / root.bars)], 0, 1);
+        x: i * root.step;
+        width: max(1phx, root.step - 2px);
+        height: max(3px, LilyStageLook.snap(root.height * (0.05 + 0.95 * self.tall), 1phx));
+        y: LilyStageLook.snap((root.height - self.height) / 2, 1phx);
+        border-radius: min(3px, self.width / 2);
+        background: i < root.played ? Lily.glow : LilyStageLook.ink.with-alpha(0.24);
+    }
+    if !root.real: Rectangle {
+        height: root.live && root.can ? 6px : 4px;
+        border-radius: self.height / 2;
+        background: LilyStageLook.ink.with-alpha(0.2);
+        Rectangle { x: 0px; width: Lily.live ? parent.width : parent.width * root.part; border-radius: parent.border-radius; background: Lily.glow; opacity: Lily.live ? 0.5 : 1; }
+    }
+    if !root.real && root.can: Rectangle {
+        x: clamp(root.width * root.part - 7px, 0px, root.width - 14px);
+        width: 14px; height: 14px; border-radius: 7px;
+        background: LilyStageLook.ink;
+    }
+    // Dónde se va a caer, y en qué segundo.
+    if root.live && root.can: Rectangle {
+        x: clamp(root.width * root.aim - 1px, 0px, root.width - 2px);
+        width: 2px;
+        border-radius: 1px;
+        background: LilyStageLook.ink.with-alpha(0.8);
+    }
+    if root.live && root.can && Lily.length-ms > 0: Rectangle {
+        x: clamp(root.width * root.aim - self.width / 2, 0px, root.width - self.width);
+        y: -27px;
+        width: time.preferred-width + 18px;
+        height: 23px;
+        border-radius: 11.500px;
+        background: LilyStageLook.ink;
+        time := Text { text: LilyStageLook.clock(root.aim * Lily.length-ms); color: LilyStageLook.on-ink; font-size: 12px; font-weight: 700; }
+    }
+    if keys.has-focus: Rectangle { x: -6px; y: -5px; width: parent.width + 12px; height: parent.height + 10px; border-radius: 12px; border-width: 2px; border-color: Theme.focus; }
+    area := TouchArea {
+        enabled: root.can;
+        mouse-cursor: pointer;
+        function at() -> float { return clamp(self.mouse-x / max(1px, self.width), 0, 1); }
+        moved => { if self.pressed { root.held = self.at(); } }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { root.held = self.at(); }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up && root.held >= 0 { Lily.progress = root.held; Lily.seek(root.held); root.held = -1; }
+            if e.kind == PointerEventKind.cancel { root.held = -1; }
+        }
+    }
+}

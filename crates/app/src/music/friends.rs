@@ -471,7 +471,7 @@ fn paint(
     track: &Track,
     lines: &[String],
     path: Option<&str>,
-    dress: Option<(&'static str, &'static str)>,
+    dress: bool,
 ) -> Result<crate::files::Picked, &'static str> {
     let cover = path.and_then(|path| library::open_cover(path, 480));
     let tint = cover
@@ -479,12 +479,14 @@ fn paint(
         .map_or_else(|| library::tint(track), library::dominant);
     let cover = cover.map(|p| (p.width() as usize, p.height() as usize, rgba(&p)));
     let clip = if lines.is_empty() { "quieta" } else { "canta" };
-    let lily = dress.and_then(|(outfit, extra)| {
-        let (atlas, clip) = pack::find(outfit, extra, clip)?;
-        let mut out = vec![0; pack::BYTES];
-        atlas.paint(clip, 0, &mut out)?;
-        Some(out)
-    });
+    let lily = dress
+        .then(|| pack::find(clip))
+        .flatten()
+        .and_then(|(atlas, clip)| {
+            let mut out = vec![0; pack::BYTES];
+            atlas.paint(clip, 0, &mut out)?;
+            Some(out)
+        });
     let title = if track.title.is_empty() {
         t!("Canción sin título")
     } else {

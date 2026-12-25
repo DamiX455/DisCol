@@ -1,5 +1,5 @@
 //! Lo que se puede poner detrás de la ventana, fotograma a fotograma: un
-//! vídeo H.264 (los incluidos y el del usuario), un bucle de JPEG o una imagen
+//! vídeo H.264 (los de la galería y el del usuario), un bucle de JPEG o una imagen
 //! (los `.bucle` de versiones anteriores, `bucle.rs`).
 
 use super::bucle::{self, Bucle, Still};
@@ -25,14 +25,13 @@ pub struct Sink<'a> {
 /// pausas largas.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
-    Built(&'static [u8]),
     File(PathBuf),
 }
 
 // Hay uno o dos vivos: una caja no ahorraría nada.
 #[allow(clippy::large_enum_variant)]
 pub enum Reel {
-    Film(Film<Data>),
+    Film(Film<Map>),
     Loop {
         from: Bucle,
         next: usize,
@@ -41,14 +40,8 @@ pub enum Reel {
     Still(Still),
 }
 
-/// Los bytes de un vídeo: los del .exe o los de un archivo, que tampoco se
-/// lee entero: Windows trae cada trozo cuando hace falta.
-pub enum Data {
-    Built(&'static [u8]),
-    File(Map),
-}
-
-/// Un archivo proyectado en memoria. Mientras lo esté, Windows no deja que
+/// Los bytes de un vídeo: su archivo proyectado en memoria. No se lee entero:
+/// Windows trae cada trozo cuando hace falta. Mientras lo esté, Windows no deja que
 /// nadie lo recorte ni lo borre.
 pub struct Map(MEMORY_MAPPED_VIEW_ADDRESS, usize);
 // SAFETY: solo se lee, y la proyección vale desde cualquier hilo.
@@ -90,19 +83,16 @@ impl Drop for Map {
     }
 }
 
-impl AsRef<[u8]> for Data {
+impl AsRef<[u8]> for Map {
     fn as_ref(&self) -> &[u8] {
-        match self {
-            Data::Built(d) => d,
-            // SAFETY: la vista mide eso y vive tanto como `self`.
-            Data::File(m) => unsafe { std::slice::from_raw_parts(m.0.Value.cast(), m.1) },
-        }
+        // SAFETY: la vista mide eso y vive tanto como `self`.
+        unsafe { std::slice::from_raw_parts(self.0.Value.cast(), self.1) }
     }
 }
 
 const MAX_FILM: u64 = 64 << 20;
 
-fn film(data: Data) -> io::Result<Reel> {
+fn film(data: Map) -> io::Result<Reel> {
     let film = Film::open(data).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     let (w, h) = film.size();
     if w.min(h) < 2 || w.max(h) > 2560 {
@@ -113,17 +103,12 @@ fn film(data: Data) -> io::Result<Reel> {
 
 impl Source {
     pub fn join(self, name: &str) -> Source {
-        match self {
-            Source::File(path) => Source::File(path.join(name)),
-            built => built,
-        }
+        let Source::File(path) = self;
+        Source::File(path.join(name))
     }
 
     pub fn open(&self) -> io::Result<Reel> {
-        let path = match self {
-            Source::Built(data) => return film(Data::Built(data)),
-            Source::File(path) => path,
-        };
+        let Source::File(path) = self;
         let file = File::open(path)?;
         match &bucle::magic(&file)? {
             bucle::LOOP => {
@@ -132,7 +117,7 @@ impl Source {
                 Ok(Reel::Loop { from, next: 0, rgb })
             }
             bucle::STILL => Ok(Reel::Still(Still::open(file)?)),
-            _ => film(Data::File(Map::new(&file)?)),
+            _ => film(Map::new(&file)?),
         }
     }
 }
@@ -283,7 +268,7 @@ mod tests {
         }
         std::fs::write(&path, [7; 9000]).unwrap();
         let map = Map::new(&File::open(&path).unwrap()).unwrap();
-        assert_eq!(Data::File(map).as_ref(), [7; 9000]);
+        assert_eq!(map.as_ref(), [7; 9000]);
         std::fs::remove_file(path).unwrap();
         assert!(source.open().is_err());
     }

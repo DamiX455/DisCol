@@ -2,6 +2,8 @@
 //! orden, en cuántas columnas quedan más grandes, qué alto toca y lo que se
 //! guarda en `llamada.ini`.
 
+use slint::{Model, VecModel};
+
 use crate::{CallCard, CallTile};
 
 /// Hueco entre tarjetas y ancho mínimo (px lógicos), como en
@@ -9,27 +11,50 @@ use crate::{CallCard, CallTile};
 const GAP: f32 = 8.0;
 const MIN_WIDTH: f32 = 112.0;
 
-/// Columnas con las que `n` tarjetas 16:9 quedan más grandes en `w`×`h`. Si
-/// ni así llegan al ancho mínimo, las que caben a lo ancho (se desplaza).
+/// Lo que ocupa en el escenario una cara de lado 1: a lo ancho con su hueco y a
+/// lo alto con sitio para subir y crecer al hablar. Debajo, el nombre (px).
+/// Como en `call-stage.slint`.
+const SEAT_WIDE: f32 = 1.25;
+const SEAT_RISE: f32 = 1.19;
+const SEAT_FOOT: f32 = 30.0;
+const MIN_FACE: f32 = 44.0;
+
+/// Ancho de la tarjeta 16:9 con `n` en `cols` columnas.
+fn tile(n: i32, cols: i32, w: f32, h: f32) -> f32 {
+    let rows = (n + cols - 1) / cols;
+    let by_width = (w - (cols - 1) as f32 * GAP) / cols as f32;
+    let by_height = (h - (rows - 1) as f32 * GAP) / rows as f32 * 16.0 / 9.0;
+    by_width.min(by_height)
+}
+
+/// Lado de la cara con `n` en `cols` columnas.
+fn face(n: i32, cols: i32, w: f32, h: f32) -> f32 {
+    let rows = (n + cols - 1) / cols;
+    (w / cols as f32 / SEAT_WIDE).min((h / rows as f32 - SEAT_FOOT) / SEAT_RISE)
+}
+
+/// Columnas con las que `n` tarjetas 16:9 quedan más grandes en `w`×`h`; con
+/// `n` negativo, `-n` caras del escenario. Si ni así llegan al tamaño mínimo,
+/// las que caben a lo ancho (se desplaza).
 pub fn columns(n: i32, w: f32, h: f32) -> i32 {
-    let n = n.clamp(1, 64);
-    let width = |cols: i32| {
-        let rows = (n + cols - 1) / cols;
-        let by_width = (w - (cols - 1) as f32 * GAP) / cols as f32;
-        let by_height = (h - (rows - 1) as f32 * GAP) / rows as f32 * 16.0 / 9.0;
-        by_width.min(by_height)
+    type Size = fn(i32, i32, f32, f32) -> f32;
+    let (size, least, across): (Size, f32, f32) = if n < 0 {
+        (face, MIN_FACE, w / (MIN_FACE * SEAT_WIDE))
+    } else {
+        (tile, MIN_WIDTH, (w + GAP) / (MIN_WIDTH + GAP))
     };
-    let mut best = (1, width(1));
+    let n = n.saturating_abs().clamp(1, 64);
+    let mut best = (1, size(n, 1, w, h));
     for cols in 2..=n {
-        let wide = width(cols);
-        if wide > best.1 {
-            best = (cols, wide);
+        let side = size(n, cols, w, h);
+        if side > best.1 {
+            best = (cols, side);
         }
     }
-    if best.1 >= MIN_WIDTH {
+    if best.1 >= least {
         return best.0;
     }
-    (((w + GAP) / (MIN_WIDTH + GAP)).floor() as i32).clamp(1, n)
+    (across.floor() as i32).clamp(1, n)
 }
 
 fn card(t: &CallTile, stream: bool, focused: bool) -> CallCard {
@@ -80,6 +105,39 @@ pub fn cards(tiles: &[CallTile], focus: Option<(u64, bool)>, hide_idle: bool) ->
         out.push(focused);
     }
     out
+}
+
+/// Pone `new` en la lista tocando solo lo que cambia: quien sigue conserva su
+/// tarjeta (y puede deslizarse a su sitio nuevo), quien llega se añade y quien
+/// se va se quita.
+pub fn sync(model: &VecModel<CallCard>, new: Vec<CallCard>) {
+    let same = |a: &CallCard, b: &CallCard| a.id == b.id && a.stream == b.stream;
+    for i in (0..model.row_count()).rev() {
+        let old = model.row_data(i);
+        if !old.is_some_and(|old| new.iter().any(|card| same(card, &old))) {
+            model.remove(i);
+        }
+    }
+    for (i, card) in new.into_iter().enumerate() {
+        let at = (i..model.row_count())
+            .find(|&j| model.row_data(j).is_some_and(|old| same(&old, &card)));
+        if at != Some(i) {
+            if let Some(at) = at {
+                model.remove(at);
+            }
+            model.insert(i, card);
+        } else if model.row_data(i).as_ref() != Some(&card) {
+            model.set_row_data(i, card);
+        }
+    }
+}
+
+/// Lados a los que se pide la foto de cada persona (px lógicos, con las de
+/// llamada a 64): el que toca y el que vale mientras llega. El grande es el de
+/// una cara del escenario al hablar; con más de nueve personas no, para no
+/// guardar más píxeles que con 25 de las pequeñas.
+pub fn face_sides(people: usize) -> [u32; 2] {
+    if people <= 9 { [130, 80] } else { [80, 130] }
 }
 
 /// El primer directo de otra persona que no se está viendo.
@@ -314,6 +372,35 @@ mod tests {
     }
 
     #[test]
+    fn the_stage_seats_everyone() {
+        // Sin vídeo hay caras (`n` negativo): 1, 2, 5, 12 y 25 personas.
+        let seats = |w, h| [1, 2, 5, 12, 25].map(|n| columns(-n, w, h));
+        assert_eq!(seats(928.0, 225.0), [1, 2, 5, 6, 13]);
+        assert_eq!(seats(748.0, 225.0), [1, 2, 5, 6, 13]);
+        // Grande: en varias filas, para que las caras crezcan.
+        assert_eq!(seats(928.0, 570.0), [1, 2, 3, 4, 7]);
+        // Ventana pequeña: 25 no caben ni a 44 px y se desplaza.
+        assert_eq!(seats(348.0, 300.0), [1, 2, 3, 4, 6]);
+        for n in 1..=25 {
+            for (w, h) in [(1570.0, 330.0), (928.0, 225.0), (348.0, 300.0)] {
+                let cols = columns(-n, w, h);
+                let size = face(n, cols, w, h);
+                assert!((1..=n).contains(&cols));
+                // La mayor posible, o la más pequeña que se admite.
+                assert!(size < MIN_FACE || (1..=n).all(|c| face(n, c, w, h) <= size));
+                // Caben con su hueco, su nombre y sitio para crecer.
+                let rows = (n + cols - 1) / cols;
+                let size = size.max(MIN_FACE);
+                assert!(cols as f32 * size * SEAT_WIDE <= w + 0.1);
+                assert!(
+                    size <= MIN_FACE || rows as f32 * (size * SEAT_RISE + SEAT_FOOT) <= h + 0.1
+                );
+            }
+        }
+        assert_eq!(columns(-4, 0.0, 0.0), 1);
+    }
+
+    #[test]
     fn every_stream_has_its_own_card() {
         let tiles = [
             tile(1, false, false),
@@ -353,6 +440,36 @@ mod tests {
         assert_eq!(all[2].id.as_str(), "1");
         assert!(!all[2].stream && all[2].focused);
         assert_eq!(unwatched(&all), "2");
+    }
+
+    #[test]
+    fn who_comes_and_goes_leaves_the_others_alone() {
+        let list = |ids: &[u64]| {
+            let tiles: Vec<_> = ids.iter().map(|id| tile(*id, false, *id == 9)).collect();
+            cards(&tiles, None, false)
+        };
+        let model = VecModel::default();
+        for ids in [
+            &[1, 2, 3][..],
+            &[1, 2, 3, 4],
+            &[1, 3, 4],
+            &[1, 3, 4, 9],
+            &[9, 4, 1, 5],
+            &[],
+            &[2],
+        ] {
+            sync(&model, list(ids));
+            assert_eq!(model.iter().collect::<Vec<_>>(), list(ids));
+        }
+    }
+
+    #[test]
+    fn bigger_faces_need_no_more_memory() {
+        let px = |people: usize| people as u32 * face_sides(people)[0].pow(2);
+        assert!((1..=25).all(|people| px(people) <= 25 * 80 * 80));
+        // El lado en reposo es 1,9 veces la foto de llamada; al hablar, un 7 % más.
+        assert_eq!(face_sides(9)[0], (64.0_f32 * 1.9 * 1.07).round() as u32);
+        assert_eq!(face_sides(10), [80, 130]);
     }
 
     #[test]

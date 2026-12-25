@@ -79,8 +79,8 @@ export global Theme {
     out property <int> call-alpha: root.panel-alpha(root.custom-call-alpha);
     in-out property <int> lily-alpha: 30;
     in-out property <int> lily-bar-alpha: 6;
-    in-out property <int> avatar-shape: 0;
-    in-out property <int> avatar-round: 25;
+    in-out property <int> avatar-shape: 1;
+    in-out property <int> avatar-round: 34;
     in-out property <int> chat-size: 40;
     in-out property <int> list-size: 32;
     in-out property <int> call-size: 64;
@@ -90,6 +90,11 @@ export global Theme {
     in-out property <bool> gray-servers: false;
     in-out property <int> vision: 0;
     in-out property <int> movement: 0;
+    // Nivel de movimiento: 0 Completo, 1 Suave. «Sin movimiento» es
+    // `reduce-motion` (ajuste propio o Windows). Lo lee `Motion`.
+    in-out property <int> motion-level: 0;
+    // El trazo del logo al abrir la ventana.
+    in-out property <bool> logo-intro: true;
     in-out property <bool> enter-messages: true;
     in-out property <bool> switch-channels: true;
     in-out property <bool> open-popups: true;
@@ -124,6 +129,10 @@ export global Theme {
     out property <duration> motion-duration: root.reduce-motion ? 0ms : (root.movement == 1 ? 120ms : root.movement == 2 ? 200ms : 180ms) * 100 / root.speed-percent;
     // Progreso lineal de entrada. La curva elástica sobrepasa el destino un 8 %.
     public pure function curve(t: float) -> float {
+        // En «Suave» la curva elástica no rebota.
+        if root.movement == 2 && root.motion-level == 1 {
+            return t * t * (3 - 2 * t);
+        }
         if root.movement == 2 {
             return 1 + (t - 1) * (t - 1) * (2.5 * (t - 1) + 1.5);
         }

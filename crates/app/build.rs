@@ -7,7 +7,6 @@ fn main() {
         .with_default_translation_context(slint_build::DefaultTranslationContext::None);
     slint_build::compile_with_config("ui/app.slint", config).expect("compile slint");
     sound_bank();
-    wallpapers();
     helper_hash();
     windows_manifest();
     exe_icon();
@@ -96,30 +95,4 @@ fn sound_bank() {
     }
     code.push(']');
     std::fs::write(out.join("sound_bank.rs"), code).expect("escribir el índice de sonidos");
-}
-
-/// Los fondos en vídeo, con su miniatura: todos los de la carpeta van dentro
-/// del .exe (`src/animated_bg/catalog.rs`).
-fn wallpapers() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("res/fondos");
-    println!("cargo::rerun-if-changed={}", root.display());
-    let mut code = String::from("&[");
-    let mut videos: Vec<_> = std::fs::read_dir(&root)
-        .expect("carpeta de fondos")
-        .map(|e| e.expect("fondo").path())
-        .filter(|p| p.extension().is_some_and(|e| e == "mp4"))
-        .collect();
-    videos.sort();
-    for video in videos {
-        let (id, thumb) = (
-            video.file_stem().unwrap().to_string_lossy(),
-            video.with_extension("jpg"),
-        );
-        code.push_str(&format!(
-            "({id:?}, include_bytes!({video:?}), include_bytes!({thumb:?})),"
-        ));
-    }
-    code.push(']');
-    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
-    std::fs::write(out.join("fondos.rs"), code).expect("escribir el índice de fondos");
 }

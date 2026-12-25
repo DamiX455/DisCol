@@ -1,0 +1,366 @@
+// Corregir la letra: el texto de cada línea, cuándo empieza y su traducción.
+// Se marca oyendo: Intro cuando empieza la línea, y pasa a la siguiente. El
+// borrador vive en Rust (`Draft`, en `music/verse_fx.rs`).
+
+import { Theme } from "../theme.slint";
+import { ListView } from "std-widgets.slint";
+import { Lily, LilyIcons, LilyCover, LilyDraft } from "lily.slint";
+import { PlayPause } from "morph.slint";
+import { LilyStageLook, LilyNowIcons, LilyPill, LilyRound, LilyWave } from "lily-now-parts.slint";
+
+component Quiet inherits Text {
+    color: LilyStageLook.muted;
+    font-family: LilyStageLook.face;
+    font-size: 14px * max(1, Theme.zoom);
+    font-weight: 500;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Field inherits Rectangle {
+    // Lo que dice Rust. Al teclear, el enlace con `text` se pierde: se vuelve a
+    // poner a mano cuando cambia desde fuera (deshacer, por ejemplo).
+    in property <string> source;
+    in property <string> hint;
+    in property <string> name;
+    in property <bool> small;
+    callback edited(string);
+    callback entered();
+    callback go(int);
+    callback leave();
+    private property <string> kept: root.source;
+    changed kept => { if input.text != self.kept { input.text = self.kept; } }
+    init => { input.text = self.kept; }
+    public function focus-in() { input.focus(); }
+    border-radius: 10px;
+    background: input.has-focus ? LilyStageLook.pane-over : over.has-hover ? LilyStageLook.pane : transparent;
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    // Se pulsa en cualquier punto del recuadro, no solo en las letras.
+    over := TouchArea { mouse-cursor: text; clicked => { input.focus(); } }
+    area := Rectangle {
+        x: 10px;
+        width: max(0px, parent.width - 20px);
+        clip: true;
+        if input.text == "": Quiet { x: 0px; width: 100%; height: 100%; text: root.hint; font-size: input.font-size; }
+        input := TextInput {
+            property <length> cursor;
+            x: min(0px, max(area.width - self.width, area.width / 2 - self.cursor));
+            width: max(area.width, self.preferred-width + 2px);
+            height: 100%;
+            vertical-alignment: center;
+            single-line: true;
+            color: root.small ? LilyStageLook.muted : LilyStageLook.ink;
+            font-family: LilyStageLook.face;
+            font-size: (root.small ? 14px : 16px) * max(1, Theme.zoom);
+            font-weight: root.small ? 500 : 650;
+            selection-background-color: LilyStageLook.ink;
+            selection-foreground-color: LilyStageLook.on-ink;
+            accessible-role: text-input;
+            accessible-label: root.name;
+            cursor-position-changed(p) => { self.cursor = p.x; }
+            changed has-focus => { if self.has-focus { root.entered(); } }
+            edited => { root.edited(self.text); }
+            accepted => { root.go(1); }
+            key-pressed(e) => {
+                if e.text == Key.UpArrow { root.go(-1); return accept; }
+                if e.text == Key.DownArrow { root.go(1); return accept; }
+                if e.text == Key.Escape { root.leave(); return accept; }
+                return reject;
+            }
+        }
+    }
+}
+
+// El momento de una línea. Pulsar la oye desde ahí; sin marcar, la marca.
+component TimeChip inherits Rectangle {
+    in property <LilyDraft> verse;
+    in property <bool> sounds;
+    callback clicked();
+    private property <bool> wrong: root.verse.state == 2;
+    private property <bool> bare: root.verse.state == 1;
+    accessible-role: button;
+    accessible-label: root.bare ? @tr("Sin marcar. Pulsa para marcarla ahora") : root.wrong ? @tr("Oír desde {}. Empieza antes que la de arriba", LilyStageLook.tenths(root.verse.at)) : @tr("Oír desde {}", LilyStageLook.tenths(root.verse.at));
+    accessible-action-default => { root.clicked(); }
+    width: 78px * max(1, Theme.zoom);
+    height: 30px * max(1, Theme.zoom);
+    border-radius: 10px;
+    border-width: root.bare ? 1px : 0px;
+    border-color: LilyStageLook.muted;
+    background: root.wrong ? #b3263f : root.bare ? transparent : root.sounds ? Lily.glow : touch.has-hover ? LilyStageLook.pane-over : LilyStageLook.pane;
+    animate background { duration: LilyStageLook.quick; }
+    Text {
+        text: root.bare ? @tr("Sin marcar") : LilyStageLook.tenths(root.verse.at);
+        color: root.wrong ? #ffffff : root.bare ? LilyStageLook.muted : root.sounds ? LilyStageLook.on-ink : LilyStageLook.ink;
+        font-family: LilyStageLook.face;
+        font-size: (root.bare ? 12px : 14px) * max(1, Theme.zoom);
+        font-weight: 700;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Line inherits Rectangle {
+    in property <LilyDraft> verse;
+    in property <int> index;
+    in property <bool> notes;
+    in property <length> tall;
+    // Le toca escribir: 1 el texto, 2 la traducción.
+    in property <int> typing;
+    // La de abajo coge el turno al pulsar Intro.
+    callback write-in(int, int);
+    callback leave();
+    private property <bool> picked: Lily.draft-at == root.index;
+    private property <bool> tools: root.picked || touch.has-hover || root.width > 860px;
+    function turn() { if self.typing == 1 { words.focus-in(); } else if self.typing == 2 { note.focus-in(); } }
+    changed typing => { self.turn(); }
+    init => { self.turn(); }
+    function pick() { Lily.draft-at = self.index; }
+    height: root.tall;
+    touch := TouchArea { clicked => { root.pick(); root.leave(); } }
+    Rectangle {
+        y: 2px;
+        height: parent.height - 4px;
+        border-radius: 15px;
+        background: root.picked ? LilyStageLook.pane-over : touch.has-hover ? LilyStageLook.pane : transparent;
+        if root.picked: Rectangle { x: 0px; width: 4px; height: 24px; border-radius: 2px; background: Lily.glow; }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            TimeChip {
+                verse: root.verse;
+                sounds: Lily.draft-now == root.index;
+                clicked => {
+                    root.pick();
+                    if root.verse.state == 1 { Lily.act("draft-mark", root.index, ""); }
+                    // Con el ajuste de la letra: se oye justo donde se marcó.
+                    else if !Lily.draft-away { Lily.act("at", root.verse.at, ""); }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            words := Field {
+                height: 34px * max(1, Theme.zoom);
+                source: root.verse.text;
+                hint: @tr("Pausa, sin letra");
+                name: @tr("Texto de la línea {}", root.index + 1);
+                edited(text) => { Lily.act("draft-write", root.index, text); }
+                entered => { root.pick(); root.write-in(root.index, 1); }
+                go(step) => { root.write-in(root.index + step, 1); }
+                leave => { root.leave(); }
+            }
+            note := Field {
+                visible: root.notes;
+                height: root.notes ? 30px * max(1, Theme.zoom) : 0px;
+                small: true;
+                source: root.verse.note;
+                hint: @tr("Traducción");
+                name: @tr("Traducción de la línea {}", root.index + 1);
+                edited(text) => { Lily.act("draft-note", root.index, text); }
+                entered => { root.pick(); root.write-in(root.index, 2); }
+                go(step) => { root.write-in(root.index + step, 2); }
+                leave => { root.leave(); }
+            }
+        }
+        if root.tools: VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 2px;
+                LilyRound { size: 32px; glyph: 17px; line: LilyNowIcons.minus; name: @tr("Una décima antes"); enabled: root.verse.at >= 0; clicked => { root.pick(); Lily.act("draft-nudge", -100, ""); } }
+                LilyRound { size: 32px; glyph: 17px; line: LilyIcons.plus; name: @tr("Una décima después"); enabled: root.verse.at >= 0; clicked => { root.pick(); Lily.act("draft-nudge", 100, ""); } }
+                LilyRound { size: 32px; glyph: 17px; line: LilyNowIcons.insert; name: @tr("Añadir una línea debajo"); clicked => { Lily.act("draft-insert", root.index, ""); root.write-in(root.index + 1, 1); } }
+                LilyRound { size: 32px; glyph: 17px; line: LilyIcons.trash; name: @tr("Quitar la línea"); clicked => { root.leave(); Lily.act("draft-remove", root.index, ""); } }
+            }
+        }
+    }
+}
+
+export component LilyVerseEditor inherits Rectangle {
+    // Lo que ocupan arriba a la derecha los mandos de la ventana.
+    in property <length> corner;
+    private property <float> zoom: max(1, Theme.zoom);
+    private property <bool> roomy: self.width >= 700px * root.zoom;
+    private property <length> pad: self.width >= 840px ? 36px : 16px;
+    private property <bool> notes: Lily.has-notes;
+    // Todo el texto en un recuadro: para pegar una letra o copiarla.
+    private property <bool> whole;
+    private property <string> whole-before;
+    // Con cambios, salir pregunta antes.
+    private property <bool> asking;
+    private property <length> tall: (root.notes ? 74px : 44px) * root.zoom;
+    private property <int> count: Lily.draft.length;
+    private property <int> at: Lily.draft-at;
+    // Qué recuadro escribe: la línea, y 1 el texto o 2 la traducción.
+    private property <int> typing: -1;
+    private property <int> typing-part: 1;
+    // Con otra canción sonando se escribe, pero no se marca.
+    private property <bool> can-mark: self.count > 0 && Lily.active && !Lily.live && !Lily.draft-away;
+    function mark() { if self.can-mark { Lily.act("draft-mark", Lily.draft-at, ""); } }
+    function pick(i: int) { if i >= 0 && i < self.count { Lily.draft-at = i; } }
+    function jump(ms: int) { if Lily.length-ms > 0 { Lily.seek(clamp(Lily.progress + ms / Lily.length-ms, 0, 1)); } }
+    function cancel() { if (Lily.draft-undo || (self.whole && Lily.draft-text != self.whole-before)) && !self.asking { self.asking = true; } else { Lily.act("edit", 0, ""); } }
+    function show-whole(on: bool) {
+        self.typing = -1;
+        if on { Lily.act("draft-whole", 0, ""); self.whole-before = Lily.draft-text; self.whole = true; }
+        else { Lily.act("draft-read", 0, Lily.draft-text); self.whole = false; keys.focus(); }
+    }
+    init => { if self.count == 0 { self.show-whole(true); } else { keys.focus(); } }
+    keys := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Escape { if root.asking { root.asking = false; } else { root.cancel(); } return accept; }
+            if e.modifiers.control { if e.text == "z" && Lily.draft-undo { Lily.act("draft-undo", 0, ""); return accept; } return reject; }
+            if root.whole { return reject; }
+            // Con la tecla sostenida se marcarían todas de golpe.
+            if e.text == Key.Return { if !e.repeat { root.mark(); } return accept; }
+            if e.text == " " { if !e.repeat { Lily.send("toggle"); } return accept; }
+            if e.text == Key.UpArrow { root.pick(Lily.draft-at - 1); return accept; }
+            if e.text == Key.DownArrow { root.pick(Lily.draft-at + 1); return accept; }
+            if e.text == Key.LeftArrow { Lily.act("draft-nudge", e.modifiers.shift ? -500 : -100, ""); return accept; }
+            if e.text == Key.RightArrow { Lily.act("draft-nudge", e.modifiers.shift ? 500 : 100, ""); return accept; }
+            if e.text == Key.Delete { Lily.act("draft-remove", Lily.draft-at, ""); return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            x: root.pad;
+            y: 20px;
+            width: root.width - 2 * root.pad;
+            height: root.height - 38px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 12px;
+                padding-right: max(0px, root.corner - root.pad);
+                if root.roomy && !Lily.draft-away: Rectangle { width: 50px; height: 50px; LilyCover { width: 50px; height: 50px; radius: 14px; art: Lily.art; tint: Lily.tint; } }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: @tr("Letra y tiempo"); color: LilyStageLook.ink; font-family: LilyStageLook.heavy; font-size: 24px * root.zoom; font-weight: 800; letter-spacing: self.font-size * -0.045; overflow: elide; }
+                    Quiet { text: root.asking ? @tr("Hay cambios sin guardar.") : Lily.draft-song; }
+                }
+                if root.asking: VerticalLayout { alignment: center; LilyPill { text: @tr("Descartar"); clicked => { Lily.act("edit", 0, ""); } } }
+                if root.asking: VerticalLayout { alignment: center; LilyPill { text: @tr("Seguir aquí"); on: true; clicked => { root.asking = false; } } }
+                if !root.asking && Lily.draft-own && root.roomy: VerticalLayout { alignment: center; LilyPill { text: @tr("Volver a la original"); clicked => { Lily.act("draft-restore", 0, ""); } } }
+                if !root.asking: VerticalLayout { alignment: center; LilyPill { text: @tr("Cancelar"); clicked => { root.cancel(); } } }
+                // Dice lo que va a pasar con las que no tienen tiempo.
+                if !root.asking: VerticalLayout {
+                    alignment: center;
+                    LilyPill {
+                        on: true;
+                        enabled: root.whole ? Lily.draft-text != "" : root.count > 0;
+                        text: root.whole ? @tr("Seguir") : Lily.draft-missing == 0 ? @tr("Guardar") : Lily.draft-missing == root.count ? @tr("Guardar sin tiempos") : @tr("Repartir y guardar");
+                        clicked => { if root.whole { root.show-whole(false); } else { Lily.act("draft-save", 0, ""); } }
+                    }
+                }
+            }
+            // La onda, con una marca donde empieza cada línea.
+            wave := LilyWave {
+                height: 46px;
+                pitch: root.roomy ? 7px : 10px;
+            }
+            Rectangle {
+                height: 6px;
+                for verse[i] in Lily.draft: Rectangle {
+                    visible: verse.at >= 0 && !Lily.draft-away;
+                    x: clamp(wave.width * verse.at / max(1, Lily.length-ms) - self.width / 2, 0px, wave.width - self.width);
+                    y: 0px;
+                    width: i == Lily.draft-at ? 4px : 2px;
+                    height: 6px;
+                    border-radius: 1px;
+                    background: verse.state == 2 ? Theme.danger : i == Lily.draft-at ? Lily.glow : LilyStageLook.ink.with-alpha(0.5);
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                LilyPill { text: @tr("Líneas"); checkable: true; on: !root.whole; clicked => { if root.whole { root.show-whole(false); } } }
+                LilyPill { text: @tr("Texto"); name: @tr("Todo el texto, para pegar o copiar"); checkable: true; on: root.whole; clicked => { if !root.whole { root.show-whole(true); } } }
+                LilyPill { text: @tr("Traducción"); checkable: true; on: root.notes; enabled: !root.whole && root.count > 0; clicked => { root.notes = !root.notes; } }
+                Rectangle { horizontal-stretch: 1; }
+                if root.roomy: LilyPill { text: @tr("Todo −0,1 s"); name: @tr("Todas las líneas una décima antes"); enabled: !root.whole && Lily.draft-missing < root.count; clicked => { Lily.act("draft-nudge", -100, "all"); } }
+                if root.roomy: LilyPill { text: @tr("Todo +0,1 s"); name: @tr("Todas las líneas una décima después"); enabled: !root.whole && Lily.draft-missing < root.count; clicked => { Lily.act("draft-nudge", 100, "all"); } }
+                LilyPill { line: LilyNowIcons.spread; text: root.roomy ? @tr("Repartir") : ""; name: @tr("Repartir las líneas sin marcar"); enabled: !root.whole && Lily.draft-missing > 0; clicked => { Lily.act("draft-spread", 0, ""); } }
+                LilyPill { line: LilyNowIcons.undo; name: @tr("Deshacer"); enabled: !root.whole && Lily.draft-undo; clicked => { Lily.act("draft-undo", 0, ""); } }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                min-height: 60px;
+                border-radius: 20px;
+                background: LilyStageLook.pane;
+                clip: true;
+                if !root.whole: list := ListView {
+                    property <int> at: root.at;
+                    // La elegida, siempre a la vista y con las siguientes debajo;
+                    // también al abrir a mitad de canción.
+                    changed at => { self.show(); }
+                    init => { self.show(); }
+                    function show() {
+                        let top = self.at * root.tall + self.content-y;
+                        if top < 0px || top + root.tall * 2.5 > self.visible-height {
+                            self.content-y = clamp(self.visible-height * 0.3 - self.at * root.tall, min(0px, self.visible-height - root.count * root.tall), 0px);
+                        }
+                    }
+                    x: 6px;
+                    y: 6px;
+                    width: parent.width - 12px;
+                    height: parent.height - 12px;
+                    for verse[i] in Lily.draft: Line {
+                        verse: verse;
+                        index: i;
+                        notes: root.notes;
+                        tall: root.tall;
+                        typing: root.typing == i ? root.typing-part : 0;
+                        write-in(i, part) => { if i >= 0 && i < root.count { root.typing-part = part; root.typing = i; } }
+                        leave => { root.typing = -1; keys.focus(); }
+                    }
+                }
+                if root.whole: view := Flickable {
+                    x: 18px;
+                    y: 14px;
+                    width: parent.width - 36px;
+                    height: parent.height - 28px;
+                    content-height: max(self.height, all.preferred-height);
+                    all := TextInput {
+                        width: view.width;
+                        height: view.content-height;
+                        text <=> Lily.draft-text;
+                        single-line: false;
+                        wrap: word-wrap;
+                        color: LilyStageLook.ink;
+                        font-family: LilyStageLook.face;
+                        font-size: 16px * root.zoom;
+                        font-weight: 600;
+                        selection-background-color: LilyStageLook.ink;
+                        selection-foreground-color: LilyStageLook.on-ink;
+                        accessible-role: text-input;
+                        accessible-label: @tr("Todo el texto de la letra");
+                        init => { self.focus(); }
+                        cursor-position-changed(p) => {
+                            if p.y + view.content-y < 0px { view.content-y = -p.y; }
+                            else if p.y + 24px + view.content-y > view.height { view.content-y = view.height - p.y - 24px; }
+                        }
+                    }
+                    if all.text == "": Quiet { x: 0px; y: 0px; width: view.width; text: @tr("Pega o escribe aquí la letra, una línea por verso. Los tiempos se ponen después, oyendo la canción."); font-size: 16px * root.zoom; wrap: word-wrap; overflow: clip; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout { alignment: center; LilyPill { text: @tr("−2 s"); name: @tr("Dos segundos atrás"); enabled: Lily.active; clicked => { root.jump(-2000); } } }
+                VerticalLayout { alignment: center; PlayPause { size: 46px; disc: LilyStageLook.ink; ink: LilyStageLook.on-ink; playing: Lily.playing; toggled => { Lily.send("toggle"); } } }
+                VerticalLayout { alignment: center; LilyPill { text: @tr("+2 s"); name: @tr("Dos segundos adelante"); enabled: Lily.active; clicked => { root.jump(2000); } } }
+                Rectangle { width: 2px; }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Quiet { text: !root.roomy ? Lily.elapsed : Lily.elapsed + " · " + (Lily.draft-away ? @tr("Ahora suena otra canción") : root.whole ? @tr("Una línea por verso. Vale también un LRC.") : Lily.draft-missing > 1 ? @tr("Faltan {} líneas por marcar", Lily.draft-missing) : Lily.draft-missing == 1 ? @tr("Falta una línea por marcar") : @tr("Todas marcadas")); color: LilyStageLook.ink; font-weight: 650; }
+                    if !root.whole && root.roomy: Quiet { text: root.typing >= 0 ? @tr("Intro: línea siguiente · Esc: dejar de escribir") : @tr("Intro: marcar · Espacio: pausa · ↑ ↓: línea · ← →: una décima"); font-size: 12.5px * root.zoom; }
+                }
+                if !root.whole && !Lily.draft-away: VerticalLayout { alignment: center; LilyPill { height: 44px * root.zoom; on: true; line: LilyNowIcons.flag; text: @tr("Marcar aquí"); name: @tr("La línea elegida empieza ahora"); enabled: root.can-mark; clicked => { root.mark(); } } }
+                if Lily.draft-away: VerticalLayout { alignment: center; LilyPill { height: 44px * root.zoom; on: true; line: LilyIcons.play; text: @tr("Volver a ponerla"); clicked => { Lily.act("draft-play", 0, ""); } } }
+            }
+        }
+    }
+}

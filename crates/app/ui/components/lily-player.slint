@@ -2,6 +2,9 @@ import { Theme } from "../theme.slint";
 import { ScrollView } from "std-widgets.slint";
 import { KeyAction } from "common.slint";
 import { Lily, LilyLook, LilyIcons, LilyIcon, LilyText, LilySpinner, LilyKey, LilyButton, LilyCover, LilySlide, LilyFigure, KaraokeRow } from "lily.slint";
+import { PlayPause } from "morph.slint";
+import { LilyStageLook } from "lily-now-parts.slint";
+import { LilyScoreHud, LilyScoreNote, LilyScoreEnd } from "lily-verse-sing.slint";
 
 // Línea de la canción. Fina y a todo lo ancho encima de la barra, o con sus
 // tiempos en «Sonando».
@@ -83,7 +86,7 @@ export component LilyTransport inherits HorizontalLayout {
     VerticalLayout { alignment: center; LilyKey { size: root.size * 0.95; solid: LilyIcons.prev; ink: root.ink; name: @tr("Canción anterior"); enabled: Lily.active; clicked => { Lily.send("previous"); } } }
     VerticalLayout {
         alignment: center;
-        LilyKey { size: root.size * 1.2; part: 0.46; solid: Lily.playing ? LilyIcons.pause : LilyIcons.play; ink: white; fill: LilyLook.violet; name: Lily.playing ? @tr("Pausar") : @tr("Reproducir"); clicked => { Lily.send("toggle"); }
+        PlayPause { size: root.size * 1.2; disc: LilyLook.violet; ink: white; playing: Lily.playing; toggled => { Lily.send("toggle"); }
             if Lily.loading: LilySpinner { width: parent.width + 6px; height: self.width; }
         }
     }
@@ -93,6 +96,26 @@ export component LilyTransport inherits HorizontalLayout {
         LilyKey { size: root.size * 0.82; line: LilyIcons.repeat; ink: root.ink; on: Lily.repeat > 0; name: Lily.repeat == 0 ? @tr("Repetir: no") : Lily.repeat == 1 ? @tr("Repetir: la cola") : @tr("Repetir: esta canción"); clicked => { Lily.send("repeat"); }
             if Lily.repeat == 2: Rectangle { x: parent.width - 15px; y: 3px; width: 13px; height: 13px; border-radius: 6.500px; background: LilyLook.coral; Text { text: "1"; color: Theme.light ? white : #2a1035; font-size: 9px; font-weight: 800; } }
         }
+    }
+}
+
+// Lo que mandan los demás al ver la tarjeta: sube por la carátula y se apaga.
+export component LilyReactions inherits Rectangle {
+    for reaction[i] in Lily.reactions: Rectangle {
+        property <int> turn: Lily.reactions-turn;
+        property <float> up: 1;
+        function rise() { self.up = 0; launch.running = true; }
+        changed turn => { self.rise(); }
+        x: 24px + mod(i * 67, max(1, round((root.width - 90px) / 1px))) * 1px;
+        y: root.height - 60px - self.up * root.height * 0.7;
+        width: bubble.preferred-width + 20px;
+        height: 34px;
+        border-radius: 17px;
+        background: #1b1238cc;
+        opacity: Theme.reduce-motion ? 1 : self.up < 0.75 ? 1 : (1 - self.up) * 4;
+        animate up { duration: Theme.reduce-motion ? 0ms : 2600ms + i * 220ms; easing: ease-out; }
+        launch := Timer { interval: 1ms; running: false; triggered => { self.running = false; up = 1; } }
+        bubble := Text { text: reaction; color: white; font-size: 17px; }
     }
 }
 
@@ -129,23 +152,7 @@ export component LilyStage inherits Rectangle {
         tint: Lily.tint;
         live: Lily.live;
     }
-    // Suben sin parar mientras alguien reaccione a la tarjeta.
-    for reaction[i] in Lily.reactions: Rectangle {
-        property <int> turn: Lily.reactions-turn;
-        property <float> up: 1;
-        function rise() { self.up = 0; launch.running = true; }
-        changed turn => { self.rise(); }
-        x: 24px + mod(i * 67, max(1, round((root.side - 90px) / 1px))) * 1px;
-        y: cover.y + root.side - 60px - self.up * root.side * 0.7;
-        width: bubble.preferred-width + 20px;
-        height: 34px;
-        border-radius: 17px;
-        background: #1b1238cc;
-        opacity: Theme.reduce-motion ? 1 : self.up < 0.75 ? 1 : (1 - self.up) * 4;
-        animate up { duration: Theme.reduce-motion ? 0ms : 2600ms + i * 220ms; easing: ease-out; }
-        launch := Timer { interval: 1ms; running: false; triggered => { self.running = false; up = 1; } }
-        bubble := Text { text: reaction; color: white; font-size: 17px; }
-    }
+    LilyReactions { x: 0px; y: cover.y; width: root.side; height: root.side; }
     if root.lily: LilyFigure {
         tall: root.tall;
         // Sentada, el asiento cae en el borde de la carátula; de pie, a su lado.
@@ -164,10 +171,10 @@ component Sweep inherits HorizontalLayout {
     Rectangle {
         width: min(root.width, dim.preferred-width);
         height: root.size * 1.35;
-        dim := Text { x: 0px; width: 100%; height: 100%; vertical-alignment: center; text: root.piece.text; color: #ffffff52; font-size: root.size; font-weight: 800; overflow: elide; }
+        dim := Text { x: 0px; width: 100%; height: 100%; vertical-alignment: center; text: root.piece.text; color: #ffffff52; font-family: LilyStageLook.heavy; font-size: root.size; font-weight: 800; letter-spacing: root.size * -0.035; overflow: elide; }
         Rectangle {
             x: 0px; width: parent.width * root.part; clip: true;
-            Text { x: 0px; width: dim.width; height: 100%; vertical-alignment: center; text: root.piece.text; color: #ffd0c6; font-size: root.size; font-weight: 800; overflow: elide; }
+            Text { x: 0px; width: dim.width; height: 100%; vertical-alignment: center; text: root.piece.text; color: #ffd0c6; font-family: LilyStageLook.heavy; font-size: root.size; font-weight: 800; letter-spacing: root.size * -0.035; overflow: elide; }
         }
     }
 }
@@ -252,6 +259,9 @@ export component LilyCinema inherits Rectangle {
     private property <length> words-width: root.width - (root.roomy && Lily.shown ? min(330px, root.width * 0.24) : 0px);
     private property <length> size: min(66px, max(24px, min(root.words-width / 20, root.height / 12))) * root.zoom;
     private property <bool> idle;
+    // El marcador va en la cabecera; sin sitio, debajo.
+    private property <length> hud-y: root.width >= 1000px ? 20px : 76px;
+    private property <length> words-top: root.width >= 1000px ? 84px : 130px;
     // Con sitio, Lily se queda a un lado; si no, no tapa la letra.
     private property <bool> roomy: root.width >= 900px && root.height >= 480px;
     changed sync => { root.since = animation-tick(); root.now = Lily.clock; }
@@ -267,7 +277,10 @@ export component LilyCinema inherits Rectangle {
     Rectangle { x: root.width * 0.9 - self.width / 2; y: root.height * 0.95 - self.height / 2; width: root.glow; height: root.glow; background: @radial-gradient(circle, #6c4ce09c 0%, #6c4ce000 70%); }
     keys := FocusScope {
         key-pressed(e) => {
-            if e.text == Key.Escape { Lily.show-cinema(false); return accept; }
+            if e.text == Key.Escape {
+                if (Lily.sing-state == 2) { Lily.act("sing-close", 0, ""); } else { Lily.show-cinema(false); }
+                return accept;
+            }
             if e.text == " " { Lily.send("toggle"); return accept; }
             if e.text == Key.RightArrow { Lily.send("next"); return accept; }
             if e.text == Key.LeftArrow { Lily.send("previous"); return accept; }
@@ -342,10 +355,10 @@ export component LilyCinema inherits Rectangle {
     }
     // Karaoke.
     if Lily.karaoke: stage := Rectangle {
-        y: 84px;
+        y: root.words-top;
         x: 0px;
         width: root.words-width;
-        height: max(0px, parent.height - 84px - 120px);
+        height: max(0px, parent.height - self.y - 120px);
         clip: true;
         if Lily.verses.length > 0: VerticalLayout {
             y: (stage.height - self.preferred-height) / 2 + root.slide;
@@ -397,6 +410,9 @@ export component LilyCinema inherits Rectangle {
         x: root.width - self.width - 16px;
         y: root.height - self.height - 96px;
     }
+    // Con puntos, el marcador se queda; sin ellos se aparta con la cabecera.
+    if Lily.karaoke && Lily.verses.length > 0: LilyScoreHud { y: root.hud-y; opacity: root.idle && Lily.sing-state != 1 ? 0 : 1; }
+    if Lily.karaoke && Lily.sing-state == 1: LilyScoreNote { x: 0px; y: root.words-top; width: root.words-width; size: max(20px, root.size * 0.5); }
     // Mandos: se apartan solos si no mueves el ratón.
     Rectangle {
         x: (parent.width - self.width) / 2;
@@ -411,6 +427,21 @@ export component LilyCinema inherits Rectangle {
         animate opacity, y { duration: Theme.slow; easing: cubic-bezier(0.2, 0, 0, 1); }
         LilyLine { x: 22px; y: 8px; width: parent.width - 44px; times: true; back: #ffffff30; ink: #ffffffc0; }
         LilyTransport { y: 38px; height: 54px; width: parent.width; size: 42px; ink: white; }
+    }
+    if Lily.karaoke && Lily.sing-state == 2: LilyScoreEnd { width: 100%; height: 100%; }
+    // Los avisos de la capa quedan detrás del modo cine: aquí, sobre los mandos.
+    if Lily.notice != "": Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 160px;
+        width: min(parent.width - 40px, notice.preferred-width + 40px);
+        height: 38px;
+        border-radius: 19px;
+        background: #1c1339;
+        border-width: 1px;
+        border-color: #ffffff24;
+        accessible-role: text;
+        accessible-label: Lily.notice;
+        notice := Text { x: 20px; width: parent.width - 40px; text: Lily.notice; color: white; font-size: Theme.type-label; font-weight: 650; horizontal-alignment: center; overflow: elide; }
     }
 }
 

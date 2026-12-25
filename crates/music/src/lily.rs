@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 /// Los clips de cada atlas y sus fotogramas.
-pub const CLIPS: [(&str, u16); 16] = [
+pub const CLIPS: [(&str, u16); 22] = [
     ("quieta", 36),
     ("dormida", 36),
     ("sentada", 24),
@@ -21,14 +21,28 @@ pub const CLIPS: [(&str, u16); 16] = [
     ("clic-risa", 18),
     ("clic-sorpresa", 18),
     ("mirada", 9),
+    ("gotica-lenta", 36),
+    ("gotica-industrial", 24),
+    ("metal", 24),
+    ("sombra", 36),
+    ("llama", 24),
+    ("guino", 18),
 ];
 const FPS: u64 = 12;
 /// Sin música, a los cinco minutos se duerme.
 pub const SLEEPY_MS: u64 = 5 * 60 * 1000;
-const DANCES: [&str; 3] = ["baila-suave", "baila", "baila-fuerte"];
-/// Un baile dura cuatro golpes, de seis fotogramas cada uno.
-const LOOP: f64 = 4.;
+/// Cada estilo, de la canción más tranquila a la más movida.
+type Dances = [&'static str; 3];
+const NORMAL: Dances = ["baila-suave", "baila", "baila-fuerte"];
+const GOTHIC: Dances = ["gotica-lenta", "sombra", "gotica-industrial"];
+const INDUSTRIAL: Dances = ["baila-suave", "gotica-industrial", "baila-fuerte"];
+const METAL: Dances = ["sombra", "baila-fuerte", "metal"];
+/// Vueltas seguidas con el mismo estilo cuando lo elige la canción.
+const SPELL: u64 = 6;
+/// Fotogramas por golpe. Un baile dura los golpes que quepan en su clip.
 const STEPS: f64 = 6.;
+/// Sin nada puesto, cada tanto llama a quien mira.
+const CALLS_MS: u64 = 45_000;
 /// Por encima de esto se baila un paso cada dos golpes.
 const FAST: f32 = 150.;
 
@@ -37,6 +51,63 @@ fn frames(clip: &str) -> u16 {
         .iter()
         .find(|(name, _)| *name == clip)
         .map_or(1, |(_, count)| *count)
+}
+
+fn beats(dance: &str) -> f64 {
+    f64::from(frames(dance)) / STEPS
+}
+
+/// Los estilos entre los que alterna: `style` es el de Ajustes (0, según la
+/// canción).
+fn styles(style: u8, genre: &str) -> [Dances; 2] {
+    let genre = genre.to_lowercase();
+    let any = |words: &[&str]| words.iter().any(|w| genre.contains(w));
+    match style {
+        1 => [NORMAL; 2],
+        2 => [GOTHIC; 2],
+        3 => [INDUSTRIAL; 2],
+        4 => [METAL; 2],
+        // El orden importa: «gothic rock» es antes gótico que rock.
+        _ if any(&["goth", "gótic", "gotic", "darkwave", "dark wave", "doom"]) => [GOTHIC; 2],
+        _ if any(&["rock", "metal", "punk", "grunge", "hardcore"]) => [METAL, GOTHIC],
+        _ if any(&[
+            "electr",
+            "house",
+            "techno",
+            "edm",
+            "industrial",
+            "dubstep",
+            "trance",
+            "drum",
+            "synth",
+            "hyperpop",
+            "rave",
+            "jungle",
+            "breakbeat",
+        ]) =>
+        {
+            [INDUSTRIAL, NORMAL]
+        }
+        _ if any(&[
+            "clas",
+            "clás",
+            "orchest",
+            "orquest",
+            "piano",
+            "opera",
+            "ópera",
+            "ambient",
+            "lofi",
+            "lo-fi",
+            "lo fi",
+            "chill",
+            "downtempo",
+        ]) =>
+        {
+            [GOTHIC, NORMAL]
+        }
+        _ => [NORMAL, GOTHIC],
+    }
 }
 
 /// Lo que ve Lily a su alrededor.
@@ -124,7 +195,9 @@ pub struct Actor {
     pulse: Pulse,
     energy: f32,
     dance: usize,
-    /// Vuelta del baile en la que se eligió `dance`.
+    styles: [Dances; 2],
+    /// Golpe en el que empezó esta vuelta del baile, y cuántas lleva.
+    from: f64,
     turn: u64,
     playing: bool,
     quiet_since: u64,
@@ -140,6 +213,8 @@ impl Actor {
             pulse: Pulse::new(now),
             energy: 0.4,
             dance: 1,
+            styles: [NORMAL; 2],
+            from: 0.,
             turn: 0,
             playing: false,
             quiet_since: now,
@@ -162,13 +237,16 @@ impl Actor {
         self.since = now.saturating_sub(1000);
     }
 
-    /// Se le hace clic: tres reacciones, una detrás de otra. Dormida, se
+    /// Se le hace clic: cuatro reacciones, una detrás de otra. Dormida, se
     /// sobresalta.
     pub fn click(&mut self, now: u64) {
         let asleep = self.clip == "dormida";
-        let which = if asleep { 2 } else { self.clicks % 3 };
+        let which = if asleep { 2 } else { self.clicks % 4 };
         self.clicks = which + 1;
-        self.act(now, ["clic-giro", "clic-risa", "clic-sorpresa"][which]);
+        self.act(
+            now,
+            ["clic-giro", "clic-risa", "clic-sorpresa", "guino"][which],
+        );
     }
 
     /// El motor avisa del ritmo.
@@ -182,7 +260,20 @@ impl Actor {
     /// Canción nueva: se olvida el pulso de la anterior.
     pub fn new_song(&mut self, now: u64) {
         self.pulse = Pulse::new(now);
+        self.from = 0.;
         self.turn = 0;
+    }
+
+    /// Cómo baila: lo elegido en Ajustes (0, según la canción) y el género.
+    /// El cambio se ve al acabar la vuelta.
+    pub fn style(&mut self, style: u8, genre: &str) {
+        self.styles = styles(style, genre);
+    }
+
+    /// El baile que toca en esta vuelta.
+    fn next_dance(&mut self) -> &'static str {
+        self.dance = dance(self.energy, self.dance);
+        self.styles[(self.turn / SPELL % 2) as usize][self.dance]
     }
 
     fn go(&mut self, now: u64, clip: &'static str) {
@@ -232,17 +323,27 @@ impl Actor {
         }
         if scene.playing && !scene.karaoke {
             let step = self.pulse.step(now);
-            let turn = (step / LOOP) as u64;
-            // El baile solo cambia al empezar una vuelta: así no pega saltos.
-            if turn != self.turn || !DANCES.contains(&self.clip) {
-                self.turn = turn;
-                self.dance = dance(self.energy, self.dance);
+            if step < self.from {
+                self.from = 0.;
             }
-            self.go(now, DANCES[self.dance]);
-            let frame = ((step % LOOP) * STEPS) as u16;
+            // El baile solo cambia al empezar una vuelta: así no pega saltos.
+            if !dances(self.clip) {
+                let dance = self.next_dance();
+                self.from = step - step % beats(dance);
+                self.go(now, dance);
+            }
+            while step - self.from >= beats(self.clip) {
+                // Tras un salto largo no se cuentan todas las vueltas.
+                let gone = beats(self.clip) * ((step - self.from) / beats(self.clip)).floor();
+                self.from += gone;
+                self.turn += 1;
+                let dance = self.next_dance();
+                self.go(now, dance);
+            }
+            let frame = ((step - self.from) * STEPS) as u16;
             return Pose {
                 clip: self.clip,
-                frame: frame.min(23),
+                frame: frame.min(frames(self.clip) - 1),
             };
         }
         let clip = match (scene.playing, scene.track, scene.gaze) {
@@ -259,6 +360,15 @@ impl Actor {
             _ => "quieta",
         };
         self.go(now, clip);
+        if clip == "quieta" && now.saturating_sub(self.since) >= CALLS_MS {
+            // Sin tocar `quiet_since`: a su hora se duerme igual.
+            self.gestures.push_back("llama");
+            self.go(now, "llama");
+            return Pose {
+                clip: "llama",
+                frame: 0,
+            };
+        }
         let frame = now.saturating_sub(self.since) * FPS / 1000 % u64::from(frames(clip));
         Pose {
             clip,
@@ -271,13 +381,19 @@ impl Actor {
         if scene.still || self.clip == "mirada" {
             return None;
         }
-        if DANCES.contains(&self.clip) {
+        if dances(self.clip) {
             let half = if self.pulse.rate() > FAST { 2. } else { 1. };
             let ms = 60_000. * half / f64::from(self.pulse.rate().max(40.)) / STEPS;
             return Some((ms as u64).clamp(66, 250));
         }
         Some(1000 / FPS)
     }
+}
+
+fn dances(clip: &str) -> bool {
+    [NORMAL, GOTHIC, INDUSTRIAL, METAL]
+        .iter()
+        .any(|style| style.contains(&clip))
 }
 
 /// Suave, normal o fuerte. Entre un paso y otro hay margen, para que una
@@ -312,61 +428,6 @@ pub fn greeting(hour: u32) -> &'static str {
         5..=11 => "saluda-manana",
         12..=19 => "saluda-tarde",
         _ => "saluda-noche",
-    }
-}
-
-/// El traje que va con un género, si alguno le queda.
-pub fn dressed_for(genre: &str) -> Option<&'static str> {
-    let genre = genre.to_lowercase();
-    let any = |words: &[&str]| words.iter().any(|w| genre.contains(w));
-    // El orden importa: «lo-fi house» es antes lo-fi que electrónica.
-    if any(&[
-        "lofi",
-        "lo-fi",
-        "lo fi",
-        "chill",
-        "ambient",
-        "downtempo",
-        "study",
-    ]) {
-        Some("lofi")
-    } else if any(&[
-        "classic", "clásic", "clasic", "orchest", "orquest", "piano", "opera", "ópera", "baroque",
-        "barroc", "symphon", "sinfón", "chamber",
-    ]) && !any(&["rock"])
-    {
-        Some("clasica")
-    } else if any(&[
-        "electr",
-        "house",
-        "techno",
-        "edm",
-        "dance",
-        "dubstep",
-        "trance",
-        "drum",
-        "synth",
-        "hyperpop",
-        "rave",
-        "jungle",
-        "breakbeat",
-        "disco",
-    ]) {
-        Some("electronica")
-    } else if any(&["rock", "metal", "punk", "grunge", "hardcore"]) {
-        Some("rock")
-    } else {
-        None
-    }
-}
-
-/// El traje de la temporada; `day` del 1 al 31.
-pub fn dressed_for_season(month: u32, day: u32) -> Option<&'static str> {
-    match (month, day) {
-        (12, _) | (1, ..=6) => Some("navidad"),
-        (10, 15..) | (11, 1) => Some("halloween"),
-        (6..=8, _) => Some("verano"),
-        _ => None,
     }
 }
 
@@ -463,6 +524,57 @@ mod tests {
     }
 
     #[test]
+    fn the_song_picks_the_style() {
+        assert_eq!(styles(0, "Gothic Rock")[0], GOTHIC);
+        assert_eq!(styles(0, "Thrash Metal")[0], METAL);
+        assert_eq!(styles(0, "Techno")[0], INDUSTRIAL);
+        assert_eq!(styles(0, "Reggaeton"), [NORMAL, GOTHIC]);
+        assert_eq!(styles(0, "Música clásica")[0], GOTHIC);
+        // Lo elegido en Ajustes manda, y un número raro es «según la canción».
+        assert_eq!(styles(4, "Piano"), [METAL; 2]);
+        assert_eq!(styles(99, ""), [NORMAL, GOTHIC]);
+    }
+
+    /// Con bailes de cuatro y de seis golpes, cada uno empieza por el
+    /// principio, acaba entero y no se salta fotogramas.
+    #[test]
+    fn long_and_short_dances_follow_each_other_without_jumps() {
+        let mut lily = Actor::new(0);
+        lily.style(0, "Pop");
+        lily.pose(0, &PLAY);
+        let mut last = lily.pose(3_000, &PLAY);
+        let mut seen = Vec::new();
+        for t in (3_000..90_000).step_by(20) {
+            lily.beat(t, 120., (t % 500) as f32 / 500., 0.5);
+            let pose = lily.pose(t, &PLAY);
+            if !seen.contains(&pose.clip) {
+                seen.push(pose.clip);
+            }
+            let next = (last.frame + 1) % frames(last.clip);
+            assert!(
+                pose == last || (pose.frame == next && (next == 0 || pose.clip == last.clip)),
+                "{last:?} -> {pose:?}"
+            );
+            last = pose;
+        }
+        assert_eq!(seen, ["baila", "sombra"]);
+    }
+
+    #[test]
+    fn alone_she_calls_and_still_falls_asleep() {
+        let mut lily = Actor::new(0);
+        let mut calls = 0;
+        let mut before = "";
+        for t in (0..SLEEPY_MS).step_by(80) {
+            let clip = lily.pose(t, &NOTHING).clip;
+            calls += u32::from(clip == "llama" && before != "llama");
+            before = clip;
+        }
+        assert!((5..=6).contains(&calls), "{calls}");
+        assert_eq!(lily.pose(SLEEPY_MS + 2_500, &NOTHING).clip, "dormida");
+    }
+
+    #[test]
     fn pause_sits_and_later_sleeps() {
         let mut lily = Actor::new(0);
         lily.pose(0, &PLAY);
@@ -493,16 +605,22 @@ mod tests {
     }
 
     #[test]
-    fn three_different_reactions() {
+    fn four_different_reactions() {
         let mut lily = Actor::new(0);
         let mut seen = Vec::new();
-        for i in 0..4 {
+        for i in 0..5 {
             lily.click(i * 100);
             seen.push(lily.pose(i * 100, &NOTHING).clip);
         }
         assert_eq!(
             seen,
-            ["clic-giro", "clic-risa", "clic-sorpresa", "clic-giro"]
+            [
+                "clic-giro",
+                "clic-risa",
+                "clic-sorpresa",
+                "guino",
+                "clic-giro"
+            ]
         );
     }
 
@@ -567,16 +685,7 @@ mod tests {
     }
 
     #[test]
-    fn clothes() {
-        assert_eq!(dressed_for("Lo-Fi House"), Some("lofi"));
-        assert_eq!(dressed_for("Classic Rock"), Some("rock"));
-        assert_eq!(dressed_for("Música clásica"), Some("clasica"));
-        assert_eq!(dressed_for("Drum & Bass"), Some("electronica"));
-        assert_eq!(dressed_for("Reggaeton"), None);
-        assert_eq!(dressed_for_season(12, 24), Some("navidad"));
-        assert_eq!(dressed_for_season(1, 7), None);
-        assert_eq!(dressed_for_season(10, 31), Some("halloween"));
-        assert_eq!(dressed_for_season(7, 1), Some("verano"));
+    fn greetings() {
         assert_eq!(
             [6, 15, 23, 2].map(greeting),
             [

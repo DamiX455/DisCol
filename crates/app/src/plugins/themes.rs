@@ -1,7 +1,8 @@
 //! QuickCSS es una lista de colores. No se ejecutan selectores, URL ni @import.
-use super::config::{LIMIT, Result};
+use super::config::{Config, LIMIT, Result};
 use crate::{AppWindow, Theme};
 use slint::{Color, ComponentHandle};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -13,6 +14,7 @@ macro_rules! palette {
             $(to.$set(from.$get());)*
             to.set_vision(from.get_vision());
             to.set_movement(from.get_movement());
+            to.set_motion_level(from.get_motion_level());
             to.set_speed_percent(from.get_speed_percent());
             to.set_open_popups(from.get_open_popups());
             to.set_avatar_shape(from.get_avatar_shape());
@@ -219,6 +221,60 @@ pub fn connect(s: &crate::Settings<'_>) {
             .map(|rgb| Color::from_argb_encoded(0xff000000 | rgb))
             .unwrap_or_default()
     });
+    s.on_image_save(|dark, light| save_pair(&dark, &light).is_ok());
+    s.on_image_undo(|| undo_pair().is_ok());
+}
+
+/// Lo que había antes de «Guardar los dos temas».
+struct Before {
+    css: String,
+    appearance: super::appearance::Appearance,
+    store_theme: Option<(String, String, String)>,
+}
+
+thread_local! {
+    static UNDO: RefCell<Option<Before>> = const { RefCell::new(None) };
+}
+
+/// El tema oscuro en su ranura y el claro en la suya; el modo (oscuro,
+/// claro o como Windows) se queda como estaba.
+fn save_pair(dark: &str, light: &str) -> Result<()> {
+    let (dark, light) = (normalize(dark)?, normalize(light)?);
+    let mut cfg = Config::load()?;
+    let before = Before {
+        css: cfg.css.clone(),
+        appearance: cfg.appearance.clone(),
+        store_theme: cfg.store_theme.clone(),
+    };
+    let mode = cfg.appearance.mode;
+    for (slot, css) in [(0, dark), (1, light)] {
+        cfg.appearance.mode = slot;
+        cfg.resolve_mode();
+        cfg.css = css;
+        cfg.store_theme = None;
+    }
+    cfg.appearance.mode = mode;
+    cfg.resolve_mode();
+    cfg.save()?;
+    super::activate(cfg.runtime());
+    UNDO.set(Some(before));
+    Ok(())
+}
+
+/// Las dos ranuras como estaban; el modo y la temporada, los de ahora.
+fn undo_pair() -> Result<()> {
+    let before = UNDO.take().ok_or(t!("No hay nada que deshacer."))?;
+    let mut cfg = Config::load()?;
+    let (mode, season) = (cfg.appearance.mode, cfg.appearance.season);
+    cfg.css = before.css;
+    cfg.appearance = before.appearance;
+    cfg.store_theme = before.store_theme;
+    cfg.appearance.mode = mode;
+    cfg.appearance.season = season;
+    cfg.resolve_mode();
+    cfg.save()?;
+    super::activate(cfg.runtime());
+    Ok(())
 }
 
 #[test]

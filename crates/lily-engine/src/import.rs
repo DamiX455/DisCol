@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::lists::{MAX_IMPORT, Read, Wanted};
 use crate::net::{Kind, Net, Result, encode};
-use crate::sources::Sources;
+use crate::sources::{Hit, Sources};
 use crate::text;
 
 const MAX_PAGE: u64 = 3 << 20;
@@ -404,18 +404,20 @@ fn look(sources: &Sources, source: Source, want: &Wanted) -> Result<Option<Track
     if question.is_empty() {
         return Ok(None);
     }
-    let list = sources.search(source, question, 10, 0)?;
+    let list = sources.hits(source, question, 10, 0)?;
     Ok(best(want, list))
 }
 
-fn best(want: &Wanted, list: Vec<Track>) -> Option<Track> {
+fn best(want: &Wanted, list: Vec<Hit>) -> Option<Track> {
     list.into_iter()
-        .map(|t| {
+        // Una subida sin verificar que se llama igual puede no ser esa.
+        .filter(|h| h.sure)
+        .map(|h| {
             let score = text::likeness(
                 (&want.title, &want.artist, want.dur_ms),
-                (&t.title, &t.artist, t.dur_ms),
+                (&h.track.title, &h.track.artist, h.track.dur_ms),
             );
-            (score, t)
+            (score, h.track)
         })
         .filter(|(score, _)| *score >= 0.7)
         .max_by(|a, b| a.0.total_cmp(&b.0))
@@ -532,11 +534,22 @@ mod tests {
             ..Default::default()
         };
         let list = vec![
-            track("1", "Río", "Otra"),
-            track("2", "Río (Remix)", "Ana"),
-            track("3", "Rio", "Ana"),
+            track("1", "Río", "Otra").into(),
+            track("2", "Río (Remix)", "Ana").into(),
+            track("3", "Rio", "Ana").into(),
         ];
         assert_eq!(best(&want, list).unwrap().id, "3");
-        assert!(best(&want, vec![track("1", "Río", "Otra")]).is_none());
+        assert!(best(&want, vec![track("1", "Río", "Otra").into()]).is_none());
+        // La subió cualquiera, con su nombre en el título.
+        let upload = Hit {
+            sure: false,
+            ..track("4", "Ana - Río", "Fan").into()
+        };
+        let checked = Hit {
+            sure: true,
+            ..upload.clone()
+        };
+        assert!(best(&want, vec![upload]).is_none());
+        assert_eq!(best(&want, vec![checked]).unwrap().id, "4");
     }
 }

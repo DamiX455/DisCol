@@ -3,6 +3,7 @@ import { Theme } from "../theme.slint";
 import { Settings, Action, ChipSet, Field, Card, Heading, Hint, Rule, Segmented } from "settings-controls.slint";
 import { Glyphs, KeyAction, LineIcon } from "common.slint";
 import { ColorPicker } from "color-picker.slint";
+import { TrazoLoader } from "trazo.slint";
 
 // Una paleta: su color en un punto y el nombre. Todas miden lo mismo.
 component PaletteTile inherits Rectangle {
@@ -33,6 +34,72 @@ component PaletteTile inherits Rectangle {
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
+// Muestra de un tema sacado de una imagen: una ventana en pequeño.
+// `colors`: carril, lista, chat, texto, texto suave, enlace, botón y tinta.
+component ThemeSample inherits Rectangle {
+    in property <string> name;
+    in property <[color]> colors;
+    callback clicked();
+    horizontal-stretch: 1;
+    min-width: 0px;
+    height: 112px;
+    border-radius: Theme.corner(10px);
+    background: root.colors[2];
+    accessible-role: button;
+    accessible-label: @tr("Probar el tema {}", root.name);
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 0px;
+        width: 16px;
+        background: root.colors[0];
+        border-top-left-radius: root.border-radius;
+        border-bottom-left-radius: root.border-radius;
+    }
+    side := Rectangle {
+        x: 16px;
+        width: parent.width * 0.24;
+        background: root.colors[1];
+        for row in 3: Rectangle {
+            x: 8px;
+            y: 14px + row * 16px;
+            width: max(8px, parent.width - (row == 1 ? 18px : 28px));
+            height: 6px;
+            border-radius: 3px;
+            background: root.colors[4];
+        }
+    }
+    VerticalLayout {
+        x: side.x + side.width + 10px;
+        width: max(0px, root.width - self.x - 10px);
+        height: parent.height;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 5px;
+        alignment: center;
+        Text { text: root.name; color: root.colors[3]; font-weight: Theme.weight-bold; overflow: elide; }
+        Text { text: "Lily"; color: root.colors[5]; font-size: Theme.font-size-small; font-weight: Theme.weight-title; }
+        Rectangle { height: 6px; border-radius: 3px; background: root.colors[3].with-alpha(0.82); }
+        Rectangle { height: 6px; border-radius: 3px; background: root.colors[4].with-alpha(0.7); }
+        HorizontalLayout {
+            alignment: start;
+            Rectangle {
+                width: 44px;
+                height: 22px;
+                border-radius: Theme.corner(6px);
+                background: root.colors[6];
+                Text { text: "Aa"; color: root.colors[7]; font-size: Theme.font-size-small; font-weight: Theme.weight-title; }
+            }
+        }
+    }
+    Rectangle {
+        border-radius: root.border-radius;
+        border-width: touch.has-hover ? 2px : 1px;
+        border-color: touch.has-hover ? Theme.accent : Theme.hairline;
+    }
+    KeyAction { ring: root.border-radius; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
 export component ThemesEditor inherits VerticalLayout {
     Card {
         Heading { text: @tr("Apariencia"); }
@@ -53,6 +120,85 @@ export component ThemesEditor inherits VerticalLayout {
         }
         Hint { text: @tr("Por fecha se activa verano de junio a agosto, Halloween en octubre y Navidad en diciembre. Al terminar vuelve tu tema."); }
         if Theme.active-season != 0: Hint { text: @tr("La temporada cubre los colores de tu tema. Apágala para ver los cambios que guardes."); }
+    }
+    // Una foto del equipo: dos temas que se leen (`theme_image.rs`).
+    Card {
+        Heading { text: @tr("Tema desde una imagen"); }
+        Hint { text: @tr("De una foto de tu equipo salen un tema oscuro y otro claro que se leen bien."); }
+        HorizontalLayout {
+            spacing: 10px;
+            Action {
+                label: Settings.image-state == 1 ? @tr("Leyendo…") : @tr("Elegir imagen…");
+                primary: true;
+                enabled: Settings.image-state != 1;
+                clicked => { Settings.image-pick(); }
+            }
+            if Settings.image-state == 1: TrazoLoader { }
+            Text {
+                horizontal-stretch: 1;
+                text: Settings.image-name;
+                color: Theme.text-muted;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+        }
+        if Settings.image-state == 3: Hint { text: Settings.image-error; color: Theme.danger; }
+        if Settings.image-state == 2: HorizontalLayout {
+            spacing: 10px;
+            ThemeSample {
+                name: @tr("Oscuro");
+                colors: Settings.image-dark-swatch;
+                clicked => { Settings.action("preview", Settings.image-dark, ""); }
+            }
+            ThemeSample {
+                name: @tr("Claro");
+                colors: Settings.image-light-swatch;
+                clicked => { Settings.action("preview", Settings.image-light, ""); }
+            }
+        }
+        if Settings.image-state == 2: Hint { text: @tr("Toca una muestra para verla en toda la app sin guardar."); }
+        if Settings.image-state == 2 || Settings.image-can-undo: FlexboxLayout {
+            flex-direction: row;
+            flex-wrap: wrap;
+            spacing: 8px;
+            if Settings.image-state == 2: Action {
+                width: self.preferred-width;
+                label: @tr("Guardar los dos temas");
+                primary: true;
+                clicked => {
+                    if Settings.image-save(Settings.image-dark, Settings.image-light) {
+                        Settings.image-can-undo = true;
+                        Settings.action("page", "", "");
+                        Settings.error = false;
+                        Settings.status = @tr("Temas guardados: el oscuro y el claro.");
+                    } else {
+                        Settings.error = true;
+                        Settings.status = @tr("No se pudieron guardar los temas.");
+                    }
+                }
+            }
+            if Settings.image-state == 2: Action {
+                width: self.preferred-width;
+                label: @tr("Descartar la prueba");
+                clicked => { Settings.action("page", "", ""); }
+            }
+            if Settings.image-can-undo: Action {
+                width: self.preferred-width;
+                label: @tr("Deshacer");
+                clicked => {
+                    if Settings.image-undo() {
+                        Settings.image-can-undo = false;
+                        Settings.action("page", "", "");
+                        Settings.error = false;
+                        Settings.status = @tr("Colores de antes recuperados.");
+                    } else {
+                        Settings.error = true;
+                        Settings.status = @tr("No se pudo deshacer.");
+                    }
+                }
+            }
+            Action { width: self.preferred-width; label: @tr("Compartir tema"); clicked => { Theme.share-theme(false); } }
+        }
     }
     spacing: 14px;
     palettes := Card {

@@ -33,7 +33,7 @@ Para mostrar el fotograma local j, buscar el nombre recorriendo registros de 48 
 
 ## Reproducción
 
-Los ocho trajes son `base`, `rock`, `lofi`, `electronica`, `clasica`, `navidad`, `halloween` y `verano`. Todos llevan pelo largo y las mismas claves.
+Hay un solo paquete, `base.lily`, con un solo aspecto.
 
 | Claves | Fotogramas | Uso |
 |---|---:|---|
@@ -44,7 +44,9 @@ Los ocho trajes son `base`, `rock`, `lofi`, `electronica`, `clasica`, `navidad`,
 | canta, saluda-manana, saluda-tarde, saluda-noche, asoma, clic-giro | 24 | Gesto de 2 s |
 | clic-risa, clic-sorpresa | 18 | Gesto de 1,5 s |
 | mirada | 9 | Poses de izquierda a derecha, filas arriba, centro y abajo, desde la perspectiva del espectador |
+| gotica-lenta, sombra | 36 | Baile de seis tiempos |
+| gotica-industrial, metal | 24 | Baile de cuatro tiempos |
+| llama | 24 | Gesto de 2 s, sola y sin música |
+| guino | 18 | Gesto de 1,5 s, cuarta reacción al clic |
 
-Los gestos empiezan en la pose inicial de `quieta`. Al terminar, volver al índice 0 de `quieta`. La última clave de cierre de Blender se omite. Con movimiento reducido se puede mostrar `quieta` en 0. La mirada central es 4. Para sincronizar bailes usar `floor(6 * (tiempo_mod_4 + fase))`, con tiempo entero de 0 a 3 y fase en [0,1). A 120 BPM equivale a 12 fps.
-
-Solo `base.lily` incluye seis juegos adicionales de las mismas claves con los prefijos `coleta/`, `trenzas/`, `gafas/`, `gorro/`, `auriculares/` y `lazo/`. Por ejemplo, `trenzas/baila`. Cada variante incluye el cuerpo entero y se elige individualmente. En `auriculares/se-pone-auriculares` ajusta los que ya lleva.
+Los gestos empiezan en la pose inicial de `quieta`. Al terminar, volver al índice 0 de `quieta`. La última clave de cierre de Blender se omite. Con movimiento reducido se puede mostrar `quieta` en 0. La mirada central es 4. Para sincronizar bailes usar `floor(6 * (tiempo_mod_T + fase))`, con T los tiempos del clip (4 o 6) y fase en [0,1). A 120 BPM equivale a 12 fps.

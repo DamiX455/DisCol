@@ -154,11 +154,6 @@ def marca_todo(p, escribir):
         corto = anota(f, viejo, nuevo, lista)
         for l, es in marca_rust.extrae(nuevo, corta, reglas.Rust):
             de_rust.setdefault(es, f"{corto}:{l}")
-    # Los nombres de los fondos que trae la app (`src/animated_bg/catalog.rs`).
-    fondos = p.raiz / "crates/app/res/fondos/lista.json"
-    if fondos.exists():
-        for f in json.loads(lee(fondos)):
-            de_rust.setdefault(f["nombre"], "crates/app/res/fondos/lista.json")
     # Un .slint que compara con lo que Rust enseña deja de acertar al traducirlo.
     for f in p.slint():
         for l, linea in enumerate(lee(f).split("\n"), 1):

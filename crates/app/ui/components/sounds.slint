@@ -31,8 +31,10 @@ export global SoundOps {
     // Ajustes: los que tienen sonido propio y la búsqueda.
     in-out property <[SoundRow]> rows;
     in-out property <[SoundRow]> found;
+    // Familia de sonidos: 0 la de DisCol, 1 la anterior.
+    in-out property <int> family;
     // "load" | "search" | "open" | "close" | "pick" | "file" | "listen" |
-    // "level" | "mute" | "row-listen" | "row-remove"
+    // "level" | "mute" | "row-listen" | "row-remove" | "family"
     callback action(string, string, int);
 }
 
@@ -243,6 +245,14 @@ export component SoundsCard inherits Card {
     init => { SoundOps.action("load", "", 0); }
     Heading { text: @tr("Sonidos de DisCol"); }
     Hint { text: @tr("Puedes escuchar un sonido aunque esté desactivado. El volumen se aplica también a tus archivos propios."); }
+    Label { text: @tr("Familia de sonidos"); }
+    Segmented {
+        label: @tr("Familia de sonidos");
+        options: [@tr("DisCol"), @tr("Anteriores")];
+        current: SoundOps.family;
+        picked(i) => { SoundOps.action("family", "", i); }
+    }
+    Hint { text: @tr("DisCol: suaves y de una misma familia para mensajes, menciones, llamadas, compartir y errores. Los demás no cambian."); }
     for sound[i] in [
         @tr("Llamada entrante"), @tr("Llamada saliente"), @tr("Entrar en la llamada"),
         @tr("Salir de la llamada"), @tr("Colgar"), @tr("Silenciar el micrófono"),

@@ -253,7 +253,6 @@ Borrar sus mensajes recientes	Delete their recent messages	Excluir as mensagens 
 Bosque	Forest	Floresta
 Bot añadido	Bot added	Bot adicionado
 Botón	Button	Botão
-Brasas	Embers	Brasas
 Burbujas de mensaje	Message bubbles	Balões de mensagem
 Busca a alguien por su nombre	Search for someone by name	Busque alguém pelo nome
 Busca entre tus mensajes directos y en tus servidores.	Search your direct messages and servers.	Busque nas suas mensagens diretas e nos seus servidores.
@@ -383,7 +382,6 @@ Conectado · {} ms	Connected · {} ms	Conectado · {} ms
 Conectando con el vídeo…	Connecting to the video…	Conectando ao vídeo…
 Conectando…	Connecting…	Conectando…
 Conectar	Connect	Conectar
-Configuración	General	Configuração
 Configuración actualizaciones versión	General updates version	Configuração atualizações versão
 Configuración exportar importar JSON copia seguridad restaurar Vencord	General export import JSON backup restore Vencord	Configuração exportar importar JSON backup cópia restaurar Vencord
 Configuración usuario correo cuenta	General user email account	Configuração usuário e-mail conta
@@ -514,9 +512,7 @@ Discord rechazó la conexión de voz	Discord rejected the voice connection	O Dis
 Discord respondió con el error {}.	Discord responded with error {}.	O Discord respondeu com o erro {}.
 Discord solo los permite con Nitro y tu cuenta no lo tiene (Nitro Basic no los incluye). En este servidor se ven los de tu perfil.	Discord only allows them with Nitro and your account doesn't have it (Nitro Basic doesn't include them). This server shows the ones from your profile.	O Discord só permite com Nitro e sua conta não tem (o Nitro Basic não inclui). Neste servidor aparecem os do seu perfil.
 Discord tardó demasiado en responder.	Discord took too long to respond.	O Discord demorou demais para responder.
-Diseño de la app	App layout	Layout do app
 Diseño de la app extensiones complementos	App layout extensions add-ons	Layout do app extensões complementos
-Diseño visual	Visual design	Design visual
 Diseño visual colores paleta acento QuickCSS	Visual design colors palette accent QuickCSS	Design visual cores paleta destaque QuickCSS
 Diseño visual letras tipografía fuentes estilo nombre fondos OLED transparencia paneles servidores canales chat miembros cabecera editor llamada avatares forma tamaño redondeo esquinas grosor roles gris daltonismo protanopia deuteranopia tritanopia	Visual design letters typography fonts name style backgrounds OLED transparency panels servers channels chat members header composer call avatars shape size rounding corners weight roles gray color blindness protanopia deuteranopia tritanopia	Design visual letras tipografia fontes estilo nome fundos OLED transparência painéis servidores canais chat membros cabeçalho editor chamada avatares forma tamanho arredondamento cantos espessura cargos cinza daltonismo protanopia deuteranopia tritanopia
 Distribución y DisCol	Layout and DisCol	Layout e DisCol
@@ -606,7 +602,6 @@ Elige una respuesta	Choose an answer	Escolha uma resposta
 Elimina parámetros de rastreo de los enlaces antes de enviar.	Removes tracking parameters from links before sending.	Remove parâmetros de rastreamento dos links antes de enviar.
 Eliminar a {}	Remove {}	Remover {}
 Eliminar amigo	Remove friend	Desfazer amizade
-Elástico	Elastic	Elástico
 Emoji borrado	Emoji deleted	Emoji excluído
 Emoji creado	Emoji created	Emoji criado
 Emoji del estado	Status emoji	Emoji do status
@@ -838,7 +833,7 @@ Iniciar con Windows	Start with Windows	Iniciar com o Windows
 Iniciar sesión	Log In	Entrar
 Iniciaste una llamada que duró {}.	You started a call that lasted {}.	Você iniciou uma chamada que durou {}.
 Iniciaste una llamada.	You started a call.	Você iniciou uma chamada.
-Inicio	Startup	Inicialização
+Inicio	Home	Início
 Inicio cancelado en el móvil; nuevo código…	Login cancelled on the phone; new code…	Entrada cancelada no celular; novo código…
 Insertar enlaces	Embed links	Inserir links
 Instagram	Instagram	Instagram
@@ -1436,7 +1431,6 @@ Roles exentos	Exempt roles	Cargos isentos
 Roles quitados	Roles removed	Cargos removidos
 Roles y permisos	Roles and permissions	Cargos e permissões
 Ruso	Russian	Russo
-Rápido	Fast	Rápido
 SPOILER	SPOILER	SPOILER
 Sala de voz	Voice room	Sala de voz
 Saliendo…	Leaving…	Saindo…
@@ -2833,7 +2827,6 @@ Añadir una carpeta	Add a folder	Adicionar uma pasta
 Aún no has escuchado nada	You haven't listened to anything yet	Você ainda não ouviu nada
 Aún no hay bastante historial tuyo para comparar.	There isn't enough of your history to compare yet.	Ainda não há histórico seu suficiente para comparar.
 Aún no hay favoritas	No favorites yet	Ainda não há favoritas
-Baila con el ritmo de la canción, se sienta en la carátula si la pausas y se duerme si pasan 5 minutos sin música. Tócala: tiene tres reacciones.	She dances to the song's beat, sits on the cover when you pause and falls asleep after 5 minutes without music. Click her: she has three reactions.	Ela dança no ritmo da música, senta na capa quando você pausa e dorme depois de 5 minutos sem música. Clique nela: tem três reações.
 Bailar al ritmo	Dance to the beat	Dançar no ritmo
 Bajar un puesto	Move down	Descer uma posição
 Banda sonora	Soundtrack	Trilha sonora
@@ -2843,7 +2836,6 @@ Borrar el texto	Clear the text	Apagar o texto
 Botones y enlaces toman el color de la canción mientras suena.	Buttons and links take on the song's color while it plays.	Botões e links assumem a cor da música enquanto ela toca.
 Busca por un trozo de letra	Search by a bit of the lyrics	Busque por um trecho da letra
 Buscando cada canción…	Looking for each song…	Procurando cada música…
-Buscando emisoras…	Looking for stations…	Procurando rádios…
 Buscando las canciones de la lista…	Looking for the playlist's songs…	Procurando as músicas da playlist…
 Buscar en LilyMusic	Search LilyMusic	Buscar no LilyMusic
 Buscar repetidas	Find duplicates	Procurar repetidas
@@ -2856,7 +2848,6 @@ Cambiarse según el género de la canción	Change outfit by song genre	Trocar de
 Canciones	Songs	Músicas
 Canción sin título	Untitled song	Música sem título
 Canción {} de {}	Song {} of {}	Música {} de {}
-Canción, artista o emisora	Song, artist or station	Música, artista ou rádio
 Carpetas de tu música	Your music folders	Pastas da sua música
 Catálogo con licencia libre. Pide una clave gratuita, la tuya.	Freely licensed catalog. It needs a free key of your own.	Catálogo com licença livre. Pede uma chave gratuita, a sua.
 Cerrar el motor tras 5 minutos parado	Close the engine after 5 idle minutes	Fechar o motor após 5 minutos parado
@@ -2864,7 +2855,6 @@ Clave de cliente de Jamendo (client_id)	Jamendo client key (client_id)	Chave de 
 Clave guardada en Windows	Key saved in Windows	Chave salva no Windows
 Clásica	Classical	Clássica
 Cola	Queue	Fila
-Coleta	Ponytail	Rabo de cavalo
 Compartir lo que escuchas en tu perfil de Discord	Share what you listen to on your Discord profile	Compartilhar o que você ouve no seu perfil do Discord
 Compartir lo que escucho	Share what I'm listening to	Compartilhar o que eu ouço
 Compatibilidad	Compatibility	Compatibilidade
@@ -2880,8 +2870,6 @@ Cuatro como mucho.	Four at most.	Quatro no máximo.
 Código copiado.	Code copied.	Código copiado.
 DJ	DJ	DJ
 Datos no válidos.	Invalid data.	Dados inválidos.
-De casa	House	De casa
-De diario	Everyday	Do dia a dia
 De dónde sale la música	Where the music comes from	De onde vem a música
 Dejar de seguir	Stop following	Parar de seguir
 Devuelve su memoria a Windows. Al dar a reproducir tarda un instante en volver.	Gives its memory back to Windows. It takes a moment to return when you press play.	Devolve a memória ao Windows. Ao tocar, demora um instante para voltar.
@@ -2948,13 +2936,9 @@ Favoritas	Favorites	Favoritas
 Febrero	February	Fevereiro
 Fin de la partida	Game over	Fim da partida
 Fuentes	Sources	Fontes
-Fuentes libres y la música de tu disco. Parte de la música comercial no está.	Free sources and the music on your drive. Some commercial music isn't here.	Fontes livres e a música do seu disco. Parte da música comercial não está.
-Funciona con los trozos que llevan el título de la canción y con cualquier verso de las letras que ya hayas abierto aquí. Si la canción no está en tus fuentes, se dice.	Works with bits that contain the song's title and with any line from lyrics you've already opened here. If the song isn't in your sources, you'll be told.	Funciona com trechos que têm o título da música e com qualquer verso das letras que você já abriu aqui. Se a música não estiver nas suas fontes, isso é avisado.
 Fundido	Crossfade	Transição
 Fundido entre canciones	Crossfade between songs	Transição entre músicas
-Gafas	Glasses	Óculos
 Gana {}	{} wins	{} venceu
-Gorro	Beanie	Gorro
 Grabaciones con permiso: sellos libres, conciertos y música clásica.	Recordings shared with permission: free labels, concerts and classical music.	Gravações com permissão: selos livres, shows e música clássica.
 Graves	Bass	Graves
 Guardada	Saved	Salva
@@ -2984,11 +2968,9 @@ La letra sale cuando acabe la adivinanza.	Lyrics show once the guessing ends.	A 
 La que use Windows	Whichever Windows uses	A que o Windows usar
 Las que reciba en el chat la tarjeta de la canción que suena.	The ones the current song's card gets in the chat.	As que o cartão da música atual receber no chat.
 Latina	Latin	Latina
-Lazo	Bow	Laço
 Leyendo la carpeta…	Reading the folder…	Lendo a pasta…
 Lily está oculta.	Lily is hidden.	A Lily está oculta.
 LilyMusic deja siempre un velo detrás del texto para que se lea.	LilyMusic always keeps a veil behind the text so it stays readable.	O LilyMusic sempre deixa um véu atrás do texto para dar leitura.
-LilyMusic usa fuentes abiertas y tu propia música: sin anuncios y sin cuenta. Por eso la mayoría de los éxitos comerciales no están.	LilyMusic uses open sources and your own music: no ads and no account. That's why most commercial hits aren't here.	O LilyMusic usa fontes abertas e a sua própria música: sem anúncios e sem conta. Por isso a maioria dos sucessos comerciais não está.
 LilyMusic · Barra	LilyMusic · Bar	LilyMusic · Barra
 LilyMusic · Ventana	LilyMusic · Window	LilyMusic · Janela
 Lista guardada: {}.	Playlist saved: {}.	Playlist salva: {}.
@@ -3001,9 +2983,7 @@ Lo que cada uno publica en su perfil de Discord.	What each person publishes on t
 Lo que pongas saldrá aquí. Se puede apagar en Ajustes.	What you play shows up here. You can turn it off in Settings.	O que você tocar aparece aqui. Dá para desligar em Ajustes.
 Lo que ven los demás	What others see	O que os outros veem
 Lo ve quien puede ver tu estado. Los juegos se reconocen solo por el nombre del programa, cada 20 segundos. La música sale con su título, su artista y un código para que otro DisCol pueda seguirla. En «Invisible» no se publica nada.	Visible to anyone who can see your status. Games are recognized only by program name, every 20 seconds. Music shows its title, its artist and a code so another DisCol can follow it. Nothing is published while “Invisible”.	Vê quem pode ver seu status. Os jogos são reconhecidos só pelo nome do programa, a cada 20 segundos. A música sai com título, artista e um código para que outro DisCol possa segui-la. Em “Invisível” nada é publicado.
-Lo-fi	Lo-fi	Lo-fi
 Los archivos de tus carpetas: MP3, FLAC, OGG, Opus, WAV y M4A.	The files in your folders: MP3, FLAC, OGG, Opus, WAV and M4A.	Os arquivos das suas pastas: MP3, FLAC, OGG, Opus, WAV e M4A.
-Los peinados y accesorios van con la ropa de casa y en las poses principales; con otro traje se guardan hasta que vuelva a la suya.	Hairstyles and accessories go with her house outfit and the main poses; with another outfit they wait until she's back in it.	Penteados e acessórios vão com a roupa de casa e nas poses principais; com outra roupa ficam guardados até ela voltar à dela.
 Marcador al chat	Score to chat	Placar no chat
 Marzo	March	Março
 Mayo	May	Maio
@@ -3026,7 +3006,6 @@ Nadie ha votado todavía.	Nobody has voted yet.	Ninguém votou ainda.
 Ningún artista ni género en común: hay mucho por descubrir.	No artists or genres in common: plenty to discover.	Nenhum artista ou gênero em comum: há muito para descobrir.
 No está lily-engine.exe junto a DisCol.exe. Vuelve a instalar DisCol para recuperarlo.	lily-engine.exe isn't next to DisCol.exe. Reinstall DisCol to get it back.	O lily-engine.exe não está junto ao DisCol.exe. Reinstale o DisCol para recuperá-lo.
 No están en tus fuentes ({})	Not in your sources ({})	Não estão nas suas fontes ({})
-No hay emisoras ahora. Revisa la conexión o enciende la fuente en Ajustes.	No stations right now. Check your connection or turn the source on in Settings.	Sem rádios agora. Confira a conexão ou ligue a fonte em Ajustes.
 No hay salida de sonido.	No audio output.	Sem saída de som.
 No hay servidor propio: todo va por Discord y nada se envía sin que lo pulses.	There's no server of our own: everything goes through Discord and nothing is sent unless you click it.	Não há servidor próprio: tudo passa pelo Discord e nada é enviado sem você clicar.
 No se encontró.	Not found.	Não encontrado.
@@ -3045,7 +3024,6 @@ Para que te sigan, comparte lo que escuchas en «Privacidad». Funciona con canc
 Pasear por la línea de la canción	Stroll along the song's progress line	Passear pela linha da música
 Pega el enlace de una lista pública de Deezer, Spotify o Apple Music. Solo se leen los títulos: cada canción se busca en tus fuentes libres y las que no estén salen aparte. Spotify solo enseña en público las 30 primeras de cada lista.	Paste the link of a public Deezer, Spotify or Apple Music playlist. Only titles are read: each song is looked up in your free sources and the missing ones are listed apart. Spotify only shows the first 30 of each playlist publicly.	Cole o link de uma playlist pública do Deezer, Spotify ou Apple Music. Só os títulos são lidos: cada música é procurada nas suas fontes livres e as que não estiverem aparecem à parte. O Spotify só mostra em público as 30 primeiras de cada playlist.
 Pega el enlace entero, con https://.	Paste the whole link, including https://.	Cole o link inteiro, com https://.
-Peinado y accesorios	Hair and accessories	Cabelo e acessórios
 Plano	Flat	Plano
 Pon al menos dos canciones en la cola para votar.	Put at least two songs in the queue to vote.	Ponha pelo menos duas músicas na fila para votar.
 Pon antes una canción que no sea de tu disco: se añade la que suena.	Play a song that isn't on your drive first: the current one gets added.	Toque antes uma música que não seja do seu disco: a que estiver tocando é adicionada.
@@ -3057,14 +3035,11 @@ Poner junto al chat	Dock beside the chat	Pôr ao lado do chat
 Poner la más votada	Play the top vote	Tocar a mais votada
 Poner todo	Play all	Tocar tudo
 Por dónde suena	Output device	Por onde toca
-Por género	By genre	Por gênero
-Por la letra	By lyrics	Pela letra
 Preparando la tarjeta…	Preparing the card…	Preparando o cartão…
 Preparar la lista para el chat	Prepare the playlist for the chat	Preparar a playlist para o chat
 Preparar tarjeta con este trozo	Prepare a card with these lines	Preparar cartão com este trecho
 Preparar tarjeta para el chat	Prepare a card for the chat	Preparar cartão para o chat
 Preparar un mensaje que añade la canción que suena	Prepare a message that adds the current song	Preparar uma mensagem que adiciona a música atual
-Prueba con menos palabras o con otra fuente.	Try fewer words or another source.	Tente com menos palavras ou com outra fonte.
 Pulsa otra vez para borrarlo	Click again to delete it	Clique de novo para apagar
 Que ninguna canción suene mucho más fuerte que otra.	So no song plays much louder than another.	Para nenhuma música tocar muito mais alto que outra.
 Quitada de favoritas.	Removed from favorites.	Removida das favoritas.
@@ -3084,29 +3059,22 @@ Repetir: esta canción	Repeat: this song	Repetir: esta música
 Repetir: la cola	Repeat: the queue	Repetir: a fila
 Repetir: no	Repeat: off	Repetir: não
 Reproductor	Player	Reprodutor
-Rock	Rock	Rock
 Salen los trozos que llevan el título y los de las letras que ya abriste aquí.	Finds bits that contain the title and lines from lyrics you've already opened here.	Aparecem trechos que têm o título e os das letras que você já abriu aqui.
 Salir del modo cine	Leave cinema mode	Sair do modo cinema
 Saludar al abrir DisCol	Say hello when DisCol opens	Cumprimentar ao abrir o DisCol
-Se busca a la vez en tus fuentes. Muchas canciones comerciales no están: son catálogos libres.	All your sources are searched at once. Many commercial songs aren't there: these are free catalogs.	A busca é feita em todas as suas fontes de uma vez. Muitas músicas comerciais não estão: são catálogos livres.
 Se cerró varias veces seguidas. Puedes intentarlo otra vez.	It closed several times in a row. You can try again.	Fechou várias vezes seguidas. Você pode tentar de novo.
 Se saca en devportal.jamendo.com. Se guarda en el Administrador de credenciales de Windows.	You get it at devportal.jamendo.com. It's stored in Windows Credential Manager.	Obtida em devportal.jamendo.com. Fica no Gerenciador de Credenciais do Windows.
-Seguir escuchando	Keep listening	Continuar ouvindo
 Seguirte con la mirada	Follow you with her eyes	Seguir você com o olhar
 Septiembre	September	Setembro
-Si coinciden los dos, manda la temporada.	If both apply, the season wins.	Se os dois coincidirem, vale a estação.
 Si la ventana es estrecha, ocupa todo el sitio.	If the window is narrow, it takes the whole space.	Se a janela for estreita, ocupa todo o espaço.
 Si tienes en archivos las que faltan, añade la carpeta y saldrán en «Tu música».	If you have the missing ones as files, add the folder and they'll show up in “Your music”.	Se você tem em arquivos as que faltam, adicione a pasta e elas aparecerão em “Sua música”.
 Siempre a la vista, encima de las demás ventanas. No quita el foco a lo que estés haciendo y recuerda dónde lo dejas.	Always in view, on top of other windows. It doesn't steal focus from what you're doing and remembers where you leave it.	Sempre à vista, por cima das outras janelas. Não tira o foco do que você está fazendo e lembra onde você o deixou.
 Sin conexión con el servicio.	Can't reach the service.	Sem conexão com o serviço.
 Sin hueco	Gapless	Sem pausa
 Sin repetidas	No duplicates	Sem repetidas
-Sirve para «Seguir escuchando», el resumen del mes y tu código de gustos. No sale de aquí.	Used for “Keep listening”, the monthly summary and your taste code. It never leaves here.	Serve para “Continuar ouvindo”, o resumo do mês e o seu código de gostos. Não sai daqui.
 Sobre todo, a las {} h	Mostly around {}:00	Principalmente às {} h
-Solo con las fuentes activas, con LRCLIB para la letra y con el servicio de la lista que importes. Sin analíticas.	Only the sources that are on, LRCLIB for lyrics and the service of any playlist you import. No analytics.	Só com as fontes ativas, com o LRCLIB para a letra e com o serviço da playlist que você importar. Sem análises de uso.
 Solo mientras estás en una llamada. Vuelve sola a su volumen.	Only while you're in a call. It returns to its volume by itself.	Só enquanto você está em uma chamada. Volta sozinha ao volume dela.
 Solo para verlo	View only	Só para ver
-Solo {}	Only {}	Só {}
 Sonar	Play	Tocar
 Sonar a continuación	Play next	Tocar a seguir
 Sonido	Sound	Som
@@ -3124,16 +3092,13 @@ Terminar	Finish	Terminar
 Teñir DisCol con el color de la carátula	Tint DisCol with the cover's color	Tingir o DisCol com a cor da capa
 Toca el corazón de una canción y la tendrás aquí.	Tap a song's heart and you'll have it here.	Toque no coração de uma música e ela ficará aqui.
 Todavía no hay ninguna. Los archivos no se mueven ni se copian.	None yet. Files are never moved or copied.	Ainda não há nenhuma. Os arquivos não são movidos nem copiados.
-Traje	Outfit	Roupa
 Trajes de temporada: Navidad, Halloween y verano	Seasonal outfits: Christmas, Halloween and summer	Roupas de temporada: Natal, Halloween e verão
-Trenzas	Braids	Tranças
 Tu mes	Your month	Seu mês
 Tu música	Your music	Sua música
 Tus amigos ven la canción en tu perfil y pueden oírla a la vez. La música de tu disco se ve, pero no se puede seguir.	Your friends see the song on your profile and can listen along. Music on your drive is shown but can't be followed.	Seus amigos veem a música no seu perfil e podem ouvir junto. A música do seu disco aparece, mas não dá para seguir.
 Tus horas	Your hours	Suas horas
 Tus listas	Your playlists	Suas playlists
 Tú pones la música y quien se una va a tu ritmo: pausas, saltos y canciones.	You play the music and whoever joins follows along: pauses, skips and songs.	Você põe a música e quem entrar vai no seu ritmo: pausas, saltos e músicas.
-Un trozo que lleve el título	A bit that contains the title	Um trecho que tenha o título
 Una canción o una lista compartida se ve con carátula y botones. Apagado, queda el texto del mensaje.	A shared song or playlist shows with its cover and buttons. When off, only the message text remains.	Uma música ou playlist compartilhada aparece com capa e botões. Desligado, fica só o texto da mensagem.
 Una canción que ya no está en su fuente	A song that's no longer at its source	Uma música que não está mais na fonte
 Una emisora no trae letra.	A station has no lyrics.	Uma rádio não traz letra.
@@ -3148,12 +3113,6 @@ Voces	Vocals	Vozes
 Volumen igualado	Evened volume	Volume igualado
 Votar la siguiente	Vote for the next one	Votar na próxima
 Vuelve en pausa, donde la dejaste.	It comes back paused, where you left it.	Volta pausada, onde você a deixou.
-auriculares	headphones	fones de ouvido
-coleta	ponytail	rabo de cavalo
-gafas	glasses	óculos
-gorro	beanie	gorro
-lazo	bow	laço
-trenzas	braids	tranças
 {} %	{}%	{}%
 {} % en tus fuentes	{}% in your sources	{}% nas suas fontes
 {} canciones	{} songs	{} músicas
@@ -3161,7 +3120,6 @@ trenzas	braids	tranças
 {} canciones en la cola	{} songs in the queue	{} músicas na fila
 {} canciones. Las respuestas se leen en «{}»: 3 puntos para quien acierte primero, 2 y 1 para los siguientes, y 1 por decir el artista.	{} songs. Answers are read in “{}”: 3 points for the first to get it, 2 and 1 for the next, and 1 for naming the artist.	{} músicas. As respostas são lidas em “{}”: 3 pontos para quem acertar primeiro, 2 e 1 para os seguintes, e 1 por dizer o artista.
 {} de {} artistas, en {} días.	{} by {} artists, over {} days.	{} de {} artistas, em {} dias.
-{} está apagada	{} is off	{} está desligada
 {} hercios	{} hertz	{} hertz
 {} s	{} s	{} s
 {} veces	{} times	{} vezes
@@ -3173,7 +3131,6 @@ trenzas	braids	tranças
 ¿Eliminar esta lista? Las canciones no se borran.	Delete this playlist? The songs aren't deleted.	Excluir esta playlist? As músicas não são apagadas.
 ¿Listos?	Ready?	Prontos?
 ¿Qué canción suena ahora?	What song is playing now?	Que música está tocando agora?
-¿Qué te apetece?	What are you in the mood for?	O que você quer ouvir?
 1 aviso	1 notice	1 aviso
 1 conectado	1 online	1 online
 1 min	1 min	1 min
@@ -3324,28 +3281,607 @@ DisCol está bloqueado	DisCol is locked	O DisCol está bloqueado
 Estás al día	You're all caught up	Você está em dia
 Accesibilidad reducir movimiento fondos de pantalla galería vídeo en bucle imagen propia intensidad oscurecer desenfoque zoom fondo en movimiento fps velocidad GIF avatares animados banner ratón hover suave rápido elástico mensajes transición canales ventanas menús diálogos reacciones desplazamiento nieve diciembre batería bienvenida saludo nombre	Accessibility reduce motion wallpapers gallery looping video own image intensity darken blur zoom moving background fps speed GIF animated avatars banner mouse hover smooth fast elastic messages transitions channels windows menus dialogs reactions scrolling snow December battery welcome greeting name	Acessibilidade reduzir movimento planos de fundo galeria vídeo em loop imagem própria intensidade escurecer desfoque zoom fundo em movimento fps velocidade GIF avatares animados banner mouse passar o cursor suave rápido elástico mensagens transição canais janelas menus diálogos reações rolagem neve dezembro bateria boas-vindas saudação nome
 Aclarar tras el texto	Lighten behind text	Clarear atrás do texto
-Azotea	Rooftop	Terraço
-Cometa	Kite	Pipa
 Completa	Full	Completa
 Cómo se ve el fondo	How the background looks	Aparência do fundo
-Dragón	Dragon	Dragão
-Eclipse	Eclipse	Eclipse
 Fondo de la ventana	Window background	Fundo da janela
-Horizonte	Horizon	Horizonte
-Lluvia de neón	Neon rain	Chuva de neon
 Los paneles se ajustan solos para que el chat se lea sobre cualquier fondo. El vídeo se para cuando la ventana está tapada, minimizada o en la bandeja.	Panels adjust on their own so the chat stays readable over any background. The video stops while the window is covered, minimized or in the tray.	Os painéis se ajustam sozinhos para que o chat fique legível sobre qualquer fundo. O vídeo para quando a janela está coberta, minimizada ou na bandeja.
-Medusas	Jellyfish	Águas-vivas
 Mi vídeo	My video	Meu vídeo
-Mirada	Gaze	Olhar
 Mucho	A lot	Muito
 No se pudo usar ese archivo. Vale un vídeo MP4 o MOV de hasta 512 MB, un GIF de hasta 1280 × 720 o una imagen de hasta 20 MB.	That file couldn't be used. Use an MP4 or MOV video up to 512 MB, a GIF up to 1280 × 720 or an image up to 20 MB.	Não foi possível usar esse arquivo. Use um vídeo MP4 ou MOV de até 512 MB, um GIF de até 1280 × 720 ou uma imagem de até 20 MB.
 Oscurecer tras el texto	Darken behind text	Escurecer atrás do texto
-Papel	Paper	Papel
-Pétalos	Petals	Pétalas
 Quieto	Still	Parado
-Santuario	Shrine	Santuário
 Un vídeo MP4 o MOV de hasta 512 MB, un GIF o una imagen. Del vídeo se repiten los primeros 20 segundos, sin sonido. El original no se toca y nada sale de tu PC.	An MP4 or MOV video up to 512 MB, a GIF or an image. The first 20 seconds of the video repeat, without sound. The original isn't changed and nothing leaves your PC.	Um vídeo MP4 ou MOV de até 512 MB, um GIF ou uma imagem. Os primeiros 20 segundos do vídeo se repetem, sem som. O original não é alterado e nada sai do seu PC.
 Usar mi vídeo o imagen	Use my video or image	Usar meu vídeo ou imagem
-Vienen todos con DisCol. Pasa el puntero por uno para verlo en movimiento.	They all come with DisCol. Hover over one to see it move.	Todos vêm com o DisCol. Passe o mouse sobre um para vê-lo em movimento.
+Pasa el puntero por uno para verlo en movimiento.	Hover over one to see it move.	Passe o mouse sobre um para vê-lo em movimento.
 Vídeos e imágenes	Videos and images	Vídeos e imagens
-Último tren	Last train	Último trem
+12 horas 24 horas reloj	12-hour 24-hour clock	relógio 12 horas 24 horas
+Anteriores	Previous	Anteriores
+Así se ve una mención:	This is how a mention looks:	Assim fica uma menção:
+Avisos y sonidos.	Alerts and sounds.	Avisos e sons.
+Bloquear DisCol con un PIN.	Lock DisCol with a PIN.	Bloquear o DisCol com um PIN.
+Borrar la búsqueda	Clear search	Limpar a busca
+Color del perfil según el avatar	Profile color from the avatar	Cor do perfil conforme o avatar
+Colores de antes recuperados.	Previous colors restored.	Cores anteriores restauradas.
+Colores de toda la app.	Colors for the whole app.	Cores do app inteiro.
+Compartir tema	Share theme	Compartilhar tema
+Cristal y luz de los paneles.	Glass and light on the panels.	Vidro e luz dos painéis.
+Cuenta	Account	Conta
+De una foto de tu equipo salen un tema oscuro y otro claro que se leen bien.	A photo from your computer becomes a dark and a light theme that read well.	Uma foto do seu computador vira um tema escuro e um claro fáceis de ler.
+Descartar la prueba	Discard preview	Descartar a prévia
+Deshacer	Undo	Desfazer
+DisCol	DisCol	DisCol
+DisCol: suaves y de una misma familia para mensajes, menciones, llamadas, compartir y errores. Los demás no cambian.	DisCol: soft sounds from one family for messages, mentions, calls, sharing and errors. The rest stay the same.	DisCol: sons suaves de uma mesma família para mensagens, menções, chamadas, compartilhamento e erros. Os outros não mudam.
+El tiempo de tu ciudad.	The weather in your city.	O tempo na sua cidade.
+Elegir imagen…	Choose image…	Escolher imagem…
+Elegir una imagen	Choose an image	Escolher uma imagem
+Ese archivo no es una imagen que DisCol pueda leer.	That file is not an image DisCol can read.	Esse arquivo não é uma imagem que o DisCol consiga ler.
+Familia de sonidos	Sound family	Família de sons
+Formas, letra, colores y transparencia.	Shapes, fonts, colors and transparency.	Formas, fontes, cores e transparência.
+Fuentes de música, sonido y Lily.	Music sources, sound and Lily.	Fontes de música, som e Lily.
+Funciones extra que puedes activar.	Extra features you can turn on.	Recursos extras que você pode ativar.
+Guardar los dos temas	Save both themes	Salvar os dois temas
+Idioma y corrector.	Language and spell check.	Idioma e corretor.
+Intensidad del cristal	Glass strength	Intensidade do vidro
+La app	The app	O app
+La barra de servidores y canales.	The server and channel bar.	A barra de servidores e canais.
+La cabecera y los títulos de las fichas toman el color de la foto, siempre legibles.	Card headers and titles take the photo's color, always readable.	O cabeçalho e os títulos dos cartões usam a cor da foto, sempre legíveis.
+La imagen es demasiado grande: como mucho 20 MB y 20 megapíxeles.	The image is too large: 20 MB and 20 megapixels at most.	A imagem é grande demais: no máximo 20 MB e 20 megapixels.
+Lily	Lily	Lily
+Lily caminar	Lily walking	Lily andando
+Lily disfraz	Lily costume	Lily fantasia
+Lily isla	Lily island	Lily ilha
+Lily saludo	Lily greeting	Lily saudação
+Lily sin animación	Lily without animation	Lily sem animação
+Lily traje ropa	Lily outfit clothes	Lily traje roupa
+Llevar o recuperar tus ajustes.	Take your settings with you or restore them.	Levar ou recuperar suas configurações.
+Lo que se ve al abrir DisCol.	What you see when DisCol opens.	O que aparece ao abrir o DisCol.
+Micrófono, altavoces y llamadas.	Microphone, speakers and calls.	Microfone, alto-falantes e chamadas.
+Mirar un chat sin abrirlo.	Peek at a chat without opening it.	Espiar um chat sem abri-lo.
+Modo claro u oscuro	Light or dark mode	Modo claro ou escuro
+Movimiento y fondo de la ventana.	Motion and window background.	Movimento e fundo da janela.
+Nada con «{}». Prueba con otra palabra.	Nothing for “{}”. Try another word.	Nada com “{}”. Tente outra palavra.
+No hay nada que deshacer.	There is nothing to undo.	Não há nada para desfazer.
+No se pudieron guardar los temas.	Couldn't save the themes.	Não foi possível salvar os temas.
+No se pudo abrir la imagen.	Couldn't open the image.	Não foi possível abrir a imagem.
+No se pudo deshacer.	Couldn't undo.	Não foi possível desfazer.
+Probar el tema {}	Try the theme {}	Testar o tema {}
+QuickCSS	QuickCSS	QuickCSS
+Qué se comparte y qué te avisa.	What gets shared and what notifies you.	O que é compartilhado e o que avisa você.
+RAM memoria procesador	RAM memory processor CPU	RAM memória processador
+Tamaño, columnas, arranque y memoria.	Size, columns, startup and memory.	Tamanho, colunas, inicialização e memória.
+Teclas para las llamadas.	Shortcut keys for calls.	Teclas para as chamadas.
+Tema desde una imagen	Theme from an image	Tema a partir de uma imagem
+Temas guardados: el oscuro y el claro.	Themes saved: dark and light.	Temas salvos: o escuro e o claro.
+Toca una muestra para verla en toda la app sin guardar.	Tap a sample to see it across the app without saving.	Toque numa amostra para vê-la no app inteiro sem salvar.
+Tu cuenta y tu correo.	Your account and email.	Sua conta e seu e-mail.
+Tu perfil, tu actividad y perfiles de ajustes.	Your profile, activity and settings presets.	Seu perfil, atividade e perfis de configurações.
+Versiones nuevas.	New versions.	Versões novas.
+Voz, música y avisos	Voice, music and alerts	Voz, música e avisos
+accesibilidad visión	accessibility vision	acessibilidade visão
+acople repetición	feedback echo	microfonia eco repetição
+actividad música	music activity	atividade música
+actividad presencia	activity presence	atividade presença
+actualizar buscar actualizaciones	update check for updates	atualizar buscar atualizações
+animaciones apagadas	animations off	animações desligadas
+animaciones detalles	animation details	animações detalhes
+animaciones quieto mareo accesibilidad	animations still motion sickness accessibility	animações parado enjoo acessibilidade
+animación	animation	animação
+animación chat	chat animation	animação chat
+animación emergentes	popup animation	animação janelas
+animación tiempo	weather animation	animação clima
+animación transición	transition animation	animação transição
+archivos configuración	settings files	arquivos configuração
+archivos locales MP3	local files MP3	arquivos locais MP3
+arrancar en inicio	open on home	abrir no início
+arranque automático	autostart	início automático
+atajos globales teclado	global shortcuts keyboard	atalhos globais teclado
+atenuar llamada	call ducking	atenuar chamada
+atenuar volumen otras aplicaciones	lower volume other apps	abaixar volume outros aplicativos
+avatar nombre biografía pronombres	avatar name bio pronouns	avatar nome biografia pronomes
+avisos de Windows menciones	Windows notifications mentions	notificações do Windows menções
+añadir juego programa	add game program	adicionar jogo programa
+banner avatar colores biografía pronombres nombre visible	banner avatar colors bio pronouns display name	banner avatar cores biografia pronomes nome exibido
+barra lateral automática	automatic sidebar	barra lateral automática
+batería portátil	battery laptop	bateria notebook
+bienvenida saludo	welcome greeting	boas-vindas saudação
+blanco y negro	black and white	preto e branco
+bloquear ausente privacidad	lock away privacy	bloquear ausente privacidade
+bloqueo canción	lock screen song	tela de bloqueio música
+bloqueo inmediato	lock now	bloqueio imediato
+borrar archivos temporales	delete temporary files	apagar arquivos temporários
+borrar espacio disco	clear disk space	liberar espaço em disco
+buscador rápido calculadora	quick switcher calculator	busca rápida calculadora
+cabecera imagen	header image	cabeçalho imagem
+calidad internet lento	quality slow internet	qualidade internet lenta
+canciones compartidas	shared songs	músicas compartilhadas
+canción actividad presencia	song activity presence	música atividade presença
+celsius fahrenheit grados	celsius fahrenheit degrees	celsius fahrenheit graus
+cerrar y abrir	close and reopen	fechar e abrir
+color automático fondo	automatic color background	cor automática fundo
+color principal botones	main color buttons	cor principal botões
+colores CSS	colors CSS	cores CSS
+columnas canales miembros	columns channels members	colunas canais membros
+columnas servidores canales	columns servers channels	colunas servidores canais
+como Windows noche día	like Windows night day	como o Windows noite dia
+completo suave sin movimiento velocidad curva nivel	full soft no motion speed curve level	completo suave sem movimento velocidade curva nível
+conectado ausente	online away	conectado ausente
+conexiones red	network connections	conexões rede
+contraseña código	password code	senha código
+copia de seguridad respaldo	backup copy	cópia de segurança backup
+corrector ortografía diccionario	spell check spelling dictionary	corretor ortografia dicionário
+cristal amanecer noche	glass sunrise night	vidro amanhecer noite
+cristal color	glass color	vidro cor
+cristal transparencia brillo	glass transparency shine	vidro transparência brilho
+degradado brillo efecto	gradient glow effect	degradê brilho efeito
+densidad apretado	density compact	densidade compacto
+deshacer actualización	roll back update	desfazer atualização
+desplazamiento scroll	scrolling scroll	rolagem scroll
+diagnóstico ping red conexión	diagnostics ping network connection	diagnóstico ping rede conexão
+dominios red servidores	domains network servers	domínios rede servidores
+email cuenta	email account	e-mail conta
+emoji animación	emoji animation	emoji animação
+emoji música	emoji music	emoji música
+encima de otras ventanas	above other windows	sobre outras janelas
+enlaces maliciosos estafa	malicious links scam	links maliciosos golpe
+entrada voz dispositivo	input voice device	entrada voz dispositivo
+errores registro cierre	errors log crash	erros registro fechamento
+esconder barra	hide bar	esconder barra
+esconder barra lateral	hide sidebar	esconder barra lateral
+espacio entre paneles	space between panels	espaço entre painéis
+español inglés portugués	Spanish English Portuguese	espanhol inglês português
+exportar compartir Vencord BetterDiscord	export share Vencord BetterDiscord	exportar compartilhar Vencord BetterDiscord
+fecha	date	data
+fondo de pantalla imagen	wallpaper image	papel de parede imagem
+fondo en movimiento	moving background	fundo em movimento
+forma redondeo tamaño círculo cuadrado	shape rounding size circle square	forma arredondamento tamanho círculo quadrado
+foto colores imagen propia paleta	photo colors own image palette	foto cores imagem própria paleta
+fuerza transparencia	strength transparency	força transparência
+globos chat	chat bubbles	balões chat
+graves agudos música	bass treble music	graves agudos música
+graves agudos voz clara	bass treble clear voice	graves agudos voz clara
+halloween navidad verano	Halloween Christmas summer	Halloween Natal verão
+historial	history	histórico
+imagen vídeo galería papel tapiz	image video gallery wallpaper	imagem vídeo galeria papel de parede
+imágenes animadas	animated images	imagens animadas
+inactividad hora grande	idle large clock	inatividade relógio grande
+inactividad tiempo minutos	idle time minutes	inatividade tempo minutos
+informe error cierre	crash report error	relatório erro fechamento
+intensidad oscurecer desenfoque zoom	strength darken blur zoom	intensidade escurecer desfoque zoom
+intro animación inicio	intro animation startup	introdução animação início
+juego estado presencia	game status presence	jogo status presença
+links dominios confianza	links trusted domains	links domínios confiança
+llamada sin querer	accidental call	chamada sem querer
+líneas contorno	lines outline	linhas contorno
+mascota personaje	mascot character	mascote personagem
+memoria RAM	RAM memory	memória RAM
+memoria música	music memory	memória música
+mensaje mención llamada volumen	message mention call volume	mensagem menção chamada volume
+minimizado junto al reloj	minimized next to the clock	minimizado perto do relógio
+mirar chat sin abrir	peek chat without opening	espiar chat sem abrir
+modo trabajo noche juego	work night game mode	modo trabalho noite jogo
+monitor consumo memoria	monitor usage memory	monitor consumo memória
+muestra al momento	live sample	amostra na hora
+módulos isla reloj	modules island clock	módulos ilha relógio
+música colores	music colors	música cores
+narrador accesibilidad	screen reader accessibility	leitor de tela acessibilidade
+navidad diciembre invierno	Christmas December winter	Natal dezembro inverno
+nombres colores roles	names colors roles	nomes cores cargos
+normalizar	normalize	normalizar
+ocultar datos directo transmisión	hide data live stream	ocultar dados ao vivo transmissão
+ocultar miembros	hide members	ocultar membros
+ojos puntero	eyes pointer	olhos cursor
+opacidad servidores canales chat	opacity servers channels chat	opacidade servidores canais chat
+overlay quién habla	overlay who is speaking	overlay quem está falando
+paleta Catppuccin Nord Gruvbox Tokyo	palette Catppuccin Nord Gruvbox Tokyo	paleta Catppuccin Nord Gruvbox Tokyo
+pantalla dividida al lado	split screen side by side	tela dividida lado a lado
+pegar imagen OCR spoiler	paste image OCR spoiler	colar imagem OCR spoiler
+peso letra negrita	font weight bold	peso fonte negrito
+pitidos avisos entrar salir	beeps alerts join leave	bipes avisos entrar sair
+plugins extensiones complementos	plugins extensions add-ons	plugins extensões complementos
+por servidor por amigo archivo	per server per friend file	por servidor por amigo arquivo
+portada	cover	capa
+portátil energía	laptop power	notebook energia
+privacidad bloqueo	privacy lock	privacidade bloqueio
+probar micrófono prueba	test microphone test	testar microfone teste
+protanopia deuteranopia tritanopia ceguera al color	protanopia deuteranopia tritanopia color blindness	protanopia deuteranopia tritanopia daltonismo
+puntero encima	pointer hover	cursor em cima
+radio emisoras Audius Jamendo fuentes	radio stations Audius Jamendo sources	rádio estações Audius Jamendo fontes
+rastreo telemetría	tracking telemetry	rastreamento telemetria
+redondeo radio bordes redondos	rounding radius round corners	arredondamento raio bordas redondas
+reloj clima música amigos menciones notas	clock weather music friends mentions notes	relógio clima música amigos menções notas
+rendimiento lento memoria	performance slow memory	desempenho lento memória
+reproductor al lado	side player	reprodutor ao lado
+restaurar copia	restore backup	restaurar cópia
+salida audífonos auriculares dispositivo	output headphones earbuds device	saída fones de ouvido dispositivo
+salir desconectar	log out disconnect	sair desconectar
+saludo animación	greeting animation	saudação animação
+saludo nombre frase	greeting name phrase	saudação nome frase
+scroll	scroll	scroll
+seguir canciones	follow songs	acompanhar músicas
+sensibilidad activación	sensitivity activation	sensibilidade ativação
+separada cápsula	separate pill	separada cápsula
+sesión en grupo amigos	group session friends	sessão em grupo amigos
+silenciar avisos	mute alerts	silenciar avisos
+spoiler borrosas ocultar	spoiler blurred hide	spoiler borradas ocultar
+streamer automático	streamer automatic	streamer automático
+subir bajar voces	raise lower voices	aumentar baixar vozes
+suplantación estafa copia identidad	impersonation scam identity copy	falsificação golpe cópia identidade
+suplantación reiniciar amigos	impersonation reset friends	falsificação redefinir amigos
+tarjeta cabecera foto ficha tono	card header photo profile tone	cartão cabeçalho foto ficha tom
+teclado atrás adelante	keyboard back forward	teclado voltar avançar
+teclas pulsar para hablar silenciar	keys push to talk mute	teclas apertar para falar silenciar
+tiempo pulsado	hold time	tempo pressionado
+tiempo temperatura lluvia	weather temperature rain	tempo temperatura chuva
+tipografía fuente	typography font	tipografia fonte
+tipografía letra	typography lettering	tipografia letra
+tonos anteriores antiguos clásicos nuevos suaves DisCol	previous old classic new soft tones DisCol	toques anteriores antigos clássicos novos suaves DisCol
+traducir idioma mensajes	translate language messages	traduzir idioma mensagens
+traje ropa disfraz	outfit clothes costume	traje roupa fantasia
+transición entre canciones	transition between songs	transição entre músicas
+transparencia vidrio	transparency glass	transparência vidro
+ubicación lugar metadatos EXIF	location place metadata EXIF	localização lugar metadados EXIF
+variables colores	variables colors	variáveis cores
+ventana de Windows	Windows window	janela do Windows
+ventana pequeña	small window	janela pequena
+ventana pequeña música	small window music	janela pequena música
+ventilador teclado fondo	fan keyboard background	ventilador teclado fundo
+volumen de entrada	input volume	volume de entrada
+vídeo compartir calidad	video sharing quality	vídeo compartilhar qualidade
+zoom letra grande pequeña	zoom large small text	zoom letra grande pequena
+Canciones de la cola. Flechas para cambiar	Songs in the queue. Arrow keys to change	Músicas da fila. Setas para trocar
+Máquina	Typewriter	Máquina
+Cómic	Comic	Quadrinhos
+Cine	Cinema	Cinema
+Estilo de letra: {}	Lyrics style: {}	Estilo da letra: {}
+Licencia: {}	License: {}	Licença: {}
+Sin traducción	No translation	Sem tradução
+Letra −0,5 s	Lyrics −0.5 s	Letra −0,5 s
+Letra +0,5 s	Lyrics +0.5 s	Letra +0,5 s
+{},{} s	{}.{} s	{},{} s
+Enseñar la traducción	Show the translation	Mostrar a tradução
+Escribir la traducción	Write the translation	Escrever a tradução
+Atrasar la letra medio segundo	Delay the lyrics by half a second	Atrasar a letra meio segundo
+Adelantar la letra medio segundo	Bring the lyrics forward by half a second	Adiantar a letra meio segundo
+Quitar el ajuste de la letra	Clear the lyrics offset	Tirar o ajuste da letra
+Corregir la letra y sus tiempos	Edit the lyrics and their timing	Corrigir a letra e os tempos
+Poner la letra en el escritorio	Put the lyrics on the desktop	Colocar a letra na área de trabalho
+Mover la letra del escritorio	Move the desktop lyrics	Mover a letra da área de trabalho
+Quitar la letra del escritorio	Remove the desktop lyrics	Tirar a letra da área de trabalho
+Volumen: {}	Volume: {}	Volume: {}
+Poner tiempos	Add timing	Colocar tempos
+Poner tiempos a esta letra	Add timing to these lyrics	Colocar tempos nesta letra
+Escribir la letra	Write the lyrics	Escrever a letra
+{} ppm	{} bpm	{} bpm
+Sin marcar. Pulsa para marcarla ahora	Not timed. Press to time it now	Sem tempo. Clique para marcar agora
+Oír desde {}. Empieza antes que la de arriba	Play from {}. Starts before the line above	Ouvir a partir de {}. Começa antes da linha de cima
+Oír desde {}	Play from {}	Ouvir a partir de {}
+Sin marcar	Not timed	Sem tempo
+Pausa, sin letra	Pause, no words	Pausa, sem letra
+Texto de la línea {}	Text of line {}	Texto da linha {}
+Traducción de la línea {}	Translation of line {}	Tradução da linha {}
+Una décima antes	A tenth earlier	Um décimo antes
+Una décima después	A tenth later	Um décimo depois
+Añadir una línea debajo	Add a line below	Adicionar uma linha abaixo
+Quitar la línea	Remove the line	Remover a linha
+Letra y tiempo	Lyrics and timing	Letra e tempo
+Hay cambios sin guardar.	There are unsaved changes.	Há mudanças não salvas.
+Seguir aquí	Stay here	Continuar aqui
+Volver a la original	Restore the original	Voltar à original
+Seguir	Continue	Continuar
+Guardar sin tiempos	Save without timing	Salvar sem tempos
+Repartir y guardar	Spread and save	Distribuir e salvar
+Líneas	Lines	Linhas
+Todo el texto, para pegar o copiar	All the text, to paste or copy	Todo o texto, para colar ou copiar
+Todo −0,1 s	All −0.1 s	Tudo −0,1 s
+Todas las líneas una décima antes	All lines a tenth earlier	Todas as linhas um décimo antes
+Todo +0,1 s	All +0.1 s	Tudo +0,1 s
+Todas las líneas una décima después	All lines a tenth later	Todas as linhas um décimo depois
+Repartir	Spread	Distribuir
+Repartir las líneas sin marcar	Spread out the untimed lines	Distribuir as linhas sem tempo
+Todo el texto de la letra	All the lyrics text	Todo o texto da letra
+Pega o escribe aquí la letra, una línea por verso. Los tiempos se ponen después, oyendo la canción.	Paste or type the lyrics here, one line per verse. Timing comes later, while the song plays.	Cole ou escreva a letra aqui, uma linha por verso. Os tempos vêm depois, ouvindo a música.
+−2 s	−2 s	−2 s
+Dos segundos atrás	Two seconds back	Dois segundos para trás
++2 s	+2 s	+2 s
+Dos segundos adelante	Two seconds forward	Dois segundos para a frente
+Ahora suena otra canción	Another song is playing now	Agora está tocando outra música
+Una línea por verso. Vale también un LRC.	One line per verse. An LRC works too.	Uma linha por verso. Também vale um LRC.
+Faltan {} líneas por marcar	{} lines left to time	Faltam {} linhas para marcar
+Falta una línea por marcar	One line left to time	Falta uma linha para marcar
+Todas marcadas	All timed	Todas marcadas
+Intro: línea siguiente · Esc: dejar de escribir	Enter: next line · Esc: stop typing	Enter: próxima linha · Esc: parar de escrever
+Intro: marcar · Espacio: pausa · ↑ ↓: línea · ← →: una décima	Enter: mark · Space: pause · ↑ ↓: line · ← →: a tenth	Enter: marcar · Espaço: pausa · ↑ ↓: linha · ← →: um décimo
+Marcar aquí	Mark here	Marcar aqui
+La línea elegida empieza ahora	The selected line starts now	A linha escolhida começa agora
+Volver a ponerla	Play it again	Tocar de novo
+{} puntos, racha de {}	{} points, streak of {}	{} pontos, sequência de {}
+Karaoke sin puntos	Karaoke without points	Karaokê sem pontos
+Cantar con puntos	Sing for points	Cantar valendo pontos
+No te oigo	I can't hear you	Não estou te ouvindo
+Racha ×{}	Streak ×{}	Sequência ×{}
+Otra vez	Again	De novo
+Casi	Almost	Quase
+Bien	Good	Bom
+Perfecta	Perfect	Perfeita
+Resultado: {} de 5 estrellas, {} puntos	Result: {} out of 5 stars, {} points	Resultado: {} de 5 estrelas, {} pontos
+Mejor racha	Best streak	Melhor sequência
+Líneas buenas	Good lines	Linhas boas
+No se oyó tu voz	Your voice wasn't heard	Sua voz não foi ouvida
+Mira en Ajustes, Voz y vídeo, qué micrófono está elegido y prueba otra vez.	Check which microphone is selected in Settings, Voice & Video, and try again.	Veja em Configurações, Voz e vídeo, qual microfone está escolhido e tente de novo.
+Letra en el escritorio	Desktop lyrics	Letra na área de trabalho
+Arrástrala a su sitio	Drag it into place	Arraste para o lugar
+{} · Arrástrala a su sitio	{} · Drag it into place	{} · Arraste para o lugar
+Letra más pequeña	Smaller text	Letra menor
+Letra más grande	Larger text	Letra maior
+Dejar solo la letra; el ratón la atraviesa	Leave only the lyrics; the mouse goes through	Deixar só a letra; o mouse passa por ela
+Fondo vivo con los colores de la carátula	Living background with the cover's colors	Fundo vivo com as cores da capa
+Se mueve muy despacio, y solo mientras lo miras.	It moves very slowly, and only while you look at it.	Ele se move bem devagar, e só enquanto você olha.
+Bordes que laten con los graves	Edges that pulse with the bass	Bordas que pulsam com os graves
+Nunca más de tres veces por segundo.	Never more than three times a second.	Nunca mais de três vezes por segundo.
+Aspecto según el género	Look based on the genre	Visual conforme o gênero
+Cambian el color, el ritmo y el grosor de la letra.	The color, the rhythm and the weight of the lyrics change.	Mudam a cor, o ritmo e a espessura da letra.
+Una ventana aparte con la línea que suena. Con un juego o un vídeo a pantalla completa se quita sola.	A separate window with the current line. It goes away by itself when a game or a video fills the screen.	Uma janela à parte com a linha atual. Com um jogo ou um vídeo em tela cheia, ela sai sozinha.
+Un momento: aún se está buscando la letra.	One moment: still looking for the lyrics.	Um momento: ainda estamos buscando a letra.
+Abrir el menú	Open menu	Abrir o menu
+Cerrar el menú	Close menu	Fechar o menu
+Chats	Chats	Conversas
+Completo	Full	Completo
+Curva	Curve	Curva
+Elástica	Elastic	Elástica
+Fluida	Smooth	Fluida
+Muelles con un rebote pequeño, trazos y efectos al ritmo de la música.	Springs with a small bounce, drawn strokes and effects to the beat.	Molas com um pequeno quique, traços e efeitos no ritmo da música.
+Nivel	Level	Nível
+Probar el me gusta	Try the like button	Testar o curtir
+Probar el menú	Try the menu button	Testar o botão de menu
+Probar la lupa	Try the search button	Testar a lupa
+Probar reproducir y pausar	Try play and pause	Testar reproduzir e pausar
+Rápida	Quick	Rápida
+Saltar la animación	Skip the animation	Pular a animação
+Sin movimiento	No motion	Sem movimento
+Sin rebotes ni efectos grandes: transiciones cortas y tranquilas.	No bounces or big effects: short, calm transitions.	Sem quiques nem efeitos grandes: transições curtas e tranquilas.
+Todo cambia al instante, sin animaciones.	Everything changes instantly, with no animation.	Tudo muda na hora, sem animações.
+Trazo del logo al abrir	Logo stroke on startup	Traço do logo ao abrir
+1 artista	1 artist	1 artista
+1 lista	1 playlist	1 playlist
+1 novedad de un artista que escuchas	1 new release from an artist you listen to	1 novidade de um artista que você ouve
+1 suena entera aquí	1 plays in full here	1 toca inteira aqui
+1 álbum	1 album	1 álbum
+2020 a {}	2020 to {}	2020 a {}
+Abriendo {}…	Opening {}…	Abrindo {}…
+Abrir ahora	Open now	Abrir agora
+Abrir en {}	Open in {}	Abrir no {}
+Abrir la búsqueda en DisCol	Open the search in DisCol	Abrir a busca no DisCol
+Abrir o cerrar el buscador flotante de música	Open or close the floating music search	Abrir ou fechar a busca flutuante de música
+Alemania	Germany	Alemanha
+Ambiente y piano	Ambient and piano	Ambiente e piano
+Antes de 1980	Before 1980	Antes de 1980
+Antes de pulsar se ve si suena entera aquí o si solo se abre en otro servicio.	Before you click, you can see whether it plays in full here or only opens in another service.	Antes de clicar, dá para ver se ela toca inteira aqui ou se só abre em outro serviço.
+Aquí no suena: solo se abre fuera.	It doesn't play here: it only opens elsewhere.	Não toca aqui: só abre fora.
+Aquí no suena: solo se puede oír en otros servicios.	It doesn't play here: you can only hear it on other services.	Não toca aqui: só dá para ouvir em outros serviços.
+Argentina	Argentina	Argentina
+Arreglos	Arrangement	Arranjos
+Artista	Artist	Artista
+Atajo: {}	Keybind: {}	Atalho: {}
+Australia	Australia	Austrália
+Añade una carpeta de tu equipo	Add a folder from your computer	Adicione uma pasta do seu computador
+Año	Year	Ano
+Años 2000	2000s	Anos 2000
+Años 2010	2010s	Anos 2010
+Años 80	80s	Anos 80
+Años 90	90s	Anos 90
+Aún no hay listas	No playlists yet	Ainda não há playlists
+Bandas sonoras	Soundtracks	Trilhas sonoras
+Brasil	Brazil	Brasil
+Busca cualquier canción	Search for any song	Busque qualquer música
+Buscador flotante	Floating search	Busca flutuante
+Buscando otra versión que sí suene aquí…	Looking for another version that does play here…	Procurando outra versão que toque aqui…
+Buscando su música…	Looking for their music…	Procurando as músicas…
+Buscar en los catálogos públicos	Search the public catalogs	Buscar nos catálogos públicos
+Buscar música	Search for music	Buscar música
+Buscar radios	Search stations	Buscar rádios
+Buscar sus canciones	Search their songs	Buscar as músicas
+Buscar {}	Search for {}	Buscar {}
+Bélgica	Belgium	Bélgica
+Cambiar el atajo	Change the keybind	Mudar o atalho
+Canadá	Canada	Canadá
+Canciones y remezclas con licencia libre, hechas entre músicos.	Freely licensed songs and remixes, made between musicians.	Músicas e remixes com licença livre, feitos entre músicos.
+Canción, artista, álbum o un enlace	Song, artist, album or a link	Música, artista, álbum ou um link
+Casi ninguna fuente dice este dato: las canciones que no lo traen se quedan fuera.	Almost no source gives this detail: songs without it are left out.	Quase nenhuma fonte informa esse dado: as músicas sem ele ficam de fora.
+Chile	Chile	Chile
+Clásica y grabaciones antiguas de la mediateca de Wikipedia.	Classical music and old recordings from Wikipedia's media library.	Música clássica e gravações antigas da midiateca da Wikipédia.
+Colombia	Colombia	Colômbia
+Con esos filtros no sale ninguna. Quita alguno.	Nothing matches those filters. Remove one.	Nenhuma aparece com esses filtros. Tire algum.
+Corea del Sur	South Korea	Coreia do Sul
+Costa	Shoreline	Litoral
+Crea una y añade canciones desde el menú de cualquiera de ellas, o trae una lista tuya con su enlace.	Create one and add songs from the menu of any of them, or bring in a playlist of yours with its link.	Crie uma e adicione músicas pelo menu de qualquer uma delas, ou traga uma playlist sua com o link.
+Créditos	Credits	Créditos
+Créditos de «{}»	Credits of “{}”	Créditos de “{}”
+Ctrl + Intro: ver todo	Ctrl + Enter: see all	Ctrl + Enter: ver tudo
+Cualquiera	Any	Qualquer
+Cuba	Cuba	Cuba
+Datos: MusicBrainz y ListenBrainz · Carátulas: Cover Art Archive	Data: MusicBrainz and ListenBrainz · Covers: Cover Art Archive	Dados: MusicBrainz e ListenBrainz · Capas: Cover Art Archive
+De 2 a 4 min	2 to 4 min	De 2 a 4 min
+De 4 a 8 min	4 to 8 min	De 4 a 8 min
+De Deezer, Spotify o Apple Music	From Deezer, Spotify or Apple Music	Do Deezer, Spotify ou Apple Music
+Directo	Live	Ao vivo
+Disco	Record	Disco
+Discografía	Discography	Discografia
+Discográfica	Label	Gravadora
+Dónde se puede oír	Where you can hear it	Onde dá para ouvir
+EP	EP	EP
+Ecuador	Ecuador	Equador
+El buscador	The search	A busca
+El catálogo no contesta	The catalog isn't answering	O catálogo não responde
+El catálogo no contesta ahora mismo.	The catalog isn't answering right now.	O catálogo não está respondendo agora.
+El servidor open.audio: solo lo que lleva licencia libre.	The open.audio server: only what has a free license.	O servidor open.audio: só o que tem licença livre.
+Elegir un atajo	Choose a keybind	Escolher um atalho
+Encoger	Collapse	Recolher
+Enfoque	Focus	Foco
+Enlace reconocido. Es esta canción:	Link recognized. It's this song:	Link reconhecido. É esta música:
+Ensanchar la barra	Expand the sidebar	Expandir a barra
+Esa canción no tiene página.	That song has no page.	Essa música não tem página.
+Esa lista está vacía.	That playlist is empty.	Essa playlist está vazia.
+Escribe el nombre de una emisora, un país o un estilo.	Type the name of a station, a country or a style.	Digite o nome de uma rádio, um país ou um estilo.
+Escribe el título y el artista: puede estar con otro enlace.	Type the title and the artist: it may be there under another link.	Digite o título e o artista: pode estar com outro link.
+Escribe lo que quieras oír	Type what you want to hear	Digite o que você quer ouvir
+Escrito por	Written by	Escrita por
+Escrito por {}	Written by {}	Escrita por {}
+Ese enlace no está en el catálogo	That link isn't in the catalog	Esse link não está no catálogo
+España	Spain	Espanha
+Estados Unidos	United States	Estados Unidos
+Está saturado. Prueba otra vez en unos segundos.	It's overloaded. Try again in a few seconds.	Está sobrecarregado. Tente de novo em alguns segundos.
+Explora por género	Explore by genre	Explore por gênero
+Folk y acústica	Folk and acoustic	Folk e acústica
+Foto: {}	Photo: {}	Foto: {}
+Francia	France	França
+Grabación	Recording	Gravação
+Guardar como lista	Save as a playlist	Salvar como playlist
+Género	Genre	Gênero
+Impulso	Drive	Impulso
+Interpretación	Performance	Interpretação
+Intro para oír	Enter to play	Enter para ouvir
+Irlanda	Ireland	Irlanda
+Italia	Italy	Itália
+Jamaica	Jamaica	Jamaica
+Japón	Japan	Japão
+Jazz y blues	Jazz and blues	Jazz e blues
+La lista no sale de aquí.	The list never leaves here.	A lista não sai daqui.
+La lista no sale de aquí. Para avisarte de novedades, a MusicBrainz se le pregunta por los artistas que más oyes: solo sus nombres. Se evita apagando los catálogos en «Fuentes».	The list never leaves here. To tell you about new releases, MusicBrainz is asked about the artists you play most: only their names. You can avoid it by turning the catalogs off in “Sources”.	A lista não sai daqui. Para avisar das novidades, o MusicBrainz é consultado sobre os artistas que você mais ouve: só os nomes. Dá para evitar desligando os catálogos em “Fontes”.
+La página de un artista necesita internet.	An artist's page needs the internet.	A página de um artista precisa de internet.
+La página de un álbum necesita internet.	An album's page needs the internet.	A página de um álbum precisa de internet.
+Las flechas eligen e Intro la pone.	The arrows choose and Enter plays it.	As setas escolhem e Enter toca.
+Latina y reggae	Latin and reggae	Latina e reggae
+Lento, menos de 90	Slow, under 90	Lento, menos de 90
+Leyendo sus canciones y sus créditos…	Reading its songs and credits…	Lendo as músicas e os créditos…
+Licencia: {}. Abrir su página	License: {}. Open its page	Licença: {}. Abrir a página
+Lo escuchas a menudo	You listen to them often	Você ouve com frequência
+Lo que aquí no suena, abrirlo en	What doesn't play here, open it in	O que não toca aqui, abrir em
+Lo que guardaste con el corazón	What you saved with the heart	O que você salvou com o coração
+Lo que suena entero aquí sale de fuentes abiertas y de tu propia música: sin anuncios y sin cuenta. De lo demás se ven los datos y dónde abrirlo.	What plays in full here comes from open sources and your own music: no ads and no account. For the rest you see its details and where to open it.	O que toca inteiro aqui vem de fontes abertas e da sua própria música: sem anúncios e sem conta. Do resto você vê os dados e onde abrir.
+Lo que tienes en tu disco sigue saliendo al buscar.	What you have on your drive still shows up when you search.	O que você tem no disco continua aparecendo na busca.
+Lo último que buscaste	Your latest searches	O que você buscou por último
+Lo-fi y soul	Lo-fi and soul	Lo-fi e soul
+Masterización	Mastering	Masterização
+Medio, de 90 a 120	Medium, 90 to 120	Médio, de 90 a 120
+Menos de 2 min	Under 2 min	Menos de 2 min
+Mezcla	Mixing	Mixagem
+Mezcla de {}	Mixed by {}	Mixagem de {}
+Mezcla parecida	Similar mix	Mix parecido
+Mezclas para esta hora	Mixes for this time of day	Mixes para esta hora
+Mirando artistas y álbumes…	Checking artists and albums…	Vendo artistas e álbuns…
+Más de 8 min	Over 8 min	Mais de 8 min
+México	Mexico	México
+Música libre, al azar	Free music, at random	Música livre, ao acaso
+Nada con ese nombre	Nothing with that name	Nada com esse nome
+Ninguna suena entera aquí. En cada canción se ve dónde se abre.	None of them plays in full here. Each song shows where it opens.	Nenhuma toca inteira aqui. Em cada música aparece onde ela abre.
+No encontramos a ese artista	We couldn't find that artist	Não encontramos esse artista
+No encontramos ese álbum	We couldn't find that album	Não encontramos esse álbum
+No encontramos música libre de ese estilo.	We couldn't find free music in that style.	Não encontramos música livre desse estilo.
+No encontramos otra versión que suene aquí.	We couldn't find another version that plays here.	Não encontramos outra versão que toque aqui.
+No sabemos de qué disco es.	We don't know which album it's from.	Não sabemos de que álbum ela é.
+No se pudo abrir ese enlace.	Couldn't open that link.	Não foi possível abrir esse link.
+Noche lenta	Slow night	Noite lenta
+Noruega	Norway	Noruega
+Nuevo de tus artistas	New from your artists	Novo dos seus artistas
+Original primero	Original first	Original primeiro
+Otra versión que sí suena aquí	Another version that does play here	Outra versão que toca aqui
+Otros	Others	Outros
+Panamá	Panama	Panamá
+Papel y lluvia	Paper and rain	Papel e chuva
+Para abrir ese enlace, enciende el catálogo en Ajustes › LilyMusic.	To open that link, turn the catalog on in Settings › LilyMusic.	Para abrir esse link, ligue o catálogo em Ajustes › LilyMusic.
+Para ver un álbum, enciende el catálogo en Ajustes › LilyMusic.	To see an album, turn the catalog on in Settings › LilyMusic.	Para ver um álbum, ligue o catálogo em Ajustes › LilyMusic.
+Países Bajos	Netherlands	Países Baixos
+Perú	Peru	Peru
+Poner esta	Play this one	Tocar esta
+Pop e indie	Pop and indie	Pop e indie
+Portugal	Portugal	Portugal
+Primer café	First coffee	Primeiro café
+Producido por	Produced by	Produzida por
+Producido por {}	Produced by {}	Produzida por {}
+Propuestas: aún no sabemos qué te gusta	Suggestions: we don't know what you like yet	Sugestões: ainda não sabemos do que você gosta
+Prueba con el artista o pega un enlace.	Try the artist, or paste a link.	Tente com o artista ou cole um link.
+Puede que el catálogo lo tenga con otro nombre.	The catalog may have it under another name.	Talvez o catálogo tenha com outro nome.
+Puede que falten discos	Some records may be missing	Talvez faltem discos
+Puerto Rico	Puerto Rico	Porto Rico
+Quitar los filtros	Clear the filters	Limpar os filtros
+Radios de todo el mundo	Stations from all over the world	Rádios do mundo todo
+Recopilatorio	Compilation	Coletânea
+Reino Unido	United Kingdom	Reino Unido
+Remezclas	Remixes	Remixes
+Reproducir las {} que suenan aquí	Play the {} that play here	Reproduzir as {} que tocam aqui
+Reproducir {} de {}	Play {} by {}	Reproduzir {} de {}
+República Dominicana	Dominican Republic	República Dominicana
+Ritmo	Tempo	Ritmo
+Rock y hip-hop	Rock and hip-hop	Rock e hip-hop
+Rápido, más de 120	Fast, over 120	Rápido, mais de 120
+Salió esta semana	Out this week	Saiu nesta semana
+Sencillo	Single	Single
+Sin Apple Music tampoco se le pregunta, y el buscador encuentra menos.	Without Apple Music it isn't asked either, and the search finds less.	Sem o Apple Music ele também não é consultado, e a busca encontra menos.
+Sin artistas ni álbumes con ese nombre.	No artists or albums with that name.	Nenhum artista ou álbum com esse nome.
+Sin atajo	No keybind	Sem atalho
+Sin conexión	No connection	Sem conexão
+Sin conexión. Las novedades salen en cuanto vuelva.	No connection. New releases will show as soon as it's back.	Sem conexão. As novidades aparecem assim que ela voltar.
+Sirve para los accesos de Inicio, las mezclas, el resumen del mes y tu código de gustos.	Used for the shortcuts on Home, the mixes, the monthly summary and your taste code.	Serve para os atalhos do Início, os mixes, o resumo do mês e o seu código de gostos.
+Sobremesa	After lunch	Depois do almoço
+Solo con las fuentes y los catálogos encendidos, con LRCLIB para la letra y con el servicio de la lista que importes. Sin analíticas.	Only the sources and catalogs that are on, LRCLIB for lyrics and the service of any playlist you import. No analytics.	Só com as fontes e os catálogos ligados, com o LRCLIB para a letra e com o serviço da playlist que você importar. Sem análises de uso.
+Solo fuera	Only elsewhere	Só fora
+Suecia	Sweden	Suécia
+Suena aquí	Plays here	Toca aqui
+Suena aquí · {}	Plays here · {}	Toca aqui · {}
+Suena entera aquí, desde {}.	Plays in full here, from {}.	Toca inteira aqui, de {}.
+Sus canciones no suenan enteras aquí. «Mezcla parecida» pone música libre de su estilo.	Their songs don't play in full here. “Similar mix” plays free music in their style.	As músicas dele não tocam inteiras aqui. “Mix parecido” toca música livre do mesmo estilo.
+También está en	Also on	Também está em
+Todavía no han llegado: MusicBrainz tarda en contestar.	They haven't arrived yet: MusicBrainz is slow to answer.	Ainda não chegaram: o MusicBrainz está demorando para responder.
+Tu disco	Your drive	Seu disco
+Tuya	Yours	Sua
+Títulos, artistas, álbumes y novedades de MusicBrainz, ListenBrainz y Apple, sin cuenta. Les llega lo que buscas, y a Apple también tu país. Apagado, solo se busca en las fuentes de abajo y en tu disco.	Titles, artists, albums and new releases from MusicBrainz, ListenBrainz and Apple, with no account. They receive what you search for, and Apple also your country. When off, only the sources below and your drive are searched.	Títulos, artistas, álbuns e novidades do MusicBrainz, ListenBrainz e Apple, sem conta. Eles recebem o que você busca, e a Apple também o seu país. Desligado, a busca só usa as fontes abaixo e o seu disco.
+Un trozo de la letra	A bit of the lyrics	Um trecho da letra
+Una emisora, un país o un estilo	A station, a country or a style	Uma rádio, um país ou um estilo
+Una ventana pequeña para poner una canción sin abrir DisCol. Sale con un atajo del teclado; de fábrica no tiene ninguno.	A small window to play a song without opening DisCol. It opens with a keyboard shortcut; there is none by default.	Uma janela pequena para tocar uma música sem abrir o DisCol. Abre com um atalho do teclado; de fábrica não tem nenhum.
+Uruguay	Uruguay	Uruguai
+Vale un trozo que lleve el título, o cualquier verso de las letras que ya abriste aquí.	A bit that contains the title works, or any line from lyrics you've already opened here.	Vale um trecho que tenha o título, ou qualquer verso das letras que você já abriu aqui.
+Venezuela	Venezuela	Venezuela
+Ver a {}	See {}	Ver {}
+Ver el artista	See the artist	Ver o artista
+Ver el álbum	See the album	Ver o álbum
+Ver los {}	See all {}	Ver os {}
+Ver menos	See less	Ver menos
+Volver	Back	Voltar
+acelerada	sped up	acelerada
+de otro artista	by another artist	de outro artista
+directo	live	ao vivo
+instrumental	instrumental	instrumental
+original	original	original
+otra versión	another version	outra versão
+ralentizada	slowed	desacelerada
+remix	remix	remix
+sin verificar	unverified	não verificada
+{} artistas	{} artists	{} artistas
+{} listas	{} playlists	{} playlists
+{} no contesta.	{} isn't answering.	{} não responde.
+{} novedades de artistas que escuchas	{} new releases from artists you listen to	{} novidades de artistas que você ouve
+{} sin ese dato	{} without that detail	{} sem esse dado
+{} suenan enteras aquí	{} play in full here	{} tocam inteiras aqui
+{} y más	{} and more	{} e mais
+{} y {} más no contestan.	{} and {} more aren't answering.	{} e mais {} não respondem.
+{} y {} no contestan.	{} and {} aren't answering.	{} e {} não respondem.
+{} álbumes	{} albums	{} álbuns
+Álbum	Album	Álbum
+Álbumes	Albums	Álbuns
+Letra guardada.	Lyrics saved.	Letra salva.
+Inicio con Windows	Start with Windows	Iniciar com o Windows
+Horizonte	Horizon	Horizonte
+Apple	Apple	Apple
+Apple Music	Apple Music	Apple Music
+Deezer	Deezer	Deezer
+Funkwhale	Funkwhale	Funkwhale
+Wikimedia Commons	Wikimedia Commons	Wikimedia Commons
+YT Music	YT Music	YT Music
+YouTube Music	YouTube Music	YouTube Music
+Baila con el ritmo de la canción, se sienta en la carátula si la pausas y se duerme si pasan 5 minutos sin música. Tócala: tiene cuatro reacciones.	She dances to the beat, sits on the cover when you pause and falls asleep after 5 minutes without music. Tap her: she has four reactions.	Ela dança no ritmo da música, senta na capa se você pausa e dorme após 5 minutos sem música. Toque nela: tem quatro reações.
+Cómo baila	How she dances	Como ela dança
+Gótico	Gothic	Gótico
+Industrial	Industrial	Industrial
+Metal	Metal	Metal
+Según la canción	Match the song	Conforme a música
+Según la canción, elige por el género y la energía, y va cambiando de baile al ritmo.	Matching the song, she picks by genre and energy, and switches dances on the beat.	Conforme a música, ela escolhe pelo gênero e pela energia, e muda de dança no ritmo.

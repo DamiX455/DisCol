@@ -1,36 +1,103 @@
 import { Theme } from "../theme.slint";
-import { Card, Toggle, Hint, Heading, Field } from "settings-controls.slint";
+import { Card, Toggle, Hint, Heading, Field, AppPrefs } from "settings-controls.slint";
 import { BatteryMode } from "gallery.slint";
 import { Adjust, Choice } from "visual.slint";
 import { Snowfall } from "welcome.slint";
+import { Motion } from "motion.slint";
+import { TrazoMark, TrazoTab } from "trazo.slint";
+import { PlayPause, SearchToggle, MenuClose, LikeBurst } from "morph.slint";
+
+// Vista previa en vivo: los botones se pueden probar y todo se repite al
+// cambiar el nivel, la curva o la velocidad. Sin movimiento, se ve quieto.
+export component MotionPreview inherits Rectangle {
+    private property <bool> playing;
+    private property <bool> searching;
+    private property <bool> open;
+    private property <bool> liked;
+    private property <int> tab;
+    private property <int> key: Motion.level * 100000 + Theme.movement * 1000 + Theme.speed-percent;
+    changed key => { root.replay(); }
+    public function replay() {
+        mark.replay();
+        root.playing = !root.playing;
+        root.searching = !root.searching;
+        root.open = !root.open;
+        root.tab = root.tab >= 2 ? 0 : root.tab + 1;
+        root.liked = true;
+        heart.burst();
+    }
+
+    height: 108px;
+    border-radius: Theme.radius-control;
+    background: Theme.fill;
+
+    mark := TrazoMark { x: 12px; y: 30px - self.height / 2; side: 40px; }
+    HorizontalLayout {
+        x: parent.width - self.width - 8px;
+        y: 30px - self.height / 2;
+        height: 44px;
+        width: self.preferred-width;
+        spacing: 4px;
+        alignment: end;
+        VerticalLayout { alignment: center; PlayPause { size: 40px; label: @tr("Probar reproducir y pausar"); playing: root.playing; toggled => { root.playing = !root.playing; } } }
+        VerticalLayout { alignment: center; SearchToggle { size: 36px; label: @tr("Probar la lupa"); open: root.searching; toggled => { root.searching = !root.searching; } } }
+        VerticalLayout { alignment: center; MenuClose { size: 36px; label: @tr("Probar el menú"); open: root.open; toggled => { root.open = !root.open; } } }
+        VerticalLayout { alignment: center; heart := LikeBurst { size: 36px; label: @tr("Probar el me gusta"); liked: root.liked; toggled => { root.liked = !root.liked; } } }
+    }
+    // Tres pestañas con la raya que se estira.
+    for name[i] in [@tr("Chats"), @tr("Música"), @tr("Ajustes")]: Rectangle {
+        x: 12px + i * 84px;
+        y: 62px;
+        width: 84px;
+        height: 28px;
+        Text {
+            text: name;
+            color: root.tab == i ? Theme.text : Theme.text-muted;
+            font-size: Theme.type-label;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        accessible-role: button;
+        accessible-label: name;
+        accessible-action-default => { root.tab = i; }
+        TouchArea { mouse-cursor: pointer; clicked => { root.tab = i; } }
+    }
+    TrazoTab { x: 12px; y: 92px; width: 252px; height: 4px; vertical: false; start: root.tab * 84px; span: 84px; }
+    Text {
+        x: parent.width - self.width - 12px;
+        y: parent.height - self.height - 6px;
+        text: Theme.reduce-motion ? @tr("Movimiento en pausa") : @tr("Vista previa del movimiento");
+        color: Theme.text-muted;
+        font-size: Theme.type-micro;
+    }
+}
 
 export component MotionSettings inherits VerticalLayout {
     spacing: 14px;
+    // 0 Completo, 1 Suave, 2 Sin movimiento (el ajuste propio o Windows).
+    private property <int> chosen: AppPrefs.reduce-motion || AppPrefs.system-reduce-motion ? 2 : Theme.motion-level;
+    function choose(n: int) {
+        if AppPrefs.system-reduce-motion { return; }
+        if n < 2 {
+            Theme.motion-level = n;
+            Theme.save-visual();
+        }
+        if (n == 2) != AppPrefs.reduce-motion { AppPrefs.toggle("motion"); }
+    }
     Card {
         Heading { text: @tr("Movimiento"); }
-        Choice { few: true; label: @tr("Movimiento"); options: [@tr("Suave"),@tr("Rápido"),@tr("Elástico")]; current: Theme.movement; picked(n) => { Theme.movement = n; Theme.save-visual(); } }
-        Adjust { label: @tr("Velocidad"); low: 50; high: 200; step-size: 5; unit: " %"; current: Theme.speed-percent; picked(n) => { Theme.speed-percent = n; Theme.save-visual(); } }
-        sample := Rectangle {
-            height: 40px;
-            border-radius: Theme.radius-control;
-            background: Theme.fill;
-            property <int> style-index: Theme.movement * 1000 + Theme.speed-percent;
-            property <float> phase: 1;
-            property <bool> playing;
-            animate phase { duration: sample.playing ? Theme.motion-duration : 0ms; easing: linear; }
-            changed style-index => {
-                self.playing = false;
-                self.phase = 0;
-                self.playing = true;
-                self.phase = 1;
-            }
-            Text {
-                x: 12px + 28px * Theme.curve(parent.phase);
-                vertical-alignment: center;
-                color: Theme.text;
-                text: Theme.reduce-motion ? @tr("Movimiento en pausa") : @tr("Vista previa del movimiento");
-            }
+        Choice { few: true; label: @tr("Nivel"); options: [@tr("Completo"), @tr("Suave"), @tr("Sin movimiento")]; current: root.chosen; picked(n) => { root.choose(n); } }
+        Hint {
+            text: AppPrefs.system-reduce-motion ? @tr("Windows tiene apagadas las animaciones: DisCol tampoco se anima.")
+                : root.chosen == 2 ? @tr("Todo cambia al instante, sin animaciones.")
+                : root.chosen == 1 ? @tr("Sin rebotes ni efectos grandes: transiciones cortas y tranquilas.")
+                : @tr("Muelles con un rebote pequeño, trazos y efectos al ritmo de la música.");
         }
+        Choice { few: true; label: @tr("Curva"); options: [@tr("Fluida"), @tr("Rápida"), @tr("Elástica")]; current: Theme.movement; picked(n) => { Theme.movement = n; Theme.save-visual(); } }
+        Adjust { label: @tr("Velocidad"); low: 50; high: 200; step-size: 5; unit: " %"; current: Theme.speed-percent; picked(n) => { Theme.speed-percent = n; Theme.save-visual(); } }
+        MotionPreview { }
+        Toggle { label: @tr("Trazo del logo al abrir"); checked: Theme.logo-intro; toggled => { Theme.logo-intro = !Theme.logo-intro; Theme.save-visual(); } }
         Toggle { label: @tr("Entrada de mensajes en vivo"); checked: Theme.enter-messages; toggled => { Theme.enter-messages = !Theme.enter-messages; Theme.save-visual(); } }
         Toggle { label: @tr("Transición al cambiar de canal"); checked: Theme.switch-channels; toggled => { Theme.switch-channels = !Theme.switch-channels; Theme.save-visual(); } }
         Toggle { label: @tr("Aparición de ventanas, menús y diálogos"); checked: Theme.open-popups; toggled => { Theme.open-popups = !Theme.open-popups; Theme.save-visual(); } }

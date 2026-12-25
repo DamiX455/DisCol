@@ -115,12 +115,25 @@ pub fn title(text: &str) -> String {
     if short.is_empty() { fold(text) } else { short }
 }
 
+/// Lo que separa a varios artistas.
+const MARKS: [&str; 10] = [
+    ",", ";", " & ", " feat", " ft.", " ft ", " x ", " y ", " and ", " with ",
+];
+
+/// Si `by`, que ya pasó por [`artist`], es uno de «Ana, Luis & Eva».
+pub fn sings(text: &str, by: &str) -> bool {
+    let list = MARKS
+        .iter()
+        .fold(text.replace(" featuring ", ";"), |t, mark| {
+            t.replace(mark, ";")
+        });
+    artist(text) == by || list.split(';').any(|one| artist(one) == by)
+}
+
 /// El primero de «Ana, Luis & Eva».
 pub fn artist(text: &str) -> String {
     let mut first = text;
-    for mark in [
-        ",", ";", " & ", " feat", " ft.", " ft ", " x ", " y ", " and ", " with ",
-    ] {
+    for mark in MARKS {
         if let Some((head, _)) = first.split_once(mark)
             && !head.trim().is_empty()
         {
@@ -236,6 +249,9 @@ mod tests {
         assert_eq!(title("Sin cerrar (oops"), "sin cerrar oops");
         assert_eq!(artist("The Beatles"), "beatles");
         assert_eq!(artist("Ana, Luis & Eva"), "ana");
+        let song = "Luis Fonsi feat. Daddy Yankee & The Beatles";
+        assert!(sings(song, "luis fonsi") && sings(song, "daddy yankee") && sings(song, "beatles"));
+        assert!(!sings("Queen Latifah", "queen") && sings("Queen & David Bowie", "queen"));
     }
 
     #[test]

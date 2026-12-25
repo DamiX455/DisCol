@@ -353,7 +353,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_card_with_everything_and_another_with_nothing() {
-        let (atlas, clip) = pack::find("base", "", "quieta").unwrap();
+        let (atlas, clip) = pack::find("quieta").unwrap();
         let mut full = vec![0; pack::BYTES];
         atlas.paint(clip, 0, &mut full).unwrap();
         let cover: Vec<u8> = (0..64 * 48)

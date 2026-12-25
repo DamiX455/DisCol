@@ -25,6 +25,14 @@ export struct LilyBar { name: string, note: string, part: float }
 export struct LilyScore { name: string, points: int }
 // Un renglón de la línea que suena y el tramo (ms) en el que se colorea.
 export struct KaraokeRow { text: string, from: int, to: int }
+// Sonando (tanda 20). Un verso en palabras, con su traducción si la hay.
+export struct LilyVerse { words: [string], note: string }
+// Una carátula del carrusel, ya girada: su esquina respecto del centro, en
+// píxeles, y qué canción de la cola es.
+export struct LilyCard { art: image, x: int, y: int, song: int, name: string, front: bool }
+// Una línea del editor de letra: cuándo empieza (-1, sin marcar), su texto, su
+// traducción y cómo está: 0 bien, 1 sin marcar, 2 fuera de orden.
+export struct LilyDraft { at: int, text: string, note: string, state: int }
 
 export global Lily {
     // Lo que suena. También lo lee el widget del inicio.
@@ -63,7 +71,7 @@ export global Lily {
     in-out property <bool> opened;
     in-out property <bool> docked;
     // 0 inicio, 1 buscar, 2 biblioteca, 3 una lista, 4 importar, 5 cola,
-    // 6 sonando, 7 letra, 8 sonido, 9 resumen, 10 amigos.
+    // 6 sonando, 7 letra, 8 sonido, 9 resumen, 10 amigos, 11 un artista, 12 un álbum.
     in-out property <int> page;
     in-out property <bool> cinema;
     in-out property <bool> karaoke;
@@ -82,12 +90,8 @@ export global Lily {
     in-out property <[string]> genres;
     in-out property <[LilyList]> lists;
     in-out property <string> query;
-    // 0 canciones, 1 un trozo de letra.
-    in-out property <int> search-by;
     in-out property <[string]> source-names: ["Audius", "Jamendo", "Internet Archive", @tr("Radios"), @tr("Tu música")];
     in-out property <[bool]> source-on: [true, false, true, true, true];
-    // Fuente elegida al buscar; -1, todas.
-    in-out property <int> source-pick: -1;
     in-out property <[LilySong]> results;
     in-out property <[LilyHit]> hits;
     in-out property <string> search-note;
@@ -193,6 +197,76 @@ export global Lily {
     // Sentada en el widget grande del inicio.
     in-out property <bool> at-home;
 
+    // ---- Sonando (tanda 20): `music/stage.rs` y `music/words.rs`.
+    // Colores de la carátula, con el contraste ya asegurado: el vivo, el
+    // segundo y el del fondo.
+    in-out property <color> glow: #ef7d92;
+    in-out property <color> shade: #93428d;
+    in-out property <color> ground: #1f1230;
+    // El fondo desenfocado, pequeño, y su mancha suelta. `drift` los mueve.
+    in-out property <image> backdrop;
+    in-out property <image> blot;
+    in-out property <float> drift;
+    // Latido de los bordes, de 0 a 1. Rust no lo deja subir más de tres veces
+    // por segundo.
+    in-out property <float> pulse;
+    in-out property <bool> living: true;
+    in-out property <bool> edges: true;
+    in-out property <bool> by-genre: true;
+    // Las carátulas de la cola, de atrás adelante. Vacío, solo la que suena.
+    in-out property <[LilyCard]> deck;
+    // Picos de la canción, de 0 a 1 (unos 160). Vacío: una línea sencilla.
+    in-out property <[float]> peaks;
+    // Con qué permiso se publicó: "CC BY 4.0 · Marea Alta". Vacío, no se sabe.
+    in-out property <string> rights;
+    // Pulsos por minuto, si se conocen: 96.
+    in-out property <int> bpm;
+    // El género: grosor (700-900), cuánto crece la palabra y cuánto tarda.
+    in-out property <int> feel-weight: 800;
+    in-out property <float> feel-grow: 1.06;
+    in-out property <int> feel-pace: 460;
+    in-out property <float> feel-beat: 0.75;
+    // Los versos en palabras y la que se canta: -1 antes de la primera.
+    in-out property <[LilyVerse]> lines;
+    in-out property <int> word: -1;
+    // 0 normal, 1 máquina, 2 neón, 3 cómic, 4 cine.
+    in-out property <int> verse-style;
+    in-out property <bool> translate: true;
+    in-out property <bool> has-notes;
+    // Ambiente: "21:40" y "jueves, 24 de diciembre".
+    in-out property <string> time-now: "21:40";
+    in-out property <string> date-now;
+    // Puntos del karaoke. `sing-state`: 0 sin micrófono, 1 oye, 2 terminó.
+    in-out property <int> sing-state;
+    in-out property <float> voice;
+    in-out property <int> points;
+    in-out property <int> streak;
+    in-out property <int> best-streak;
+    in-out property <int> stars;
+    // Lo de la última línea: puntos, nota de 0 a 3 y cuántas van.
+    in-out property <int> line-points;
+    in-out property <int> line-grade;
+    in-out property <int> lines-sung;
+    in-out property <int> lines-good;
+    in-out property <bool> unheard;
+    // Editor de letra y tiempo.
+    in-out property <bool> editing;
+    in-out property <[LilyDraft]> draft;
+    // La elegida y la que suena.
+    in-out property <int> draft-at;
+    in-out property <int> draft-now: -1;
+    in-out property <int> draft-missing;
+    // Todo el texto a la vez, para copiarlo o pegarlo.
+    in-out property <string> draft-text;
+    in-out property <bool> draft-undo;
+    in-out property <bool> draft-own;
+    // De qué canción es, y si ahora suena otra.
+    in-out property <string> draft-song;
+    in-out property <bool> draft-away;
+    // La letra en el escritorio, y si deja pasar los clics.
+    in-out property <bool> desk;
+    in-out property <bool> desk-locked;
+
     callback command(string);
     callback seek(float);
     // Órdenes con datos: nombre, número y texto.
@@ -213,7 +287,6 @@ export global Lily {
     }
     public function find(q: string) {
         root.query = q;
-        root.search-by = 0;
         root.opened = true;
         root.page = 1;
         root.command("open");
@@ -237,8 +310,8 @@ export global Lily {
 
 // Colores propios: violeta profundo, azul lavanda y coral, en oscuro y claro.
 export global LilyLook {
-    // Lo que cada página deja libre al final: la barra que la tapa y Lily paseando por encima.
-    out property <length> tail: 128px;
+    // Lo que cada página deja libre al final: la isla que la tapa y Lily paseando por encima.
+    out property <length> tail: Lily.shown ? 184px : 124px;
     out property <color> base: Theme.light ? #f7f4ff : #130e28;
     out property <color> deep: Theme.light ? #e7e0ff : #1f1646;
     out property <color> ink: Theme.light ? #1d1538 : #f7f4ff;
@@ -569,6 +642,14 @@ export component LilyFigure inherits Rectangle {
     accessible-role: button;
     accessible-label: "Lily";
     accessible-action-default => { Lily.poke(); }
+    // Una luz suave detrás: sobre fondo oscuro, el pelo negro se perdía.
+    Rectangle {
+        x: parent.width * 0.04;
+        y: parent.height * 0.08;
+        width: parent.width * 0.96;
+        height: parent.height * 0.62;
+        background: @radial-gradient(circle, #b9a4ff30 0%, #b9a4ff14 38%, #b9a4ff00 70%);
+    }
     Image {
         // A píxel entero: el fotograma llega ya al tamaño exacto.
         x: round((root.absolute-position.x) / 1phx) * 1phx - root.absolute-position.x;

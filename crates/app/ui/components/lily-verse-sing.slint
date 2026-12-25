@@ -1,0 +1,213 @@
+// Los puntos del karaoke, encima del modo cine (siempre oscuro). Rust escucha
+// y cuenta (`Karaoke`, en `music/verse_fx.rs`); aquí solo se enseña.
+
+import { Theme } from "../theme.slint";
+import { KeyAction } from "common.slint";
+import { Lily, LilyIcons, LilyIcon, LilyCover } from "lily.slint";
+import { LilyStageLook } from "lily-now-parts.slint";
+
+component Bold inherits Text {
+    color: #ffffff;
+    font-family: LilyStageLook.heavy;
+    font-weight: 800;
+    letter-spacing: self.font-size * -0.04;
+    vertical-alignment: center;
+}
+
+component Small inherits Text {
+    color: #d9d0ee;
+    font-family: LilyStageLook.face;
+    font-size: 13px * max(1, Theme.zoom);
+    font-weight: 600;
+    vertical-alignment: center;
+}
+
+component Key inherits Rectangle {
+    in property <string> text;
+    in property <string> line;
+    in property <bool> main;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    height: 38px * max(1, Theme.zoom);
+    preferred-width: label.preferred-width + (root.line == "" ? 34px : 56px);
+    border-radius: self.height / 2;
+    background: root.main ? (touch.has-hover ? #ffffff : #f3efff) : touch.has-hover ? #ffffff38 : #ffffff22;
+    animate background { duration: LilyStageLook.quick; }
+    if root.line != "": LilyIcon { x: 16px; width: 18px; line: root.line; ink: label.color; }
+    label := Text { x: root.line == "" ? 17px : 40px; text: root.text; color: root.main ? #170f2b : #ffffff; font-family: LilyStageLook.face; font-size: 14px * max(1, Theme.zoom); font-weight: 700; }
+    KeyAction { ring: root.height / 2; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Marcador: lo que oye el micrófono, los puntos y la racha.
+export component LilyScoreHud inherits Rectangle {
+    private property <float> shown: Lily.points;
+    animate shown { duration: LilyStageLook.time(500ms, 200ms); easing: ease-out; }
+    private property <bool> on: Lily.sing-state == 1;
+    width: inner.preferred-width;
+    height: 46px * max(1, Theme.zoom);
+    border-radius: self.height / 2;
+    background: #1a1236e8;
+    border-width: 1px;
+    border-color: #ffffff24;
+    accessible-role: groupbox;
+    accessible-label: root.on ? @tr("{} puntos, racha de {}", Lily.points, Lily.streak) : @tr("Karaoke sin puntos");
+    inner := HorizontalLayout {
+        padding-left: root.on ? 18px : 4px;
+        padding-right: root.on ? 20px : 4px;
+        spacing: 12px;
+        if !root.on: VerticalLayout { alignment: center; Key { line: LilyIcons.mic; text: @tr("Cantar con puntos"); clicked => { Lily.act("mic", 1, ""); } } }
+        if root.on: HorizontalLayout {
+            width: 34px;
+            spacing: 3px;
+            // Cinco barras con la fuerza de la voz.
+            for shape in [0.55, 0.85, 1.0, 0.8, 0.5]: Rectangle {
+                Rectangle {
+                    height: 5px + 21px * clamp(Lily.voice, 0, 1) * shape;
+                    border-radius: 2px;
+                    background: Lily.unheard ? #ffffff50 : Lily.voice > 0 ? #ffd0c6 : #ffffff70;
+                    animate height { duration: LilyStageLook.time(110ms, 0ms); }
+                }
+            }
+        }
+        if root.on: Bold { text: Lily.unheard ? @tr("No te oigo") : round(root.shown); font-size: (Lily.unheard ? 16px : 24px) * max(1, Theme.zoom); }
+        if root.on && Lily.streak >= 2: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: times.preferred-width + 20px;
+                height: 26px * max(1, Theme.zoom);
+                border-radius: self.height / 2;
+                background: #ffd36b;
+                times := Text { text: @tr("Racha ×{}", Lily.streak); color: #2a1b00; font-family: LilyStageLook.face; font-size: 13px * max(1, Theme.zoom); font-weight: 750; }
+            }
+        }
+    }
+}
+
+// La nota de la línea que acaba de pasar: sube un poco y se va.
+export component LilyScoreNote inherits Rectangle {
+    in property <length> size: 30px;
+    private property <int> sung: Lily.lines-sung;
+    private property <bool> up;
+    private property <float> lift: root.up ? 1 : 0;
+    animate lift { duration: LilyStageLook.time(root.up ? 260ms : 400ms, 160ms); easing: cubic-bezier(0.16, 1, 0.3, 1); }
+    changed sung => { self.up = self.sung > 0 && Lily.sing-state == 1 && !Lily.unheard; stay.restart(); }
+    stay := Timer { interval: 1300ms; running: false; triggered => { self.running = false; root.up = false; } }
+    height: root.size * 1.5;
+    if root.lift > 0: HorizontalLayout {
+        y: LilyStageLook.level == 0 ? 14px * (1 - root.lift) : 0px;
+        height: parent.height;
+        alignment: center;
+        spacing: root.size * 0.4;
+        opacity: root.lift;
+        Bold { text: [@tr("Otra vez"), @tr("Casi"), @tr("Bien"), @tr("Perfecta")][clamp(Lily.line-grade, 0, 3)]; color: [#d9d0ee, #ffd0c6, #a9f0c4, #ffd36b][clamp(Lily.line-grade, 0, 3)]; font-size: root.size; }
+        if Lily.line-points > 0: Bold { text: "+" + Lily.line-points; font-size: root.size; }
+    }
+}
+
+component Star inherits Rectangle {
+    in property <int> index;
+    in property <float> phase;
+    in property <length> size: 52px;
+    private property <bool> won: root.index < Lily.stars;
+    // Salen de una en una y se pasan un poco de tamaño antes de asentarse.
+    private property <float> t: clamp(root.phase * 5 - root.index * 0.7, 0, 1);
+    private property <float> pop: root.t + 0.7 * sin(root.t * 180deg) * (1 - root.t);
+    width: root.size;
+    height: root.size;
+    for shape in root.won ? [0, 1] : [0]: Path {
+        width: shape == 0 ? root.size : root.size * root.pop;
+        height: self.width;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M12 3l2.750 5.700 6.250.85-4.550 4.350 1.100 6.200L12 17.100l-5.550 3 1.100-6.200L3 9.550l6.250-.85z";
+        fill: shape == 0 ? #ffffff26 : #ffd36b;
+        stroke: shape == 0 ? #ffffff26 : #ffd36b;
+        stroke-width: root.size / 24;
+        stroke-line-join: round;
+    }
+}
+
+component Stat inherits VerticalLayout {
+    in property <string> value;
+    in property <string> name;
+    horizontal-stretch: 1;
+    spacing: 2px;
+    Bold { text: root.value; font-size: 24px * max(1, Theme.zoom); horizontal-alignment: center; }
+    Small { text: root.name; horizontal-alignment: center; wrap: word-wrap; }
+}
+
+// Al acabar la canción: estrellas, puntos y cómo fue.
+export component LilyScoreEnd inherits Rectangle {
+    private property <float> phase: LilyStageLook.level == 2 ? 1 : 0;
+    animate phase { duration: LilyStageLook.time(1100ms, 220ms); }
+    init => {
+        self.title = Lily.title;
+        self.under = Lily.under;
+        self.art = Lily.art;
+        self.tint = Lily.tint;
+        self.phase = 1;
+    }
+    private property <float> settled: LilyStageLook.settle(root.phase);
+    // La que se cantó: mientras se mira el resultado puede empezar otra.
+    private property <string> title;
+    private property <string> under;
+    private property <image> art;
+    private property <color> tint;
+    private property <bool> same: Lily.title == root.title && Lily.under == root.under;
+    background: #0d0820b8;
+    // Lo de debajo no se pulsa.
+    TouchArea { }
+    card := Rectangle {
+        width: min(460px * max(1, Theme.zoom), parent.width - 32px);
+        height: inner.preferred-height;
+        y: (parent.height - self.height) / 2 + (LilyStageLook.level == 0 ? 26px * (1 - root.settled) : 0px);
+        border-radius: 30px;
+        background: #1c1339;
+        border-width: 1px;
+        border-color: #ffffff24;
+        drop-shadow-blur: Theme.low-power ? 0px : 50px;
+        drop-shadow-offset-y: 20px;
+        drop-shadow-color: Theme.low-power ? transparent : #00000090;
+        opacity: root.settled;
+        accessible-role: groupbox;
+        accessible-label: @tr("Resultado: {} de 5 estrellas, {} puntos", Lily.stars, Lily.points);
+        inner := VerticalLayout {
+            padding: 28px;
+            spacing: 14px;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 12px;
+                Rectangle { width: 44px; height: 44px; LilyCover { width: 44px; height: 44px; radius: 12px; art: root.art; tint: root.tint; } }
+                VerticalLayout {
+                    alignment: center;
+                    Bold { text: root.title; font-size: 18px * max(1, Theme.zoom); overflow: elide; }
+                    Small { text: root.under; overflow: elide; }
+                }
+            }
+            if !Lily.unheard: HorizontalLayout { alignment: center; spacing: 6px; for i in 5: Star { index: i; phase: root.phase; } }
+            if !Lily.unheard: Bold { text: round(Lily.points * root.settled); font-size: 68px * max(1, Theme.zoom); horizontal-alignment: center; }
+            if !Lily.unheard: HorizontalLayout {
+                spacing: 12px;
+                Stat { value: "×" + Lily.best-streak; name: @tr("Mejor racha"); }
+                Stat { value: @tr("{} de {}", Lily.lines-good, Lily.lines-sung); name: @tr("Líneas buenas"); }
+            }
+            if Lily.unheard: VerticalLayout {
+                padding-top: 12px;
+                padding-bottom: 12px;
+                spacing: 8px;
+                Bold { text: @tr("No se oyó tu voz"); font-size: 26px * max(1, Theme.zoom); horizontal-alignment: center; }
+                Small { text: @tr("Mira en Ajustes, Voz y vídeo, qué micrófono está elegido y prueba otra vez."); horizontal-alignment: center; wrap: word-wrap; }
+            }
+            Rectangle { height: 2px; }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 10px;
+                if root.same: Key { text: @tr("Otra vez"); line: LilyIcons.repeat; main: true; clicked => { Lily.act("sing-again", 0, ""); } }
+                Key { text: @tr("Cerrar"); main: !root.same; clicked => { Lily.act("sing-close", 0, ""); } }
+            }
+        }
+    }
+}

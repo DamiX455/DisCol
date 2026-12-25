@@ -46,6 +46,7 @@ mod spell;
 mod switcher;
 mod system;
 mod taskbar;
+mod theme_image;
 mod tls;
 mod token;
 mod translate;

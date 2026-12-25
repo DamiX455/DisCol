@@ -8,23 +8,32 @@ import { ServerOps } from "add-server-dialog.slint";
 import { Liquid } from "glass.slint";
 import { Sidebar } from "sidebar.slint";
 import { HomeOps, HomeGlyphs } from "home.slint";
+import { TrazoInk, TrazoTab } from "trazo.slint";
 
+global RailTone {
+    // Azulejo elegido: el degradado de la marca y lo que se lee encima.
+    out property <brush> chosen: @linear-gradient(140deg, TrazoInk.start, TrazoInk.end);
+    out property <color> on-chosen: Theme.light ? Theme.on-status : Theme.stage-bg;
+    // Fondo del carril, para los huecos entre piezas.
+    out property <color> ground: Sidebar.floating || Liquid.on ? (Theme.light ? #ffffff : #0b0c10) : Theme.bg;
+}
+
+// Señal junto al azulejo: sin leer o ratón encima. La del elegido es la raya
+// que recorre el carril (`TrazoTab`); aquí, solo sin «Detalles de navegación».
 component RailMark inherits Rectangle {
     in property <bool> selected;
     in property <bool> hovered;
     in property <bool> unread;
-    property <float> progress: root.selected ? 1 : 0;
-    property <length> resting: root.hovered ? 20px : root.unread ? 8px : 0px;
-    animate progress { duration: Motion.enhanced ? Motion.normal : 0ms; easing: linear; }
+    property <length> resting: root.selected ? (Motion.enhanced ? 0px : 36px) : root.hovered ? 20px : root.unread ? 8px : 0px;
     animate resting { duration: Motion.enhanced ? Motion.fast : 0ms; easing: linear; }
     x: Sidebar.floating ? 3px : 0px;
     width: Sidebar.floating ? 3px : 4px;
-    height: root.resting + (36px - root.resting) * Motion.curve(root.progress);
+    height: root.resting;
     border-top-left-radius: Sidebar.floating ? 1.5px : 0px;
     border-bottom-left-radius: self.border-top-left-radius;
     border-top-right-radius: Sidebar.floating ? 1.5px : 4px;
     border-bottom-right-radius: self.border-top-right-radius;
-    background: Motion.enhanced && root.selected ? Theme.accent-fill : Theme.text;
+    background: Theme.text;
 }
 
 // «+» al final del carril: abre «Añade un servidor», como en Discord. Verde
@@ -81,15 +90,15 @@ component HomeTile inherits Rectangle {
         width: 48px - 2 * root.press-inset;
         height: 48px - 2 * root.press-inset;
         border-radius: touch.has-hover && !HomeOps.open ? Theme.corner(18px) : Theme.corner(15px);
-        background: HomeOps.open ? Theme.accent-fill : touch.has-hover ? Theme.fill-hover : Theme.fill;
-        border-width: 1px;
-        border-color: HomeOps.open ? Theme.text.with-alpha(0.42) : Liquid.rim;
-        animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        background: HomeOps.open ? RailTone.chosen : touch.has-hover ? Theme.fill-hover : Theme.fill;
+        border-width: HomeOps.open ? 0px : 1px;
+        border-color: Liquid.rim;
+        animate border-radius { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
         LineIcon {
             width: 23px;
             height: 23px;
             weight: 1.8px;
-            tint: HomeOps.open ? Theme.on-accent : Theme.text;
+            tint: HomeOps.open ? RailTone.on-chosen : Theme.text;
             commands: HomeGlyphs.home;
         }
     }
@@ -111,7 +120,7 @@ component MentionBadge inherits Rectangle {
     border-radius: 9px;
     background: Theme.danger-fill;
     border-width: 2px;
-    border-color: Sidebar.floating || Liquid.on ? (Theme.light ? #ffffff : #0b0c10) : Theme.bg;
+    border-color: RailTone.ground;
     opacity: 0;
     init => { self.opacity = 1; }
     animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -125,8 +134,9 @@ component MentionBadge inherits Rectangle {
     }
 }
 
-// Un servidor del carril: círculo de 48 px que se redondea a 16 px al pasar
-// el ratón o al seleccionarlo, y barra de estado a la izquierda.
+// Un servidor del carril: azulejo de 48 px y barra de estado a la izquierda.
+// El elegido lleva el degradado de la marca: entero si solo tiene siglas, o
+// como un aro alrededor de su icono.
 component ServerIcon inherits Rectangle {
     in property <ServerItem> item;
     // Con el inicio delante, ningún servidor va marcado.
@@ -160,8 +170,19 @@ component ServerIcon inherits Rectangle {
         height: 48px - 2 * root.press-inset;
         // Azulejo, como un icono de inicio; al pasar el ratón se redondea.
         border-radius: touch.has-hover && !root.selected ? Theme.corner(18px) : Theme.corner(15px);
-        background: root.selected ? Theme.accent-fill : touch.has-hover ? Theme.fill-hover : Theme.fill;
-        animate border-radius, background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        background: root.selected ? RailTone.chosen : touch.has-hover ? Theme.fill-hover : Theme.fill;
+        animate border-radius { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        // Aro de 2 px y su hueco, también de 2.
+        property <length> ring: root.selected && icon.ready ? 4px : 0px;
+        animate ring { duration: Motion.enhanced ? Motion.normal : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+        if circle.ring > 0px: Rectangle {
+            x: circle.ring / 2;
+            y: circle.ring / 2;
+            width: parent.width - circle.ring;
+            height: parent.height - circle.ring;
+            border-radius: Theme.inner(circle.border-radius, circle.ring / 2);
+            background: RailTone.ground;
+        }
 
         // Iniciales mientras el icono carga (o si no tiene); luego el icono
         // entra con un fundido y sigue la forma del círculo.
@@ -170,7 +191,7 @@ component ServerIcon inherits Rectangle {
             width: 24px;
             height: 24px;
             weight: 1.8px;
-            tint: root.selected ? Theme.on-accent : Theme.text;
+            tint: root.selected ? RailTone.on-chosen : Theme.text;
             commands: Glyphs.message;
         }
         Text {
@@ -180,7 +201,7 @@ component ServerIcon inherits Rectangle {
             stroke-width: Theme.servers-outline == transparent ? 0px : 1px;
             opacity: icon.ready ? 0 : 1;
             animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
-            color: root.selected ? Theme.on-accent : root.muted ? Theme.text-faint : Theme.text;
+            color: root.selected ? RailTone.on-chosen : root.muted ? Theme.text-faint : Theme.text;
             font-size: 15px;
             font-weight: Theme.weight-title;
             horizontal-alignment: center;
@@ -188,18 +209,20 @@ component ServerIcon inherits Rectangle {
         }
 
         icon := FadeImage {
-            width: parent.width;
-            height: parent.height;
-            radius: parent.border-radius;
+            x: circle.ring;
+            y: circle.ring;
+            width: parent.width - 2 * circle.ring;
+            height: parent.height - 2 * circle.ring;
+            radius: Theme.inner(circle.border-radius, circle.ring);
             property <image> gray: !Theme.ultra && Theme.gray-servers && root.in-view && root.item.icon.width > 0 ? Theme.grayscale(root.item.icon) : root.item.icon;
             source: touch.has-hover ? root.item.icon : self.gray;
         }
 
         // El canto del azulejo recoge la misma luz que el cristal.
-        Rectangle {
+        if !root.selected: Rectangle {
             border-radius: parent.border-radius;
             border-width: 1px;
-            border-color: root.selected ? Theme.text.with-alpha(0.42) : Liquid.rim;
+            border-color: Liquid.rim;
         }
 
         // Silenciado: velo negro sobre el icono (sin capas de opacidad).
@@ -277,7 +300,7 @@ component FolderIcon inherits Rectangle {
 
     property <color> tint: root.item.has-tint ? root.item.tint : Theme.accent;
 
-    RailMark { selected: root.item.selected; unread: root.item.unread; hovered: touch.has-hover; }
+    RailMark { selected: root.item.selected && !HomeOps.open; unread: root.item.unread; hovered: touch.has-hover; }
 
     Rectangle {
         x: 12px;
@@ -338,18 +361,24 @@ export component ServerRail inherits Rectangle {
     // Ids de servidores silenciados (";a;b;").
     in property <string> muted-ids: ";";
 
-    // El límite del carril desplaza la columna de canales y el chat juntos.
-    property <int> change-id: Theme.server-change;
-    property <length> offset;
-    property <bool> sliding;
-    changed change-id => {
-        self.sliding = false;
-        self.offset = 8px;
-        self.sliding = true;
-        self.offset = 0px;
+    // La raya de la elección: qué fila la tiene, desde dónde se midió y cuánto
+    // se ha corrido esa fila después (al abrir una carpeta va pegada a ella;
+    // solo se estira al elegir otra).
+    property <string> held;
+    property <length> origin;
+    property <length> drift;
+    property <bool> home: HomeOps.open && HomeOps.enabled;
+    changed home => { self.follow("home", self.home, 8px); }
+    init => { self.follow("home", self.home, 8px); }
+    function follow(id: string, chosen: bool, y: length) {
+        if chosen && root.held == id { root.drift = y - root.origin; }
+        else if chosen {
+            root.held = id;
+            root.origin = y - root.drift;
+        } else if root.held == id { root.held = ""; }
     }
-    animate offset { duration: root.sliding ? Theme.normal : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-    width: 72px + root.offset;
+
+    width: 72px;
     background: Theme.bg;
 
     border-width: Sidebar.floating || Liquid.on ? 0px : Theme.edge;
@@ -373,6 +402,9 @@ export component ServerRail inherits Rectangle {
             alignment: start;
             if HomeOps.enabled: HomeTile { reveal => { rail.content-y = 0px; } }
             for server[i] in root.servers: VerticalLayout {
+                property <length> mark: server.selected && !server.hidden && !HomeOps.open ? self.y : -1px;
+                changed mark => { root.follow(server.id, self.mark >= 0px, self.mark); }
+                init => { root.follow(server.id, self.mark >= 0px, self.mark); }
                 row := Rectangle {
                     width: 72px;
                     property <length> top: self.absolute-position.y - rail.absolute-position.y;
@@ -418,6 +450,14 @@ export component ServerRail inherits Rectangle {
                 }
             }
             AddServerButton { reveal => { rail.content-y = min(0px, rail.height - rail.content-height); } }
+        }
+        // La raya se estira de un azulejo a otro y se mueve con la lista.
+        if Motion.enhanced && root.held != "": TrazoTab {
+            x: Sidebar.floating ? 3px : 0px;
+            y: root.drift;
+            start: root.origin;
+            span: 56px;
+            rest: 30px;
         }
     }
     if Theme.thin-scroll && Theme.scrolling && rail.content-height > rail.height: Rectangle {

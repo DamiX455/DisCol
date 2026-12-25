@@ -16,6 +16,7 @@
 
 mod art;
 mod beat;
+mod catalog;
 mod db;
 mod deck;
 mod decode;
@@ -37,6 +38,7 @@ mod sources;
 mod stream;
 mod text;
 mod wasapi;
+mod wave;
 
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;

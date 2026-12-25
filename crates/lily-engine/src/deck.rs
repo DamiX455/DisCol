@@ -13,6 +13,7 @@ use crate::dsp::Loudness;
 use crate::net::{Net, Result};
 use crate::resample::Converter;
 use crate::stream::{self, Remote, Stopper};
+use crate::wave::Shape;
 
 /// Dónde está el sonido de una canción.
 pub enum Input {
@@ -60,6 +61,8 @@ struct State {
     /// Hasta qué salto ha bajado ya el volumen la salida.
     faded: u32,
     now: String,
+    /// Sus picos, si ya se descodificó entera.
+    wave: Option<Vec<u8>>,
 }
 
 /// Una foto del estado, para el reproductor.
@@ -126,6 +129,7 @@ impl Deck {
                     filled: 0,
                     faded: 0,
                     now: String::new(),
+                    wave: None,
                 }),
                 wake: Condvar::new(),
                 lufs: AtomicU32::new(0),
@@ -235,6 +239,11 @@ impl Deck {
         );
     }
 
+    /// Sus picos, si sonó entera: ver [`crate::wave`].
+    pub fn wave(&self) -> Option<Vec<u8>> {
+        self.lock().wave.take()
+    }
+
     /// Frecuencia de la canción, y el último salto pedido.
     pub fn shape(&self) -> (u32, u32) {
         let state = self.lock();
@@ -329,6 +338,9 @@ impl Deck {
         self.ready(rate, decoder.dur_ms, live, base);
         // El volumen se mide por adelantado; la salida lo aplica al sonar.
         let mut meter = Loudness::new(rate);
+        // En qué muestra de la canción va lo descodificado, y qué forma tiene.
+        let place = |ms: u64| ms * u64::from(rate) / 1000;
+        let (mut shape, mut at) = (Shape::new(rate), place(base));
         let mut audio = Vec::new();
         let (mut more, mut fed) = (true, 0);
         loop {
@@ -344,13 +356,21 @@ impl Deck {
                 if let Some(lufs) = meter.lufs() {
                     self.set_lufs(lufs);
                 }
+                if !live {
+                    shape.push(at, &audio);
+                    at += audio.len() as u64 / 2;
+                    if !more && let Some(wave) = shape.peaks(at) {
+                        self.lock().wave = Some(wave);
+                    }
+                }
             }
             match self.feed(&audio[fed..], !more) {
                 Next::More => fed = audio.len(),
                 Next::Stop => return Ok(()),
                 Next::Seek { ms, turn, left } => match decoder.seek(ms) {
-                    Ok(at) => {
-                        self.landed(turn, at);
+                    Ok(ms) => {
+                        self.landed(turn, ms);
+                        at = place(ms);
                         converter.reset(decoder.rate);
                         (more, fed) = (true, audio.len());
                     }

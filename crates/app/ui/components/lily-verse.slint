@@ -1,0 +1,250 @@
+// La letra de «Sonando»: cada palabra crece y brilla cuando se canta. Rust
+// dice qué línea y qué palabra (`line-index`, `word`); entre palabra y palabra
+// aquí no se mueve nada.
+
+import { Theme } from "../theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { KeyAction } from "common.slint";
+import { Lily, LilyIcons, LilyVerse } from "lily.slint";
+import { LilyStageLook, LilyPill } from "lily-now-parts.slint";
+
+component Letters inherits Text {
+    in property <int> style;
+    in property <length> size;
+    font-family: LilyStageLook.family(root.style, Lily.feel-weight);
+    font-weight: root.style == 1 ? 700 : root.style >= 3 ? 400 : Lily.feel-weight;
+    font-size: root.size;
+    letter-spacing: root.size * (root.style == 4 ? 0.04 : root.style == 3 ? 0.01 : root.style != 1 && self.font-weight >= 750 ? -0.045 : -0.02);
+    vertical-alignment: center;
+}
+
+// Un cerco de color alrededor de las letras, en vez de un desenfoque.
+component Halo inherits Letters {
+    in property <color> glow;
+    in property <length> wide;
+    horizontal-alignment: center;
+    color: root.glow;
+    stroke: root.glow;
+    stroke-width: root.wide;
+    stroke-style: center;
+}
+
+component Word inherits Rectangle {
+    in property <string> text;
+    // 0 por cantar, 1 la que suena, 2 cantada, 3 de un verso que ya pasó.
+    in property <int> state;
+    in property <int> style;
+    in property <length> size;
+    in property <bool> odd;
+    // Sobre el escritorio: sin nada traslúcido y con un borde oscuro.
+    in property <bool> bare;
+    private property <bool> lit: root.state > 0;
+    // Neón y cómic solo adornan el verso que suena.
+    private property <bool> dressed: root.state == 1 || root.state == 2;
+    private property <float> lift: root.state == 1 && root.style != 1 && LilyStageLook.level == 0 ? 1 : 0;
+    animate lift { duration: LilyStageLook.time(Lily.feel-pace * 1ms, 0ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+    private property <float> shine: root.state == 1 && root.style != 1 ? 1 : 0;
+    animate shine { duration: LilyStageLook.time(320ms, 200ms); easing: ease-out; }
+    // Máquina: las letras salen de una en una.
+    private property <float> typed: root.lit ? 1 : 0;
+    animate typed { duration: root.style == 1 && LilyStageLook.level < 2 ? min(420ms, root.text.character-count * 45ms) : 0ms; }
+    // Cuánto crece: nunca tanto que tape a la siguiente. A cuartos de píxel:
+    // cada tamaño nuevo obliga a dibujar sus letras.
+    private property <float> more: min((Lily.feel-grow - 1) * (root.style == 3 ? 1.7 : 1), 0.24 * root.size / max(1px, rest.preferred-width));
+    private property <length> big: round(root.size * (1 + root.more * root.lift) / 0.25px) * 0.25px;
+    private property <bool> up: root.lift != 0;
+    private property <color> ink: root.dressed && root.style == 3 ? #ffffff : root.dressed && root.style == 2 ? (Theme.light ? Lily.glow : #ffffff) : LilyStageLook.ink;
+    private property <length> bob: root.dressed && root.style == 3 ? (root.odd ? 2px : -2px) : 0px;
+    // Crece desde la base, a la izquierda: no empuja a las demás.
+    private property <length> rise: root.bob - 2px * root.lift - (root.big - root.size) * 0.27;
+    // Las líneas van más juntas que la fuente: lo que cuelga pide sitio, o se
+    // corta.
+    private property <length> slack: root.size * 0.22;
+    width: rest.preferred-width;
+    height: root.size * 1.18;
+    if root.shine > 0 && root.style != 3 && !root.bare: Rectangle {
+        x: -0.55 * root.size;
+        y: root.rise - 0.3 * root.size;
+        width: parent.width + 1.1 * root.size;
+        height: root.size * 1.78;
+        opacity: root.shine;
+        background: @radial-gradient(ellipse, Lily.glow.with-alpha(Theme.light ? 0.3 : 0.4) 0%, Lily.glow.with-alpha(Theme.light ? 0.2 : 0.27) 28%, Lily.glow.with-alpha(Theme.light ? 0.07 : 0.09) 52%, Lily.glow.with-alpha(0) 70%);
+    }
+    // El neón, de fuera adentro; el cómic, un borde grueso.
+    if root.dressed && root.style == 2 && !root.bare: Rectangle {
+        x: -0.7 * root.size;
+        y: -0.45 * root.size;
+        width: parent.width + 1.4 * root.size;
+        height: parent.height + 0.9 * root.size;
+        background: @radial-gradient(ellipse, Lily.glow.with-alpha(Theme.light ? 0.1 : 0.2) 0%, Lily.glow.with-alpha(Theme.light ? 0.07 : 0.14) 36%, Lily.glow.with-alpha(0) 70%);
+    }
+    for ring in root.bare ? (root.state == 1 || (root.dressed && root.style == 2) ? [10, 4] : [7]) : root.dressed ? (root.style == 2 ? [17, 12, 7, 3] : root.style == 3 ? [7] : []) : []: Halo {
+        x: -14px;
+        y: root.rise - root.slack;
+        width: parent.width * (root.big / root.size) + 28px;
+        height: parent.height + 2 * root.slack;
+        text: root.text;
+        style: root.style;
+        size: root.big;
+        glow: root.bare ? (ring == 4 ? Lily.glow : #171124) : root.style == 3 ? #170f2b : ring == 3 && !Theme.light ? Lily.glow.mix(#ffffff, 0.6).with-alpha(0.55) : Lily.glow.with-alpha((Theme.light ? 0.5 : 1) * (ring == 17 ? 0.07 : ring == 12 ? 0.11 : 0.2));
+        wide: ring * (root.bare ? root.size / 46 : 1px);
+    }
+    rest := Letters {
+        x: 0px;
+        y: root.rise - root.slack;
+        height: parent.height + 2 * root.slack;
+        text: root.text;
+        style: root.style;
+        size: root.size;
+        visible: !root.up && (root.style != 1 || root.typed == 1);
+        color: root.ink.with-alpha(root.lit ? 1 : Theme.contrast ? 0.85 : root.bare ? 0.7 : Theme.light ? 0.68 : 0.54);
+        animate color { duration: LilyStageLook.time(250ms, 160ms); }
+    }
+    if root.up: Letters { x: 0px; y: root.rise - root.slack; height: parent.height + 2 * root.slack; text: root.text; style: root.style; size: root.big; color: root.ink; }
+    if root.style == 1 && root.typed > 0 && root.typed < 1: Rectangle {
+        x: 0px;
+        y: -root.slack;
+        height: parent.height + 2 * root.slack;
+        width: rest.preferred-width * ceil(root.typed * root.text.character-count) / max(1, root.text.character-count);
+        clip: true;
+        Letters { x: 0px; width: rest.preferred-width; height: 100%; text: root.text; style: root.style; size: root.size; color: LilyStageLook.ink; }
+    }
+    if root.style == 1 && root.state == 1: Rectangle {
+        x: rest.preferred-width * root.typed + 3px;
+        width: max(2px, root.size * 0.09);
+        height: root.size * 0.92;
+        background: Lily.glow;
+    }
+}
+
+export component LilyVerseRow inherits Rectangle {
+    in property <LilyVerse> verse;
+    in property <int> style: Lily.verse-style;
+    in property <bool> middle: root.style == 4;
+    // -1 ya pasó, 0 es la que suena, 1 está por llegar.
+    in property <int> when;
+    in property <length> size;
+    in property <length> inset: 16px;
+    in property <float> fade: 1;
+    in property <bool> bare;
+    in property <string> name;
+    callback picked();
+    private property <float> bright: root.when == 0 ? 1 : root.style == 4 ? 0 : Theme.contrast ? 0.75 : Theme.light ? (root.when < 0 ? 0.56 : 0.86) : root.when < 0 ? 0.32 : 0.72;
+    animate bright { duration: LilyStageLook.time(400ms, 200ms); easing: ease-out; }
+    opacity: root.fade * (touch.has-hover && root.style != 4 ? max(root.bright, 0.9) : root.bright);
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-action-default => { root.picked(); }
+    VerticalLayout {
+        padding-top: 11px;
+        padding-bottom: 11px;
+        padding-left: root.inset;
+        spacing: 4px;
+        FlexboxLayout {
+            flex-direction: row;
+            flex-wrap: wrap;
+            alignment: root.middle ? center : start;
+            spacing-horizontal: root.size * (root.style == 1 ? 0.5 : root.style == 3 ? 0.32 : 0.34);
+            spacing-vertical: 0px;
+            for word[k] in root.verse.words: Word {
+                text: word;
+                style: root.style;
+                size: root.size * (root.style == 1 ? 0.86 : 1);
+                odd: mod(k, 2) == 1;
+                bare: root.bare;
+                state: root.when < 0 ? 3 : root.when > 0 || k > Lily.word ? 0 : k == Lily.word ? 1 : 2;
+            }
+        }
+        if Lily.translate && root.verse.note != "" && !root.bare: Text {
+            text: root.verse.note;
+            color: LilyStageLook.muted;
+            font-family: LilyStageLook.face;
+            font-size: 15px * max(1, Theme.zoom);
+            font-weight: 550;
+            wrap: word-wrap;
+            horizontal-alignment: root.middle ? center : left;
+        }
+        if Lily.translate && root.verse.note != "" && root.bare: HorizontalLayout {
+            alignment: root.middle ? center : start;
+            Rectangle {
+                width: note.preferred-width + 20px;
+                height: note.preferred-height + 8px;
+                border-radius: 9px;
+                background: #171124;
+                note := Text { text: root.verse.note; color: #e4dcf4; font-family: LilyStageLook.face; font-size: 17px; font-weight: 600; }
+            }
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
+}
+
+// La letra entera, con la línea que suena siempre a la misma altura. La rueda
+// deja mirar más allá; a los tres segundos vuelve sola.
+export component LilyVerses inherits Rectangle {
+    in property <length> size: 32px;
+    in property <length> inset: 16px;
+    private property <int> at: Lily.line-index;
+    // La línea que se enseña y la de antes, para deslizar de una a otra.
+    private property <int> here: -1;
+    private property <int> before: -1;
+    private property <length> centre;
+    private property <length> centre-before;
+    private property <duration> since;
+    private property <bool> moving;
+    private property <float> way: LilyStageLook.settle(root.moving ? clamp((animation-tick() - root.since) / max(1ms, LilyStageLook.lyric), 0, 1) : 1);
+    private property <length> peek;
+    private property <length> top: root.height * (Lily.verse-style == 4 ? 0.5 : 0.42) - root.centre-before - (root.centre - root.centre-before) * root.way + root.peek;
+    function slide() {
+        self.before = self.here;
+        self.here = self.at;
+        self.since = animation-tick();
+        self.moving = LilyStageLook.level < 2 && self.before != self.here;
+    }
+    // Arriba y abajo se va apagando: ninguna se corta por la mitad.
+    pure function fade(y: length, tall: length) -> float {
+        return clamp((y + tall * 0.3) / (root.height * 0.2), 0, 1) * clamp((root.height - y - tall * 0.7) / (root.height * 0.2), 0, 1);
+    }
+    changed at => { self.slide(); }
+    changed way => { if self.way >= 1 { self.moving = false; } }
+    init => { self.here = self.at; self.before = self.at; }
+    clip: true;
+    accessible-role: groupbox;
+    accessible-label: @tr("Letra");
+    Timer { interval: 3s; running: root.peek != 0px && !wheel.has-hover; triggered => { root.peek = 0px; } }
+    wheel := TouchArea {
+        scroll-event(e) => {
+            if e.modifiers.control || Lily.lines.length == 0 { return reject; }
+            root.peek = clamp(root.peek + e.delta-y, -root.height, root.height);
+            return accept;
+        }
+    }
+    column := VerticalLayout {
+        y: root.top;
+        width: 100%;
+        alignment: start;
+        animate y { duration: root.peek != 0px ? 90ms : 0ms; }
+        for verse[i] in Lily.lines: cell := VerticalLayout {
+            property <length> middle: self.y + self.height / 2;
+            property <bool> now: i == root.here;
+            property <bool> was: i == root.before;
+            changed middle => { self.tell(); }
+            changed now => { self.tell(); }
+            changed was => { self.tell(); }
+            init => { self.tell(); }
+            function tell() {
+                if self.now { root.centre = self.middle; }
+                if self.was { root.centre-before = self.middle; }
+            }
+            // Solo existen las de alrededor: una canción larga no pesa más.
+            if abs(i - max(0, root.here)) <= 6: LilyVerseRow {
+                verse: verse;
+                name: Lily.verses[i];
+                size: root.size;
+                inset: root.inset;
+                when: i < root.here ? -1 : i == root.here ? 0 : 1;
+                fade: root.fade(cell.y + root.top, cell.height);
+                picked => { Lily.act("at", Lily.verse-times[i], ""); }
+            }
+        }
+    }
+}

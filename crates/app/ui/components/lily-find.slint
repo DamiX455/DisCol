@@ -1,0 +1,851 @@
+// El catálogo de LilyMusic: lo que Rust (`music/finder.rs`) cuenta de cada
+// canción, artista y álbum, y las piezas que comparten Inicio, Buscar, Artista,
+// Álbum y el buscador flotante. Las órdenes salen por `Lily.act` y `Lily.song`.
+
+import { Theme } from "../theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { KeyAction } from "common.slint";
+import { Motion } from "motion.slint";
+import { TrazoLoader } from "trazo.slint";
+import { Lily, LilyLook, LilyIcons, LilyIcon, LilyText, LilyKey, LilyButton, LilyCover, LilyPulse, LilySpinner } from "lily.slint";
+import { LilyMenuState } from "lily-rows.slint";
+
+// Una canción, un artista, un álbum, una lista o una mezcla. Lo que no se sabe
+// va vacío o a 0.
+export struct FindItem {
+    title: string,
+    // El artista, el dueño de una lista o «Kaia y más».
+    who: string,
+    // Un segundo dato: «2026 · Álbum», «Sencillo · 22 dic».
+    note: string,
+    length: string,
+    // 0 sin etiqueta, 1 original, 2 directo, 3 remix, 4 de otro artista,
+    // 5 acelerada, 6 ralentizada, 7 instrumental, 8 otra versión. En una
+    // mezcla, su dibujo.
+    version: int,
+    // De dónde sale entera aquí: «Audius», «Tu disco». Vacío: aquí no suena.
+    here: string,
+    // La subió alguien sin verificar: puede no ser lo que dice.
+    doubt: bool,
+    // Fuera: 0 no se sabe, 1 hay que buscarla allí, 2 el enlace es el suyo.
+    spotify: int,
+    youtube: int,
+    apple: int,
+    deezer: int,
+    art: image,
+    tint: color,
+    liked: bool,
+    current: bool,
+}
+// Quién hizo un disco: «Escrito por» y sus nombres.
+export struct FindCredit { role: string, names: string }
+
+export global LilyFind {
+    // ---- Barra e isla.
+    // La barra, solo con iconos.
+    in-out property <bool> slim;
+    // Picos de lo que suena, de 0 a 1. Vacío: línea sencilla, sin inventar.
+    in-out property <[float]> peaks;
+    // Licencia y autor de lo que suena: «CC BY 4.0 · Marea Alta».
+    in-out property <string> rights;
+    in-out property <string> rights-short;
+    // Hay página a la que volver.
+    in-out property <bool> can-back;
+
+    // ---- Buscar.
+    // 0 todo, 1 canciones, 2 artistas, 3 álbumes, 4 listas, 5 letra, 6 radios.
+    in-out property <int> kind;
+    in-out property <bool> original: true;
+    // Solo lo que suena entero aquí.
+    in-out property <bool> full;
+    // La opción elegida de cada filtro: 0, cualquiera.
+    in-out property <int> year;
+    in-out property <int> genre;
+    in-out property <int> language;
+    in-out property <int> span;
+    in-out property <int> pace;
+    in-out property <[string]> years: [@tr("Cualquiera")];
+    in-out property <[string]> genres: [@tr("Cualquiera")];
+    in-out property <[string]> languages: [@tr("Cualquiera")];
+    in-out property <[string]> spans: [@tr("Cualquiera")];
+    in-out property <[string]> paces: [@tr("Cualquiera")];
+    in-out property <[FindItem]> songs;
+    in-out property <[FindItem]> artists;
+    in-out property <[FindItem]> albums;
+    in-out property <[FindItem]> lists;
+    // Entre todas las páginas; de esas, las que suenan enteras aquí; y las que un
+    // filtro dejó fuera por no traer el dato.
+    in-out property <int> total;
+    in-out property <int> whole;
+    in-out property <int> unknown;
+    in-out property <bool> searching;
+    // Se anda por la lista: nada cambia ya de sitio. Y por dónde va.
+    in-out property <bool> touched;
+    in-out property <length> scroll;
+    in-out property <bool> from-link;
+    // Quién no contestó: «MusicBrainz no contesta.»
+    in-out property <string> down;
+    in-out property <bool> offline;
+    // Lo último que se buscó; solo mientras DisCol está abierto.
+    in-out property <[string]> asked;
+    // La fila señalada con las flechas y la que enseña dónde se abre.
+    in-out property <int> at: -1;
+    in-out property <string> open-list;
+    in-out property <int> open-at: -1;
+    // Otra versión de esa canción que sí suena aquí: 0 sin mirar, 1 buscando,
+    // 2 la hay (`other[0]`), 3 no la hay.
+    in-out property <int> other-state;
+    in-out property <[FindItem]> other;
+
+    // ---- Inicio.
+    in-out property <string> news;
+    in-out property <[FindItem]> mixes;
+    // Las mezclas salen de lo que se oye; si no, son propuestas.
+    in-out property <bool> mixes-own;
+    in-out property <[FindItem]> week;
+    in-out property <[FindItem]> yours;
+    // Novedades: 0 pidiéndolas, 1 listas, 2 sin conexión, 3 catálogo apagado,
+    // 4 el catálogo no contesta.
+    in-out property <int> fresh-state;
+
+    // ---- Artista y álbum: 0 pidiéndolo, 1 listo, 2 sin conexión, 3 no está,
+    // 4 el catálogo no contesta. Con `late` faltan cosas que aún pueden llegar.
+    in-out property <int> artist-state;
+    in-out property <bool> artist-late;
+    in-out property <FindItem> artist;
+    // «Lo escuchas a menudo» y «Colombia · salsa, cumbia».
+    in-out property <string> artist-line;
+    in-out property <string> photo-by;
+    in-out property <[FindItem]> fame;
+    in-out property <[FindItem]> works;
+    in-out property <string> credits-of;
+    in-out property <string> credits;
+    in-out property <int> album-state;
+    in-out property <bool> album-late;
+    in-out property <FindItem> album;
+    // «Álbum · 2026» y «12 canciones · 41 min».
+    in-out property <string> album-line;
+    in-out property <string> album-size;
+    in-out property <string> album-label;
+    in-out property <[FindItem]> tracks;
+    in-out property <int> tracks-here;
+    in-out property <[FindCredit]> made-by;
+
+    // ---- Buscador flotante: su atajo, «Ctrl+Alt+B», o vacío.
+    in-out property <string> shortcut;
+
+    public pure function version-name(n: int) -> string {
+        return n == 1 ? @tr("original") : n == 2 ? @tr("directo") : n == 3 ? @tr("remix")
+            : n == 4 ? @tr("de otro artista") : n == 5 ? @tr("acelerada") : n == 6 ? @tr("ralentizada")
+            : n == 7 ? @tr("instrumental") : n == 8 ? @tr("otra versión") : "";
+    }
+    public pure function service(n: int) -> string {
+        return n == 0 ? "Spotify" : n == 1 ? @tr("YouTube Music") : n == 2 ? @tr("Apple Music") : @tr("Deezer");
+    }
+    // 0 no se sabe, 1 hay que buscarla, 2 su enlace.
+    public pure function link(item: FindItem, n: int) -> int {
+        return n == 0 ? item.spotify : n == 1 ? item.youtube : n == 2 ? item.apple : item.deezer;
+    }
+    public pure function goes-out(item: FindItem) -> bool {
+        return item.spotify + item.youtube + item.apple + item.deezer > 0;
+    }
+    // Cómo suena, dicho con palabras.
+    public pure function says(item: FindItem) -> string {
+        return item.here != "" ? @tr("Suena entera aquí, desde {}.", item.here) : @tr("Aquí no suena: solo se abre fuera.");
+    }
+    public function search(text: string) { Lily.act("find", 0, text); }
+    public function go(kind: int) { root.kind = kind; Lily.act("find", 1, Lily.query); }
+    public function fold() { root.open-at = -1; root.open-list = ""; }
+    public function toggle-slim() { root.slim = !root.slim; Lily.act("slim", root.slim ? 1 : 0, ""); }
+}
+
+export global FindLook {
+    // Fondo de las pastillas de una fila.
+    out property <color> tag: Theme.light ? #e8e1fb : #ffffff22;
+    // La isla y el buscador flotante.
+    out property <color> island: Theme.light ? #fffffff5 : #18112aed;
+    // La ficha elegida, en tinta.
+    out property <color> chip: LilyLook.ink;
+    out property <color> chip-ink: Theme.light ? #ffffff : #170f2b;
+    // «Suena aquí».
+    out property <color> here: Theme.light ? #0f6b4620 : #7ef0b82e;
+    out property <color> here-ink: Theme.light ? #0b5c3b : #9df3c8;
+    // «Original».
+    out property <color> seal: #ff8f7a;
+    out property <color> seal-ink: #1c0d17;
+    out property <float> zoom: max(1, Theme.zoom);
+    // Títulos grandes, con la letra de Windows pensada para verse de cerca.
+    out property <string> font-family: Theme.system-font ? "Segoe UI Variable Display" : Theme.font-family;
+    out property <length> row: 64px * root.zoom;
+}
+
+export global FindIcons {
+    out property <string> outside: "M9 6.5h8.500V15 M17 7L6.500 17.500";
+    out property <string> person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M4.500 20c.6-3.800 3.600-6 7.500-6s6.900 2.200 7.500 6";
+    out property <string> disc: "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+    out property <string> fold: "M4.500 6h15 M4.500 12h8 M4.500 18h13";
+    out property <string> chat: "M5.500 5h13A1.500 1.500 0 0 1 20 6.500v8a1.500 1.500 0 0 1-1.500 1.500H10l-4.500 4v-4A1.500 1.500 0 0 1 4 14.500v-8A1.500 1.500 0 0 1 5.500 5z";
+    out property <string> mute: "M4 9.500v5h3.500l4.500 4v-13l-4.500 4H4z M16 9.800l4.500 4.500 M20.500 9.800L16 14.300";
+    out property <string> quiet: "M4 9.500v5h3.500l4.500 4v-13l-4.500 4H4z M15.500 9.200a4 4 0 0 1 0 5.600";
+    out property <string> prev: "M6 5.500v13 M18.500 6.300v11.400a.6.6 0 0 1-.9.5L9 12.500a.6.6 0 0 1 0-1l8.600-5.700a.6.6 0 0 1 .9.5z";
+    out property <string> next: "M18 5.500v13 M5.500 6.300v11.400a.6.6 0 0 0 .9.5L15 12.500a.6.6 0 0 0 0-1L6.400 5.800a.6.6 0 0 0-.9.5z";
+    out property <string> spark: "M11 4l1.700 5L18 10.700l-5.300 1.700L11 17.500l-1.700-5.100L4 10.700 9.300 9z M18.500 15.500l.7 1.900 1.800.6-1.800.7-.7 1.800-.7-1.800-1.800-.7 1.800-.6z";
+    out property <string> clock: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 8v4.300l2.800 1.700";
+    out property <string> down: "M7 10l5 5 5-5";
+    out property <string> up: "M7 14l5-5 5 5";
+}
+
+// Un grupo que se recorre con las flechas: una sola parada del tabulador.
+export component LilyKeys inherits FocusScope {
+    in property <int> count;
+    in property <int> columns: 1;
+    in-out property <int> at;
+    // Al abrirse la página, las flechas ya funcionan. El anillo no sale hasta
+    // la primera tecla, que solo enseña dónde se está.
+    in property <bool> grab;
+    private property <bool> quiet;
+    // La que lleva el anillo.
+    out property <int> ring: self.has-focus && !root.quiet && root.count > 0 ? root.safe : -1;
+    private property <int> safe: max(0, min(root.count - 1, root.at));
+    callback picked(int);
+    callback menu(int);
+    // Se salió por arriba (-1) o por abajo (1).
+    callback leave(int);
+    focus-on-click: false;
+    enabled: root.count > 0;
+    // Vacío no puede enfocarse: el foco se iría a otro sitio.
+    function take() { if root.grab && root.count > 0 { root.quiet = true; self.focus(); } }
+    init => { root.take(); }
+    changed count => { root.take(); }
+    focus-changed-event => { if !self.has-focus { root.quiet = false; } }
+    function to(n: int) { root.at = max(0, min(root.count - 1, n)); }
+    key-pressed(e) => {
+        if e.modifiers.control || e.modifiers.alt { return reject; }
+        if root.quiet {
+            if e.text != Key.DownArrow && e.text != Key.UpArrow && e.text != Key.LeftArrow && e.text != Key.RightArrow && e.text != Key.Home && e.text != Key.End && e.text != Key.Return && e.text != " " { return reject; }
+            root.quiet = false;
+            return accept;
+        }
+        if e.text == Key.F10 && e.modifiers.shift { root.menu(root.safe); return accept; }
+        if e.text == Key.Menu { root.menu(root.safe); return accept; }
+        if e.text == Key.Return || e.text == " " { root.picked(root.safe); return accept; }
+        if e.text == Key.Home { root.to(0); return accept; }
+        if e.text == Key.End { root.to(root.count - 1); return accept; }
+        if e.text == Key.LeftArrow && root.columns > 1 { root.to(root.safe - 1); return accept; }
+        if e.text == Key.RightArrow && root.columns > 1 { root.to(root.safe + 1); return accept; }
+        if e.text == Key.UpArrow {
+            if root.safe < root.columns { root.leave(-1); } else { root.to(root.safe - root.columns); }
+            return accept;
+        }
+        if e.text == Key.DownArrow {
+            if floor(root.safe / root.columns) == floor((root.count - 1) / root.columns) { root.leave(1); } else { root.to(root.safe + root.columns); }
+            return accept;
+        }
+        return reject;
+    }
+}
+
+// Guarda el foco de una página hasta que llega su lista. Sin nadie enfocado,
+// Escape y las demás teclas se perderían.
+export component FindHold inherits FocusScope {
+    in property <bool> grab;
+    width: 0px;
+    height: 0px;
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    init => { if root.grab { self.focus(); } }
+}
+
+// Una página que se desplaza. Lo señalado con las flechas no se queda fuera ni
+// debajo de la isla: `y` es su sitio en la ventana.
+export component FindScroll inherits ScrollView {
+    horizontal-scrollbar-policy: always-off;
+    public function reveal(y: length, tall: length) {
+        spot = y - self.absolute-position.y;
+        if spot < 60px { self.content-y = min(0px, self.content-y + 60px - spot); }
+        else if spot + tall > self.visible-height - LilyLook.tail + 20px { self.content-y -= spot + tall - self.visible-height + LilyLook.tail - 20px; }
+    }
+    private property <length> spot;
+}
+
+export component FindRing inherits Rectangle {
+    in property <length> round: 14px;
+    border-radius: root.round;
+    border-width: 2px;
+    border-color: Theme.focus;
+}
+
+// Un bloque de una página: entra subiendo, un poco después que el anterior.
+export component LilyRise inherits Rectangle {
+    in property <int> n;
+    in property <length> from: 18px;
+    private property <float> t;
+    animate t { delay: root.n * Motion.stagger; duration: Motion.page; easing: linear; }
+    private property <float> here: Motion.settle(root.t);
+    init => { root.t = 1; }
+    opacity: root.here;
+    vertical-stretch: 0;
+    min-height: inside.min-height;
+    preferred-height: inside.preferred-height;
+    horizontal-stretch: 1;
+    inside := VerticalLayout {
+        y: (1 - root.here) * (Motion.full ? root.from : 0px);
+        width: 100%;
+        @children
+    }
+}
+
+// Título de una sección, como en la maqueta: 20 px, con aire encima.
+export component FindHeading inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> note;
+    in property <string> action;
+    in property <string> line;
+    in property <length> above: 22px;
+    in property <length> below: 10px;
+    callback clicked();
+    padding-top: root.above;
+    padding-bottom: root.below;
+    spacing: 10px;
+    vertical-stretch: 0;
+    Text { text: root.title; color: LilyLook.ink; font-size: Theme.type-heading; font-weight: 750; vertical-alignment: center; overflow: elide; horizontal-stretch: 0; accessible-role: text; }
+    LilyText { text: root.note; color: LilyLook.muted; font-size: Theme.type-label; horizontal-stretch: 1; min-width: 0px; preferred-width: 40px; }
+    if root.action != "": LilyButton { height: 30px * FindLook.zoom; text: root.action; line: root.line; clicked => { root.clicked(); } }
+}
+
+// Ficha para elegir: en tinta la elegida. Con `more`, abre sus opciones.
+export component FindChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    in property <bool> more;
+    in property <bool> opened;
+    in property <string> name: root.text;
+    callback clicked();
+    private property <color> ink: root.on ? FindLook.chip-ink : LilyLook.ink;
+    height: 32px * FindLook.zoom;
+    min-width: 40px;
+    preferred-width: word.preferred-width + 28px + (root.more ? 16px : 0px);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    background: root.on ? FindLook.chip : touch.has-hover || root.opened ? LilyLook.glass-hover : LilyLook.glass;
+    border-width: root.on || !Theme.light ? 0px : 1px;
+    border-color: LilyLook.line;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-expandable: root.more;
+    accessible-expanded: root.opened;
+    accessible-action-default => { root.clicked(); }
+    word := Text {
+        x: 14px;
+        width: max(0px, parent.width - 28px - (root.more ? 14px : 0px));
+        text: root.text;
+        color: root.ink;
+        font-size: Theme.type-label;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.more: LilyIcon { x: parent.width - 25px; width: 13px; line: root.opened ? FindIcons.up : FindIcons.down; ink: root.ink; bold: 2.4; }
+    KeyAction { ring: root.height / 2; activate => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Una fila de fichas de lado a lado. Si no caben, se desliza (con la rueda
+// también): siempre ocupa lo mismo.
+export component FindStrip inherits TouchArea {
+    in property <length> pad;
+    in property <length> tall: 32px * FindLook.zoom;
+    height: root.tall;
+    vertical-stretch: 0;
+    horizontal-stretch: 1;
+    scroll-event(e) => {
+        if view.content-width <= view.width { return reject; }
+        view.content-x = clamp(view.content-x + e.delta-y + e.delta-x, view.width - view.content-width, 0px);
+        return accept;
+    }
+    view := Flickable {
+        width: 100%;
+        height: 100%;
+        content-width: max(self.width, line.preferred-width);
+        content-height: self.height;
+        line := HorizontalLayout {
+            x: 0px;
+            width: self.preferred-width;
+            padding-left: root.pad;
+            padding-right: root.pad;
+            spacing: 8px;
+            @children
+        }
+    }
+}
+
+// Pastilla pequeña dentro de una fila.
+component Tag inherits Rectangle {
+    in property <string> text;
+    in property <string> line;
+    in property <string> solid;
+    in property <color> ink: LilyLook.muted;
+    in property <color> back: FindLook.tag;
+    in property <bool> hollow;
+    private property <length> left: root.line != "" || root.solid != "" ? 21px : 8px;
+    height: 22px * FindLook.zoom;
+    width: root.left + word.preferred-width + 8px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 7px;
+    background: root.hollow ? transparent : root.back;
+    border-width: root.hollow ? 1px : 0px;
+    border-color: LilyLook.faint.with-alpha(0.55);
+    if root.line != "" || root.solid != "": LilyIcon { x: 7px; width: 11px; line: root.line; solid: root.solid; ink: root.ink; bold: 2.6; }
+    word := Text { x: root.left; text: root.text; color: root.ink; font-size: Theme.type-micro; font-weight: 700; vertical-alignment: center; }
+}
+
+// Qué versión es, y si alguien la subió sin verificar.
+export component VersionTag inherits HorizontalLayout {
+    in property <FindItem> item;
+    spacing: 6px;
+    horizontal-stretch: 0;
+    if root.item.doubt: Tag { text: @tr("sin verificar"); hollow: true; ink: LilyLook.muted; }
+    if root.item.version > 0 && !root.item.doubt: Tag { text: LilyFind.version-name(root.item.version); ink: root.item.version == 1 ? FindLook.seal-ink : LilyLook.ink; back: root.item.version == 1 ? FindLook.seal : FindLook.tag; }
+}
+
+// Dónde suena: aquí, en verde y con el triángulo, o fuera, con la flecha.
+export component SiteTags inherits HorizontalLayout {
+    in property <FindItem> item;
+    // Cabe el nombre de cada servicio.
+    in property <bool> long: true;
+    // De un álbum basta con decir que suena aquí.
+    in property <bool> short;
+    spacing: 5px;
+    horizontal-stretch: 0;
+    if root.item.here != "": Tag { text: root.long && !root.short ? @tr("Suena aquí · {}", root.item.here) : @tr("Suena aquí"); solid: LilyIcons.play; ink: FindLook.here-ink; back: FindLook.here; }
+    if root.item.here == "" && !root.short: Tag { text: @tr("Solo fuera"); line: FindIcons.outside; hollow: true; ink: LilyLook.muted; }
+    if root.long && root.item.spotify > 0: Tag { text: "Spotify"; hollow: root.item.spotify == 1; }
+    if root.long && root.item.youtube > 0: Tag { text: @tr("YT Music"); hollow: root.item.youtube == 1; }
+    if root.long && root.item.apple > 0: Tag { text: @tr("Apple"); hollow: root.item.apple == 1; }
+    if root.long && root.item.deezer > 0 && root.item.here == "": Tag { text: @tr("Deezer"); hollow: root.item.deezer == 1; }
+}
+
+// Lo que se puede hacer con una canción que aquí no suena entera.
+component Outside inherits VerticalLayout {
+    in property <FindItem> item;
+    in property <string> list;
+    in property <int> index;
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-top: 4px;
+    padding-bottom: 14px;
+    spacing: 9px;
+    LilyText { text: @tr("Aquí no suena: solo se puede oír en otros servicios."); color: LilyLook.muted; font-size: Theme.type-label; wrap: word-wrap; }
+    if LilyFind.goes-out(root.item): FlexboxLayout {
+        flex-wrap: wrap;
+        for i in 4: Rectangle {
+            property <int> how: LilyFind.link(root.item, i);
+            // Los que no la tienen no dejan hueco.
+            width: self.how > 0 ? open.preferred-width + 8px : 0px;
+            height: self.how > 0 ? open.height + 4px : 0px;
+            visible: self.how > 0;
+            open := LilyButton {
+                x: 0px;
+                width: self.preferred-width;
+                enabled: parent.how > 0;
+                line: parent.how == 2 ? FindIcons.outside : LilyIcons.search;
+                text: parent.how == 2 ? @tr("Abrir en {}", LilyFind.service(i)) : @tr("Buscar en {}", LilyFind.service(i));
+                clicked => { Lily.song(root.list, root.index, "open" + i); }
+            }
+        }
+    }
+    if LilyFind.other-state == 1: HorizontalLayout {
+        spacing: 9px;
+        alignment: start;
+        VerticalLayout { alignment: center; Rectangle { width: 16px; height: 16px; LilySpinner { width: 16px; height: 16px; } } }
+        LilyText { text: @tr("Buscando otra versión que sí suene aquí…"); color: LilyLook.muted; font-size: Theme.type-label; }
+    }
+    if LilyFind.other-state == 2: Rectangle {
+        height: 54px * FindLook.zoom;
+        border-radius: 12px;
+        background: FindLook.here;
+        HorizontalLayout {
+            padding: 7px; padding-left: 8px; spacing: 11px;
+            VerticalLayout { alignment: center; LilyCover { width: 38px; height: 38px; radius: 8px; art: LilyFind.other[0].art; tint: LilyFind.other[0].tint; } }
+            VerticalLayout {
+                alignment: center; horizontal-stretch: 1;
+                LilyText { text: @tr("Otra versión que sí suena aquí"); color: FindLook.here-ink; font-size: Theme.font-size-small; font-weight: 700; }
+                LilyText { text: LilyFind.other[0].title + " · " + LilyFind.other[0].who + " · " + (LilyFind.other[0].version > 1 ? LilyFind.version-name(LilyFind.other[0].version) : LilyFind.other[0].note != "" ? LilyFind.other[0].note : LilyFind.other[0].here); font-size: Theme.type-label; font-weight: 600; min-width: 0px; preferred-width: 80px; horizontal-stretch: 1; }
+            }
+            VerticalLayout { alignment: center; LilyButton { solid: LilyIcons.play; text: @tr("Poner esta"); clicked => { Lily.song("other", 0, "play"); } } }
+        }
+    }
+    if LilyFind.other-state == 3: LilyText { text: @tr("No encontramos otra versión que suene aquí."); color: LilyLook.muted; font-size: Theme.type-label; }
+}
+
+// Una canción (o un álbum, con `album`) en una fila. Un clic la pone; si aquí
+// no suena, despliega dónde se abre. Se ve antes de pulsar.
+export component FindRow inherits Rectangle {
+    in property <FindItem> item;
+    in property <string> list;
+    in property <int> index;
+    in property <bool> ring;
+    in property <bool> album;
+    in property <int> number;
+    // Lo que acompaña al nombre; si no se dice, el artista.
+    in property <string> second: root.item.who;
+    // Dentro de la página del artista no hace falta enlazarlo.
+    in property <bool> linked: true;
+    // «Intro para oír» en la primera del buscador flotante.
+    in property <string> hint;
+    // En la página del disco, cada fila es una línea.
+    in property <bool> bare;
+    // Sin menú: el buscador flotante no lo tiene.
+    in property <bool> simple;
+    in property <bool> open: LilyFind.open-at == root.index && LilyFind.open-list == root.list && !root.album;
+    private property <bool> wide: root.width >= 720px;
+    private property <bool> slim: root.width < 520px;
+    private property <bool> hover: touch.has-hover;
+    private property <bool> plays: root.item.here != "";
+    function act() { Lily.song(root.list, root.index, root.album ? "album" : "play"); }
+    function menu(x: length, y: length) {
+        if root.simple { return; }
+        LilyMenuState.show(root.list, root.index, root.item.title, root.plays && root.item.here != @tr("Tu disco"), root.item.liked, x, y);
+        LilyMenuState.found = true;
+        LilyMenuState.plays = root.plays;
+    }
+    height: inside.preferred-height;
+    vertical-stretch: 0;
+    border-radius: 14px;
+    background: root.ring || root.hover || root.open ? LilyLook.glass-hover : root.bare ? transparent : LilyLook.glass;
+    border-width: !root.bare && (Theme.light || Theme.contrast) ? 1px : 0px;
+    border-color: LilyLook.line;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: list-item;
+    accessible-label: @tr("{} de {}", root.item.title, root.item.who) + (root.album ? "" : ". " + (root.item.version > 0 ? LilyFind.version-name(root.item.version) + ". " : "") + LilyFind.says(root.item));
+    accessible-item-selected: root.ring;
+    accessible-item-selectable: true;
+    accessible-action-default => { root.act(); }
+    init => { Lily.need-art(root.list, root.index); }
+    inside := VerticalLayout {
+        alignment: start;
+        // Lo de dentro cuelga de la zona de pulsar: así, sobre un botón de la
+        // fila, la fila sigue señalada.
+        touch := TouchArea {
+            height: root.bare ? 48px * FindLook.zoom : FindLook.row;
+            mouse-cursor: pointer;
+            clicked => { root.act(); }
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.move { LilyFind.touched = true; }
+                if e.kind == PointerEventKind.up && e.button == PointerEventButton.right && !root.album { root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+            }
+            HorizontalLayout {
+                padding-left: root.bare ? 4px : 7px;
+                padding-right: root.album ? 7px : 12px;
+                spacing: 12px;
+                // En la página del disco la carátula ya está arriba: basta el número.
+                if root.bare: Rectangle {
+                    width: 34px;
+                    if !root.hover && !root.ring && !(root.item.current && Lily.playing): LilyText { width: 100%; text: root.number; horizontal-alignment: center; color: root.item.current ? LilyLook.coral : LilyLook.faint; font-size: Theme.type-label; font-weight: 700; }
+                    if !root.hover && !root.ring && root.item.current && Lily.playing: LilyPulse {}
+                    if root.hover || root.ring: LilyIcon { width: 16px; line: FindIcons.outside; solid: !root.plays ? "" : root.item.current && Lily.playing ? LilyIcons.pause : LilyIcons.play; ink: LilyLook.ink; }
+                }
+                if !root.bare: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 50px * FindLook.zoom;
+                        height: self.width;
+                        LilyCover { width: 100%; height: 100%; radius: 9px; art: root.item.art; tint: root.item.tint; }
+                        if root.hover || root.ring: Rectangle {
+                            border-radius: 9px;
+                            background: #120a2c99;
+                            LilyIcon { width: 19px; line: root.album ? LilyIcons.forward : FindIcons.outside; solid: root.album || !root.plays ? "" : root.item.current && Lily.playing ? LilyIcons.pause : LilyIcons.play; ink: white; bold: 2.2; }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 1px;
+                    horizontal-stretch: 1;
+                    min-width: 60px;
+                    preferred-width: 60px;
+                    HorizontalLayout {
+                        spacing: 7px;
+                        LilyText { text: root.item.title; font-size: Theme.font-size + 1px; font-weight: 700; color: root.item.current ? LilyLook.coral : LilyLook.ink; horizontal-stretch: 0; }
+                        if root.item.current && Lily.playing && !root.bare: VerticalLayout { alignment: center; LilyPulse {} }
+                        if root.item.liked: VerticalLayout { alignment: center; LilyIcon { width: 12px; solid: LilyIcons.heart; ink: LilyLook.coral; } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    under := Rectangle {
+                        // Una fila sin segundo dato queda en una línea, centrada.
+                        property <string> sound: root.slim && !root.album ? (root.plays ? @tr("Suena aquí") : @tr("Solo fuera")) + (root.item.doubt ? " · " + @tr("sin verificar") : root.item.version > 1 ? " · " + LilyFind.version-name(root.item.version) : "") : "";
+                        height: self.sound != "" || root.second != "" || root.item.note != "" ? said.preferred-height : 0px;
+                        clip: true;
+                        HorizontalLayout {
+                            // Sin sitio para las pastillas, se dice aquí con palabras.
+                            if under.sound != "": LilyText { text: under.sound + (root.second != "" || root.item.note != "" ? " · " : ""); color: root.plays ? FindLook.here-ink : LilyLook.muted; font-size: Theme.type-label; font-weight: 650; horizontal-stretch: 0; overflow: clip; }
+                            who := TouchArea {
+                                min-width: 0px;
+                                preferred-width: root.second == "" ? 0px : said.preferred-width;
+                                max-width: self.preferred-width;
+                                horizontal-stretch: 0;
+                                enabled: root.linked && !root.album && root.item.who != "";
+                                mouse-cursor: self.enabled ? pointer : default;
+                                clicked => { Lily.song(root.list, root.index, "artist"); }
+                                said := LilyText { x: 0px; width: parent.width; text: root.second; color: who.has-hover && who.enabled ? LilyLook.ink : LilyLook.muted; font-size: Theme.type-label; }
+                            }
+                            if root.item.note != "": LilyText { text: (root.second != "" ? " · " : "") + root.item.note; color: LilyLook.muted; font-size: Theme.type-label; horizontal-stretch: 0; }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                    }
+                }
+                if root.hint != "" && !root.slim: VerticalLayout { alignment: center; Tag { text: root.hint; ink: LilyLook.ink; } }
+                if !root.slim && !root.album && root.hint == "" && (!root.bare || root.item.version > 1 || root.item.doubt): VerticalLayout { alignment: center; VersionTag { item: root.item; } }
+                if (!root.slim || (root.album && root.width >= 340px)) && root.hint == "" && (!root.album || root.plays || LilyFind.goes-out(root.item)): VerticalLayout { alignment: center; SiteTags { item: root.item; short: root.album; long: root.wide || (root.album && root.width >= 440px); } }
+                // La duración y, al acercarse, el menú en su sitio.
+                if !root.album: Rectangle {
+                    width: 36px * FindLook.zoom;
+                    LilyText { width: 100%; text: root.item.length; color: LilyLook.muted; font-size: Theme.type-label; horizontal-alignment: right; visible: root.simple || !(root.hover || root.ring); }
+                    if !root.simple && (root.hover || root.ring): LilyKey { x: parent.width - self.width + 6px; size: 32px; solid: LilyIcons.more; ink: LilyLook.ink; name: @tr("Más opciones"); clicked => { root.menu(self.absolute-position.x + 20px, self.absolute-position.y + 20px); } }
+                }
+            }
+        }
+        if root.open: Outside { item: root.item; list: root.list; index: root.index; }
+    }
+    if root.ring: FindRing {}
+}
+
+// Los dibujos de las mezclas, uno por ánimo. Figuras sencillas, sin imágenes.
+export component MoodArt inherits Rectangle {
+    in property <int> mood;
+    in property <length> radius: 16px;
+    private property <length> u: self.width / 100;
+    border-radius: root.radius;
+    clip: true;
+    background: root.mood == 1 ? @linear-gradient(160deg, #8f86ff 0%, #3a2b8f 55%, #1b1247 100%)
+        : root.mood == 2 ? @linear-gradient(160deg, #eceadf 0%, #a9b8d6 60%, #6f86bb 100%)
+        : root.mood == 3 ? @linear-gradient(150deg, #ff8a66 0%, #c9568a 55%, #6b3aa8 100%)
+        : root.mood == 4 ? @linear-gradient(170deg, #35b3e0 0%, #1d5fa8 55%, #12275f 100%)
+        : root.mood == 5 ? @linear-gradient(150deg, #f06ac0 0%, #8a3cc0 55%, #3d1f8f 100%)
+        : root.mood == 6 ? @linear-gradient(150deg, #ffc65c 0%, #f0855a 55%, #d9506a 100%)
+        : root.mood == 7 ? @linear-gradient(160deg, #ffe0a8 0%, #f2a37a 60%, #a86a9a 100%)
+        : root.mood == 8 ? @linear-gradient(150deg, #ff6a5a 0%, #d0326a 55%, #5a1a6a 100%)
+        : @linear-gradient(160deg, #5ad0b0 0%, #2a7f8f 55%, #173a5f 100%);
+    // 1 Noche lenta: luna y lomas.
+    if root.mood == 1: Rectangle { x: 58 * root.u; y: 14 * root.u; width: 26 * root.u; height: self.width; border-radius: self.width / 2; background: #ffffffd8; }
+    if root.mood == 1: Rectangle { x: 50 * root.u; y: 9 * root.u; width: 25 * root.u; height: self.width; border-radius: self.width / 2; background: #6f62d8; }
+    if root.mood == 1: Rectangle { x: -30 * root.u; y: 62 * root.u; width: 110 * root.u; height: self.width; border-radius: self.width / 2; background: #2a1c70; }
+    if root.mood == 1: Rectangle { x: 34 * root.u; y: 74 * root.u; width: 110 * root.u; height: self.width; border-radius: self.width / 2; background: #1b1150; }
+    // 2 Papel y lluvia: ondas en un charco.
+    if root.mood == 2: Rectangle {
+        for i in 4: Rectangle { x: (30 - i * 11) * root.u; y: (52 - i * 11) * root.u; width: (18 + i * 22) * root.u; height: self.width; border-radius: self.width / 2; border-width: 2 * root.u; border-color: #ffffff.with-alpha(0.85 - i * 0.17); }
+        for i in 3: Rectangle { x: (76 - i * 9) * root.u; y: (20 - i * 9) * root.u; width: (10 + i * 18) * root.u; height: self.width; border-radius: self.width / 2; border-width: 2 * root.u; border-color: #5f78b8.with-alpha(0.8 - i * 0.2); }
+    }
+    // 3 Costa: sol y olas.
+    if root.mood == 3: Rectangle { x: 10 * root.u; y: 10 * root.u; width: 38 * root.u; height: self.width; border-radius: self.width / 2; background: #ffd9c4b8; }
+    if root.mood == 3: Rectangle { x: 18 * root.u; y: 48 * root.u; width: 92 * root.u; height: self.width; border-radius: self.width / 2; background: #e0607ab0; }
+    if root.mood == 3: Rectangle { x: -18 * root.u; y: 62 * root.u; width: 92 * root.u; height: self.width; border-radius: self.width / 2; background: #9a46a8c0; }
+    // 4 Horizonte y 5 Neón: triángulos.
+    if root.mood == 4 || root.mood == 5: Path {
+        viewbox-width: 100; viewbox-height: 100; width: 100%; height: 100%; clip: true;
+        fill: root.mood == 4 ? #7fd8ff50 : #ffc2ee58;
+        commands: root.mood == 4 ? "M-10 100L34 30L78 100z" : "M8 8L-14 58L30 58z M62 10L40 62L84 62z";
+    }
+    if root.mood == 4 || root.mood == 5: Path {
+        viewbox-width: 100; viewbox-height: 100; width: 100%; height: 100%; clip: true;
+        fill: root.mood == 4 ? #0d2a6480 : #6a2aa890;
+        commands: root.mood == 4 ? "M36 100L76 44L116 100z" : "M28 46L2 104L54 104z M84 40L58 100L110 100z";
+    }
+    if root.mood == 4: Rectangle { x: 62 * root.u; y: 14 * root.u; width: 18 * root.u; height: self.width; border-radius: self.width / 2; background: #ffffffc0; }
+    // 6 Sobremesa: aros de una taza.
+    if root.mood == 6: Rectangle {
+        for i in 4: Rectangle { x: (54 - i * 9) * root.u; y: (50 - i * 9) * root.u; width: (22 + i * 18) * root.u; height: self.width; border-radius: self.width / 2; border-width: 2.4 * root.u; border-color: #ffffff.with-alpha(0.9 - i * 0.18); }
+        for i in 3: Rectangle { x: (6 - i * 8) * root.u; y: (4 - i * 8) * root.u; width: (22 + i * 16) * root.u; height: self.width; border-radius: self.width / 2; border-width: 2.4 * root.u; border-color: #c9405e.with-alpha(0.7 - i * 0.18); }
+    }
+    // 7 Primer café: el sol que asoma.
+    if root.mood == 7: Rectangle { x: 26 * root.u; y: 40 * root.u; width: 48 * root.u; height: self.width; border-radius: self.width / 2; background: #fff3d8; }
+    if root.mood == 7: Rectangle { x: -20 * root.u; y: 66 * root.u; width: 140 * root.u; height: self.width; border-radius: self.width / 2; background: #b06a90; }
+    if root.mood == 7: Rectangle { x: 20 * root.u; y: 80 * root.u; width: 140 * root.u; height: self.width; border-radius: self.width / 2; background: #8a5490; }
+    // 8 Impulso: barras.
+    if root.mood == 8: Rectangle {
+        for tall[i] in [34, 58, 82, 48, 70, 40]: Rectangle { x: (11 + i * 13.5) * root.u; y: (100 - tall) * root.u; width: 8 * root.u; height: 110 * root.u; border-radius: 4 * root.u; background: #ffffff.with-alpha(0.28 + i * 0.09); }
+    }
+    // 9 Enfoque: cuadrados que se cierran.
+    if root.mood > 8 || root.mood < 1: Rectangle {
+        for i in 4: Rectangle { x: (14 + i * 9) * root.u; y: self.x; width: (72 - i * 18) * root.u; height: self.width; border-radius: (18 - i * 3) * root.u; border-width: 2.4 * root.u; border-color: #ffffff.with-alpha(0.25 + i * 0.2); }
+    }
+}
+
+// Tarjeta: una mezcla, un álbum, un artista (redonda) o una lista.
+export component FindCard inherits Rectangle {
+    in property <FindItem> item;
+    in property <string> list;
+    in property <int> index;
+    in property <length> side: 150px;
+    in property <bool> round;
+    in property <bool> mix;
+    in property <bool> ring;
+    callback picked();
+    private property <bool> hover: touch.has-hover || root.ring;
+    private property <length> inner: root.side - 12px;
+    private property <float> lift: root.hover && !Motion.still ? 1 : 0;
+    animate lift { duration: Motion.page; easing: cubic-bezier(0.2, 0, 0, 1); }
+    width: root.side;
+    height: root.side + 50px * FindLook.zoom;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.item.title + (root.item.who != "" ? ". " + root.item.who : "") + (root.item.note != "" ? ". " + root.item.note : "");
+    accessible-action-default => { root.picked(); }
+    init => { if !root.mix { Lily.need-art(root.list, root.index); } }
+    art := Rectangle {
+        property <length> grown: root.inner * (1 + 0.02 * root.lift);
+        x: 6px - (self.grown - root.inner) / 2;
+        y: 6px - 6px * root.lift - (self.grown - root.inner) / 2;
+        width: self.grown;
+        height: self.grown;
+        border-radius: root.round ? self.width / 2 : 16px;
+        if !Theme.low-power && root.lift > 0: Rectangle { x: 4px; y: 6px; width: parent.width - 8px; height: parent.height - 8px; border-radius: parent.border-radius; background: LilyLook.deep; drop-shadow-blur: 18px; drop-shadow-offset-y: 8px; drop-shadow-color: Theme.light ? #5641c838 : #00000080; opacity: root.lift; }
+        if root.mix: MoodArt { width: 100%; height: 100%; mood: root.item.version; }
+        if !root.mix: LilyCover { width: 100%; height: 100%; radius: parent.border-radius; art: root.item.art; tint: root.item.tint; }
+        if root.item.current || (root.hover && !root.round): Rectangle {
+            x: parent.width - 50px; y: parent.height - 50px; width: 40px; height: 40px; border-radius: 20px;
+            background: FindLook.chip;
+            if root.item.current: LilyPulse { ink: FindLook.chip-ink; }
+            if !root.item.current: LilyIcon { width: 17px; line: LilyIcons.forward; solid: root.mix ? LilyIcons.play : ""; ink: FindLook.chip-ink; bold: 2.2; }
+        }
+    }
+    LilyText { x: 6px; y: root.side + 3px; width: parent.width - 12px; height: 20px * FindLook.zoom; text: root.item.title; font-size: Theme.font-size + 1px; font-weight: 700; color: root.item.current ? LilyLook.coral : LilyLook.ink; horizontal-alignment: root.round ? center : left; }
+    LilyText { x: 6px; y: root.side + 3px + 20px * FindLook.zoom; width: parent.width - 12px; height: 18px * FindLook.zoom; text: root.item.note != "" && root.item.who != "" ? root.item.who + " · " + root.item.note : root.item.note + root.item.who; color: LilyLook.muted; font-size: Theme.type-label; horizontal-alignment: root.round ? center : left; }
+    if root.ring: FindRing { round: 20px; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
+}
+
+// Tarjetas en rejilla: las que quepan por fila.
+export component FindGrid inherits Rectangle {
+    in property <[FindItem]> items;
+    in property <string> list;
+    in property <bool> round;
+    in property <bool> mix;
+    // Las que se enseñan como mucho; 0, todas.
+    in property <int> most;
+    in property <int> columns: 6;
+    in property <int> ring: -1;
+    // Dónde está la tarjeta señalada.
+    out property <length> ring-y: floor(max(0, root.ring) / root.columns) * root.step;
+    out property <length> step: root.side + 58px * FindLook.zoom;
+    private property <length> side: (root.width - (root.columns - 1) * 16px) / root.columns;
+    private property <int> count: root.most > 0 ? min(root.most, root.items.length) : root.items.length;
+    callback picked(int);
+    vertical-stretch: 0;
+    height: max(0px, ceil(root.count / root.columns) * root.step - 8px);
+    for item[i] in root.items: Rectangle {
+        x: mod(i, root.columns) * (root.side + 16px);
+        y: floor(i / root.columns) * root.step;
+        width: root.side;
+        height: root.step;
+        if i < root.count: FindCard { x: 0px; y: 0px; side: root.side; item: item; list: root.list; index: i; round: root.round; mix: root.mix; ring: root.ring == i; picked => { root.picked(i); } }
+    }
+}
+
+// Tarjetas vacías mientras llegan, del mismo tamaño: nada salta después.
+export component FindGhosts inherits Rectangle {
+    in property <int> columns: 6;
+    // Filas en vez de tarjetas.
+    in property <bool> rows;
+    in property <int> lines: 2;
+    private property <length> side: (root.width - (root.columns - 1) * 16px) / root.columns;
+    vertical-stretch: 0;
+    height: root.rows ? root.lines * (FindLook.row + 10px) - 10px : root.side + 50px * FindLook.zoom;
+    if !root.rows: Rectangle {
+        for i in root.columns: Rectangle { x: i * (root.side + 16px) + 6px; y: 6px; width: root.side - 12px; height: self.width; border-radius: 16px; background: LilyLook.glass; }
+        for i in root.columns: Rectangle { x: i * (root.side + 16px) + 6px; y: root.side + 8px; width: (root.side - 12px) * 0.6; height: 11px; border-radius: 5.5px; background: LilyLook.glass; }
+    }
+    if root.rows: Rectangle {
+        for i in root.lines * root.columns: Rectangle {
+            x: mod(i, root.columns) * ((root.width + 10px) / root.columns);
+            y: floor(i / root.columns) * (FindLook.row + 10px);
+            width: (root.width + 10px) / root.columns - 10px;
+            height: FindLook.row;
+            border-radius: 14px;
+            background: LilyLook.glass;
+            opacity: 1 - floor(i / root.columns) * 0.22;
+            Rectangle { x: 7px; width: parent.height - 14px; height: self.width; border-radius: 9px; background: LilyLook.glass; }
+            Rectangle { x: parent.height + 5px; y: parent.height / 2 - 13px; width: parent.width * 0.32; height: 10px; border-radius: 5px; background: LilyLook.glass; }
+            Rectangle { x: parent.height + 5px; y: parent.height / 2 + 5px; width: parent.width * 0.2; height: 8px; border-radius: 4px; background: LilyLook.glass; }
+        }
+    }
+}
+
+// Las canciones de una página que está llegando.
+export component FindWaiting inherits Rectangle {
+    vertical-stretch: 0;
+    height: ghosts.height;
+    ghosts := FindGhosts { width: 100%; rows: true; columns: 1; lines: 4; }
+    TrazoLoader { big: true; }
+}
+
+// Dibujos de los estados: 0 nada escrito, 1 nada encontrado, 2 sin conexión,
+// 3 cargando. De trazo, como la marca.
+export component FindScene inherits VerticalLayout {
+    in property <int> kind;
+    in property <string> title;
+    in property <string> note;
+    in property <string> action;
+    callback clicked();
+    alignment: center;
+    spacing: 7px;
+    padding: 18px;
+    vertical-stretch: 0;
+    if root.kind == 3: HorizontalLayout { alignment: center; TrazoLoader { big: true; } }
+    if root.kind != 3: HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 148px;
+            height: 104px;
+            Rectangle { y: 14px; width: 84px; height: 84px; border-radius: 42px; background: LilyLook.glass; }
+            // 0: unos auriculares sobre una flor. 1: una lupa que mira una nota.
+            // 2: un cable que se soltó.
+            Path {
+                viewbox-width: 148; viewbox-height: 104; width: 100%; height: 100%;
+                stroke: LilyLook.lavender; stroke-width: 3px; stroke-line-cap: round; stroke-line-join: round;
+                commands: root.kind == 0 ? "M44 66V58a30 30 0 0 1 60 0v8 M44 62h5a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4h-1a8 8 0 0 1-8-8v-6a8 8 0 0 1 4-8z M104 62h-5a4 4 0 0 0-4 4v14a4 4 0 0 0 4 4h1a8 8 0 0 0 8-8v-6a8 8 0 0 0-4-8z"
+                    : root.kind == 1 ? "M66 26a26 26 0 1 0 0 52 26 26 0 0 0 0-52z M85 71l19 19"
+                    : "M6 58h30a10 10 0 0 0 10-10v0a10 10 0 0 1 10-10h4 M60 28v20h8a10 10 0 0 0 0-20z M142 74h-26a10 10 0 0 1-10-10v0a10 10 0 0 0-10-10h-2 M94 44v20h-8a10 10 0 0 1 0-20z";
+            }
+            Path {
+                viewbox-width: 148; viewbox-height: 104; width: 100%; height: 100%;
+                stroke: LilyLook.coral; stroke-width: 3px; stroke-line-cap: round; stroke-line-join: round;
+                commands: root.kind == 0 ? "M74 84c-9-7-9-20 0-30 9 10 9 23 0 30z M74 84c-11 0-18-6-20-17 11 1 18 7 20 17 M74 84c11 0 18-6 20-17-11 1-18 7-20 17"
+                    : root.kind == 1 ? "M61 62V42l14-3v19 M61 62a4.500 4.500 0 1 1-9 0 4.500 4.500 0 0 1 9 0z M75 58a4.500 4.500 0 1 1-9 0 4.500 4.500 0 0 1 9 0z"
+                    : "M77 18v-9 M88 22l6-7 M66 22l-6-7";
+            }
+        }
+    }
+    LilyText { text: root.title; horizontal-alignment: center; font-size: Theme.type-heading; font-weight: 750; wrap: word-wrap; }
+    if root.note != "": LilyText { text: root.note; horizontal-alignment: center; color: LilyLook.muted; font-size: Theme.font-size; wrap: word-wrap; }
+    if root.action != "": HorizontalLayout { alignment: center; padding-top: 6px; LilyButton { main: true; text: root.action; clicked => { root.clicked(); } } }
+}
+
+// De dónde salen los datos. Lo piden sus licencias.
+export component FindFoot inherits VerticalLayout {
+    padding-top: 22px;
+    height: self.preferred-height;
+    LilyText { text: @tr("Datos: MusicBrainz y ListenBrainz · Carátulas: Cover Art Archive"); color: LilyLook.faint; font-size: Theme.font-size-small; wrap: word-wrap; }
+}
+
+// Licencia y autor de la canción que suena. Los piden las licencias libres.
+export component LilyRights inherits Rectangle {
+    in property <TextHorizontalAlignment> align: left;
+    in property <color> ink: LilyLook.muted;
+    visible: LilyFind.rights != "";
+    height: LilyFind.rights != "" ? 18px * FindLook.zoom : 0px;
+    vertical-stretch: 0;
+    accessible-role: button;
+    accessible-label: @tr("Licencia: {}. Abrir su página", LilyFind.rights);
+    accessible-action-default => { Lily.act("rights", 0, ""); }
+    LilyText { text: LilyFind.rights; width: 100%; color: area.has-hover ? LilyLook.ink : root.ink; font-size: Theme.font-size-small; horizontal-alignment: root.align; }
+    KeyAction { enabled: LilyFind.rights != ""; ring: 6px; activate => { Lily.act("rights", 0, ""); } }
+    area := TouchArea { mouse-cursor: pointer; clicked => { Lily.act("rights", 0, ""); } }
+}

@@ -1,0 +1,99 @@
+// Cambio de servidor con profundidad (47). En la maqueta la conversación gira
+// sobre su canto izquierdo, con el derecho más lejos. Aquí no hay perspectiva
+// ni se mueve lo de dentro: se dibuja lo que esa hoja dejaría ver detrás al
+// abrirse, dos cuñas finas (arriba y abajo) y una banda a la derecha, que se
+// cierran hasta quedar plana.
+//
+// Coste: tres rectángulos por fotograma, los que admite el repintado parcial
+// sin juntarlos. En una conversación de 950 × 750 el primero pinta 174 000 px
+// y bajan con el cubo del tiempo: los 220 ms enteros suman unos 660 000 px,
+// menos que repintarla una sola vez. No guarda imágenes ni deja nada en reposo.
+
+import { Theme } from "../theme.slint";
+import { Motion } from "motion.slint";
+import { Backdrop } from "backdrop.slint";
+import { TrazoInk } from "trazo.slint";
+
+// Cuña con el canto inclinado de la hoja. `up`: la de arriba.
+component Wedge inherits Rectangle {
+    in property <bool> up;
+    in property <brush> fill;
+    in property <color> ink;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        fill: root.fill;
+        MoveTo { x: 0; y: root.up ? 0 : root.height / 1px; }
+        LineTo { x: root.width / 1px; y: root.up ? 0 : root.height / 1px; }
+        LineTo { x: root.width / 1px; y: root.up ? root.height / 1px : 0; }
+        Close { }
+    }
+    // `Path` encoge el dibujo para que quepa el trazo: de ahí los 1,5 px más.
+    Path {
+        x: -0.75px;
+        y: -0.75px;
+        width: parent.width + 1.5px;
+        height: parent.height + 1.5px;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        stroke: root.ink;
+        stroke-width: 1.5px;
+        MoveTo { x: 0; y: root.up ? 0 : root.height / 1px; }
+        LineTo { x: root.width / 1px; y: root.up ? root.height / 1px : 0; }
+    }
+}
+
+export component ServerTurn inherits Rectangle {
+    // Rust lo sube al elegir otro servidor, si «Deslizar al cambiar de
+    // servidor» está puesto y hay movimiento (`ui/sidebar.rs`).
+    property <int> change-id: Theme.server-change;
+    property <bool> turning;
+    property <float> t: 1;
+    animate t { duration: root.turning ? Motion.page : 0ms; easing: linear; }
+    changed change-id => {
+        if Motion.still || Theme.low-power || !Theme.slide-server { return; }
+        root.turning = false;
+        root.t = 0;
+        root.turning = true;
+        root.t = 1;
+    }
+    // Lo que falta para quedar plana: 1 abierta, 0 plana.
+    property <float> away: (1 - root.t) * (1 - root.t) * (1 - root.t);
+    property <float> swing: Motion.full ? root.away : root.away * 0.5;
+    property <length> dip: min(64px, root.height * 0.08) * root.swing;
+    property <length> inset: min(96px, root.width * 0.1) * root.swing;
+    property <color> behind: Backdrop.photo > 0 ? Theme.bg.with-alpha(0.7) : Theme.surface-3;
+
+    if root.t < 1: Wedge {
+        x: 0px;
+        y: 0px;
+        up: true;
+        width: root.width - root.inset;
+        height: root.dip;
+        fill: root.behind;
+        ink: TrazoInk.start.with-alpha(min(1, root.away * 3));
+    }
+    if root.t < 1: Wedge {
+        x: 0px;
+        y: root.height - self.height;
+        width: root.width - root.inset;
+        height: root.dip;
+        fill: root.behind;
+        ink: TrazoInk.end.with-alpha(min(1, root.away * 3));
+    }
+    if root.t < 1: Rectangle {
+        x: root.width - self.width;
+        width: root.inset;
+        background: root.behind;
+        // El canto de la hoja, que recoge la luz.
+        Rectangle {
+            x: -2px;
+            y: root.dip;
+            width: 2px;
+            height: root.height - 2 * root.dip;
+            background: @linear-gradient(180deg, TrazoInk.start.with-alpha(min(1, root.away * 3)), TrazoInk.end.with-alpha(min(1, root.away * 3)));
+        }
+    }
+}

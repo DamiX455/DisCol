@@ -395,6 +395,21 @@ fn remove(c: &Controller, kind: Kind) {
     refresh_images(c);
 }
 
+/// El color del avatar en la vista previa, como en la ficha.
+fn tint_preview(c: &Controller, avatar: &Image) {
+    let g = c.window.global::<crate::Person>();
+    let tint = avatar
+        .to_rgba8()
+        .filter(|_| g.get_tint_on())
+        .and_then(|px| crate::theme_image::dominant(px.as_bytes()));
+    g.set_has_my_tint(tint.is_some());
+    if let Some(t) = tint {
+        let [fill, ink] = super::card::tint_colors(c, t);
+        g.set_my_tint(fill);
+        g.set_my_tint_ink(ink);
+    }
+}
+
 /// Píxeles de la vista previa para `kind` a esta escala.
 pub(super) fn preview_size(kind: Kind, scale: f32) -> (u32, u32) {
     let scale = if scale.is_finite() {
@@ -524,6 +539,7 @@ fn image_ready(
                 Kind::Avatar => {
                     st.avatar = ImageChange::Set(p.data_uri);
                     st.avatar_preview = Some(image.clone());
+                    tint_preview(c, &image);
                     w.set_profile_avatar(image);
                 }
                 Kind::Banner => {
@@ -682,6 +698,7 @@ pub(super) fn refresh_images(c: &Controller) {
             }
         };
         drop(st);
+        tint_preview(c, &avatar);
         c.window.set_profile_avatar(avatar);
         c.window.set_profile_banner(banner);
     } else {

@@ -1016,6 +1016,8 @@ mod tests {
         ready(&deck);
         rig.worker.block(BLOCK, RATE);
         assert!(deck.look().sounding);
+        // Los bloques van más deprisa que quien descodifica: que acabe antes.
+        std::thread::sleep(Duration::from_millis(100));
         // Se queda sin nada a los 400 ms y espera.
         for _ in 0..60 {
             rig.worker.block(BLOCK, RATE);

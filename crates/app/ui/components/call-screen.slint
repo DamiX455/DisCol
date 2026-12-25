@@ -1,7 +1,8 @@
-// La llamada en el área del chat, como Discord: tarjetas 16:9 iguales que
-// llenan el hueco, cada directo en la suya. Al ampliar una cámara, el
-// resto pasa a una tira. Debajo, la barra de controles en grupos. El alto lo
-// pone el usuario con el tirador (plegada, es una barra de 60 px).
+// La llamada en el área del chat. Sin vídeo, el escenario de caras
+// (`call-stage.slint`); con vídeo, tarjetas 16:9 iguales que llenan el hueco,
+// cada directo en la suya. Al ampliar una cámara, el resto pasa a una tira.
+// Debajo, la barra de controles en grupos. El alto lo pone el usuario con el
+// tirador (plegada, es una barra de 60 px).
 //
 // No tiene fondo propio: se ve el de la aplicación. Sin animaciones en
 // bucle: solo el alto, los colores y los fundidos al cambiar de estado.
@@ -9,7 +10,7 @@
 import { ComboBox } from "std-widgets.slint";
 import { KeyAction, SpringSwitch } from "common.slint";
 import { Theme } from "../theme.slint";
-import { Avatar, FadeImage, Glyphs, IconButton } from "common.slint";
+import { FadeImage, Glyphs, IconButton } from "common.slint";
 import { Motion } from "motion.slint";
 import { Extras } from "extras.slint";
 import { ShareOps, SharePreview } from "share-dialog.slint";
@@ -20,89 +21,9 @@ import { LiveBadge, OverButton, VideoGlyphs, VideoPane } from "video-stage.slint
 import { ModOps } from "moderation.slint";
 import { Person } from "person.slint";
 import { Soundboard } from "soundboard.slint";
+import { CallTile, CallCard, CallUi, CallFace, CallSeat, CallStage, CallTalk } from "call-stage.slint";
 
-// Una persona de la llamada. `pending`: la estamos llamando y aún no entra.
-export struct CallTile {
-    id: string,
-    name: string,
-    avatar: image,
-    initials: string,
-    speaking: bool,
-    // Volumen de quien habla (0–4): el aro crece con él.
-    level: int,
-    // Color del avatar, oscurecido, para el fondo de la tarjeta.
-    tinted: bool,
-    tint: color,
-    mute: bool,
-    deaf: bool,
-    pending: bool,
-    me: bool,
-    camera: bool,
-    // Comparte su pantalla (Go Live).
-    stream: bool,
-}
-
-// Una tarjeta: una persona o, aparte, su directo. La enfocada va la última
-// para que la tira pueda saltársela sin dejar un hueco.
-export struct CallCard {
-    id: string,
-    name: string,
-    avatar: image,
-    initials: string,
-    stream: bool,
-    camera: bool,
-    speaking: bool,
-    level: int,
-    tinted: bool,
-    tint: color,
-    mute: bool,
-    deaf: bool,
-    pending: bool,
-    me: bool,
-    focused: bool,
-}
-
-// Estado de la vista que lleva Rust (`ui/call_view.rs`).
-export global CallUi {
-    in-out property <string> summary;
-    in-out property <string> summary-names;
-    // La llamada se enseña en la conversación abierta.
-    in-out property <bool> shown;
-    in-out property <[CallCard]> cards;
-    // Personas de una llamada en la que no estamos.
-    in-out property <[CallCard]> waiting;
-    // Alto como fracción del sitio libre; 0: plegada.
-    in-out property <float> height;
-    in-out property <bool> strip: true;
-    in-out property <bool> hide-idle;
-    // El vídeo está en su propia ventana.
-    in-out property <bool> popped;
-    // «1080p 60 FPS» de lo que se ve.
-    in-out property <string> label;
-    in-out property <int> stream-volume: 100;
-    in-out property <bool> stream-silent;
-    // Nuestra cámara, pequeña (la manda el auxiliar).
-    in-out property <image> preview;
-    in-out property <[string]> cameras;
-    in-out property <int> camera-index;
-    // Alguien emite y no lo estamos viendo: su id.
-    in-out property <string> live;
-    // El botón bajo el ratón, con palabras.
-    in-out property <string> hint;
-
-    // Columnas con las que las tarjetas quedan más grandes.
-    pure callback columns(int, float, float) -> int;
-    // Alto elegido con el tirador.
-    callback resized(float);
-    // default · fold · unfold · big · strip · idle · popout
-    callback action(string);
-    // Ver la cámara o el directo de alguien.
-    callback open(string, bool);
-    callback set-stream-volume(int);
-    callback toggle-stream-silent();
-    callback load-cameras();
-    callback pick-camera(int);
-}
+export { CallTile, CallCard, CallUi }
 
 // El aviso y su temporizador solo existen al terminar una llamada.
 export component CallSummary inherits Rectangle {
@@ -258,62 +179,22 @@ component Pill inherits Rectangle {
     }
 }
 
-// Insignia redonda (micro o auriculares tachados) sobre un avatar.
-component StateBadge inherits Rectangle {
-    in property <string> glyph;
-    width: 16px;
-    height: 16px;
-    border-radius: 8px;
-    background: Theme.bg;
-    Rectangle {
-        width: 12px;
-        height: 12px;
-        border-radius: 6px;
-        background: Theme.danger-fill;
-        Path {
-            width: 8px;
-            height: 8px;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            fill: Theme.on-status;
-            commands: root.glyph;
-        }
-    }
-}
-
-// Cara de la barra plegada, con el aro verde de quien habla.
+// Cara de la barra plegada, con el aro de quien habla.
 component Face inherits Rectangle {
     in property <CallCard> card;
     width: 38px;
     height: 38px;
-    property <length> grow: Theme.reduce-motion ? 0px : root.card.level * 0.5px;
-    Rectangle {
-        x: -root.grow;
-        y: -root.grow;
-        width: parent.width + 2 * root.grow;
-        height: self.width;
-        border-radius: Theme.avatar-radius(self.width);
-        border-width: 3px + root.grow;
-        border-color: root.card.speaking && !root.card.pending ? Theme.voice : transparent;
-        animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-    }
-    Avatar {
+    CallFace {
         x: 4px;
-        y: 4px;
+        y: 5px;
         size: 30px;
-        source: root.card.avatar;
-        initials: root.card.initials;
-        opacity: root.card.pending ? 0.45 : 1;
-    }
-    if root.card.deaf || root.card.mute: StateBadge {
-        x: parent.width - self.width;
-        y: parent.height - self.height;
-        glyph: root.card.deaf ? Glyphs.headphones : Glyphs.mic;
+        card: root.card;
+        hovered: touch.has-hover;
     }
     KeyAction {
         activate => { Person.show("user", root.card.id, self.absolute-position.x, self.absolute-position.y + 46px); }
     }
-    TouchArea {
+    touch := TouchArea {
         mouse-cursor: pointer;
         accessible-role: button;
         accessible-label: @tr("Ver el perfil de {}", root.card.name);
@@ -333,17 +214,22 @@ component CardView inherits Rectangle {
     callback menu(length, length);
 
     property <bool> opens: !root.card.me && (root.card.stream || root.card.camera);
-    property <color> base: Motion.enhanced && root.card.tinted ? root.card.tint : Theme.surface-3;
+    property <color> base: !Motion.enhanced ? Theme.surface-3 : Theme.light ? CallUi.tone(root.card, 0.26, 0.92)
+        : root.card.tinted ? root.card.tint : CallUi.tone(root.card, 0.6, 0.34);
     property <bool> small: root.height < 96px;
     property <bool> narrow: root.width < 150px;
     property <bool> own-picture: root.card.me && root.card.camera && !root.card.stream && CallUi.preview.width > 0;
 
-    border-radius: Theme.corner(10px);
-    background: Theme.panel-color(touch.pressed ? root.base.darker(0.12)
-        : touch.has-hover ? (Theme.light ? root.base.darker(0.05) : root.base.brighter(0.18)) : root.base, Theme.call-alpha);
-    animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+    border-radius: Theme.corner(root.small ? 14px : 18px);
+    background: @linear-gradient(160deg, Theme.panel-color(root.base.brighter(0.2), Theme.call-alpha), Theme.panel-color(root.base.darker(Theme.light ? 0.08 : 0.2), Theme.call-alpha));
+    talk := CallTalk { on: root.card.speaking && !root.card.pending; }
+    Rectangle {
+        border-radius: root.border-radius;
+        background: Theme.text.with-alpha(touch.pressed ? 0.1 : touch.has-hover ? 0.06 : 0);
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
     accessible-role: list-item;
-    accessible-label: root.card.name + (root.card.stream ? @tr(", en directo") : "") + (root.card.camera ? @tr(", cámara encendida") : "") + (root.card.pending ? @tr(", llamando") : root.card.speaking ? @tr(", hablando") : "") + (root.card.deaf ? @tr(", ensordecido") : root.card.mute ? @tr(", silenciado") : "") + (root.card.focused ? @tr(", en reproducción") : "");
+    accessible-label: CallUi.spoken(root.card);
     accessible-action-default => { root.activate(); }
 
     function activate() {
@@ -379,16 +265,16 @@ component CardView inherits Rectangle {
     if root.own-picture: FadeImage {
         width: root.width;
         height: root.height;
-        radius: Theme.corner(10px);
+        radius: root.border-radius;
         source: CallUi.preview;
     }
-    if !root.card.stream && !root.own-picture: Avatar {
-        size: max(28px, min(Theme.call-size * 1.25px, root.height * 0.46));
-        y: (parent.height - self.height) / 2 - (root.small ? 8px : 0px);
-        background: Theme.surface-2;
-        source: root.card.avatar;
-        initials: root.card.initials;
-        opacity: root.card.pending ? 0.45 : 1;
+    if !root.card.stream && !root.own-picture: CallFace {
+        // En las pequeñas, sitio para crecer sin tocar el borde ni el nombre.
+        size: max(26px, min(Theme.call-size * 1.5px, root.height * (root.small ? 0.44 : 0.5)));
+        y: (parent.height - self.height) / 2 - (root.small ? 6px : 0px);
+        card: root.card;
+        // El micro tachado ya va junto al nombre.
+        badge: false;
     }
 
     if root.own-stream: SharePreview {
@@ -397,6 +283,9 @@ component CardView inherits Rectangle {
         border-radius: root.border-radius;
     }
     if root.card.stream && !root.own-stream && !root.inline-stream: VerticalLayout {
+        // En la tarjeta del aviso, el botón sube para no pisar el nombre.
+        y: root.height < 66px ? -8px : 0px;
+        height: root.height;
         alignment: center;
         spacing: 8px;
         if root.height >= 130px: HorizontalLayout {
@@ -428,13 +317,13 @@ component CardView inherits Rectangle {
         }
     }
 
-    if root.card.stream && !root.inline-stream && !root.own-stream: LiveBadge {
-        x: parent.width - self.width - 6px;
-        y: 6px;
+    if root.card.stream && !root.inline-stream && !root.own-stream && root.height >= 66px: LiveBadge {
+        x: parent.width - self.width - 8px;
+        y: 8px;
     }
     if root.card.stream && root.card.focused && CallUi.popped && CallUi.label != "" && !root.narrow: Rectangle {
-        x: 6px;
-        y: 6px;
+        x: 8px;
+        y: 8px;
         width: quality.preferred-width + 10px;
         height: 16px;
         border-radius: 4px;
@@ -446,8 +335,8 @@ component CardView inherits Rectangle {
         }
     }
     if root.card.camera && !root.card.stream: Path {
-        x: parent.width - 24px;
-        y: 8px;
+        x: parent.width - 26px;
+        y: 10px;
         width: 16px;
         height: 16px;
         viewbox-width: 24;
@@ -458,15 +347,15 @@ component CardView inherits Rectangle {
 
     // Nombre, con el micro o los cascos tachados.
     if !root.own-stream && !root.inline-stream: Rectangle {
-        x: 6px;
-        y: parent.height - self.height - 6px;
-        width: min(root.width - 12px, tag.preferred-width);
+        x: root.small ? 6px : 8px;
+        y: parent.height - self.height - self.x;
+        width: min(root.width - 2 * self.x, tag.preferred-width);
         height: root.small ? 20px : 24px;
-        border-radius: Theme.corner(6px);
+        border-radius: Theme.corner(self.height / 2);
         background: Theme.scrim;
         tag := HorizontalLayout {
-            padding-left: 6px;
-            padding-right: 6px;
+            padding-left: 9px;
+            padding-right: 9px;
             spacing: 4px;
             if (root.card.mute || root.card.deaf) && !root.card.stream: Rectangle {
                 width: 13px;
@@ -492,7 +381,7 @@ component CardView inherits Rectangle {
                 text: root.card.pending ? @tr("{} · llamando…", root.card.name) : root.card.name;
                 color: Theme.text;
                 font-size: root.small ? 11px : Theme.font-size-small;
-                font-weight: root.card.speaking ? Theme.weight-title : 400;
+                font-weight: Theme.weight-title;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -501,11 +390,10 @@ component CardView inherits Rectangle {
 
     @children
     // Aro de quien habla (engorda con su volumen) o de lo que se ve.
-    Rectangle {
-        border-radius: Theme.corner(10px);
-        border-width: root.card.focused ? 2px : 2px + root.card.level * 0.5px;
-        border-color: root.card.focused ? Theme.accent : root.card.speaking && !root.card.pending ? Theme.voice : transparent;
-        animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    if root.card.focused || talk.k > 0: Rectangle {
+        border-radius: root.border-radius;
+        border-width: root.card.focused ? 2px : 2.5px + root.card.level * 0.5px;
+        border-color: root.card.focused ? Theme.accent : CallUi.ink(root.card).with-alpha(min(1, talk.k));
     }
 }
 
@@ -576,10 +464,12 @@ export component CallView inherits Rectangle {
 
     property <bool> dragging;
     property <length> drag-h;
+    // Cabe una fila de caras entera, también con la barra en dos filas.
+    property <length> min-h: root.stacked ? 236px : 192px;
     // Siempre queda el editor y algo del chat.
-    property <length> max-h: max(180px, root.room - 170px);
+    property <length> max-h: max(root.min-h, root.room - 170px);
     property <bool> folded: root.dragging ? root.drag-h < 110px : CallUi.height <= 0;
-    property <length> open-h: max(180px, min(root.max-h, root.dragging ? root.drag-h : CallUi.height * root.room));
+    property <length> open-h: max(root.min-h, min(root.max-h, root.dragging ? root.drag-h : CallUi.height * root.room));
     height: root.folded ? 60px : root.open-h;
     animate height { duration: root.dragging ? 0ms : Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
     clip: true;
@@ -592,6 +482,13 @@ export component CallView inherits Rectangle {
     property <length> top: root.big ? 4px : 40px;
     property <length> inner: max(0px, root.bar-top - 8px - root.top);
     property <int> others: CallUi.cards.length - 1;
+    // Alguna cámara o directo (los directos van los primeros): tarjetas 16:9
+    // en vez del escenario, igual que sin «Detalles de navegación».
+    pure function camera(i: int) -> bool { return CallUi.cards[i].camera; }
+    property <bool> pictures: !Motion.enhanced || CallUi.cards[0].stream || root.camera(0) || root.camera(1) || root.camera(2) || root.camera(3)
+        || root.camera(4) || root.camera(5) || root.camera(6) || root.camera(7) || root.camera(8) || root.camera(9) || root.camera(10)
+        || root.camera(11) || root.camera(12) || root.camera(13) || root.camera(14) || root.camera(15) || root.camera(16) || root.camera(17)
+        || root.camera(18) || root.camera(19) || root.camera(20) || root.camera(21) || root.camera(22) || root.camera(23) || root.camera(24);
     property <length> strip-h: root.big && CallUi.strip && root.others > 0 && root.inner >= 190px ? 80px : 0px;
 
     accessible-role: groupbox;
@@ -764,7 +661,10 @@ export component CallView inherits Rectangle {
             horizontal-stretch: 1;
             text: root.title;
             color: Theme.text;
-            font-weight: Theme.weight-title;
+            stroke: Theme.call-outline;
+            stroke-width: Theme.call-outline == transparent ? 0px : 1px;
+            font-size: Theme.font-size-title;
+            font-weight: Theme.weight-bold;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -797,8 +697,16 @@ export component CallView inherits Rectangle {
         }
     }
 
-    // --- Todas las tarjetas, iguales y centradas.
-    if !root.folded && !root.big: grid := Flickable {
+    // --- Sin vídeo, el escenario: caras grandes.
+    if !root.folded && !root.big && !root.pictures: CallStage {
+        above: root.top;
+        below: root.height - root.top - root.inner;
+        fresh: root.duration == "" || root.duration == "0:00" || root.duration == "0:01";
+        menu(x, y) => { root.person-menu(x, y); }
+    }
+
+    // --- Con vídeo, todas las tarjetas, iguales y centradas.
+    if !root.folded && !root.big && root.pictures: grid := Flickable {
         x: 10px;
         y: root.top;
         width: root.width - 20px;
@@ -826,7 +734,7 @@ export component CallView inherits Rectangle {
             in-view: !root.full && !root.stats-open && self.y + grid.content-y >= -1px
                 && self.y + grid.content-y + self.height <= grid.height + 1px;
             if card.stream && card.focused && !CallUi.popped && !root.full: VideoPane {
-                border-radius: Theme.corner(10px);
+                border-radius: parent.border-radius;
                 frame: root.frame;
                 name: card.name;
                 stream: true;
@@ -1255,21 +1163,28 @@ export component CallBanner inherits Rectangle {
     callback join();
 
     property <int> people: CallUi.waiting.length;
-    property <int> fits: max(1, min(self.people, floor((root.width - 24px) / 168px)));
-    height: 186px;
+    property <int> fits: max(1, min(self.people, floor((root.width - 24px) / 112px)));
+    height: 192px;
     accessible-role: groupbox;
     accessible-label: root.text;
 
-    for card[i] in CallUi.waiting: CardView {
+    for card[i] in CallUi.waiting: Rectangle {
         visible: i < root.fits;
-        x: (root.width - root.fits * 168px + 8px) / 2 + min(i, root.fits - 1) * 168px;
-        y: 10px;
-        width: 160px;
-        height: 90px;
-        card: card;
+        x: (root.width - root.fits * 112px) / 2 + min(i, root.fits - 1) * 112px;
+        y: 4px;
+        width: 112px;
+        height: 106px;
+        if i < root.fits && !card.stream: CallSeat { size: 64px; card: card; }
+        if i < root.fits && card.stream: CardView {
+            x: 4px;
+            y: 14px;
+            width: 104px;
+            height: 60px;
+            card: card;
+        }
     }
     Text {
-        y: 106px;
+        y: 112px;
         height: 18px;
         width: root.width;
         text: root.text;
@@ -1281,7 +1196,7 @@ export component CallBanner inherits Rectangle {
     }
     Rectangle {
         x: (root.width - self.width) / 2;
-        y: 132px;
+        y: 138px;
         width: join.preferred-width + 60px;
         height: 40px;
         border-radius: 20px;

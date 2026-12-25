@@ -1,14 +1,76 @@
 import { Theme, FadeIn } from "../theme.slint";
 
+// Movimiento común de DisCol: niveles, muelles y cuánto dura cada gesto
+// (dividido por la velocidad elegida y 0 ms sin movimiento). Slint no admite
+// funciones como curva de `animate`: se anima una fase lineal de 0 a 1 y se
+// pasa por `spring`, `settle` o `glide`.
 export global Motion {
     // Detalles de navegación y llamada que el usuario puede apagar.
     in-out property <bool> enhanced: true;
     out property <float> speed: Theme.speed-percent / 100;
     out property <duration> fast: Theme.fast;
     out property <duration> normal: Theme.normal;
+
+    // 0 Completo, 1 Suave, 2 Sin movimiento. El 2 lo ponen el ajuste propio,
+    // Windows, la batería baja o el modo ultraligero.
+    out property <int> level: Theme.reduce-motion ? 2 : Theme.motion-level;
+    out property <bool> still: root.level == 2;
+    out property <bool> full: root.level == 0;
+    // Cuánto se mueve lo continuo (Lily, fondo, bordes al ritmo).
+    out property <float> amplitude: root.level == 0 ? 1 : root.level == 1 ? 0.3 : 0;
+
+    pure function gesture(full: duration, soft: duration) -> duration {
+        return root.still ? 0ms : (root.level == 1 ? soft : full) * 100 / Theme.speed-percent;
+    }
+    // Pulsar un botón.
+    out property <duration> press: root.gesture(120ms, 120ms);
+    // Botones que se transforman (reproducir, buscar, menú).
+    out property <duration> morph: root.gesture(220ms, 160ms);
+    // Me gusta, insignias y avisos que saltan.
+    out property <duration> pop: root.gesture(220ms, 160ms);
+    // Indicador de pestaña: el borde que va delante y el que le sigue. En
+    // «Suave» van juntos y no se estira.
+    out property <duration> tab-lead: root.gesture(130ms, 160ms);
+    out property <duration> tab: root.gesture(220ms, 160ms);
+    // Cambiar de vista.
+    out property <duration> page: root.gesture(220ms, 160ms);
+    // Carátula que vuela, carrusel y letra: hasta 700 ms, aprobado en la maqueta.
+    out property <duration> cover: root.gesture(600ms, 220ms);
+    out property <duration> carousel: root.gesture(700ms, 220ms);
+    out property <duration> lyric: root.gesture(600ms, 220ms);
+    // Dibujar el trazo del logo y una vuelta del cargador.
+    out property <duration> draw: root.gesture(1000ms, 600ms);
+    out property <duration> spin: root.gesture(1100ms, 1600ms);
+    // Escalonado entre las filas de una lista que entra.
+    out property <duration> stagger: root.gesture(40ms, 0ms);
+
     public pure function curve(t: float) -> float { return Theme.curve(t); }
     public pure function offset(origin: length, center: length, progress: float) -> length {
         return max(-44px, min(44px, (origin - center) * 0.16)) * (1 - progress);
+    }
+
+    // Muelle de la maqueta (amortiguación 0,5): pasa un 16 % hacia el 27 % del
+    // tiempo y asienta. En «Suave», sin rebote.
+    public pure function spring(t: float) -> float {
+        if t <= 0 { return 0; }
+        if t >= 1 { return 1; }
+        if root.level == 1 { return root.settle(t); }
+        return 1 - exp(-6.69 * t) * (cos(11.59rad * t) + 0.5774 * sin(11.59rad * t));
+    }
+    // Rápido al principio y sin rebote (ease-out-expo, la curva «--sal»).
+    public pure function settle(t: float) -> float {
+        return t <= 0 ? 0 : t >= 1 ? 1 : 1 - pow(2, -10 * t);
+    }
+    // Arranca y frena suave (para dibujar el trazo).
+    public pure function glide(t: float) -> float {
+        if t <= 0 { return 0; }
+        if t >= 1 { return 1; }
+        if t < 0.5 { return 8 * t * t * t * t; }
+        return 1 - pow(2 - 2 * t, 4) / 2;
+    }
+    // Tramo `from`..`to` de una línea de tiempo, como 0..1.
+    public pure function part(t: float, from: float, to: float) -> float {
+        return clamp((t - from) / (to - from), 0, 1);
     }
 }
 

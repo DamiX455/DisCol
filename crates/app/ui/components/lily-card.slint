@@ -15,8 +15,11 @@ export component LilyMessageCard inherits Rectangle {
     in property <LilyNote> note;
     in property <length> limit: 420px;
     function press(what: string) { LilyCards.press(root.note.key, what); }
+    property <float> grow: max(1, Theme.zoom);
+    // Sin sitio para los dos botones con letras: el segundo, solo con su icono.
+    property <bool> narrow: root.width < 146px + 154px * root.grow;
     width: min(400px, root.limit);
-    height: 122px * max(1, Theme.zoom);
+    height: 122px * root.grow;
     border-radius: Theme.corner(18px);
     clip: true;
     background: LilyLook.deep;
@@ -26,21 +29,22 @@ export component LilyMessageCard inherits Rectangle {
     accessible-label: root.note.title;
     Rectangle { background: @linear-gradient(115deg, root.note.tint.with-alpha(Theme.light ? 0.26 : 0.34) 0%, root.note.tint.with-alpha(0) 62%); }
     LilyCover { x: 12px; y: 12px; width: 54px; height: 54px; radius: 13px; art: root.note.art; tint: root.note.tint; live: root.note.live; }
-    LilyText { x: 78px; y: 11px; width: parent.width - 92px; height: 16px; text: root.note.head; color: LilyLook.coral; font-size: Theme.type-micro; font-weight: 750; }
-    LilyText { x: 78px; y: 28px; width: parent.width - 92px; height: 20px; text: root.note.title; font-weight: 800; }
-    LilyText { x: 78px; y: 48px; width: parent.width - 92px; height: 17px; text: root.note.detail; color: LilyLook.muted; font-size: Theme.font-size-small; }
+    LilyText { x: 78px; y: 11px * root.grow; width: parent.width - 92px; height: 16px * root.grow; text: root.note.head; color: LilyLook.coral; font-size: Theme.type-micro; font-weight: 750; }
+    LilyText { x: 78px; y: 28px * root.grow; width: parent.width - 92px; height: 20px * root.grow; text: root.note.title; font-weight: 800; }
+    LilyText { x: 78px; y: 48px * root.grow; width: parent.width - 92px; height: 17px * root.grow; text: root.note.detail; color: LilyLook.muted; font-size: Theme.font-size-small; }
     HorizontalLayout {
         x: 12px;
         y: parent.height - self.height - 11px;
         width: parent.width - 24px;
-        height: 34px * max(1, Theme.zoom);
+        height: 34px * root.grow;
         spacing: 7px;
         alignment: start;
         // Una lista: abrirla con lo que se haya ido añadiendo en el chat.
         if root.note.kind == 2: LilyButton { main: true; line: LilyIcons.queue; text: @tr("Abrir la lista"); clicked => { root.press("open"); } }
         if root.note.kind == 2: LilyButton { line: LilyIcons.plus; text: @tr("Añadir la que suena"); name: @tr("Preparar un mensaje que añade la canción que suena"); enabled: root.note.can-add; clicked => { root.press("add"); } }
         if root.note.kind != 2: LilyButton { main: true; solid: LilyIcons.play; text: @tr("Reproducir"); clicked => { root.press("play"); } }
-        if root.note.kind != 2: LilyButton { line: LilyIcons.queue; text: @tr("A la cola"); clicked => { root.press("queue"); } }
+        if root.note.kind != 2 && !root.narrow: LilyButton { line: LilyIcons.queue; text: @tr("A la cola"); clicked => { root.press("queue"); } }
+        if root.note.kind != 2 && root.narrow: VerticalLayout { alignment: center; LilyKey { line: LilyIcons.queue; name: @tr("A la cola"); clicked => { root.press("queue"); } } }
         if root.note.kind == 1: VerticalLayout { alignment: center; LilyKey { line: LilyIcons.heart; name: @tr("Guardar en favoritas"); clicked => { root.press("like"); } } }
     }
 }

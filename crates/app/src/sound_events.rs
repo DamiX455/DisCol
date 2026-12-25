@@ -8,6 +8,31 @@ const FILE: &str = "eventos-sonoros.ini";
 include!("sound_names.rs");
 const COUNT: usize = NAMES.len();
 
+#[path = "sound_make.rs"]
+mod make;
+
+/// Familia anterior (los WAV del banco) en vez de la de DisCol.
+static OLD_FAMILY: LazyLock<std::sync::atomic::AtomicBool> =
+    LazyLock::new(|| make::wants_old(&prefs::read(FILE).unwrap_or_default()).into());
+
+pub(crate) fn old_family() -> bool {
+    OLD_FAMILY.load(Ordering::Relaxed)
+}
+
+pub(crate) fn set_old_family(old: bool) {
+    OLD_FAMILY.store(old, Ordering::Relaxed);
+    save(&settings());
+}
+
+fn save(settings: &[Setting; COUNT]) {
+    let mut text = serialize(settings);
+    if old_family() {
+        text.push_str(make::OLD_LINE);
+        text.push('\n');
+    }
+    prefs::save(FILE, &text);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Setting {
     on: bool,
@@ -90,7 +115,7 @@ pub(crate) fn connect(w: &crate::AppWindow) {
         } else {
             f.get_volumes().set_row_data(i, value);
         }
-        prefs::save(FILE, &serialize(&state));
+        save(&state);
     });
     f.on_play(|i| event(i as usize, false));
     f.on_listen(|i| event(i as usize, true));
@@ -99,8 +124,13 @@ pub(crate) fn connect(w: &crate::AppWindow) {
 #[path = "sound_calls.rs"]
 pub(crate) mod calls;
 
-// Solo se copia el recurso que se va a reproducir.
+// Solo se copia (o se sintetiza) lo que se va a reproducir.
 fn asset(i: usize) -> Option<Arc<[u8]>> {
+    if !old_family()
+        && let Some(wav) = make::wav(i)
+    {
+        return Some(wav.into());
+    }
     let bank: [Option<&'static [u8]>; COUNT] = include!(concat!(env!("OUT_DIR"), "/sound_bank.rs"));
     bank.get(i).copied().flatten().map(Arc::from)
 }

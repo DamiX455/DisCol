@@ -397,7 +397,14 @@ fn target(what: &str) -> Option<(Kind, u64)> {
 fn action(c: &Controller, what: &str, arg: &str, n: i32) {
     let g = c.window.global::<SoundOps>();
     match what {
-        "load" => load(c),
+        "load" => {
+            g.set_family(i32::from(sounds::events::old_family()));
+            load(c);
+        }
+        "family" => {
+            sounds::events::set_old_family(n == 1);
+            g.set_family(i32::from(n == 1));
+        }
         "search" => {
             let rows: Vec<SoundRow> = search(&lock(&c.store), arg)
                 .into_iter()

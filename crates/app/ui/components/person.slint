@@ -64,6 +64,18 @@ export global Person {
     in-out property <image> banner;
     in-out property <bool> has-accent;
     in-out property <color> accent;
+    // Color sacado del avatar (`theme_image::dominant`): cabecera cuando no
+    // hay portada ni color propio, y `tint-ink` (4,5:1) para los títulos.
+    in-out property <bool> has-tint;
+    in-out property <color> tint;
+    in-out property <color> tint-ink;
+    // Lo mismo para la vista previa de «Mi perfil».
+    in-out property <bool> has-my-tint;
+    in-out property <color> my-tint;
+    in-out property <color> my-tint-ink;
+    // «Color del perfil según el avatar», en Ajustes → Perfiles.
+    in-out property <bool> tint-on: true;
+    callback set-tint-on(bool);
     in-out property <bool> themed;
     in-out property <color> primary;
     in-out property <color> secondary;

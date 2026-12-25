@@ -8,10 +8,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::Duration;
 
 use lily_proto::{
-    Answer, Cmd, Code, Event, Fault, MAX_PAGE, MAX_TRACKS, Order as Request, Source, Track, VERSION,
+    Answer, Cmd, Code, Event, Fault, MAX_PAGE, MAX_TRACKS, Order as Request, Song, Source, Track,
+    VERSION,
 };
 
 use crate::art::Art;
+use crate::catalog::Catalog;
 use crate::db::Db;
 use crate::dsp::loudness_curve;
 use crate::net::{Net, Result};
@@ -19,10 +21,13 @@ use crate::out::Out;
 use crate::output::Mode;
 use crate::player::{self, Handle, Order};
 use crate::sources::Sources;
-use crate::{import, lists, local, lyrics, mock, wasapi};
+use crate::{import, lists, local, lyrics, mock, wasapi, wave};
 
 /// Órdenes con red a la vez; las demás esperan su turno.
 const MAX_JOBS: u32 = 6;
+/// Las que alguien está mirando no hacen cola detrás de treinta carátulas, si
+/// no son demasiadas.
+const MAX_PROMPT: u32 = 8;
 /// Las que pueden esperar turno, y lo que ocupan entre todas.
 const MAX_WAITING: usize = 64;
 const MAX_WAITING_BYTES: usize = 4 << 20;
@@ -44,11 +49,13 @@ pub struct Engine {
     /// Órdenes que esperan un hilo libre, con lo que ocupan.
     jobs: mpsc::SyncSender<(Request, usize)>,
     waiting: Arc<AtomicUsize>,
+    prompt: Arc<AtomicU32>,
 }
 
 struct Core {
     out: Out,
     sources: Arc<Sources>,
+    catalog: Arc<Catalog>,
     player: Handle,
     art: Art,
     device: Mutex<Option<String>>,
@@ -88,6 +95,7 @@ impl Engine {
             player::start(options.mode, options.record, out.clone(), sources.clone()).ok()?;
         let core = Arc::new(Core {
             out: out.clone(),
+            catalog: Arc::new(Catalog::new(sources.clone())),
             sources,
             player,
             art: Art::new(data.join("caratulas")),
@@ -136,7 +144,32 @@ impl Engine {
             core,
             jobs,
             waiting,
+            prompt: Arc::default(),
         })
+    }
+
+    /// La atiende ahora mismo en su propio hilo, o la devuelve si ya hay
+    /// bastantes.
+    fn hurry(&self, request: Request) -> Option<Request> {
+        let count = self.prompt.clone();
+        if count.fetch_add(1, Ordering::AcqRel) >= MAX_PROMPT {
+            count.fetch_sub(1, Ordering::AcqRel);
+            return Some(request);
+        }
+        let (core, id) = (self.core.clone(), request.id);
+        let run = move || {
+            core.answer(request);
+            count.fetch_sub(1, Ordering::AcqRel);
+        };
+        let spawned = std::thread::Builder::new()
+            .name("lily-orden".into())
+            .stack_size(1 << 20)
+            .spawn(run);
+        if spawned.is_err() {
+            self.prompt.fetch_sub(1, Ordering::AcqRel);
+            self.core.out.reply(id, Err(busy()));
+        }
+        None
     }
 
     /// Atiende una línea. `false` si pide cerrar o si la app ya no lee.
@@ -166,6 +199,18 @@ impl Engine {
             self.core.out.reply(request.id, Ok(Answer::Done));
             return false;
         }
+        // Aquí, y no en su hilo: la última que se escribe es la que vale.
+        if matches!(request.cmd, Cmd::CatalogSearch(_)) {
+            self.core.catalog.turn(request.id);
+        }
+        let request = if prompt(&request.cmd) {
+            match self.hurry(request) {
+                None => return true,
+                Some(request) => request,
+            }
+        } else {
+            request
+        };
         if slow(&request.cmd) {
             let (id, size) = (request.id, line.len());
             let full = self.waiting.fetch_add(size, Ordering::AcqRel) + size > MAX_WAITING_BYTES;
@@ -192,24 +237,43 @@ fn busy() -> Fault {
     )
 }
 
-/// Las que pueden tardar: red, muchos archivos o dispositivos.
-fn slow(cmd: &Cmd) -> bool {
+/// Las que abren algo que se está mirando.
+fn prompt(cmd: &Cmd) -> bool {
     matches!(
         cmd,
-        Cmd::Search { .. }
-            | Cmd::SearchLyric { .. }
-            | Cmd::Lyrics { .. }
-            | Cmd::Art { .. }
-            | Cmd::Import { .. }
-            | Cmd::ImportFile { .. }
-            | Cmd::Resolve { .. }
-            | Cmd::ScanFolder { .. }
-            | Cmd::ForgetFolder { .. }
-            | Cmd::Export { .. }
-            | Cmd::Stats { .. }
-            | Cmd::Duplicates { .. }
-            | Cmd::Devices
+        Cmd::CatalogSearch(_)
+            | Cmd::CatalogSong { .. }
+            | Cmd::CatalogArtist { .. }
+            | Cmd::CatalogAlbum { .. }
+            | Cmd::CatalogFresh { .. }
+            | Cmd::CatalogOpenLink { .. }
+            | Cmd::CatalogList { .. }
+            | Cmd::LyricsGet { .. }
+            | Cmd::LyricsSet { .. }
     )
+}
+
+/// Las que pueden tardar: red, muchos archivos o dispositivos.
+fn slow(cmd: &Cmd) -> bool {
+    prompt(cmd)
+        || matches!(
+            cmd,
+            Cmd::Search { .. }
+                | Cmd::CatalogArt { .. }
+                | Cmd::Wave { .. }
+                | Cmd::SearchLyric { .. }
+                | Cmd::Lyrics { .. }
+                | Cmd::Art { .. }
+                | Cmd::Import { .. }
+                | Cmd::ImportFile { .. }
+                | Cmd::Resolve { .. }
+                | Cmd::ScanFolder { .. }
+                | Cmd::ForgetFolder { .. }
+                | Cmd::Export { .. }
+                | Cmd::Stats { .. }
+                | Cmd::Duplicates { .. }
+                | Cmd::Devices
+        )
 }
 
 impl Core {
@@ -247,6 +311,9 @@ impl Core {
                 }
                 if let Some(list) = list {
                     sources.enable(list);
+                }
+                if let Some(on) = history {
+                    sources.db.keep(on);
                 }
                 match history {
                     Some(on) => player.ask(Order::History(on)),
@@ -298,6 +365,65 @@ impl Core {
                 let tracks = sources.resolve(&clean(track)?)?;
                 let total = tracks.len() as u32;
                 Ok(paged((tracks, total)))
+            }
+
+            Cmd::CatalogConfig {
+                on,
+                services,
+                country,
+                previews,
+            } => self.catalog.config(on, services, country, previews),
+            Cmd::CatalogSearch(query) => self.catalog.search(id, query, &|found| {
+                self.out.event(Event::Results {
+                    search: id,
+                    source: None,
+                    tracks: Vec::new(),
+                    found: Some(Box::new(found)),
+                })
+            }),
+            Cmd::CatalogCancel => {
+                self.catalog.turn(id);
+                Ok(Answer::Done)
+            }
+            Cmd::CatalogSong { song } => Ok(Answer::Song(self.catalog.song(song))),
+            Cmd::CatalogArtist { artist, name } => self.catalog.artist(&artist, &name),
+            Cmd::CatalogAlbum {
+                album,
+                title,
+                artist,
+            } => self.catalog.album(&album, &title, &artist),
+            Cmd::CatalogFresh { days } => self.catalog.fresh(days),
+            Cmd::CatalogOpenLink { song, service } => self.catalog.open_link(song, service),
+            Cmd::CatalogArt { .. } if sources.mock => {
+                Err(Fault::new(Code::NotFound, "No tiene carátula."))
+            }
+            Cmd::CatalogArt { art, large } => {
+                let path = self.art.of(&sources.net, &art, large)?;
+                Ok(Answer::Art {
+                    path: path.to_string_lossy().into_owned(),
+                })
+            }
+            Cmd::CatalogList { source, list } => {
+                let tracks = sources.list(source, &list)?;
+                let total = tracks.len() as u32;
+                Ok(paged((tracks, total)))
+            }
+            Cmd::Wave { song } => self.wave(&song.clean()),
+            Cmd::LyricsGet { song } => lyrics::sheet(sources, &song.clean()).map(Answer::Sheet),
+            Cmd::LyricsSet {
+                song,
+                offset_ms,
+                synced,
+                plain,
+                translation,
+            } => {
+                let edit = lyrics::Edit {
+                    offset_ms,
+                    synced,
+                    plain,
+                    translation,
+                };
+                lyrics::edit(sources, &song.clean(), edit).map(Answer::Sheet)
             }
 
             Cmd::Play { track, at_ms } => player.ask(Order::Play(track, at_ms)),
@@ -452,6 +578,47 @@ impl Core {
         self.heavy.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Los picos de lo que suena aquí: los guardados o, si está en el disco,
+    /// los que salgan de leerlo.
+    fn wave(&self, song: &Song) -> Result<Answer> {
+        let db = &self.sources.db;
+        let track = song
+            .track()
+            .filter(|t| t.source != Source::Radio)
+            .ok_or_else(|| Fault::new(Code::Unsupported, "Sin audio aquí: no hay onda."))?;
+        let known = || {
+            // De prueba: lo de Internet Archive aún no ha sonado.
+            let sample = self.sources.mock && track.source != Source::Archive;
+            sample.then(|| mock::wave(track)).or_else(|| db.wave(track))
+        };
+        let wave = match known() {
+            Some(wave) => wave,
+            None if track.source == Source::Local => {
+                let path = db.local(&track.id)?.1;
+                let _alone = self.alone();
+                // Quizá la calculó otra orden mientras se esperaba.
+                match known() {
+                    Some(wave) => wave,
+                    None => {
+                        let wave = wave::of(&path)?;
+                        db.save_wave(track, &wave);
+                        wave
+                    }
+                }
+            }
+            None => {
+                return Err(Fault::new(
+                    Code::NotFound,
+                    "Su onda se sabrá cuando suene entera.",
+                ));
+            }
+        };
+        let peaks = wave.iter().map(|p| (f32::from(*p) / 2.55).round() / 100.);
+        Ok(Answer::Wave {
+            peaks: peaks.collect(),
+        })
+    }
+
     /// Todas las fuentes a la vez, cada una con su hilo y su fallo.
     fn search(
         self: &Arc<Self>,
@@ -483,8 +650,9 @@ impl Core {
                             let tracks = tracks.clone();
                             self.out.event(Event::Results {
                                 search: id,
-                                source: *source,
+                                source: Some(*source),
                                 tracks,
+                                found: None,
                             });
                         }
                         found
@@ -571,17 +739,33 @@ mod tests {
     use std::sync::mpsc::Receiver;
     use std::time::Instant;
 
-    use lily_proto::{MAX_LINE, Message, Queue, Repeat, Reply, Status};
+    use lily_proto::{
+        MAX_LINE, Message, Plays, Query, Queue, Repeat, Reply, Service, Site, Status, Version, What,
+    };
 
     use super::*;
 
-    struct Pipe(mpsc::Sender<Message>);
+    struct Pipe(mpsc::Sender<Vec<u8>>);
+
+    /// Lo que escribe el motor, leído en otro hilo como hace la app: al que
+    /// escribe no le hace falta pila para entenderlo.
+    fn pipe() -> (Pipe, Receiver<Message>) {
+        let (raw, written) = mpsc::channel::<Vec<u8>>();
+        let (tx, lines) = mpsc::channel();
+        std::thread::spawn(move || {
+            for line in written {
+                let _ = tx.send(serde_json::from_slice(&line).unwrap());
+            }
+        });
+        (Pipe(raw), lines)
+    }
+
     impl Write for Pipe {
         fn write(&mut self, line: &[u8]) -> std::io::Result<usize> {
             // Cada escritura es una línea entera y termina en salto.
             assert_eq!(line.iter().filter(|b| **b == b'\n').count(), 1);
             assert!(line.len() <= MAX_LINE + 1);
-            let _ = self.0.send(serde_json::from_slice(line).unwrap());
+            let _ = self.0.send(line.to_vec());
             Ok(line.len())
         }
         fn flush(&mut self) -> std::io::Result<()> {
@@ -599,14 +783,14 @@ mod tests {
 
     impl Rig {
         fn new() -> Self {
-            let (tx, lines) = mpsc::channel();
+            let (pipe, lines) = pipe();
             let options = Options {
                 data: None,
                 mode: Mode::Null,
                 mock: true,
                 record: None,
             };
-            let engine = Engine::start(options, Out::new(Pipe(tx))).unwrap();
+            let engine = Engine::start(options, Out::new(pipe)).unwrap();
             let mut rig = Self {
                 engine,
                 lines,
@@ -708,14 +892,14 @@ mod tests {
         else {
             panic!()
         };
-        // Todas menos Jamendo, que no tiene clave.
-        assert_eq!((tracks.len(), total, errors.len()), (10, 10, 0));
+        // Todas menos Jamendo, que no tiene clave, y ccMixter, que no deja.
+        assert_eq!((tracks.len(), total, errors.len()), (16, 16, 0));
         let id = rig.id;
         let partial = rig
             .events
             .iter()
             .filter(|e| matches!(e, Event::Results { search, .. } if *search == id));
-        assert_eq!(partial.count(), 4);
+        assert_eq!(partial.count(), 6);
         assert!(tracks.iter().all(|t| t.clone().clean().as_ref() == Some(t)));
 
         let fault = rig.ask(search(vec![Source::Jamendo])).unwrap_err();
@@ -738,6 +922,266 @@ mod tests {
             history: None,
         };
         assert_eq!(rig.ask(bad).unwrap_err().code, Code::Invalid);
+    }
+
+    fn query(text: &str) -> Cmd {
+        Cmd::CatalogSearch(Query {
+            text: text.into(),
+            ..Query::default()
+        })
+    }
+
+    #[test]
+    fn the_catalog_says_how_each_song_plays() {
+        let mut rig = Rig::new();
+        let Answer::Catalog(found) = rig.ok(query("lo que sea")) else {
+            panic!()
+        };
+        let id = rig.id;
+        // Antes de la respuesta llegó algo de lo mismo, ya unido.
+        assert!(rig.events.iter().any(|e| matches!(
+            e,
+            Event::Results { search, source: None, found: Some(f), .. } if *search == id && !f.songs.is_empty()
+        )));
+        assert!(found.errors.is_empty() && !found.from_link);
+        assert_eq!(found.total as usize, found.songs.len());
+        let song = |title: &str| {
+            let mut songs = found.songs.iter().filter(|s| s.title == title);
+            songs.next().unwrap_or_else(|| panic!("falta {title}"))
+        };
+        // Comercial y también aquí, con su licencia; y una que solo se abre fuera.
+        let full = song("Luz de neón");
+        assert_eq!((full.plays, full.version), (Plays::Full, Version::Original));
+        assert_eq!(full.rights().unwrap().license, "CC BY 4.0");
+        assert_eq!(full.link(Service::Spotify).map(|l| l.1), Some(true));
+        let link = song("Paper Moons");
+        assert_eq!((link.plays, link.track()), (Plays::Link, None));
+        assert_eq!(link.sites.len(), Service::ALL.len());
+        // El directo que sí suena va aparte y después.
+        let live = song("Paper Moons (Live)");
+        assert_eq!((live.plays, live.version), (Plays::Full, Version::Live));
+        let place = |s: &Song| found.songs.iter().position(|x| x == s).unwrap();
+        assert!(place(link) < place(live));
+        // Lo que subió alguien sin verificar no se une a la buena: va al final.
+        let doubt = found.songs.last().unwrap();
+        assert!(doubt.doubt && doubt.title == "Ruido blanco");
+        assert!(!song("Ruido blanco").doubt);
+        assert!(!found.artists.is_empty() && !found.albums.is_empty());
+
+        // Todo eso sirve para pedir lo demás.
+        rig.ok(Cmd::Play {
+            track: full.track().unwrap().clone(),
+            at_ms: 0,
+        });
+        let waved = |song: &Song| Cmd::Wave { song: song.clone() };
+        let Answer::Wave { peaks } = rig.ok(waved(full)) else {
+            panic!()
+        };
+        assert_eq!(peaks.len(), lily_proto::PEAKS);
+        assert!(peaks.iter().all(|p| (0. ..=1.).contains(p)));
+        assert_eq!(rig.ask(waved(link)).unwrap_err().code, Code::Unsupported);
+        assert_eq!(rig.ask(waved(live)).unwrap_err().code, Code::NotFound);
+        let open = |song: &Song, service| Cmd::CatalogOpenLink {
+            song: song.clone(),
+            service,
+        };
+        let Answer::OpenLink { url, exact, .. } = rig.ok(open(link, Service::Spotify)) else {
+            panic!()
+        };
+        assert!(exact && url.starts_with(Service::Spotify.home()));
+        let Answer::OpenLink { url, exact, .. } = rig.ok(open(link, Service::Deezer)) else {
+            panic!()
+        };
+        assert!(!exact && url.starts_with(Service::Deezer.home()));
+        let Answer::Song(more) = rig.ok(Cmd::CatalogSong { song: link.clone() }) else {
+            panic!()
+        };
+        assert_eq!(more.link(Service::Deezer).map(|l| l.1), Some(true));
+    }
+
+    #[test]
+    fn typing_on_drops_the_search_before() {
+        let mut rig = Rig::new();
+        let send = |rig: &Rig, id: u64, cmd: Cmd| {
+            let line = serde_json::to_vec(&Request { id, cmd }).unwrap();
+            assert!(rig.engine.line(&line));
+        };
+        for (id, text) in [(1, "l"), (2, "lu"), (3, "luz")] {
+            send(&rig, id, query(text));
+        }
+        let mut answers = Vec::new();
+        while answers.len() < 3 {
+            if let Message::Reply(reply) = rig.lines.recv_timeout(Duration::from_secs(5)).unwrap() {
+                answers.push((reply.id, reply.into_result().unwrap()));
+            }
+        }
+        answers.sort_by_key(|(id, _)| *id);
+        assert_eq!(answers[0].1, Answer::Cancelled);
+        assert_eq!(answers[1].1, Answer::Cancelled);
+        assert!(matches!(&answers[2].1, Answer::Catalog(f) if f.total > 0));
+        // Y se puede parar sin buscar otra cosa.
+        send(&rig, 4, query("café"));
+        send(&rig, 5, Cmd::CatalogCancel);
+        let mut left = vec![4, 5];
+        while !left.is_empty() {
+            if let Message::Reply(reply) = rig.lines.recv_timeout(Duration::from_secs(5)).unwrap() {
+                let stopped = reply.id == 4;
+                left.retain(|id| *id != reply.id);
+                assert_eq!(stopped, reply.into_result().unwrap() == Answer::Cancelled);
+            }
+        }
+        rig.id = 10;
+        assert!(matches!(rig.ok(query("")), Answer::Catalog(f) if f.total == 0));
+    }
+
+    #[test]
+    fn the_catalog_obeys_its_settings() {
+        let mut rig = Rig::new();
+        let config = |services: Vec<Service>, previews| Cmd::CatalogConfig {
+            on: None,
+            services: Some(services),
+            country: Some("co".into()),
+            previews: Some(previews),
+        };
+        rig.ok(config(vec![Service::YoutubeMusic], true));
+        let Answer::Catalog(found) = rig.ok(query("x")) else {
+            panic!()
+        };
+        let piece = found.songs.iter().find(|s| s.plays == Plays::Preview);
+        let piece = piece.expect("falta el fragmento").clone();
+        // El de Apple se queda porque es donde se oye el fragmento.
+        let services = found.songs.iter().flat_map(|s| &s.sites);
+        assert!(services.into_iter().all(|s| !matches!(
+            s,
+            Site::Outside {
+                service: Service::Spotify | Service::Deezer,
+                ..
+            }
+        )));
+        let track = piece.preview().unwrap().clone();
+        rig.ok(Cmd::Play {
+            track: track.clone(),
+            at_ms: 0,
+        });
+        rig.playing(&track.title);
+        assert!(rig.queue().tracks.is_empty());
+        let kept = Cmd::Favorite {
+            track: track.clone(),
+            on: true,
+        };
+        assert_eq!(rig.ask(kept).unwrap_err().code, Code::Unsupported);
+        rig.ok(Cmd::Stop);
+        rig.ok(config(vec![], false));
+        let Answer::Catalog(found) = rig.ok(query("x")) else {
+            panic!()
+        };
+        assert!(found.songs.iter().all(|s| s.plays != Plays::Preview));
+        assert!(
+            found
+                .songs
+                .iter()
+                .all(|s| s.track().is_some() || s.sites.is_empty())
+        );
+        let bad = Cmd::CatalogConfig {
+            on: None,
+            services: None,
+            country: Some("Colombia".into()),
+            previews: None,
+        };
+        assert_eq!(rig.ask(bad).unwrap_err().code, Code::Invalid);
+    }
+
+    #[test]
+    fn pages_links_and_lyrics_answer() {
+        let mut rig = Rig::new();
+        let Answer::Artist(artist) = rig.ok(Cmd::CatalogArtist {
+            artist: String::new(),
+            name: "Nube Lenta".into(),
+        }) else {
+            panic!()
+        };
+        assert_eq!(artist.card.name, "Nube Lenta");
+        assert!(artist.top.len() > 5 && artist.albums.len() > 3 && !artist.photo_by.is_empty());
+        assert_eq!(artist.sites.len(), Service::ALL.len());
+        let Answer::Album(album) = rig.ok(Cmd::CatalogAlbum {
+            album: String::new(),
+            title: "Tardes".into(),
+            artist: String::new(),
+        }) else {
+            panic!()
+        };
+        assert_eq!(album.card.title, "Tardes");
+        assert!(!album.songs.is_empty() && !album.credits.is_empty());
+        let Answer::Fresh(fresh) = rig.ok(Cmd::CatalogFresh { days: 7 }) else {
+            panic!()
+        };
+        assert!(!fresh.week.is_empty() && !fresh.yours.is_empty());
+        for (link, wanted) in [
+            (
+                "https://open.spotify.com/track/63OQupATfueTdZMWTxW03A",
+                (1, 0, 0),
+            ),
+            (
+                "https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb",
+                (0, 1, 0),
+            ),
+            (
+                "https://open.spotify.com/album/6dVIqQ8qmQ5GBnJ9shOYGE",
+                (0, 0, 1),
+            ),
+        ] {
+            let Answer::Catalog(found) = rig.ok(query(link)) else {
+                panic!()
+            };
+            assert!(found.from_link);
+            let counts = (found.songs.len(), found.artists.len(), found.albums.len());
+            assert_eq!(counts, wanted, "{link}");
+        }
+        let list = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M";
+        assert_eq!(rig.ask(query(list)).unwrap_err().code, Code::Unsupported);
+
+        let lists = Cmd::CatalogSearch(Query {
+            text: "lluvia".into(),
+            kind: What::List,
+            ..Query::default()
+        });
+        let Answer::Catalog(found) = rig.ok(lists) else {
+            panic!()
+        };
+        let card = found.lists[0].clone();
+        let Answer::Tracks { tracks, .. } = rig.ok(Cmd::CatalogList {
+            source: card.source,
+            list: card.id,
+        }) else {
+            panic!()
+        };
+        assert!(!tracks.is_empty());
+
+        let song = album.songs[0].clone();
+        let Answer::Sheet(before) = rig.ok(Cmd::LyricsGet { song: song.clone() }) else {
+            panic!()
+        };
+        assert!(!before.synced.is_empty() && !before.edited);
+        let set = Cmd::LyricsSet {
+            song: song.clone(),
+            offset_ms: Some(250),
+            synced: None,
+            plain: None,
+            translation: Some("uno\ndos".into()),
+        };
+        let Answer::Sheet(after) = rig.ok(set) else {
+            panic!()
+        };
+        assert_eq!(
+            (after.offset_ms, after.translation.as_str()),
+            (250, "uno\ndos")
+        );
+        assert_eq!(after.synced, before.synced);
+        rig.ok(Cmd::ClearHistory);
+        let Answer::Sheet(again) = rig.ok(Cmd::LyricsGet { song }) else {
+            panic!()
+        };
+        assert_eq!(again, after);
     }
 
     #[test]
@@ -1198,7 +1642,7 @@ mod tests {
     fn recording_never_opens_a_speaker_and_ends_whole() {
         let name = format!("lily-motor-{}.wav", std::process::id());
         let path = std::env::temp_dir().join(name);
-        let (tx, lines) = mpsc::channel();
+        let (pipe, lines) = pipe();
         let options = Options {
             data: None,
             mode: Mode::Null,
@@ -1206,7 +1650,7 @@ mod tests {
             record: Some(path.clone()),
         };
         let mut rig = Rig {
-            engine: Engine::start(options, Out::new(Pipe(tx))).unwrap(),
+            engine: Engine::start(options, Out::new(pipe)).unwrap(),
             lines,
             id: 0,
             events: Vec::new(),

@@ -66,8 +66,9 @@
 //! answers «quota»). `DL_MOCK_JUEGO` lists this very program as a game and
 //! `DL_MOCK_MUSICA=<pantalla>` shows LilyMusic with sample songs: `isla`,
 //! `visita`, `asomo`, `inicio`, `buscar`, `verso`, `biblioteca`, `lista`,
-//! `importar`, `cola`, `sonando`, `letra`, `sonido`, `resumen`, `amigos`, `cine`,
-//! `karaoke`, `pausa`, `conectando`, `falta`, `mini` or `ajustes0`…`ajustes5`.
+//! `importar`, `cola`, `sonando`, `letra`, `sonido`, `resumen`, `amigos`,
+//! `artista`, `album`, `buscador`, `cine`, `karaoke`, `pausa`, `conectando`,
+//! `falta`, `mini` or `ajustes0`…`ajustes5`.
 //! Friends, DM groups and the inbox: `DL_MOCK_AMIGOS=<n>` (support/social.rs).
 //! `DL_MOCK_MI_FICHA=<s>` opens our own card and `DL_MOCK_ESCRIBE` makes Rocky
 //! type in the DM. `DL_MOCK_EMOJI_SERVIDOR` starts with a server emoji.
@@ -173,6 +174,8 @@ mod switcher;
 mod system;
 #[path = "../src/taskbar.rs"]
 mod taskbar;
+#[path = "../src/theme_image.rs"]
+mod theme_image;
 #[path = "../src/tls.rs"]
 mod tls;
 #[path = "../src/token.rs"]
@@ -2343,7 +2346,7 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         slint::Timer::single_shot(Duration::from_secs(3), move || plugins::open_page(page));
     }
-    // `DL_MOCK_FONDO=dragon`: un fondo de `res/fondos` o la ruta de un vídeo.
+    // `DL_MOCK_FONDO=ronin`: un fondo de la galería o la ruta de un vídeo.
     if let Ok(key) = std::env::var("DL_MOCK_FONDO") {
         // Con la ventana ya en pantalla: antes no hay nada que animar.
         slint::Timer::single_shot(Duration::from_secs(1), move || {

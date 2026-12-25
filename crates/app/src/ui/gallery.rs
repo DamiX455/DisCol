@@ -6,73 +6,9 @@ use super::{AttachmentData, ImageReq, RowData, side_key};
 use crate::bridge::ImageKey;
 use dl_core::cdn;
 
-const WIDTH: u32 = 400;
-const GAP: u32 = 4;
-/// Casillas a la vista como mucho.
-const SHOWN: usize = 4;
-
-/// Casilla de una imagen dentro del mosaico, en px lógicos. Con `w` 0 la
-/// imagen no cabe: solo cuenta en el «+N» de la última.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct Tile {
-    pub x: u16,
-    pub y: u16,
-    pub w: u16,
-    pub h: u16,
-    pub more: u16,
-}
-
-/// Casillas para imágenes de estos tamaños (0×0: desconocido).
-pub fn mosaic(dims: &[(u32, u32)]) -> Vec<Tile> {
-    let tile = |x: u32, y: u32, w: u32, h: u32| Tile {
-        x: x as u16,
-        y: y as u16,
-        w: w as u16,
-        h: h as u16,
-        more: 0,
-    };
-    let half = (WIDTH - GAP) / 2;
-    let mut out = match dims.len() {
-        0 | 1 => return Vec::new(),
-        2 => {
-            // Alto según la proporción media, sin tiras ni torres.
-            let ratio = |&(w, h): &(u32, u32)| {
-                if w == 0 || h == 0 {
-                    4.0 / 3.0
-                } else {
-                    f64::from(w) / f64::from(h)
-                }
-            };
-            let mean = dims.iter().map(ratio).sum::<f64>() / 2.0;
-            let h = (f64::from(half) / mean).clamp(120.0, 260.0) as u32;
-            vec![tile(0, 0, half, h), tile(half + GAP, 0, half, h)]
-        }
-        3 => {
-            let (big, small) = (264, WIDTH - GAP - 264);
-            let h = (big - GAP) / 2;
-            vec![
-                tile(0, 0, big, big),
-                tile(big + GAP, 0, small, h),
-                tile(big + GAP, h + GAP, small, h),
-            ]
-        }
-        _ => {
-            let h = 148;
-            vec![
-                tile(0, 0, half, h),
-                tile(half + GAP, 0, half, h),
-                tile(0, h + GAP, half, h),
-                tile(half + GAP, h + GAP, half, h),
-            ]
-        }
-    };
-    let more = dims.len() - out.len();
-    if more > 0 {
-        out[SHOWN - 1].more = more as u16;
-        out.resize(dims.len(), Tile::default());
-    }
-    out
-}
+#[path = "mosaic.rs"]
+mod mosaic;
+pub use mosaic::{Tile, mosaic};
 
 /// Alto del mosaico.
 pub fn height(items: &[AttachmentData]) -> i32 {
@@ -149,33 +85,6 @@ pub fn arrange(rows: &mut [RowData]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn tiles_stay_inside_and_never_overlap() {
-        for n in 2..=10 {
-            let tiles = mosaic(&vec![(1600, 900); n]);
-            assert_eq!(tiles.len(), n);
-            let seen: Vec<Tile> = tiles.iter().copied().filter(|t| t.w > 0).collect();
-            assert_eq!(seen.len(), n.min(SHOWN));
-            for (i, a) in seen.iter().enumerate() {
-                assert!(u32::from(a.x + a.w) <= WIDTH);
-                for b in &seen[i + 1..] {
-                    assert!(
-                        a.x + a.w <= b.x
-                            || b.x + b.w <= a.x
-                            || a.y + a.h <= b.y
-                            || b.y + b.h <= a.y
-                    );
-                }
-            }
-            let more: usize = tiles.iter().map(|t| usize::from(t.more)).sum();
-            assert_eq!(more, n.saturating_sub(SHOWN));
-        }
-        assert!(mosaic(&[(10, 10)]).is_empty());
-        // Dos tiras no dejan un mosaico de 10 px ni dos torres uno enorme.
-        assert_eq!(mosaic(&[(4000, 100), (4000, 100)])[0].h, 120);
-        assert_eq!(mosaic(&[(100, 4000), (0, 0)])[0].h, 260);
-    }
 
     fn picture(id: u64, w: u32, h: u32) -> AttachmentData {
         super::super::attachment_data(

@@ -2,13 +2,15 @@
 //! en la app falsa (`DL_MOCK_MUSICA`). Los títulos y los nombres no existen.
 
 use dl_music::proto::{
-    Import, LyricHit, Missing, Playlist, Queue, Repeat, Source, Stats, Status, Top, TopTrack, Track,
+    Album, AlbumCard, AlbumKind, Artist, ArtistCard, Credit, Found, Fresh, Import, LyricHit,
+    Missing, Playlist, Queue, Repeat, Role, Service, Site, Song, Source, Stats, Status, Top,
+    TopTrack, Track, Version,
 };
 use slint::{ComponentHandle, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
 use super::super::Phase;
 use super::*;
-use crate::{Lily, LilyFriend, LilyPrefs, LilyScore};
+use crate::{Lily, LilyFind, LilyFriend, LilyPrefs, LilyScore};
 
 const SONGS: [(&str, &str, &str, &str, u64, Source); 9] = [
     (
@@ -92,6 +94,14 @@ const VERSES: &str = "[01:04.00]Se apagan las farolas una a una
 [01:29.50]que la ciudad aún no se despierta
 [01:34.00]y yo tampoco";
 
+const NOTES: &str = "[01:04.00]The streetlights go out one by one
+[01:08.00]and the sea repeats what we never said
+[01:12.00]I keep your voice in a folded paper
+[01:17.00]in case tomorrow is cold again
+[01:25.00]Moonlight, stay for one minute
+[01:29.50]the city is not awake yet
+[01:34.00]and neither am I";
+
 fn sample(i: usize) -> Track {
     let (title, artist, album, genre, secs, source) = SONGS[i % SONGS.len()];
     Track {
@@ -148,6 +158,11 @@ fn cover(i: usize, side: u32) -> Pixels {
     Pixels::Rgb(out)
 }
 
+/// El nombre de una portada del catálogo.
+fn art(i: usize) -> String {
+    format!("muestra:{}", i % 6)
+}
+
 fn top(name: &str, minutes: u64) -> Top {
     Top {
         name: name.into(),
@@ -157,20 +172,30 @@ fn top(name: &str, minutes: u64) -> Top {
 }
 
 impl Music {
+    pub(in crate::music) fn demo_art(i: usize, side: u32) -> Pixels {
+        cover(i, side)
+    }
+
     /// `mode`: isla, visita, asomo, inicio, buscar, verso, biblioteca, lista,
-    /// importar, cola, sonando, letra, sonido, resumen, amigos, cine,
-    /// karaoke, pausa, conectando, falta, mini o ajustes0…ajustes5.
+    /// importar, cola, sonando, ambiente, editor, letra, sonido, resumen,
+    /// amigos, artista, album, buscador, cine, karaoke, puntos, pausa,
+    /// conectando, falta, mini o ajustes0…ajustes5.
     pub(in crate::music) fn demo(&mut self, mode: &str) {
         let all: Vec<Track> = (0..SONGS.len()).map(sample).collect();
+        // Las de las canciones y las de los álbumes del catálogo.
+        let discs = (0..6).map(|i| art_of(&art(i)));
         self.pages.covers.have = all
             .iter()
+            .cloned()
             .enumerate()
+            .chain(discs.enumerate())
             .map(|(i, track)| {
                 let pixels = cover(i, 96);
                 Cover {
-                    key: key(track),
+                    key: key(&track),
                     image: pixels.image(),
                     tint: dominant(&pixels),
+                    side: 96,
                     bytes: pixels.as_bytes().len(),
                 }
             })
@@ -294,10 +319,135 @@ impl Music {
                 .collect(),
         });
         self.demo_friends();
+        self.demo_catalog(&all);
         self.show();
-        self.sample_words(VERSES);
+        self.sample_words(VERSES, NOTES);
         self.demo_page(mode);
         self.changed();
+    }
+
+    /// Lo que contestaría el catálogo a «luna», y las páginas de Kaia.
+    fn demo_catalog(&mut self, all: &[Track]) {
+        let out = |list: &[(Service, bool)]| -> Vec<Site> {
+            let link = |(service, exact): &(Service, bool)| Site::Outside {
+                service: *service,
+                url: format!("{}search/luna", service.home()),
+                exact: *exact,
+            };
+            list.iter().map(link).collect()
+        };
+        let here = |i: usize, version, year| Song {
+            version,
+            year,
+            art: art(i),
+            ..Song::from(all[i].clone())
+        };
+        let shop = |i: usize, title: &str, artist: &str, version, sites: Vec<Site>| Song {
+            title: title.into(),
+            artist: artist.into(),
+            year: 2023,
+            dur_ms: 208_000,
+            version,
+            art: art(i),
+            sites,
+            ..Song::default()
+        };
+        let disc = |i: usize, title: &str, artist: &str, kind, date: &str| AlbumCard {
+            title: title.into(),
+            artist: artist.into(),
+            kind,
+            date: date.into(),
+            art: art(i),
+            sites: out(&[(Service::Spotify, true), (Service::Deezer, false)]),
+            ..AlbumCard::default()
+        };
+        let person = |i: usize, name: &str, country: &str| ArtistCard {
+            name: name.into(),
+            country: country.into(),
+            art: art(i),
+            ..ArtistCard::default()
+        };
+        use {AlbumKind as Kind, Service as To, Version as Is};
+        let everywhere = out(&To::ALL.map(|service| (service, service != To::AppleMusic)));
+        let found = Found {
+            songs: vec![
+                here(0, Is::Original, 2024),
+                Song {
+                    title: "Luz de luna (en vivo)".into(),
+                    note: "Teatro del Mar".into(),
+                    ..here(0, Is::Live, 2025)
+                },
+                shop(4, "Luna llena", "Kaia", Is::Original, everywhere.clone()),
+                shop(
+                    2,
+                    "Hijo de la luna",
+                    "Trío Olmo",
+                    Is::Cover,
+                    out(&[(To::Spotify, false)]),
+                ),
+                Song {
+                    title: "luna (sped up)".into(),
+                    artist: "nubeluz_77".into(),
+                    doubt: true,
+                    ..here(6, Is::SpedUp, 0)
+                },
+            ],
+            artists: vec![person(1, "Luna Roja", "AR"), person(0, "Marea Alta", "CO")],
+            albums: vec![
+                disc(3, "Luna", "Nube 9", Kind::Album, "2025"),
+                disc(5, "Lunares", "Los del Patio", Kind::Ep, "2021"),
+            ],
+            total: 128,
+            full: 34,
+            ..Found::default()
+        };
+        let artist = Artist {
+            card: person(4, "Kaia", "CO"),
+            photo_by: "Ana Ruiz, CC BY-SA 4.0".into(),
+            genres: vec!["electronic".into(), "synth-pop".into()],
+            top: vec![
+                here(4, Is::Original, 2026),
+                here(8, Is::Original, 2026),
+                shop(4, "Luna llena", "Kaia", Is::Original, everywhere.clone()),
+            ],
+            albums: vec![
+                disc(4, "Adentro", "Kaia", Kind::Album, "2026-11-20"),
+                disc(3, "Órbita", "Kaia", Kind::Ep, "2024"),
+                disc(1, "Primer viaje", "Kaia", Kind::Single, "2022"),
+            ],
+            sites: everywhere,
+            errors: Vec::new(),
+        };
+        let credit = |role, names: &[&str]| Credit {
+            role,
+            names: names.iter().map(|name| (*name).into()).collect(),
+        };
+        let album = Album {
+            card: disc(4, "Adentro", "Kaia", Kind::Album, "2026-11-20"),
+            label: "Marea Discos".into(),
+            songs: artist.top.clone(),
+            credits: vec![
+                credit(Role::Writer, &["Kaia", "Nube 9"]),
+                credit(Role::Producer, &["Nube 9"]),
+                credit(Role::Mix, &["Aurora Vélez"]),
+            ],
+            ..Album::default()
+        };
+        let fresh = Fresh {
+            week: vec![
+                disc(5, "Ruido blanco", "Hierro", Kind::Album, "2026-12-22"),
+                disc(
+                    2,
+                    "Café a las seis",
+                    "Los del Patio",
+                    Kind::Single,
+                    "2026-12-19",
+                ),
+            ],
+            yours: vec![disc(1, "Sur", "Aurora Vélez", Kind::Ep, "2026-12-04")],
+            errors: Vec::new(),
+        };
+        self.demo_finder(all, found, artist, album, fresh);
     }
 
     fn demo_friends(&self) {
@@ -351,6 +501,8 @@ impl Music {
             "sonido",
             "resumen",
             "amigos",
+            "artista",
+            "album",
         ]
         .iter()
         .position(|name| *name == mode);
@@ -362,14 +514,23 @@ impl Music {
                 return self.greet();
             }
             "asomo" => return self.peek_out(),
+            "buscador" => return self.toggle_finder(),
             "mini" => {
                 self.prefs.mini = true;
                 return self.open_mini();
             }
-            "cine" | "karaoke" => {
+            "cine" | "karaoke" | "puntos" => {
                 self.main(|g| {
-                    g.set_karaoke(mode == "karaoke");
+                    g.set_karaoke(mode != "cine");
                     g.set_cinema(true);
+                    if mode == "puntos" {
+                        g.set_points(8420);
+                        g.set_stars(4);
+                        g.set_best_streak(7);
+                        g.set_lines_good(11);
+                        g.set_lines_sung(14);
+                        g.set_sing_state(2);
+                    }
                 });
                 return self.verse(true);
             }
@@ -388,14 +549,20 @@ impl Music {
             return;
         }
         self.opened();
+        if let Some(w) = self.w.upgrade().filter(|_| mode == "verso") {
+            w.global::<LilyFind>().set_kind(5);
+        }
         self.main(|g: &Lily<'_>| {
-            g.set_search_by(i32::from(mode == "verso"));
             g.set_page(match page {
                 Some(page) => page as i32,
                 None if mode == "verso" => 1,
+                None if mode == "ambiente" => 13,
                 None => 6,
             });
         });
         self.verse(true);
+        if mode == "editor" {
+            self.words_act("edit", 1, "");
+        }
     }
 }

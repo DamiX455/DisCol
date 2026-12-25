@@ -223,9 +223,9 @@ impl Music {
         self.dur_ms
     }
 
-    /// El traje de Lily ahora, o nada si el usuario la tiene escondida.
-    pub(crate) fn lily_now(&self) -> Option<(&'static str, &'static str)> {
-        self.prefs.shown.then(|| self.wearing())
+    /// Si Lily sale en las tarjetas: no, si el usuario la tiene escondida.
+    pub(crate) fn lily_now(&self) -> bool {
+        self.prefs.shown
     }
 
     pub(crate) fn shows_cards(&self) -> bool {

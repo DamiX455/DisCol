@@ -10,7 +10,6 @@ use std::{
 
 use dl_music::{
     friends,
-    pack::{EXTRAS, OUTFITS},
     proto::{
         Answer, Cmd, Format, Import, LyricHit, MAX_PAGE, Playlist, Queue, Repeat, Source, Stats,
         Top, Track, plain,
@@ -21,12 +20,18 @@ use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use super::{Mode, Music, Saved, explain, prefs, source_name, with};
 use crate::{LilyBar, LilyHit, LilyList, LilySong, bridge::Pixels};
 
+#[path = "catalog.rs"]
+mod catalog;
 #[cfg(feature = "mock")]
 #[path = "demo.rs"]
 mod demo;
+#[path = "finder.rs"]
+mod finder;
 #[cfg(test)]
 #[path = "flow_tests.rs"]
 mod flow_tests;
+#[path = "home_mix.rs"]
+mod home_mix;
 
 const RECENT: usize = 0;
 const STATIONS: usize = 1;
@@ -44,6 +49,8 @@ const NAMES: [&str; 8] = [
 const MAX_ROWS: usize = 1000;
 /// Canciones que se piden de una vez.
 const PAGE: u32 = 100;
+/// Accesos rápidos de Inicio que son canciones.
+const QUICK: usize = 5;
 /// Faltando estas filas para el final se pide la página siguiente.
 const AHEAD: usize = 15;
 /// Carátulas en memoria, en bytes.
@@ -104,11 +111,39 @@ enum Save {
     Done,
 }
 
+/// Las carátulas del catálogo se piden por su nombre y no por una canción:
+/// aquí van como si fueran una, de una fuente que no se escucha entera.
+fn art_of(art: &str) -> Track {
+    Track {
+        source: Source::Preview,
+        id: art.into(),
+        title: String::new(),
+        artist: String::new(),
+        album: String::new(),
+        dur_ms: 0,
+        art: String::new(),
+        genre: String::new(),
+        link: String::new(),
+    }
+}
+
 struct Cover {
     key: Key,
     image: slint::Image,
     tint: Color,
+    /// El lado con el que se pidió.
+    side: u32,
     bytes: usize,
+}
+
+/// Para quién es una carátula.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum To {
+    Rows,
+    /// Lo que suena, en grande.
+    Now,
+    /// El artista o el álbum de la página abierta.
+    Head,
 }
 
 #[derive(Default)]
@@ -117,9 +152,20 @@ struct Covers {
     have: VecDeque<Cover>,
     /// La última que se pide es la primera que se busca: es la que se ve.
     wanted: Vec<(Track, u32)>,
-    flying: usize,
+    flying: Vec<(Key, u32)>,
     /// Canciones sin carátula: no se vuelve a preguntar.
     none: HashSet<Key>,
+    /// Las últimas filas de esta página que salieron a la vista.
+    seen: VecDeque<(String, usize)>,
+    /// Se soltaron al esconderse la ventana.
+    lost: bool,
+}
+
+impl Covers {
+    fn of(&self, track: &Track) -> Option<&Cover> {
+        let mine = |c: &&Cover| c.key.0 == track.source && c.key.1 == track.id;
+        self.have.iter().find(mine)
+    }
 }
 
 #[derive(Default)]
@@ -137,6 +183,8 @@ pub(super) struct Library {
     search: u64,
     /// Cuenta las búsquedas: lo que llegue de una anterior ya no vale.
     search_turn: u64,
+    /// Lo que se ve ya es de la búsqueda en curso.
+    search_shown: bool,
     hits: Vec<LyricHit>,
     import: Option<Import>,
     importing: u64,
@@ -149,6 +197,7 @@ pub(super) struct Library {
     /// La carátula grande de lo que suena, y con qué lado se pidió.
     big: Option<(Key, u32)>,
     covers: Covers,
+    finder: finder::Finder,
     doubles: Vec<u32>,
     hosts: Vec<String>,
     /// La clave de Jamendo está puesta.
@@ -192,10 +241,13 @@ pub(super) fn social(what: Social) {
 
 /// Un color propio de cada canción, para mientras no hay carátula.
 pub(crate) fn tint(track: &Track) -> Color {
-    let hash = track
-        .artist
+    hue(&track.artist, &track.title)
+}
+
+fn hue(artist: &str, title: &str) -> Color {
+    let hash = artist
         .bytes()
-        .chain(track.title.bytes())
+        .chain(title.bytes())
         .fold(0x811C_9DC5_u32, |h, b| {
             (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
         });
@@ -382,6 +434,7 @@ impl Music {
             g.set_engine(0);
         });
         self.bind_bars();
+        self.fill_finder();
         self.fill_prefs();
         self.show();
         self.show_queue();
@@ -421,14 +474,10 @@ impl Music {
     /// Las filas nuevas de una lista, desde la `from`, con las carátulas que
     /// ya estén.
     fn dressed(&self, which: usize, from: usize, tracks: &[Track]) -> Vec<LilySong> {
-        let covers = &self.pages.covers.have;
         let dress = |(i, track): (usize, &Track)| {
             let mut song = row(track);
             song.current = self.is_current(which, from + i, track);
-            if let Some(c) = covers
-                .iter()
-                .find(|c| c.key.0 == track.source && c.key.1 == track.id)
-            {
+            if let Some(c) = self.pages.covers.of(track) {
                 song.art = c.image.clone();
                 song.tint = c.tint;
             }
@@ -480,10 +529,12 @@ impl Music {
                 }
             }
         }
+        self.mark_things();
     }
 
     pub(super) fn mark_liked(&mut self, track: &Track, on: bool) {
         self.each_row(|t| t.same(track), |song| song.liked = on);
+        self.like_things(track, on);
         if self.shelf() == 0 && self.page_is(2) {
             self.load_shelf(0);
         }
@@ -537,58 +588,88 @@ impl Music {
         self.w.upgrade().map_or(1., |w| w.window().scale_factor())
     }
 
+    /// Una fila sale a la vista.
     pub(super) fn need_art(&mut self, list: &str, i: usize) {
         if self.fake {
             return;
         }
         // Las de votar son las de la cola.
         let list = if list == "vote" { "queue" } else { list };
-        let Some(which) = NAMES.iter().position(|n| *n == list) else {
-            return;
-        };
-        self.more(which, i);
-        let r = &self.pages.rows[which];
-        let (Some(track), Some(song)) = (r.tracks.get(i).cloned(), r.model.row_data(i)) else {
-            return;
-        };
-        if song.art.size().width > 0 || self.pages.covers.none.contains(&key(&track)) {
-            return;
+        let seen = &mut self.pages.covers.seen;
+        seen.retain(|(l, n)| (l.as_str(), *n) != (list, i));
+        seen.push_back((list.to_owned(), i));
+        if seen.len() > 60 {
+            seen.pop_front();
         }
+        self.more(list, i);
+        self.row_cover(list, i);
+    }
+
+    fn row_cover(&mut self, list: &str, i: usize) {
+        let Some(which) = NAMES.iter().position(|n| *n == list) else {
+            return self.thing_cover(list, i);
+        };
+        let Some(track) = self.pages.rows[which].tracks.get(i).cloned() else {
+            return;
+        };
         let side = match which {
-            RECENT | STATIONS => 160.,
+            STATIONS => 160.,
+            RECENT => 56.,
             _ => 48.,
         };
         let side = (side * self.scale()).round().clamp(32., 256.) as u32;
-        let wanted = &mut self.pages.covers.wanted;
-        wanted.retain(|(t, _)| !t.same(&track));
-        wanted.push((track, side));
-        if wanted.len() > 60 {
-            wanted.remove(0);
+        self.want_cover(track, side);
+    }
+
+    /// Pide la carátula de una fila que se ve, con ese lado como poco.
+    fn want_cover(&mut self, track: Track, mut side: u32) {
+        let (covers, key) = (&mut self.pages.covers, key(&track));
+        let going = |(k, s): &(Key, u32)| *k == key && *s >= side;
+        if covers.none.contains(&key)
+            || covers.of(&track).is_some_and(|c| c.side >= side)
+            || covers.flying.iter().any(going)
+        {
+            return;
+        }
+        if let Some(i) = covers.wanted.iter().position(|(t, _)| t.same(&track)) {
+            side = side.max(covers.wanted.remove(i).1);
+        }
+        covers.wanted.push((track, side));
+        if covers.wanted.len() > 60 {
+            covers.wanted.remove(0);
         }
         self.pump();
     }
 
     fn pump(&mut self) {
         // Con el motor caído esperan; al volver se piden.
-        while self.phase != super::Phase::Recovering && self.pages.covers.flying < FLYING {
+        while self.phase != super::Phase::Recovering && self.pages.covers.flying.len() < FLYING {
             let Some((track, side)) = self.pages.covers.wanted.pop() else {
                 return;
             };
-            self.pages.covers.flying += 1;
-            self.fetch_cover(track, side, false);
+            self.pages.covers.flying.push((key(&track), side));
+            self.fetch_cover(track, side, To::Rows);
         }
     }
 
-    fn fetch_cover(&mut self, track: Track, side: u32, big: bool) {
+    fn fetch_cover(&mut self, track: Track, side: u32, to: To) {
         let key = key(&track);
-        self.ask(Cmd::Art { track }, move |m, answer| {
+        let cmd = if track.source == Source::Preview {
+            Cmd::CatalogArt {
+                art: track.id,
+                large: side > 250,
+            }
+        } else {
+            Cmd::Art { track }
+        };
+        self.ask(cmd, move |m, answer| {
             let path = match answer {
                 Ok(Answer::Art { path }) => path,
-                Ok(_) => return m.cover_here(key, None, big, true),
+                Ok(_) => return m.cover_here(key, side, None, to, true),
                 Err(fault) => {
                     // Sin conexión, en cambio, se vuelve a intentar.
                     let gone = fault.code == dl_music::proto::Code::NotFound;
-                    return m.cover_here(key, None, big, gone);
+                    return m.cover_here(key, side, None, to, gone);
                 }
             };
             let lost = key.clone();
@@ -598,26 +679,31 @@ impl Music {
                 .spawn(move || {
                     let pixels = open_cover(&path, side);
                     let _ = slint::invoke_from_event_loop(move || {
-                        with(move |m| m.cover_here(key, pixels, big, false));
+                        with(move |m| m.cover_here(key, side, pixels, to, false));
                     });
                 });
             if spawned.is_err() {
-                m.cover_here(lost, None, big, false);
+                m.cover_here(lost, side, None, to, false);
             }
         });
     }
 
-    fn cover_here(&mut self, key: Key, pixels: Option<Pixels>, big: bool, none: bool) {
-        if big {
-            return self.big_here(&key, pixels);
+    fn cover_here(&mut self, key: Key, side: u32, pixels: Option<Pixels>, to: To, none: bool) {
+        match to {
+            To::Now => return self.big_here(&key, pixels),
+            To::Head => return self.head_here(&key, pixels),
+            To::Rows => {}
         }
         let covers = &mut self.pages.covers;
-        covers.flying = covers.flying.saturating_sub(1);
+        let landed = covers.flying.iter().position(|f| f.0 == key && f.1 == side);
+        if let Some(i) = landed {
+            covers.flying.swap_remove(i);
+        }
         if none && covers.none.len() < 2_000 {
             covers.none.insert(key.clone());
         }
         // Con la ventana cerrada ya no hace falta.
-        if let Some(pixels) = pixels.filter(|_| self.in_view()) {
+        if let Some(pixels) = pixels.filter(|_| self.in_view() || self.finding()) {
             let (image, tint) = (pixels.image(), dominant(&pixels));
             self.each_row(
                 |t| t.source == key.0 && t.id == key.1,
@@ -626,12 +712,16 @@ impl Music {
                     song.tint = tint;
                 },
             );
-            let bytes = pixels.as_bytes().len();
-            self.pages.covers.have.push_back(Cover {
+            self.cover_things(&key, Some((&image, tint)));
+            let covers = &mut self.pages.covers;
+            // La misma, más pequeña, ya no se ve en ningún sitio.
+            covers.have.retain(|c| c.key != key);
+            covers.have.push_back(Cover {
                 key,
                 image,
                 tint,
-                bytes,
+                side,
+                bytes: pixels.as_bytes().len(),
             });
             self.trim_covers();
         }
@@ -650,6 +740,7 @@ impl Music {
                 |t| t.source == old.key.0 && t.id == old.key.1,
                 |song| song.art = Default::default(),
             );
+            self.cover_things(&old.key, None);
         }
     }
 
@@ -658,18 +749,32 @@ impl Music {
         let covers = &mut self.pages.covers;
         covers.wanted.clear();
         covers.none.clear();
+        covers.lost = true;
         if !covers.have.is_empty() {
             covers.have.clear();
             self.each_row(|_| true, |song| song.art = Default::default());
         }
+        self.uncover_things();
         self.cover();
     }
 
-    /// La carátula de lo que suena, del tamaño que haga falta ahora.
+    /// La carátula de lo que suena, del tamaño que haga falta ahora, y lo
+    /// demás que se soltó al esconder la ventana.
     pub(super) fn cover(&mut self) {
         if self.fake {
             return;
         }
+        self.about_now();
+        self.big_cover();
+        if self.in_view() && std::mem::take(&mut self.pages.covers.lost) {
+            for (list, i) in self.pages.covers.seen.clone() {
+                self.row_cover(&list, i);
+            }
+            self.recover_head();
+        }
+    }
+
+    fn big_cover(&mut self) {
         let Some(track) = self.now.clone().filter(|_| !self.veiled()) else {
             self.pages.big = None;
             self.both(|g| {
@@ -695,7 +800,7 @@ impl Music {
         // El motor no se abre solo para esto.
         if self.engine.is_some() {
             self.pages.big = Some((key, side));
-            self.fetch_cover(track, side, true);
+            self.fetch_cover(track, side, To::Now);
         }
     }
 
@@ -759,6 +864,8 @@ impl Music {
     }
 
     pub(super) fn closed(&mut self) {
+        // Al abrir otra vez, cada fila vuelve a pedir la suya.
+        self.pages.covers.seen.clear();
         self.drop_covers();
         self.listen();
         self.verse(true);
@@ -766,6 +873,7 @@ impl Music {
     }
 
     fn page(&mut self, page: i32) {
+        self.pages.covers.seen.clear();
         self.cover();
         self.listen();
         self.verse(true);
@@ -789,6 +897,7 @@ impl Music {
 
     fn home(&mut self) {
         self.recent_soon();
+        self.propose();
         if self.pages.rows[STATIONS].tracks.is_empty() && self.prefs.has(Source::Radio) {
             // Cada día, emisoras de otro estilo.
             let (_, month, day, _) = super::stage::local_date();
@@ -827,6 +936,10 @@ impl Music {
                 if !same {
                     let total = tracks.len();
                     m.put(RECENT, tracks, total);
+                    // Los accesos de Inicio cambian sin volver a nacer.
+                    for i in (0..QUICK).rev() {
+                        m.need_art("recent", i);
+                    }
                 }
             }
         });
@@ -837,7 +950,10 @@ impl Music {
     }
 
     /// Pide la página siguiente de una lista larga al acercarse al final.
-    fn more(&mut self, which: usize, i: usize) {
+    fn more(&mut self, list: &str, i: usize) {
+        let Some(which) = NAMES.iter().position(|n| *n == list) else {
+            return self.more_things(list, i);
+        };
         let r = &self.pages.rows[which];
         let have = r.tracks.len();
         if r.asked || i + AHEAD < have || have >= r.total.min(MAX_ROWS) || have == 0 {
@@ -1169,31 +1285,26 @@ impl Music {
 
     // ---- Buscar
 
+    /// Busca en las letras (1) o en las emisoras (0). Lo demás es cosa del
+    /// buscador.
     fn search(&mut self, by: i32, query: &str) {
         let query = plain(query, 200);
-        self.main(|g| {
-            g.set_search_note(SharedString::new());
-            g.set_search_by(by.clamp(0, 1));
-        });
+        self.main(|g| g.set_search_note(SharedString::new()));
         self.pages.search = 0;
         self.pages.search_turn += 1;
+        self.pages.search_shown = false;
         let turn = self.pages.search_turn;
-        if by == 1 {
-            self.show_hits(Vec::new());
-        } else {
-            self.put(RESULTS, Vec::new(), 0);
-        }
         self.busy(!query.is_empty());
+        // Lo de antes se queda hasta que llegue lo nuevo.
         if query.is_empty() {
-            return;
+            return self.nothing(by);
         }
         let cmd = if by == 1 {
             Cmd::SearchLyric { text: query }
         } else {
-            let pick = self.lily(-1, |g| g.get_source_pick());
             Cmd::Search {
                 query,
-                sources: at(&Source::ALL, pick).copied().into_iter().collect(),
+                sources: vec![Source::Radio],
                 limit: 25,
                 page: 0,
             }
@@ -1205,11 +1316,7 @@ impl Music {
             }
             m.busy(false);
             let note = match answer {
-                Ok(Answer::Tracks {
-                    mut tracks, errors, ..
-                }) => {
-                    // Quien busca un título quiere la canción, no la emisora.
-                    tracks.sort_by_key(|t| t.source == Source::Radio);
+                Ok(Answer::Tracks { tracks, errors, .. }) => {
                     let count = tracks.len();
                     m.put(RESULTS, tracks, count);
                     errors.iter().map(explain).collect::<Vec<_>>().join("  ")
@@ -1224,17 +1331,38 @@ impl Music {
                     }
                 }
                 Ok(_) => String::new(),
-                Err(fault) => explain(&fault),
+                Err(fault) => {
+                    if !m.pages.search_shown {
+                        m.nothing(by);
+                    }
+                    explain(&fault)
+                }
             };
             m.main(|g| g.set_search_note(note.into()));
         });
-        self.pages.search = asked;
+        if self.pages.search_turn == turn {
+            self.pages.search = asked;
+        }
+    }
+
+    fn nothing(&mut self, by: i32) {
+        if by == 1 {
+            self.show_hits(Vec::new());
+        } else {
+            self.put(RESULTS, Vec::new(), 0);
+        }
     }
 
     /// Lo de una fuente que ya contestó, mientras llegan las demás.
     pub(super) fn some_results(&mut self, search: u64, tracks: Vec<Track>) {
-        if search == self.pages.search && search != 0 {
+        if search != self.pages.search || search == 0 {
+            return;
+        }
+        if std::mem::replace(&mut self.pages.search_shown, true) {
             self.append(RESULTS, tracks);
+        } else {
+            let count = tracks.len();
+            self.put(RESULTS, tracks, count);
         }
     }
 
@@ -1253,35 +1381,31 @@ impl Music {
         self.pages.hits = hits;
     }
 
-    /// Busca una canción por su nombre, desde otra página.
-    fn look_for(&mut self, title: &str, artist: &str) {
-        let query = plain(&format!("{title} {artist}"), 200);
-        self.main(|g| {
-            g.set_query(query.as_str().into());
-            g.set_source_pick(-1);
-            g.set_page(1);
-        });
-        self.search(0, &query);
+    /// Una búsqueda en las fuentes de música libre que estén encendidas.
+    fn free_search(&self, query: String, page: u32) -> Option<Cmd> {
+        let mut sources = self.prefs.sources();
+        // Ni las emisoras, que no se acaban, ni lo que ya se tiene.
+        sources.retain(|s| !matches!(s, Source::Radio | Source::Local));
+        if sources.is_empty() {
+            self.say(t!("Enciende alguna fuente en Ajustes › LilyMusic."));
+            return None;
+        }
+        Some(Cmd::Search {
+            query,
+            sources,
+            limit: 25,
+            page,
+        })
     }
 
     fn surprise(&mut self) {
         use rand::{Rng, seq::SliceRandom};
-        let sources: Vec<Source> = [Source::Audius, Source::Jamendo, Source::Archive]
-            .into_iter()
-            .filter(|s| self.prefs.has(*s))
-            .collect();
-        if sources.is_empty() {
-            return self.say(t!("Enciende alguna fuente en Ajustes › LilyMusic."));
-        }
         let mut rng = rand::thread_rng();
         let (name, query) = GENRES[rng.gen_range(0..GENRES.len())];
-        self.say(&tf!("Hoy toca: {}", t!(name)));
-        let cmd = Cmd::Search {
-            query: query.into(),
-            sources,
-            limit: 25,
-            page: rng.gen_range(0..3),
+        let Some(cmd) = self.free_search(query.into(), rng.gen_range(0..3)) else {
+            return;
         };
+        self.say(&tf!("Hoy toca: {}", t!(name)));
         self.ask(cmd, |m, answer| match answer {
             Ok(Answer::Tracks { mut tracks, .. }) if !tracks.is_empty() => {
                 tracks.shuffle(&mut rand::thread_rng());
@@ -1566,6 +1690,7 @@ impl Music {
             }
         } else {
             self.show_queue();
+            self.show_mixes();
         }
         self.show();
         self.save_soon();
@@ -1656,23 +1781,18 @@ impl Music {
 impl Music {
     pub(super) fn act(&mut self, name: &str, n: i32, text: &str) {
         match name {
-            "page" => self.page(n),
-            "search" => self.search(n, text),
-            "genre" => {
-                let query = at(&GENRES, n).map_or(text, |(_, query)| *query);
-                self.main(|g| {
-                    g.set_query(text.into());
-                    g.set_source_pick(-1);
-                    g.set_page(1);
-                });
-                self.search(0, query);
+            "page" => {
+                self.forget_trail();
+                self.page(n);
             }
+            "search" => self.find_all(text),
+            "genre" => self.find_genre(n, text),
             "surprise" => self.surprise(),
             "hit" => match at(&self.pages.hits, n).cloned() {
                 Some(LyricHit {
                     track: Some(track), ..
                 }) => self.play_track(track, 0),
-                Some(hit) => self.look_for(&hit.title, &hit.artist),
+                Some(hit) => self.find_song(&format!("{} {}", hit.title, hit.artist)),
                 None => {}
             },
             "new-list" | "open-list" | "play-list" | "mix-list" | "share-list" | "rename-list"
@@ -1698,22 +1818,6 @@ impl Music {
                     };
                     social(Social::Card(track, lines));
                 }
-            }
-            "at" => {
-                // El verso pulsado, con el ajuste de la letra descontado.
-                let ms = i64::from(n) - i64::from(self.prefs.offset);
-                self.seek(ms.max(0) as u64);
-            }
-            "offset" => {
-                self.prefs.offset = if n == 0 {
-                    0
-                } else {
-                    (self.prefs.offset + n).clamp(-5000, 5000)
-                };
-                self.keep();
-                let offset = self.prefs.offset;
-                self.main(|g| g.set_offset(offset));
-                self.verse(true);
             }
             "month" => {
                 let (year, month) = self.pages.month.unwrap_or_else(this_month);
@@ -1748,7 +1852,7 @@ impl Music {
             "share" | "dj" | "follow" | "unfollow" | "vote" | "vote-winner" | "game" => {
                 social(Social::Act(name.into(), n));
             }
-            _ => {}
+            _ => self.act_find(name, n, text),
         }
     }
 
@@ -1931,7 +2035,7 @@ impl Music {
                 let import = self.pages.import.as_ref();
                 let lost = import.and_then(|x| at(&x.missing, n)).cloned();
                 if let Some(lost) = lost {
-                    self.look_for(&lost.title, &lost.artist);
+                    self.find_song(&format!("{} {}", lost.title, lost.artist));
                 }
             }
         }
@@ -2029,26 +2133,13 @@ impl Music {
     pub(super) fn song(&mut self, list: &str, i: usize, action: &str) {
         let real = if list == "vote" { "queue" } else { list };
         let Some(which) = NAMES.iter().position(|n| *n == real) else {
-            return;
+            return self.act_thing(list, i, action);
         };
         let Some(track) = self.pages.rows[which].tracks.get(i).cloned() else {
             return;
         };
         match action {
             "play" => self.play_from(which, i, track),
-            "next" => self.enqueue(vec![track], true),
-            "add" => self.enqueue(vec![track], false),
-            "like" => {
-                let model = &self.pages.rows[which].model;
-                let liked = model.row_data(i).is_some_and(|song| song.liked);
-                self.like(track, !liked);
-            }
-            "card" => social(Social::Card(track, Vec::new())),
-            "copy" if track.link.is_empty() => {
-                let text = format!("{} · {}", track.title, track.artist);
-                self.copy(&text, t!("Esa fuente no da enlace: se copió el título."));
-            }
-            "copy" => self.copy(&track.link, t!("Enlace copiado.")),
             "up" if i > 0 => self.order(Cmd::QueueMove {
                 from: i as u32,
                 to: i as u32 - 1,
@@ -2065,6 +2156,26 @@ impl Music {
                 }
             }
             "pick" => self.pick(i),
+            _ => {
+                let model = &self.pages.rows[which].model;
+                let liked = model.row_data(i).is_some_and(|song| song.liked);
+                self.treat(track, liked, action);
+            }
+        }
+    }
+
+    /// Lo que se puede hacer con una canción, esté en la lista que esté.
+    fn treat(&mut self, track: Track, liked: bool, action: &str) {
+        match action {
+            "next" => self.enqueue(vec![track], true),
+            "add" => self.enqueue(vec![track], false),
+            "like" => self.like(track, !liked),
+            "card" => social(Social::Card(track, Vec::new())),
+            "copy" if track.link.is_empty() => {
+                let text = format!("{} · {}", track.title, track.artist);
+                self.copy(&text, t!("Esa fuente no da enlace: se copió el título."));
+            }
+            "copy" => self.copy(&track.link, t!("Enlace copiado.")),
             "list-new" => {
                 let name = match plain(&track.title, 60) {
                     name if name.is_empty() => t!("Lista nueva").to_owned(),
@@ -2135,7 +2246,6 @@ impl Music {
             g.set_sharing(crate::extras::with(|e| e.music));
             g.set_dj(self.mode == Mode::Dj);
         });
-        let (outfit, extra) = self.wearing();
         self.prefs_ui(|g| {
             g.set_colors(p.colors);
             g.set_resume(p.resume);
@@ -2146,15 +2256,13 @@ impl Music {
             g.set_greets(p.greets);
             g.set_looks(p.looks);
             g.set_dances(p.dances);
-            g.set_auto_genre(p.auto_genre);
-            g.set_auto_season(p.auto_season);
             g.set_cards(p.cards);
             g.set_floats(p.floats);
             g.set_watch(p.watch);
             g.set_history(p.history);
-            g.set_outfit(i32::from(p.outfit));
-            g.set_extra(i32::from(p.extra));
-            g.set_wearing(wearing_name(outfit, extra).into());
+            g.set_catalog(p.catalog);
+            g.set_services(ModelRc::new(VecModel::from(p.services.to_vec())));
+            g.set_style(i32::from(p.style));
             g.set_has_key(self.pages.has_key);
         });
     }
@@ -2171,12 +2279,11 @@ impl Music {
             "greets" => &mut p.greets,
             "looks" => &mut p.looks,
             "dances" => &mut p.dances,
-            "auto-genre" => &mut p.auto_genre,
-            "auto-season" => &mut p.auto_season,
             "cards" => &mut p.cards,
             "floats" => &mut p.floats,
             "watch" => &mut p.watch,
             "history" => &mut p.history,
+            "catalog" => &mut p.catalog,
             "shown" => &mut p.shown,
             "walks" => &mut p.walks,
             _ => return,
@@ -2192,6 +2299,7 @@ impl Music {
                 jamendo_client_id: None,
                 history: Some(self.prefs.history),
             }),
+            "catalog" => self.catalog_changed(),
             _ => {}
         }
         self.look_changed();
@@ -2242,6 +2350,14 @@ impl Music {
                     self.put(STATIONS, Vec::new(), 0);
                 }
             }
+            "service" => {
+                let on = usize::try_from(n).ok();
+                let Some(on) = on.and_then(|i| self.prefs.services.get_mut(i)) else {
+                    return;
+                };
+                *on = !*on;
+                self.catalog_changed();
+            }
             "jamendo" => {
                 if !prefs::set_jamendo(text) {
                     return self
@@ -2257,14 +2373,7 @@ impl Music {
                 });
             }
             "size" => self.prefs.size = n.clamp(60, 130) as u8,
-            "outfit" => self.prefs.outfit = n.clamp(0, OUTFITS.len() as i32 - 1) as u8,
-            "extra" => {
-                self.prefs.extra = n.clamp(0, EXTRAS.len() as i32) as u8;
-                // Los peinados van con la ropa de diario.
-                if n > 0 {
-                    self.prefs.outfit = 0;
-                }
-            }
+            "style" => self.prefs.style = n.clamp(0, 4) as u8,
             "clear-history" => return self.clear_history(),
             _ => return,
         }
@@ -2293,6 +2402,7 @@ impl Music {
                 Ok(_) => {
                     m.put(RECENT, Vec::new(), 0);
                     m.put(TOP, Vec::new(), 0);
+                    m.propose();
                     m.pages.taste = None;
                     m.main(|g| g.set_my_code(SharedString::new()));
                     t!("Historial y resumen borrados.").to_owned()
@@ -2321,29 +2431,6 @@ impl Music {
         let text = self.pages.hosts.join("\n");
         self.prefs_ui(|g| g.set_hosts(text.into()));
     }
-}
-
-fn wearing_name(outfit: &str, extra: &str) -> String {
-    let outfit = match outfit {
-        "rock" => t!("Rock"),
-        "lofi" => t!("Lo-fi"),
-        "electronica" => t!("Electrónica"),
-        "clasica" => t!("Clásica"),
-        "navidad" => t!("Navidad"),
-        "halloween" => t!("Halloween"),
-        "verano" => t!("Verano"),
-        _ => t!("De diario"),
-    };
-    let extra = match extra {
-        "coleta" => t!("coleta"),
-        "trenzas" => t!("trenzas"),
-        "gafas" => t!("gafas"),
-        "gorro" => t!("gorro"),
-        "auriculares" => t!("auriculares"),
-        "lazo" => t!("lazo"),
-        _ => return outfit.into(),
-    };
-    format!("{outfit} · {extra}")
 }
 
 #[cfg(test)]

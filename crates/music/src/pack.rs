@@ -17,20 +17,6 @@ const MAX_BLOCK: usize = 128 * 1024;
 const HEAD: usize = 16;
 const RECORD: usize = 48;
 
-/// Los trajes, en el orden del armario.
-pub const OUTFITS: [&str; 8] = [
-    "base",
-    "rock",
-    "lofi",
-    "electronica",
-    "clasica",
-    "navidad",
-    "halloween",
-    "verano",
-];
-/// Peinados y accesorios. Solo los lleva el traje `base`.
-pub const EXTRAS: [&str; 6] = ["coleta", "trenzas", "gafas", "gorro", "auriculares", "lazo"];
-
 /// Un atlas ya comprobado.
 #[derive(Clone, Copy)]
 pub struct Pack {
@@ -214,42 +200,15 @@ pub fn shrink(from: &[u8], to: &mut [u8], w: usize, h: usize) -> bool {
     true
 }
 
-/// Lee un clip de `outfit`; `extra` solo cuenta con el traje `base`.
-/// Si falta algo, el traje normal.
-pub fn find(outfit: &str, extra: &str, clip: &str) -> Option<(Pack, Clip)> {
-    let own = || {
-        let pack = pack(outfit)?;
-        let named = (outfit == "base" && EXTRAS.contains(&extra))
-            .then(|| pack.clip(&format!("{extra}/{clip}")))
-            .flatten();
-        Some((pack, named.or_else(|| pack.clip(clip))?))
-    };
-    own().or_else(|| {
-        let pack = pack("base")?;
-        Some((pack, pack.clip(clip)?))
-    })
+/// Los gestos de Lily, dentro del programa.
+pub fn lily() -> Option<Pack> {
+    Pack::new(include_bytes!("../../app/res/lily/base.lily"))
 }
 
-/// El atlas de un traje, dentro del programa.
-pub fn pack(outfit: &str) -> Option<Pack> {
-    macro_rules! packs {
-        ($($name:literal),*) => {
-            match outfit {
-                $($name => &include_bytes!(concat!("../../app/res/lily/", $name, ".lily"))[..],)*
-                _ => return None,
-            }
-        };
-    }
-    Pack::new(packs!(
-        "base",
-        "rock",
-        "lofi",
-        "electronica",
-        "clasica",
-        "navidad",
-        "halloween",
-        "verano"
-    ))
+/// Un gesto; si no estuviera, quieta.
+pub fn find(clip: &str) -> Option<(Pack, Clip)> {
+    let pack = lily()?;
+    Some((pack, pack.clip(clip).or_else(|| pack.clip("quieta"))?))
 }
 
 #[cfg(test)]
@@ -258,32 +217,23 @@ mod tests {
     use crate::lily::CLIPS;
 
     #[test]
-    fn every_outfit_has_every_clip() {
-        for outfit in OUTFITS {
-            let pack = pack(outfit).unwrap();
-            for (name, count) in CLIPS {
-                let clip = pack.clip(name).unwrap_or_else(|| panic!("{outfit}/{name}"));
-                assert_eq!(clip.count, count, "{outfit}/{name}");
-                for frame in 0..clip.count {
-                    assert!(pack.block(clip, frame).is_some());
-                }
-                assert!(pack.block(clip, clip.count).is_none());
+    fn every_clip_is_there() {
+        let pack = lily().unwrap();
+        for (name, count) in CLIPS {
+            let clip = pack.clip(name).unwrap_or_else(|| panic!("{name}"));
+            assert_eq!(clip.count, count, "{name}");
+            for frame in 0..clip.count {
+                assert!(pack.block(clip, frame).is_some());
             }
+            assert!(pack.block(clip, clip.count).is_none());
         }
-        for extra in EXTRAS {
-            for (name, count) in CLIPS {
-                let (_, clip) = find("base", extra, name).unwrap();
-                assert_eq!(clip.count, count, "{extra}/{name}");
-                assert_ne!(Some(clip), pack("base").unwrap().clip(name));
-            }
-        }
-        assert!(pack("otro").is_none());
-        assert!(pack("rock").unwrap().clip("no-existe").is_none());
+        assert!(pack.clip("no-existe").is_none());
+        assert_eq!(find("no-existe").unwrap().1, pack.clip("quieta").unwrap());
     }
 
     #[test]
     fn a_frame_is_painted_and_shrunk() {
-        let (pack, clip) = find("rock", "gafas", "quieta").unwrap();
+        let (pack, clip) = find("quieta").unwrap();
         let mut full = vec![0; BYTES];
         pack.paint(clip, 0, &mut full).unwrap();
         // Se ve algo, tiene partes transparentes y el color nunca pasa del alfa.
@@ -307,15 +257,15 @@ mod tests {
     #[test]
     fn she_sits_without_a_stool() {
         let mut out = vec![0; BYTES];
-        for (i, outfit) in OUTFITS.iter().enumerate() {
-            let (pack, clip) = find(outfit, "", ["sentada", "dormida"][i % 2]).unwrap();
+        for name in ["sentada", "dormida"] {
+            let (pack, clip) = find(name).unwrap();
             pack.paint(clip, 5, &mut out).unwrap();
             let solid = |x: usize, y: usize| out[(y * WIDTH + x) * 4 + 3];
             assert_eq!([solid(70, 249), solid(186, 249), solid(97, 340)], [0; 3]);
             // Las piernas y la falda siguen ahí.
-            assert!(solid(110, 340) > 200 && solid(128, 280) > 200, "{outfit}");
+            assert!(solid(110, 340) > 200 && solid(128, 280) > 200, "{name}");
             if let Some(dir) = std::env::var_os("LILY_TARJETA") {
-                let path = std::path::Path::new(&dir).join(format!("sentada-{outfit}.png"));
+                let path = std::path::Path::new(&dir).join(format!("{name}.png"));
                 image::save_buffer(path, &out, 256, 384, image::ColorType::Rgba8).unwrap();
             }
         }
@@ -325,7 +275,7 @@ mod tests {
     fn broken_packs_are_refused() {
         assert!(Pack::new(b"").is_none());
         assert!(Pack::new(b"LILY\x01\0\0\x01\x80\x01\x0c\0\xff\xff\xff\xff").is_none());
-        let good: &'static [u8] = include_bytes!("../../app/res/lily/rock.lily");
+        let good: &'static [u8] = include_bytes!("../../app/res/lily/base.lily");
         assert!(Pack::new(&good[..60]).is_none());
         // Un índice que apunta fuera no se sigue.
         let mut data = good[..64 * 1024].to_vec();

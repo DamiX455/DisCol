@@ -19,10 +19,13 @@ use slint::{ComponentHandle, Image, ModelRc, Timer, TimerMode, VecModel};
 
 use super::members::{Entry, custom_line};
 use super::*;
+use crate::theme_image;
 use crate::{Person, PersonBadge, PersonLine, PersonLink, PersonRole, PersonRow};
 
 const AVATAR: u32 = 104;
 const BANNER: f32 = 340.0;
+/// «0»: sin el color del avatar.
+const TINT_FILE: &str = "perfil-color.ini";
 const BADGE: u32 = 20;
 const ROW: u32 = 28;
 /// Perfiles recordados y por cuánto tiempo.
@@ -100,6 +103,17 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
             f(&c);
         }
     };
+    g.set_tint_on(theme_image::tint_saved(
+        crate::prefs::read(TINT_FILE).as_deref(),
+    ));
+    let on = with.clone();
+    g.on_set_tint_on(move |v| {
+        on(&|c| {
+            crate::prefs::save(TINT_FILE, if v { "1" } else { "0" });
+            global(c).set_tint_on(v);
+            images_changed(c);
+        })
+    });
     let on = with.clone();
     g.on_show(move |kind, id, x, y| on(&|c| show(c, &kind, &id, x, y)));
     let on = with.clone();
@@ -583,7 +597,17 @@ fn fill(c: &Controller) {
     }
     let [avatar_req, banner_req] = big_reqs(e, p, scale);
     let moving = [avatar_req.as_ref(), banner_req.as_ref()].map(clip_req);
+    let face = avatar_req.as_ref().map(|r| r.key.clone());
     let avatar = ask(avatar_req);
+    let tint = face
+        .filter(|_| g.get_tint_on())
+        .and_then(|key| tint_of(key, &avatar));
+    g.set_has_tint(tint.is_some());
+    if let Some(t) = tint {
+        let [fill, ink] = tint_colors(c, t);
+        g.set_tint(fill);
+        g.set_tint_ink(ink);
+    }
     let banner = ask(banner_req);
     // Los que se mueven ya los pone `animate`.
     if !playing[0] {
@@ -741,6 +765,28 @@ fn big_reqs(e: &Entry, p: Option<&UserCard>, scale: f32) -> [Option<ImageReq>; 2
         p.and_then(|p| p.banner.as_deref())
             .and_then(|h| banner_req(e.id, h, scale)),
     ]
+}
+
+thread_local! {
+    /// El color del último avatar de la ficha: se calcula una vez.
+    static TINT: RefCell<Option<(ImageKey, theme_image::Rgb)>> = const { RefCell::new(None) };
+}
+
+/// El color de la cabecera y su tinta, legible sobre la ficha.
+pub(super) fn tint_colors(c: &Controller, t: theme_image::Rgb) -> [slint::Color; 2] {
+    let card = c.window.global::<crate::Theme>().get_raised();
+    let ink = theme_image::readable(t, [card.red(), card.green(), card.blue()]);
+    [t, ink].map(|[r, g, b]| slint::Color::from_rgb_u8(r, g, b))
+}
+
+fn tint_of(key: ImageKey, image: &Image) -> Option<theme_image::Rgb> {
+    let known = TINT.with_borrow(|t| t.as_ref().filter(|(k, _)| *k == key).map(|t| t.1));
+    if known.is_some() {
+        return known;
+    }
+    let color = theme_image::dominant(image.to_rgba8()?.as_bytes())?;
+    TINT.set(Some((key, color)));
+    Some(color)
 }
 
 /// Llegaron imágenes, o se abrió el perfil completo.

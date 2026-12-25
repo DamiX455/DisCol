@@ -32,8 +32,9 @@ IGUALES = {
     "Google", "Google Lens", "Unindent", "Lottie", "LilyMusic", "Lily", "Audius", "Jamendo", "Internet Archive", "LILY1-…", "JSON", "M3U8", "CSV", "DJ", "Lo-fi", "Rock", "Hip-hop", "hip hop", "https://", "k", "Pop", "Jazz", "Folk", "Metal", "MyMemory (api.mymemory.translated.net)", "Spotify Connect", "Ⅱ",
     "PC", "Hz", "kHz", "h", "min", "s", "Ctrl", "Alt", "K", "F", "ms", "MB", "GB", "CPU", "RAM", "DisCol", "Discord", "Spotify", "GIF", "Stickers", "Emojis", "QuickCSS", "OK", "URL", "ID",
     "Nitro", "AutoMod", "Windows", "Eclipse", "Void", "Horizon", "Ashes", "Storm", "Blade",
-    "Static", "Phantom", "Aa", "Esc", "px", "dB", "Token", "Consolas", "Segoe UI",
+    "Static", "Phantom", "Aa", "Esc", "px", "dB", "Token", "Consolas", "Segoe UI", "Segoe UI Variable", "Segoe UI Variable Display", "Impact", "Bahnschrift",
     "Segoe MDL2 Assets", "FPS", "YouTube", "Twitch", "Protanopia", "Catppuccin", "Nord", "Gruvbox", "Tokyo Night", "Rosé Pine", "A+", "A−", "Karaoke", "https://discord.gg/hTKzmak",
+    "Apple", "Apple Music", "Deezer", "Funkwhale", "Wikimedia Commons", "YT Music", "YouTube Music",
 }
 DIBUJO = re.compile(r"^\s*[Mm]\s*(-?[\d.]|\\\{)")
 CLAVE = re.compile(r"^[a-z0-9]+([-_:.][a-z0-9]+)*$")
@@ -98,6 +99,8 @@ CADENAS_OCULTAS = {
     "app/src/ui/social.rs": {"apodos-{owner}.json"},
     "core/src/search.rs": {"sticker"},
     "app/src/plugins/registry.rs": {"¡Hola!"},
+    # Cómo se escriben los invitados en un título: solo se comparan.
+    "app/src/music/catalog.rs": {" feat.", " feat "},
 }
 CADENAS_OCULTAS_SIEMPRE = {
     "bucle:{name}", "{stem}-{n}.bucle", "Progman",
@@ -152,6 +155,7 @@ TABLAS = {
 # Tablas sin textos que traducir.
 TABLAS_OCULTAS = {"app/src/compose.rs:EMOJIS", "app/src/extras.rs:GAMES", "core/src/automod.rs:PRESETS",
     "app/src/ui/visual.rs:FONTS", "app/src/links.rs:TWINS", "app/src/ui/modes_ui.rs:THEMES",
+    "app/src/music/home_mix.rs:MOODS",
 }
 CONSTANTES = set()
 # Macros propias que envuelven textos de una tabla.

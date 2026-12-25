@@ -25,6 +25,8 @@ const AHEAD: u64 = 128 * 1024;
 const CHUNK: usize = 16 * 1024;
 /// Lo que aguanta el descodificador sin que llegue nada.
 const PATIENCE: Duration = Duration::from_secs(25);
+/// Lo que se espera, en total, a quien pide un momento.
+const MOMENT: Duration = Duration::from_secs(15);
 
 /// Qué hay que descargar.
 pub struct Remote {
@@ -134,7 +136,17 @@ type Now = Box<dyn Fn(String) + Send>;
 /// Abre `remote`. `now` recibe lo que la emisora dice que suena.
 pub fn open(net: &Arc<Net>, remote: Remote, now: Now) -> Result<Opened> {
     let mut link = Link::new(net.clone(), remote, now);
-    link.connect(0)?;
+    // A quien pide esperar se le espera, y cada vez más: Wikimedia lo hace a
+    // la tercera petición seguida de quien no dice cómo contactarle.
+    let (mut left, mut rest) = (MOMENT, Duration::from_secs(2));
+    while let Err(fault) = link.connect(0) {
+        let wait = rest.max(net.rest(&link.remote.url));
+        if fault.code != Code::RateLimited || wait > left {
+            return Err(fault);
+        }
+        std::thread::sleep(wait);
+        (left, rest) = (left - wait, rest * 2);
+    }
     let (mime, total, ranges, live) = (link.mime.clone(), link.total, link.ranges, link.live);
     let shared = Arc::new(Shared {
         state: Mutex::new(State {
@@ -343,7 +355,7 @@ impl Link {
                     } else {
                         tries += 1;
                         drop(state);
-                        pause(shared, tries);
+                        pause(shared, tries, Duration::ZERO);
                     }
                 }
                 Ok(Some(n)) => {
@@ -361,7 +373,7 @@ impl Link {
                     } else {
                         tries += 1;
                         drop(state);
-                        pause(shared, tries);
+                        pause(shared, tries, self.net.rest(&self.remote.url));
                     }
                 }
             }
@@ -391,9 +403,10 @@ impl Link {
     }
 }
 
-/// Espera creciente antes de reconectar, que se corta al parar o saltar.
-fn pause(shared: &Shared, tries: u32) {
-    let wait = Duration::from_millis(300 << tries.min(5));
+/// Espera creciente antes de reconectar, que se corta al parar o saltar. Como
+/// poco, `rest`: lo que pidió el servidor.
+fn pause(shared: &Shared, tries: u32, rest: Duration) {
+    let wait = Duration::from_millis(300 << tries.min(5)).max(rest.min(MOMENT));
     let state = shared.lock();
     let _ = shared
         .wake
@@ -747,6 +760,31 @@ mod tests {
         let time = std::time::Instant::now();
         assert!(source.read_to_end(&mut Vec::new()).is_err());
         assert!(time.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn who_asks_for_a_moment_is_asked_again() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/cancion", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let says = [
+                "429 Too Many Requests\r\nRetry-After: 1",
+                "200 OK\r\nContent-Type: audio/mpeg",
+            ];
+            for (socket, says) in listener.incoming().zip(says) {
+                let mut socket = socket.unwrap();
+                let mut lines = BufReader::new(socket.try_clone().unwrap()).lines();
+                while lines.next().is_some_and(|l| !l.unwrap().is_empty()) {}
+                let end = "Content-Length: 0\r\nConnection: close";
+                let _ = write!(socket, "HTTP/1.1 {says}\r\n{end}\r\n\r\n");
+            }
+        });
+        let remote = Remote {
+            kind: Kind::Secure,
+            url,
+        };
+        let opened = open(&Arc::new(Net::local()), remote, Box::new(|_| {}));
+        assert_eq!(opened.unwrap().mime, "audio/mpeg");
     }
 
     #[test]

@@ -7,7 +7,8 @@ import { Theme } from "../theme.slint";
 import { CallVideoSettings } from "call-video-settings.slint";
 import { Diagnostics, DiagnosticsPanel } from "diagnostics.slint";
 import { AudioSettings } from "voice-panel.slint";
-import { Settings, AppPrefs, Action, Field, Toggle, Hint, Heading, Card, KeyCap, Rule } from "settings-controls.slint";
+import { Person } from "person.slint";
+import { Settings, SettingsJump, AppPrefs, Action, Field, Toggle, Hint, Heading, Card, KeyCap, Rule } from "settings-controls.slint";
 import { LanguageCard } from "language.slint";
 import { UpdateCard } from "updates.slint";
 import { PluginsList } from "plugins-list.slint";
@@ -17,7 +18,7 @@ import { Adjust, Visual } from "visual.slint";
 import { Panes } from "panes.slint";
 import { MotionSettings } from "motion-settings.slint";
 import { ThemesEditor } from "themes-editor.slint";
-import { Avatar, Glyphs, IconButton, KeyAction } from "common.slint";
+import { Avatar, Glyphs, IconButton, KeyAction, LineIcon } from "common.slint";
 import { SpellCard } from "spell.slint";
 import { PrivacyCard, TrustCard } from "privacy.slint";
 import { ModesCard } from "modes.slint";
@@ -26,7 +27,7 @@ import { FontCard, MyNameCard } from "name-style.slint";
 import { Extras, SecretCover, StreamerCard, TranslatorCard, ActivityCard, MonitorCard } from "extras.slint";
 import { AttachmentSettings } from "attachment-options.slint";
 import { SpaceSettings } from "home-settings.slint";
-import { LilySettings } from "lily-settings.slint";
+import { LilySettings, LilyPrefs } from "lily-settings.slint";
 
 component AppSection inherits VerticalLayout {
     // Punto de integración con las preferencias del agente app.
@@ -353,7 +354,7 @@ component DisColPage inherits VerticalLayout {
         }
     }
     Card {
-        Heading { text: @tr("Inicio"); }
+        Heading { text: @tr("Inicio con Windows"); }
         Toggle {
             label: @tr("Iniciar con Windows");
             checked: AppPrefs.autostart;
@@ -456,6 +457,145 @@ export component SettingsTitle inherits Rectangle {
     }
 }
 
+// Una línea de charla de muestra, con las burbujas, el modo compacto y la
+// forma de avatar que hay puestos.
+component PreviewLine inherits HorizontalLayout {
+    in property <string> name;
+    in property <image> avatar;
+    in property <string> initials;
+    in property <string> text;
+    in property <string> mention;
+    in property <color> ink: Theme.text;
+    spacing: 10px;
+    if !AppPrefs.compact: VerticalLayout {
+        alignment: start;
+        Avatar { size: 34px; source: root.avatar; initials: root.initials; }
+    }
+    if AppPrefs.compact: Text {
+        width: 40px;
+        text: Theme.clock-text != "" ? Theme.clock-text : "12:00";
+        color: Theme.text-faint;
+        font-size: Theme.font-size-small;
+    }
+    Rectangle {
+        horizontal-stretch: 1;
+        background: AppPrefs.bubbles ? Theme.fill : transparent;
+        border-radius: Theme.radius-card;
+        VerticalLayout {
+            padding: AppPrefs.bubbles ? 8px : 0px;
+            spacing: 2px;
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Text { text: root.name; color: root.ink; font-weight: Theme.weight-title; }
+                if !AppPrefs.compact: Text {
+                    text: Theme.clock-text != "" ? Theme.clock-text : "12:00";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-size-small;
+                    vertical-alignment: center;
+                }
+            }
+            Text { text: root.text; color: Theme.text; wrap: word-wrap; }
+            if root.mention != "": HorizontalLayout {
+                alignment: start;
+                Rectangle {
+                    background: Theme.mention-bg;
+                    border-radius: Theme.corner(4px);
+                    HorizontalLayout {
+                        padding-left: 4px;
+                        padding-right: 4px;
+                        Text { text: root.mention; color: Theme.mention-text; font-weight: Theme.weight-title; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// La vista previa de Ajustes: lo visual se ve aquí al momento.
+component LivePreview inherits Card {
+    in property <string> name;
+    in property <image> avatar;
+    in property <string> initials;
+    // Al lado (ventana ancha) cabe una charla; arriba, una línea.
+    in property <bool> tall;
+    if root.tall: Heading { text: @tr("Vista previa"); }
+    if root.tall && AppPrefs.day-labels: HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: center; horizontal-stretch: 1; Rule { } }
+        Text { text: @tr("Hoy"); color: Theme.text-faint; font-size: Theme.font-size-small; }
+        VerticalLayout { alignment: center; horizontal-stretch: 1; Rule { } }
+    }
+    PreviewLine { name: root.name; avatar: root.avatar; initials: root.initials; text: @tr("Así se ve tu chat."); }
+    if root.tall: PreviewLine {
+        name: "Lily";
+        initials: "L";
+        ink: Theme.accent;
+        text: @tr("Así se ve una mención:");
+        mention: "@" + root.name;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Rectangle {
+            width: 46px;
+            height: 26px;
+            y: (parent.height - self.height) / 2;
+            border-radius: Theme.radius-control;
+            background: Theme.accent.with-alpha(0.16);
+            border-width: 1px;
+            border-color: Theme.accent;
+            Text { text: "♥ 3"; color: Theme.accent; font-size: Theme.font-size-small; }
+        }
+        Rectangle {
+            width: sample.preferred-width + 24px;
+            height: 30px;
+            y: (parent.height - self.height) / 2;
+            border-radius: Theme.radius-control;
+            background: Theme.accent-fill;
+            sample := Text { text: @tr("Botón"); color: Theme.on-accent; font-size: Theme.type-label; font-weight: Theme.weight-title; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Action {
+            label: Settings.page == 11 ? @tr("Apariencia") : @tr("Temas");
+            clicked => { Settings.go(Settings.page == 11 ? 4 : 11); }
+        }
+    }
+}
+
+// Una opción encontrada por el buscador: nombre y en qué página está.
+component FoundRow inherits Rectangle {
+    in property <string> name;
+    in property <string> place;
+    callback clicked();
+    height: max(48px, lines.preferred-height);
+    border-radius: Theme.radius-control;
+    background: hit.pressed ? Theme.fill-pressed : hit.has-hover ? Theme.fill-hover : Theme.fill;
+    animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    accessible-role: button;
+    accessible-label: root.name + " · " + root.place;
+    accessible-action-default => { root.clicked(); }
+    lines := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 10px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.name; color: Theme.text; wrap: word-wrap; font-weight: Theme.weight-title; }
+            Text { text: root.place; color: Theme.text-muted; font-size: Theme.font-size-small; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            LineIcon { width: 16px; height: 16px; commands: Glyphs.chevron-right; }
+        }
+    }
+    KeyAction { ring: root.border-radius; activate => { root.clicked(); } }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
 export component SettingsPanel inherits Rectangle {
     in property <string> name;
     in property <image> avatar;
@@ -489,17 +629,285 @@ export component SettingsPanel inherits Rectangle {
         @tr("Tu espacio clima tiempo ciudad temperatura lluvia nieve grados pronóstico"),
         @tr("Configuración música reproductor Lily radio emisoras Audius Jamendo Internet Archive carpetas letra karaoke ecualizador mini flotante armario traje historial compartir lo que escuchas amigos")
     ];
+    // Índice del buscador: [nombre, sinónimos, página, etiqueta que se
+    // resalta (si no es el nombre), pestaña de LilyMusic]. Las páginas van
+    // al final: a igualdad, gana la opción.
+    property <[[string]]> entries: [
+        [@tr("Editar perfil"), @tr("avatar nombre biografía pronombres"), "0", "", ""],
+        [@tr("Correo electrónico"), @tr("email cuenta"), "0", "", ""],
+        [@tr("Cerrar sesión"), @tr("salir desconectar"), "0", "", ""],
+        [@tr("Abrir editor de perfil"), @tr("banner avatar colores biografía pronombres nombre visible"), "1", "", ""],
+        [@tr("Color del perfil según el avatar"), @tr("tarjeta cabecera foto ficha tono"), "1", "", ""],
+        [@tr("Actividad en tu perfil"), @tr("juego estado presencia"), "1", "", ""],
+        [@tr("Mostrar el juego en marcha"), @tr("actividad presencia"), "1", "", ""],
+        [@tr("Mostrar lo que suena en LilyMusic"), @tr("canción actividad presencia"), "1", "", ""],
+        [@tr("Juegos que se reconocen"), @tr("añadir juego programa"), "1", "", ""],
+        [@tr("Perfiles de ajustes"), @tr("modo trabajo noche juego"), "1", "", ""],
+        [@tr("Difuminar las imágenes del chat hasta pulsarlas"), @tr("spoiler borrosas ocultar"), "2", "", ""],
+        [@tr("Borrar los datos GPS de tus fotos"), @tr("ubicación lugar metadatos EXIF"), "2", "", ""],
+        [@tr("Limpiar la caché al cerrar"), @tr("borrar archivos temporales"), "2", "", ""],
+        [@tr("Avisar si alguien se parece a un amigo"), @tr("suplantación estafa copia identidad"), "2", "", ""],
+        [@tr("Contar solicitudes por dominio en memoria"), @tr("conexiones red"), "2", "", ""],
+        [@tr("Guardar un informe local si la aplicación falla"), @tr("errores registro cierre"), "2", "", ""],
+        [@tr("Confirmar antes de llamar"), @tr("llamada sin querer"), "2", "", ""],
+        [@tr("Avisar si el dominio figura en la lista de phishing"), @tr("enlaces maliciosos estafa"), "2", "", ""],
+        [@tr("Avisar antes de abrir un enlace desconocido"), @tr("links dominios confianza"), "2", "", ""],
+        [@tr("Modo streamer"), @tr("ocultar datos directo transmisión"), "2", "", ""],
+        [@tr("Activarlo solo al compartir pantalla"), @tr("streamer automático"), "2", "", ""],
+        [@tr("Permitir enviar el texto al traductor"), @tr("traducir idioma mensajes"), "2", "", ""],
+        [@tr("Bloquear analíticas de Discord"), @tr("rastreo telemetría"), "2", "", ""],
+        [@tr("Olvidar las identidades de confianza"), @tr("suplantación reiniciar amigos"), "2", "", ""],
+        [@tr("Conexiones de esta sesión"), @tr("dominios red servidores"), "2", "", ""],
+        [@tr("Último fallo"), @tr("informe error cierre"), "2", "", ""],
+        [@tr("Micrófono"), @tr("entrada voz dispositivo"), "3", "", ""],
+        [@tr("Altavoces"), @tr("salida audífonos auriculares dispositivo"), "3", "", ""],
+        [@tr("Escuchar mi voz"), @tr("probar micrófono prueba"), "3", "", ""],
+        [@tr("Centro de pruebas"), @tr("diagnóstico ping red conexión"), "3", "", ""],
+        [@tr("Códec de pantalla compartida"), @tr("vídeo compartir calidad"), "3", "", ""],
+        [@tr("Ajustar la tasa de vídeo a la conexión"), @tr("calidad internet lento"), "3", "", ""],
+        [@tr("Cancelar el eco en llamadas"), @tr("acople repetición"), "3", "", ""],
+        [@tr("Ajustar la ganancia del micrófono automáticamente"), @tr("volumen de entrada"), "3", "", ""],
+        [@tr("Supresión de ruido"), @tr("ventilador teclado fondo"), "3", "", ""],
+        [@tr("Umbral de voz"), @tr("sensibilidad activación"), "3", @tr("Supresión de ruido"), ""],
+        [@tr("Volumen de la llamada"), @tr("subir bajar voces"), "3", "", ""],
+        [@tr("Sonidos de la llamada"), @tr("pitidos avisos entrar salir"), "3", "", ""],
+        [@tr("Ventana flotante de la llamada"), @tr("encima de otras ventanas"), "3", "", ""],
+        [@tr("Superposición para juegos"), @tr("overlay quién habla"), "3", "", ""],
+        [@tr("Ecualizador de voces"), @tr("graves agudos voz clara"), "3", "", ""],
+        [@tr("Bajar el juego cuando alguien habla"), @tr("atenuar volumen otras aplicaciones"), "3", "", ""],
+        [@tr("Esquinas"), @tr("redondeo radio bordes redondos"), "4", @tr("Interfaz y texto"), ""],
+        [@tr("Bordes"), @tr("líneas contorno"), "4", @tr("Interfaz y texto"), ""],
+        [@tr("Separación"), @tr("espacio entre paneles"), "4", @tr("Interfaz y texto"), ""],
+        [@tr("Grosor"), @tr("peso letra negrita"), "4", @tr("Interfaz y texto"), ""],
+        [@tr("Paneles de cristal"), @tr("transparencia vidrio"), "4", "", ""],
+        [@tr("Tomar la paleta del fondo"), @tr("color automático fondo"), "4", "", ""],
+        [@tr("Modo ultraligero"), @tr("rendimiento lento memoria"), "4", "", ""],
+        [@tr("Vista previa en vivo en Ajustes"), @tr("muestra al momento"), "4", "", ""],
+        [@tr("Ajustes, acciones y cálculos en Ctrl+K"), @tr("buscador rápido calculadora"), "4", "", ""],
+        [@tr("Deslizar al cambiar de servidor"), @tr("animación transición"), "4", "", ""],
+        [@tr("Atenuar el banner al desplazar los canales"), @tr("cabecera imagen"), "4", "", ""],
+        [@tr("Anillo al cambiar de estado"), @tr("conectado ausente"), "4", "", ""],
+        [@tr("Ocultar la barra al dejar de desplazar"), @tr("desplazamiento scroll"), "4", "", ""],
+        [@tr("Iconos de servidor en gris hasta pasar el ratón"), @tr("blanco y negro"), "4", "", ""],
+        [@tr("Alto contraste"), @tr("accesibilidad visión"), "4", "", ""],
+        [@tr("Anunciar mensajes nuevos al lector de pantalla"), @tr("narrador accesibilidad"), "4", "", ""],
+        [@tr("Navegar entre canales con Alt y las flechas o los botones laterales"), @tr("teclado atrás adelante"), "4", "", ""],
+        [@tr("Color del rol"), @tr("nombres colores roles"), "4", @tr("Accesibilidad"), ""],
+        [@tr("Daltonismo"), @tr("protanopia deuteranopia tritanopia ceguera al color"), "4", @tr("Accesibilidad"), ""],
+        [@tr("Barra de título de DisCol"), @tr("módulos isla reloj"), "4", "", ""],
+        [@tr("Ocultar la barra hasta acercar el puntero"), @tr("esconder barra"), "4", "", ""],
+        [@tr("Formato de hora"), @tr("12 horas 24 horas reloj"), "4", @tr("Barra de título de DisCol"), ""],
+        [@tr("Reloj en reposo"), @tr("inactividad hora grande"), "4", @tr("Barra de título de DisCol"), ""],
+        [@tr("Avatares"), @tr("forma redondeo tamaño círculo cuadrado"), "4", "", ""],
+        [@tr("Transparencia de los paneles"), @tr("opacidad servidores canales chat"), "4", "", ""],
+        [@tr("Fuentes instaladas"), @tr("tipografía letra"), "4", "", ""],
+        [@tr("Elegir fondo y movimiento"), @tr("fondo de pantalla imagen"), "4", "", ""],
+        [@tr("Letra de la app"), @tr("tipografía fuente"), "4", "", ""],
+        [@tr("Estilo de tu nombre"), @tr("degradado brillo efecto"), "4", "", ""],
+        [@tr("Reducir movimiento"), @tr("animaciones quieto mareo accesibilidad"), "5", "", ""],
+        [@tr("Animar DisCol aunque Windows no se anime"), @tr("animaciones apagadas"), "5", "", ""],
+        [@tr("Navegación ampliada y detalles de llamada"), @tr("animaciones detalles"), "5", "", ""],
+        [@tr("Reproducir GIF en el chat"), @tr("imágenes animadas"), "5", "", ""],
+        [@tr("Animar avatares y banners del perfil"), @tr("imágenes animadas"), "5", "", ""],
+        [@tr("Animaciones al pasar el ratón"), @tr("puntero encima"), "5", "", ""],
+        [@tr("Movimiento"), @tr("completo suave sin movimiento velocidad curva nivel"), "5", "", ""],
+        [@tr("Trazo del logo al abrir"), @tr("intro animación inicio"), "5", "", ""],
+        [@tr("Entrada de mensajes en vivo"), @tr("animación chat"), "5", "", ""],
+        [@tr("Transición al cambiar de canal"), @tr("animación"), "5", "", ""],
+        [@tr("Aparición de ventanas, menús y diálogos"), @tr("animación emergentes"), "5", "", ""],
+        [@tr("Salto al añadir una reacción"), @tr("emoji animación"), "5", "", ""],
+        [@tr("Desplazamiento suave"), @tr("scroll"), "5", "", ""],
+        [@tr("Nieve"), @tr("navidad diciembre invierno"), "5", "", ""],
+        [@tr("Ahorro de batería"), @tr("portátil energía"), "5", "", ""],
+        [@tr("Bienvenida"), @tr("saludo nombre frase"), "5", "", ""],
+        [@tr("Fondo de la ventana"), @tr("imagen vídeo galería papel tapiz"), "5", "", ""],
+        [@tr("Cómo se ve el fondo"), @tr("intensidad oscurecer desenfoque zoom"), "5", "", ""],
+        [@tr("Moverlo aunque Windows no anime"), @tr("fondo en movimiento"), "5", "", ""],
+        [@tr("Ahorrar al desconectar el cargador"), @tr("batería portátil"), "5", "", ""],
+        [@tr("Saludar al iniciar DisCol"), @tr("bienvenida saludo"), "5", "", ""],
+        [@tr("Animar la bienvenida"), @tr("saludo animación"), "5", "", ""],
+        [@tr("Notificaciones de escritorio"), @tr("avisos de Windows menciones"), "6", "", ""],
+        [@tr("Sonido de notificaciones"), @tr("silenciar avisos"), "6", "", ""],
+        [@tr("Sonidos de DisCol"), @tr("mensaje mención llamada volumen"), "6", "", ""],
+        [@tr("Familia de sonidos"), @tr("tonos anteriores antiguos clásicos nuevos suaves DisCol"), "6", "", ""],
+        [@tr("Avisos y sonidos propios"), @tr("por servidor por amigo archivo"), "6", "", ""],
+        [@tr("Atajos de llamada"), @tr("teclas pulsar para hablar silenciar"), "7", "", ""],
+        [@tr("Funciona fuera de DisCol"), @tr("atajos globales teclado"), "7", "", ""],
+        [@tr("Idioma de la interfaz"), @tr("español inglés portugués"), "8", "", ""],
+        [@tr("Subrayar las palabras mal escritas"), @tr("corrector ortografía diccionario"), "8", "", ""],
+        [@tr("Tamaño del texto"), @tr("zoom letra grande pequeña"), "9", "", ""],
+        [@tr("Mensajes compactos"), @tr("densidad apretado"), "9", "", ""],
+        [@tr("Separadores de día"), @tr("fecha"), "9", "", ""],
+        [@tr("Burbujas de mensaje"), @tr("globos chat"), "9", "", ""],
+        [@tr("Plegar la columna de canales"), @tr("esconder barra lateral"), "9", "", ""],
+        [@tr("Esconder solos los servidores y canales"), @tr("barra lateral automática"), "9", "", ""],
+        [@tr("Esconder sola la lista de miembros"), @tr("ocultar miembros"), "9", "", ""],
+        [@tr("Dos chats en paralelo"), @tr("pantalla dividida al lado"), "9", "", ""],
+        [@tr("Iniciar con Windows"), @tr("arranque automático"), "9", "", ""],
+        [@tr("Arrancar en la bandeja"), @tr("minimizado junto al reloj"), "9", "", ""],
+        [@tr("Desactivar optimización en segundo plano"), @tr("memoria RAM"), "9", "", ""],
+        [@tr("Usar barra de título del sistema"), @tr("ventana de Windows"), "9", "", ""],
+        [@tr("Sin tamaño mínimo de ventana"), @tr("ventana pequeña"), "9", "", ""],
+        [@tr("Carpeta de ajustes"), @tr("archivos configuración"), "9", "", ""],
+        [@tr("Editar QuickCSS"), @tr("colores CSS"), "9", "", ""],
+        [@tr("Reiniciar DisCol"), @tr("cerrar y abrir"), "9", "", ""],
+        [@tr("Mostrar RAM y CPU de DisCol"), @tr("monitor consumo memoria"), "9", "", ""],
+        [@tr("Consumo"), @tr("RAM memoria procesador"), "9", "", ""],
+        [@tr("Caché de imágenes"), @tr("borrar espacio disco"), "9", "", ""],
+        [@tr("Herramientas de adjuntos"), @tr("pegar imagen OCR spoiler"), "9", "", ""],
+        [@tr("Restablecer los anchos"), @tr("columnas canales miembros"), "9", "", ""],
+        [@tr("Instalar archivo"), @tr("plugins extensiones complementos"), "10", "", ""],
+        [@tr("Modo claro u oscuro"), @tr("como Windows noche día"), "11", @tr("Apariencia"), ""],
+        [@tr("Temas de temporada"), @tr("halloween navidad verano"), "11", "", ""],
+        [@tr("Temas oscuros"), @tr("paleta Catppuccin Nord Gruvbox Tokyo"), "11", "", ""],
+        [@tr("Tema desde una imagen"), @tr("foto colores imagen propia paleta"), "11", "", ""],
+        [@tr("Color de acento"), @tr("color principal botones"), "11", @tr("Temas oscuros"), ""],
+        [@tr("Importar tema"), @tr("exportar compartir Vencord BetterDiscord"), "11", "", ""],
+        [@tr("QuickCSS"), @tr("variables colores"), "11", "", ""],
+        [@tr("Avisarme de versiones nuevas"), @tr("actualizar buscar actualizaciones"), "12", "", ""],
+        [@tr("Volver a la versión anterior"), @tr("deshacer actualización"), "12", "", ""],
+        [@tr("Exportar JSON de DisCol"), @tr("copia de seguridad respaldo"), "13", "", ""],
+        [@tr("Importar JSON de DisCol o Vencord"), @tr("restaurar copia"), "13", "", ""],
+        [@tr("Liquid Glass"), @tr("cristal transparencia brillo"), "14", "", ""],
+        [@tr("La luz sigue la hora del día"), @tr("cristal amanecer noche"), "14", "", ""],
+        [@tr("Luz del color de acento sin fondo de pantalla"), @tr("cristal color"), "14", "", ""],
+        [@tr("Intensidad del cristal"), @tr("fuerza transparencia"), "14", @tr("Intensidad"), ""],
+        [@tr("Barra lateral flotante"), @tr("separada cápsula"), "15", "", ""],
+        [@tr("Ancho, plegar y esconder"), @tr("columnas servidores canales"), "15", "", ""],
+        [@tr("Pantalla de inicio"), @tr("portada"), "16", "", ""],
+        [@tr("Abrir DisCol en el inicio"), @tr("arrancar en inicio"), "16", "", ""],
+        [@tr("Widgets"), @tr("reloj clima música amigos menciones notas"), "16", "", ""],
+        [@tr("Pantalla de bloqueo"), @tr("bloquear ausente privacidad"), "17", "", ""],
+        [@tr("PIN"), @tr("contraseña código"), "17", "", ""],
+        [@tr("Enseñar el texto de los avisos"), @tr("privacidad bloqueo"), "17", "", ""],
+        [@tr("Enseñar la música"), @tr("bloqueo canción"), "17", "", ""],
+        [@tr("Bloquear ahora"), @tr("bloqueo inmediato"), "17", "", ""],
+        [@tr("Bloquear tras un rato sin usar el equipo"), @tr("inactividad tiempo minutos"), "17", "", ""],
+        [@tr("Vista previa al mantener pulsado"), @tr("mirar chat sin abrir"), "18", "", ""],
+        [@tr("Cuánto hay que mantener"), @tr("tiempo pulsado"), "18", "", ""],
+        [@tr("Clima de tu ciudad"), @tr("tiempo temperatura lluvia"), "19", "", ""],
+        [@tr("Unidades"), @tr("celsius fahrenheit grados"), "19", "", ""],
+        [@tr("Efecto ambiental: lluvia, nieve, sol o noche"), @tr("animación tiempo"), "19", "", ""],
+        [@tr("Teñir DisCol con el color de la carátula"), @tr("música colores"), "20", "", "0"],
+        [@tr("Poner LilyMusic junto al chat"), @tr("reproductor al lado"), "20", "", "0"],
+        [@tr("Mini reproductor flotante"), @tr("ventana pequeña música"), "20", "", "0"],
+        [@tr("Recordar la cola al cerrar DisCol"), @tr("seguir canciones"), "20", "", "0"],
+        [@tr("Cerrar el motor tras 5 minutos parado"), @tr("memoria música"), "20", "", "0"],
+        [@tr("De dónde sale la música"), @tr("radio emisoras Audius Jamendo fuentes"), "20", "", "1"],
+        [@tr("Carpetas de tu música"), @tr("archivos locales MP3"), "20", "", "1"],
+        [@tr("Igualar el volumen de las canciones"), @tr("normalizar"), "20", "", "2"],
+        [@tr("Fundido"), @tr("transición entre canciones"), "20", @tr("Entre canciones"), "2"],
+        [@tr("Ecualizador y efectos"), @tr("graves agudos música"), "20", "", "2"],
+        [@tr("Bajar la música cuando alguien habla"), @tr("atenuar llamada"), "20", "", "2"],
+        [@tr("Mostrar a Lily"), @tr("mascota personaje"), "20", "", "3"],
+        [@tr("Armario"), @tr("traje ropa disfraz"), "20", "", "3"],
+        [@tr("Modo quieta"), @tr("Lily sin animación"), "20", "", "3"],
+        [@tr("Bailar al ritmo"), @tr("Lily"), "20", "", "3"],
+        [@tr("Seguirte con la mirada"), @tr("ojos puntero"), "20", "", "3"],
+        [@tr("Pasear por la línea de la canción"), @tr("Lily caminar"), "20", "", "3"],
+        [@tr("Saludar al abrir DisCol"), @tr("Lily saludo"), "20", "", "3"],
+        [@tr("Asomarse por la isla con cada canción nueva"), @tr("Lily isla"), "20", "", "3"],
+        [@tr("Ver qué escuchan tus amigos"), @tr("actividad música"), "20", "", "4"],
+        [@tr("Tarjetas de LilyMusic en el chat"), @tr("canciones compartidas"), "20", "", "4"],
+        [@tr("Reacciones flotando sobre la carátula"), @tr("emoji música"), "20", "", "4"],
+        [@tr("Escuchar a la vez"), @tr("sesión en grupo amigos"), "20", "", "4"],
+        [@tr("Compartir lo que escuchas en tu perfil de Discord"), @tr("actividad presencia"), "20", "", "5"],
+        [@tr("Guardar lo que escuchas en este PC"), @tr("historial"), "20", "", "5"],
+        [@tr("Cambiarse según el género de la canción"), @tr("Lily traje ropa"), "20", "", "3"],
+        [@tr("Trajes de temporada: Navidad, Halloween y verano"), @tr("Lily disfraz"), "20", "", "3"],
+        [SystemUi.sections[0], root.keywords[0], "0", "", ""],
+        [SystemUi.sections[1], root.keywords[1], "1", "", ""],
+        [SystemUi.sections[2], root.keywords[2], "2", "", ""],
+        [SystemUi.sections[3], root.keywords[3], "3", "", ""],
+        [SystemUi.sections[4], root.keywords[4], "4", "", ""],
+        [SystemUi.sections[5], root.keywords[5], "5", "", ""],
+        [SystemUi.sections[6], root.keywords[6], "6", "", ""],
+        [SystemUi.sections[7], root.keywords[7], "7", "", ""],
+        [SystemUi.sections[8], root.keywords[8], "8", "", ""],
+        [SystemUi.sections[9], root.keywords[9], "9", "", ""],
+        [SystemUi.sections[10], root.keywords[10], "10", "", ""],
+        [SystemUi.sections[11], root.keywords[11], "11", "", ""],
+        [SystemUi.sections[12], root.keywords[12], "12", "", ""],
+        [SystemUi.sections[13], root.keywords[13], "13", "", ""],
+        [SystemUi.sections[14], root.keywords[14], "14", "", ""],
+        [SystemUi.sections[15], root.keywords[15], "15", "", ""],
+        [SystemUi.sections[16], root.keywords[16], "16", "", ""],
+        [SystemUi.sections[17], root.keywords[17], "17", "", ""],
+        [SystemUi.sections[18], root.keywords[18], "18", "", ""],
+        [SystemUi.sections[19], root.keywords[19], "19", "", ""],
+        [SystemUi.sections[20], root.keywords[20], "20", "", ""],
+    ];
+    // Una línea por página: qué cambia.
+    property <[string]> about: [
+        @tr("Tu cuenta y tu correo."),
+        @tr("Tu perfil, tu actividad y perfiles de ajustes."),
+        @tr("Qué se comparte y qué te avisa."),
+        @tr("Micrófono, altavoces y llamadas."),
+        @tr("Formas, letra, colores y transparencia."),
+        @tr("Movimiento y fondo de la ventana."),
+        @tr("Avisos y sonidos."),
+        @tr("Teclas para las llamadas."),
+        @tr("Idioma y corrector."),
+        @tr("Tamaño, columnas, arranque y memoria."),
+        @tr("Funciones extra que puedes activar."),
+        @tr("Colores de toda la app."),
+        @tr("Versiones nuevas."),
+        @tr("Llevar o recuperar tus ajustes."),
+        @tr("Cristal y luz de los paneles."),
+        @tr("La barra de servidores y canales."),
+        @tr("Lo que se ve al abrir DisCol."),
+        @tr("Bloquear DisCol con un PIN."),
+        @tr("Mirar un chat sin abrirlo."),
+        @tr("El tiempo de tu ciudad."),
+        @tr("Fuentes de música, sonido y Lily."),
+    ];
     // Con poco ancho el índice queda en iconos y el contenido respira.
     property <bool> narrow: root.width < 720px;
     property <length> column: 720px;
+    property <length> index-width: root.narrow ? 60px : max(236px, (root.width - root.column - 324px) / 2 + 236px);
+    // Con sitio de sobra, la vista previa va al lado (como en la maqueta).
+    property <bool> visual: Theme.live-preview && (Settings.page == 4 || Settings.page == 5 || Settings.page == 9 || Settings.page == 11 || Settings.page == 14);
+    property <bool> aside: root.width >= 1710px;
+    property <bool> searching: search.value != "";
+    init => {
+        SettingsJump.target = "";
+    }
+
+    function clear-search() {
+        search.value = "";
+        Settings.found = [];
+    }
+    function open-page(i: int) {
+        root.clear-search();
+        Settings.go(i);
+    }
+    // Ir a una opción del índice: pestaña, página y resaltado.
+    function jump(i: int) {
+        if root.entries[i][4] != "" {
+            LilyPrefs.tab = round(root.entries[i][4].to-float());
+            LilyPrefs.set("tab", LilyPrefs.tab, "");
+        }
+        SettingsJump.jump(root.entries[i][3] != "" ? root.entries[i][3] : root.entries[i][0]);
+        root.open-page(round(root.entries[i][2].to-float()));
+    }
+
     background: Theme.surface-2;
     TouchArea {}
     FocusScope {
         init => { self.focus(); }
         focus-on-click: false;
         capture-key-pressed(e) => {
+            // Esc borra primero lo buscado; luego cierra.
+            if e.text == Key.Escape && root.searching {
+                root.clear-search();
+                return accept;
+            }
             if e.text == Key.Escape || (e.modifiers.control && e.text == ",") {
                 root.closed();
+                return accept;
+            }
+            if e.modifiers.control && e.text == "f" {
+                search.focus-input();
                 return accept;
             }
             return reject;
@@ -507,7 +915,7 @@ export component SettingsPanel inherits Rectangle {
         HorizontalLayout {
             Rectangle {
                 // Índice y contenido van centrados juntos en ventanas anchas.
-                width: root.narrow ? 60px : max(236px, (root.width - root.column - 324px) / 2 + 236px);
+                width: root.index-width;
                 background: Theme.surface;
                 VerticalLayout {
                     padding-left: root.narrow ? 10px : max(12px, parent.width - 236px);
@@ -515,30 +923,30 @@ export component SettingsPanel inherits Rectangle {
                     padding-top: 24px;
                     padding-bottom: 14px;
                     spacing: 10px;
-                    search := Field { visible: !root.narrow; height: root.narrow ? 0px : 36px; hint: @tr("Buscar ajustes"); }
                     ScrollView {
                         horizontal-scrollbar-policy: always-off;
                         VerticalLayout {
                             alignment: start;
                             padding-right: root.narrow ? 0px : 10px;
-                            for i in [0, 1, 3, 20, 6, 7, 8, 13, 12, 14, 15, 16, 17, 18, 19, 11, 4, 9, 10, 2, 5]: VerticalLayout {
+                            for i in [0, 1, 2, 3, 20, 6, 11, 4, 14, 5, 15, 16, 17, 18, 19, 9, 7, 8, 10, 12, 13]: VerticalLayout {
                                 padding-bottom: 2px;
-                                if root.narrow && (i == 14 || i == 11 || i == 9 || i == 2 || i == 5): Rectangle {
+                                if root.narrow && (i == 3 || i == 11 || i == 15 || i == 9): Rectangle {
                                     height: 13px;
                                     Rule { x: 8px; width: parent.width - 16px; }
                                 }
-                                if !root.narrow && (i == 0 || i == 14 || i == 11 || i == 9 || i == 2 || i == 5) && search.value == "": HorizontalLayout {
+                                if !root.narrow && (i == 0 || i == 3 || i == 11 || i == 15 || i == 9): HorizontalLayout {
                                     padding-left: 10px;
                                     Text {
-                                    height: i == 0 ? 26px : 40px;
-                                    text: i == 0 ? @tr("Configuración") : i == 14 ? @tr("Tu espacio") : i == 11 ? @tr("Diseño visual") : i == 9 ? @tr("Diseño de la app") : i == 2 ? @tr("Privacidad") : @tr("Animaciones");
-                                    color: Theme.text-muted;
-                                    font-size: Theme.font-size-small;
-                                    font-weight: Theme.weight-title;
-                                    vertical-alignment: i == 0 ? center : bottom;
+                                        height: i == 0 ? 26px : 40px;
+                                        text: i == 0 ? @tr("Cuenta") : i == 3 ? @tr("Voz, música y avisos") : i == 11 ? @tr("Aspecto") : i == 15 ? @tr("Tu espacio") : @tr("La app");
+                                        color: Theme.text-muted;
+                                        font-size: Theme.font-size-small;
+                                        font-weight: Theme.weight-title;
+                                        vertical-alignment: i == 0 ? center : bottom;
+                                    }
                                 }
-                                }
-                                if Settings.matches(root.sections[i] + " " + root.keywords[i], search.value): Rectangle {
+                                // El buscador no esconde secciones: salen también en sus resultados.
+                                Rectangle {
                                     height: root.narrow ? 40px : 36px;
                                     border-radius: Theme.radius-control;
                                     background: Settings.page == i ? Theme.fill-hover : hit.pressed ? Theme.fill-hover : hit.has-hover ? Theme.fill : transparent;
@@ -556,7 +964,7 @@ export component SettingsPanel inherits Rectangle {
                                     }
                                     accessible-label: root.sections[i];
                                     accessible-checked: Settings.page == i;
-                                    accessible-action-default => { Settings.go(i); }
+                                    accessible-action-default => { root.open-page(i); }
                                     if !root.narrow: Text {
                                         x: 40px;
                                         width: parent.width - 48px;
@@ -565,8 +973,8 @@ export component SettingsPanel inherits Rectangle {
                                         text: root.sections[i];
                                         overflow: elide;
                                     }
-                                    KeyAction { activate => { Settings.go(i); } }
-                                    hit := TouchArea { mouse-cursor: pointer; clicked => { Settings.go(i); } }
+                                    KeyAction { activate => { root.open-page(i); } }
+                                    hit := TouchArea { mouse-cursor: pointer; clicked => { root.open-page(i); } }
                                 }
                             }
                         }
@@ -579,18 +987,26 @@ export component SettingsPanel inherits Rectangle {
                 padding-left: root.narrow ? 14px : 40px;
                 padding-right: self.padding-left - 12px;
                 padding-top: 22px;
-                spacing: 16px;
+                spacing: 12px;
                 HorizontalLayout {
                     padding-right: 12px;
                     spacing: 12px;
-                    Text {
-                        text: root.sections[Settings.page];
-                        font-size: Theme.type-display;
-                        font-weight: Theme.weight-bold;
-                        color: Theme.text;
-                        vertical-alignment: center;
+                    VerticalLayout {
                         horizontal-stretch: 1;
-                        overflow: elide;
+                        spacing: 2px;
+                        Text {
+                            text: root.sections[Settings.page];
+                            font-size: Theme.type-display;
+                            font-weight: Theme.weight-bold;
+                            color: Theme.text;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.about[Settings.page];
+                            color: Theme.text-muted;
+                            font-size: Theme.type-label;
+                            overflow: elide;
+                        }
                     }
                     if !root.narrow: VerticalLayout { alignment: center; Text { text: "Esc"; color: Theme.text-muted; font-size: Theme.font-size-small; } }
                     VerticalLayout {
@@ -607,130 +1023,181 @@ export component SettingsPanel inherits Rectangle {
                         }
                     }
                 }
-                if Theme.live-preview && (Settings.page == 4 || Settings.page == 5 || Settings.page == 11): HorizontalLayout {
+                HorizontalLayout {
                     padding-right: 12px;
-                    Card {
-                        HorizontalLayout {
-                            spacing: Theme.gap + 12px;
-                            Avatar { size: 38px; source: root.avatar; initials: root.initials; }
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                alignment: center;
-                                spacing: 3px;
-                                HorizontalLayout {
-                                    alignment: start;
-                                    spacing: 8px;
-                                    Text { text: root.name; color: Theme.text; font-weight: Theme.weight-title; }
-                                    Text { text: Theme.clock-text; color: Theme.text-faint; font-size: Theme.font-size-small; vertical-alignment: center; }
-                                }
-                                Text { text: @tr("Así se ve tu chat."); color: Theme.text; overflow: elide; }
-                                HorizontalLayout {
-                                    alignment: start;
-                                    spacing: 6px;
-                                    Rectangle {
-                                        width: 46px; height: 24px; border-radius: Theme.radius-control;
-                                        background: Theme.accent.with-alpha(0.16); border-width: 1px; border-color: Theme.accent;
-                                        Text { text: "❤ 3"; color: Theme.accent; font-size: Theme.font-size-small; }
-                                    }
-                                    Text { text: "@DisCol"; color: Theme.accent; vertical-alignment: center; }
-                                }
+                    Rectangle {
+                        height: 40px;
+                        search := Field {
+                            y: 0;
+                            width: parent.width;
+                            height: parent.height;
+                            radius: Theme.corner(18px);
+                            lead: 42px;
+                            trail: 40px;
+                            hint: @tr("Buscar ajustes");
+                            edited => { Settings.find(self.value, root.entries); }
+                            accepted => {
+                                if Settings.found.length > 0 { root.jump(Settings.found[0]); }
                             }
-                            VerticalLayout {
-                                alignment: center;
-                                Action {
-                                    label: Settings.page == 11 ? @tr("Apariencia") : @tr("Temas");
-                                    clicked => { Settings.go(Settings.page == 11 ? 4 : 11); }
-                                }
-                            }
+                        }
+                        LineIcon { x: 14px; y: 11px; width: 18px; height: 18px; commands: Glyphs.search; }
+                        if root.searching: IconButton {
+                            x: parent.width - self.width - 6px;
+                            y: 6px;
+                            width: 28px;
+                            height: 28px;
+                            glyph: Glyphs.close;
+                            line: true;
+                            slashed: false;
+                            label: @tr("Borrar la búsqueda");
+                            clicked => { root.clear-search(); search.focus-input(); }
                         }
                     }
                 }
-                scroll := ScrollView {
-                    horizontal-scrollbar-policy: always-off;
-                    VerticalLayout {
-                        alignment: start;
-                        spacing: 14px;
-                        padding-right: 12px;
-                        padding-bottom: 30px;
-                        if Settings.status != "": Card {
-                            Hint { text: Settings.status; color: Settings.error ? Theme.danger : Theme.text; }
-                        }
-                        if Settings.page == 0: Card {
-                            HorizontalLayout {
-                                spacing: 16px;
-                                Avatar { size: 72px; source: root.avatar; initials: root.initials; }
-                                VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    alignment: center;
-                                    spacing: 2px;
-                                    Text { text: root.name; color: Theme.text; font-size: Theme.type-heading; font-weight: Theme.weight-bold; overflow: elide; }
-                                    Text { text: "@" + Settings.username; color: Theme.text-muted; overflow: elide; }
+                if root.visual && !root.aside && !root.searching: HorizontalLayout {
+                    padding-right: 12px;
+                    LivePreview { name: root.name; avatar: root.avatar; initials: root.initials; }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    scroll := ScrollView {
+                        width: parent.width;
+                        height: parent.height;
+                        horizontal-scrollbar-policy: always-off;
+                        VerticalLayout {
+                            alignment: start;
+                            spacing: 14px;
+                            padding-right: 12px;
+                            padding-bottom: 30px;
+                            if Settings.status != "": Card {
+                                Hint { text: Settings.status; color: Settings.error ? Theme.danger : Theme.text; }
+                            }
+                            if Settings.page == 0: Card {
+                                HorizontalLayout {
+                                    spacing: 16px;
+                                    Avatar { size: 72px; source: root.avatar; initials: root.initials; }
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Text { text: root.name; color: Theme.text; font-size: Theme.type-heading; font-weight: Theme.weight-bold; overflow: elide; }
+                                        Text { text: "@" + Settings.username; color: Theme.text-muted; overflow: elide; }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Action { label: @tr("Editar perfil"); clicked => { root.profile(); } }
+                                    }
                                 }
-                                VerticalLayout {
-                                    alignment: center;
-                                    Action { label: @tr("Editar perfil"); clicked => { root.profile(); } }
+                                Rule { }
+                                HorizontalLayout {
+                                    height: 36px;
+                                    spacing: 12px;
+                                    Heading { text: @tr("Correo electrónico"); font-size: Theme.font-size; font-weight: Theme.weight; vertical-alignment: center; }
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        Text { width: 100%; height: 100%; text: Settings.email; color: Theme.text-muted; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+                                        SecretCover { text: Settings.email; always: true; }
+                                    }
                                 }
                             }
-                            Rule { }
-                            HorizontalLayout {
-                                height: 36px;
-                                spacing: 12px;
-                                Text { text: @tr("Correo electrónico"); color: Theme.text; vertical-alignment: center; }
-                                Rectangle {
-                                    horizontal-stretch: 1;
-                                    Text { width: 100%; height: 100%; text: Settings.email; color: Theme.text-muted; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
-                                    SecretCover { text: Settings.email; always: true; }
+                            if Settings.page == 0: Action { danger: true; label: @tr("Cerrar sesión"); clicked => { root.logout(); } }
+                            if Settings.page == 1: Card {
+                                Heading { text: @tr("Tu perfil de Discord"); }
+                                Hint { text: @tr("Cambia el nombre visible, el avatar, los pronombres o la biografía."); }
+                                Action { label: @tr("Abrir editor de perfil"); primary: true; clicked => { root.profile(); } }
+                                Toggle {
+                                    label: @tr("Color del perfil según el avatar");
+                                    checked: Person.tint-on;
+                                    toggled => { Person.set-tint-on(!Person.tint-on); }
                                 }
+                                Hint { text: @tr("La cabecera y los títulos de las fichas toman el color de la foto, siempre legibles."); }
+                            }
+                            if Settings.page == 1: ActivityCard { }
+                            if Settings.page == 1: ModesCard { }
+                            if Settings.page == 2: PrivacyCard { }
+                            if Settings.page == 2: TrustCard { }
+                            if Settings.page == 2: StreamerCard { }
+                            if Settings.page == 2: TranslatorCard { }
+                            if Settings.page == 2: Card {
+                                Heading { text: @tr("Privacidad local"); }
+                                Toggle { label: @tr("Bloquear analíticas de Discord"); checked: true; locked: true; }
+                                Hint { text: @tr("Siempre activo. DisCol no envía eventos de analíticas."); }
+                                Hint { text: @tr("La dirección de correo se enmascara antes de mostrarla. Las preferencias de privacidad de la cuenta no están disponibles aquí."); }
+                            }
+                            if Settings.page == 7: HotkeyEditor {}
+                            if Settings.page == 5: Backgrounds {}
+                            if Settings.page >= 3 && Settings.page <= 9: AppSection { page: Settings.page; }
+                            if Settings.page == 8: SpellCard { }
+                            if Settings.page == 3: EqualizerCard { }
+                            if Settings.page == 3: DuckCard { }
+                            if Settings.page == 6: SoundsCard { }
+                            if Settings.page == 4: FontCard { }
+                            if Settings.page == 4: MyNameCard { name: root.name; }
+                            if Settings.page == 9: DisColPage {}
+                            if Settings.page == 9: MonitorCard { }
+                            if Settings.page == 9: ResourceCard { }
+                            if Settings.page == 9: AttachmentSettings { }
+                            if Settings.page == 10: PluginsList {}
+                            if Settings.page == 11: ThemesEditor {}
+                            if Settings.page == 12: UpdateCard { }
+                            if Settings.page >= 14 && Settings.page <= 19: SpaceSettings { page: Settings.page; }
+                            if Settings.page == 20: LilySettings { }
+                            if Settings.page == 13: Card {
+                                Heading { text: @tr("Copia de seguridad y restauración"); }
+                                Hint { text: @tr("Exporta los ajustes de DisCol, los plugins y los colores. La copia no contiene credenciales."); }
+                                Action { label: @tr("Exportar JSON de DisCol"); primary: true; clicked => { Settings.action("export","",""); } }
+                                Hint { text: @tr("La copia de DisCol sustituye estos ajustes. La de Vencord importa solo las equivalencias disponibles. Los enlaces de temas se revisan en Temas."); }
+                                Action { label: @tr("Importar JSON de DisCol o Vencord"); clicked => { Settings.action("import","",""); } }
                             }
                         }
-                        if Settings.page == 0: Action { danger: true; label: @tr("Cerrar sesión"); clicked => { root.logout(); } }
-                        if Settings.page == 1: Card {
-                            Heading { text: @tr("Tu perfil de Discord"); }
-                            Hint { text: @tr("Cambia el nombre visible, el avatar, los pronombres o la biografía."); }
-                            Action { label: @tr("Abrir editor de perfil"); primary: true; clicked => { root.profile(); } }
-                        }
-                        if Settings.page == 1: ActivityCard { }
-                        if Settings.page == 1: ModesCard { }
-                        if Settings.page == 2: PrivacyCard { }
-                        if Settings.page == 2: TrustCard { }
-                        if Settings.page == 2: StreamerCard { }
-                        if Settings.page == 2: TranslatorCard { }
-                        if Settings.page == 2: Card {
-                            Heading { text: @tr("Privacidad local"); }
-                            Toggle { label: @tr("Bloquear analíticas de Discord"); checked: true; locked: true; }
-                            Hint { text: @tr("Siempre activo. DisCol no envía eventos de analíticas."); }
-                            Hint { text: @tr("La dirección de correo se enmascara antes de mostrarla. Las preferencias de privacidad de la cuenta no están disponibles aquí."); }
-                        }
-                        if Settings.page == 7: HotkeyEditor {}
-                        if Settings.page == 5: Backgrounds {}
-                        if Settings.page >= 3 && Settings.page <= 9: AppSection { page: Settings.page; }
-                        if Settings.page == 8: SpellCard { }
-                        if Settings.page == 3: EqualizerCard { }
-                        if Settings.page == 3: DuckCard { }
-                        if Settings.page == 6: SoundsCard { }
-                        if Settings.page == 4: FontCard { }
-                        if Settings.page == 4: MyNameCard { name: root.name; }
-                        if Settings.page == 9: DisColPage {}
-                        if Settings.page == 9: MonitorCard { }
-                        if Settings.page == 9: ResourceCard { }
-                        if Settings.page == 9: AttachmentSettings { }
-                        if Settings.page == 10: PluginsList {}
-                        if Settings.page == 11: ThemesEditor {}
-                        if Settings.page == 12: UpdateCard { }
-                        if Settings.page >= 14 && Settings.page <= 19: SpaceSettings { page: Settings.page; }
-                        if Settings.page == 20: LilySettings { }
-                        if Settings.page == 13: Card {
-                            Heading { text: @tr("Copia de seguridad y restauración"); }
-                            Hint { text: @tr("Exporta los ajustes de DisCol, los plugins y los colores. La copia no contiene credenciales."); }
-                            Action { label: @tr("Exportar JSON de DisCol"); primary: true; clicked => { Settings.action("export","",""); } }
-                            Hint { text: @tr("La copia de DisCol sustituye estos ajustes. La de Vencord importa solo las equivalencias disponibles. Los enlaces de temas se revisan en Temas."); }
-                            Action { label: @tr("Importar JSON de DisCol o Vencord"); clicked => { Settings.action("import","",""); } }
+                    }
+                    // Lo buscado tapa la página (que sigue como estaba).
+                    if root.searching: Rectangle {
+                        background: Theme.surface-2;
+                        TouchArea { }
+                        ScrollView {
+                            horizontal-scrollbar-policy: always-off;
+                            VerticalLayout {
+                                alignment: start;
+                                spacing: 6px;
+                                padding-right: 12px;
+                                padding-bottom: 30px;
+                                if Settings.found.length == 0: Hint { text: @tr("Nada con «{}». Prueba con otra palabra.", search.value); }
+                                for i in Settings.found: FoundRow {
+                                    property <int> page: round(root.entries[i][2].to-float());
+                                    name: root.entries[i][0];
+                                    // Una sección entera: qué hay dentro, no su nombre otra vez.
+                                    place: root.entries[i][0] == root.sections[page] ? root.about[page] : root.sections[page];
+                                    clicked => { root.jump(i); }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+        if root.visual && root.aside && !root.searching: LivePreview {
+            x: root.index-width + root.column + 92px;
+            y: 120px;
+            width: min(340px, root.width - self.x - 20px);
+            height: self.preferred-height;
+            tall: true;
+            name: root.name;
+            avatar: root.avatar;
+            initials: root.initials;
+        }
     }
     property <int> current: Settings.page;
     changed current => { scroll.content-y = 0px; }
+    // La opción encontrada dice dónde está; se deja cerca del borde de arriba.
+    property <int> located: SettingsJump.found-id;
+    changed located => {
+        scroll.content-y = max(min(0px, scroll.visible-height - scroll.content-height),
+            min(0px, scroll.content-y - SettingsJump.found-y + scroll.absolute-position.y + 90px));
+    }
+    Timer {
+        interval: 2600ms;
+        running: SettingsJump.target != "";
+        triggered => { SettingsJump.target = ""; }
+    }
 }

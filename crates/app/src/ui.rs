@@ -3078,6 +3078,15 @@ pub(crate) fn floating<T>(make: impl FnOnce() -> T) -> T {
     made
 }
 
+/// Una ventana que se crea para escribir en ella: con foco y fuera de la barra
+/// de tareas.
+pub(crate) fn popup<T>(make: impl FnOnce() -> T) -> T {
+    call_view::TOOL_WINDOW.set(true);
+    let made = make();
+    call_view::TOOL_WINDOW.set(false);
+    made
+}
+
 pub(crate) fn refresh_call_colors() {
     crate::music::recolor();
     if let Some(c) = current() {
@@ -8728,6 +8737,8 @@ mod tests {
         }))
         .unwrap();
         let window = AppWindow::new().unwrap();
+        // The startup logo covers the window for a moment.
+        window.global::<crate::Theme>().set_logo_intro(false);
         surface.set_size(slint::PhysicalSize::new(W as u32, H as u32));
         // The silhouettes are the only thing painted with this colour in the
         // lower half of the list, so any trace of it there is the skeleton.

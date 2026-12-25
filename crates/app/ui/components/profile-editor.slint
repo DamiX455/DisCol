@@ -3,6 +3,7 @@ import { Theme, FadeIn } from "../theme.slint";
 import { ProfileView } from "../types.slint";
 import { AccentButton, Avatar, Raised, CloseButton } from "common.slint";
 import { Action } from "settings-controls.slint";
+import { Person } from "person.slint";
 import { ColorPicker } from "color-picker.slint";
 import { StatusDot } from "user-panel.slint";
 
@@ -81,7 +82,7 @@ export component ProfileCard inherits Rectangle {
     property <bool> themed: root.view.theme-primary != "" && root.view.theme-accent != "";
     property <color> card-top: root.themed ? root.to-color(root.view.theme-primary) : Theme.raised;
     property <color> card-bottom: root.themed ? root.to-color(root.view.theme-accent) : Theme.raised;
-    property <color> banner-fill: root.view.accent != "" ? root.to-color(root.view.accent) : root.themed ? root.card-top : Theme.fill-hover;
+    property <color> banner-fill: root.view.accent != "" ? root.to-color(root.view.accent) : root.themed ? root.card-top : Person.has-my-tint ? Person.my-tint : Theme.fill-hover;
     property <bool> has-banner: root.banner.width > 0;
 
     width: 300px;
@@ -165,7 +166,7 @@ export component ProfileCard inherits Rectangle {
         Rectangle { height: 8px; }
         Text {
             text: @tr("Sobre mí");
-            color: Theme.text-muted;
+            color: Person.has-my-tint && !root.themed ? Person.my-tint-ink : Theme.text-muted;
             font-size: Theme.type-micro;
             font-weight: Theme.weight-title;
         }

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Los fondos en vídeo de DisCol: del máster a lo que va dentro de la app.
+"""Los fondos en vídeo de DisCol: del máster al paquete de la galería.
+
+El paquete no va en el .exe ni en este repositorio: está en la carpeta `fondos`
+de los datos del usuario (`%LOCALAPPDATA%\\DiscordLigero\\fondos`), o en la que
+diga la variable `DISCOL_FONDOS`. Publica solo arte que puedas repartir.
 
 Añadir uno: deja el máster (`nombre.mp4`) en una carpeta, escribe su línea en
-`crates/app/res/fondos/lista.json`
+`lista.json`, dentro del paquete,
 
     {"id": "marea", "nombre": "Horizonte", "archivo": "marea.mp4",
      "acento": "#D6D9E0", "tema": "oscuro"}
@@ -13,14 +17,15 @@ y ejecuta
 
 Comprueba el máster (tamaño, ritmo, color y que el bucle cierre), lo codifica
 como lo quiere el reproductor (`crates/pixels/src/h264.rs`), saca la miniatura
-y completa la línea con la luz que pasa por detrás del texto. Al compilar entra
-en el .exe. `validar CARPETA` solo mira los másteres; `comprobar`, lo que ya
-está en la app.
+y completa la línea con la luz que pasa por detrás del texto. DisCol lo lee al
+abrirse. `validar CARPETA` solo mira los másteres; `comprobar`, lo que ya
+está en el paquete.
 
 Necesita ffmpeg, ffprobe, numpy y Pillow.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -28,14 +33,14 @@ from pathlib import Path
 
 import numpy as np
 
-AQUI = Path(__file__).resolve().parents[2]
-FONDOS = AQUI / "crates/app/res/fondos"
+FONDOS = Path(os.environ.get("DISCOL_FONDOS")
+              or Path(os.environ["LOCALAPPDATA"]) / "DiscordLigero/fondos")
 LISTA = FONDOS / "lista.json"
 
 ANCHO, ALTO, FPS = 1920, 1080, 30
 FOTOGRAMAS = range(150, 361, 2)
-# Entre todos: el instalador no puede pasar de 100 MB (`updater.rs`).
-PESO_MB = 60
+# Entre todos, para no llenar el disco.
+PESO_MB = 250
 MINIATURA = (320, 180)
 FRANJAS = 16
 # El salto del último fotograma al primero frente a los demás pasos.
@@ -197,9 +202,10 @@ def comprobar():
             if len(f.get(clave, [])) != FRANJAS:
                 raise Mal(f"{f['id']}: falta «{clave}»: usa «publicar»")
     nombres = {f["archivo"] for f in lista} | {f["id"] + ".jpg" for f in lista} | {LISTA.name}
-    sobran = sorted(p.name for p in FONDOS.iterdir() if p.name not in nombres)
+    sobran = sorted(p.name for p in FONDOS.iterdir()
+                    if p.suffix in (".mp4", ".jpg") and p.name not in nombres)
     if sobran:
-        raise Mal("sobran en res/fondos: " + ", ".join(sobran))
+        raise Mal("sobran en el paquete: " + ", ".join(sobran))
     if peso > PESO_MB * 1e6:
         raise Mal(f"pesan {peso / 1e6:.1f} MB: el tope son {PESO_MB}")
     print(f"{len(lista)} fondos, {peso / 1e6:.1f} MB")

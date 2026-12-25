@@ -1,21 +1,37 @@
 //! Internet Archive: música con licencia Creative Commons o de dominio
-//! público. Un «elemento» es un disco o un concierto con varios archivos.
+//! público, y los conciertos que sus grupos dejan compartir. Un «elemento» es
+//! un disco o un concierto con varios archivos.
 
-use lily_proto::{Code, Fault, Source, Track};
+use lily_proto::{Code, Fault, Rights, Source, Track, Version};
 use serde::Deserialize;
 
+use super::{Hit, rights, seconds};
 use crate::deck::Input;
 use crate::net::{Kind, Net, Result, encode};
 use crate::stream::Remote;
 use crate::text;
 
 const HOME: &str = "https://archive.org";
-/// Discos que se abren en cada búsqueda.
-const OPEN: usize = 4;
+/// Discos y conciertos que se abren en cada búsqueda.
+const OPEN: usize = 3;
+const OPEN_LIVE: usize = 2;
 /// Colecciones con dueño: sellos en línea, Jamendo, Free Music Archive y
 /// Musopen. En las subidas de cualquiera (`opensource_audio`) hay discos
 /// comerciales marcados como libres sin serlo, así que no se buscan.
 const CURATED: &str = "netlabels OR jamendo-albums OR freemusicarchive OR musopen";
+/// Discos de pizarra. En Estados Unidos, lo grabado hasta 1925 es de dominio
+/// público desde el 1 de enero de 2026: lo posterior no se busca.
+const OLD: &str = "78rpm OR georgeblood";
+const OLD_UNTIL: u16 = 1925;
+/// Live Music Archive: conciertos de grupos que dieron permiso por escrito
+/// para compartirlos sin ánimo de lucro.
+const LIVE: &str = "etree";
+/// Los que solo se oyen en su página: aquí no suenan.
+const THERE: &str = "stream_only";
+const LIVE_LICENSE: (&str, &str) = (
+    "Live Music Archive, non-commercial",
+    "https://help.archive.org/help/live-music-archive-etree-org/",
+);
 
 #[derive(Deserialize)]
 struct Found {
@@ -33,6 +49,7 @@ struct Docs {
 enum Loose {
     One(String),
     Many(Vec<String>),
+    Number(u32),
     Other(serde::de::IgnoredAny),
     #[default]
     None,
@@ -46,15 +63,70 @@ impl Loose {
             _ => String::new(),
         }
     }
+
+    fn year(&self) -> u16 {
+        match self {
+            Self::Number(n) => super::year(&n.to_string()),
+            Self::One(s) => super::year(s),
+            Self::Many(list) => list.first().map_or(0, |s| super::year(s)),
+            _ => 0,
+        }
+    }
+
+    fn has(&self, word: &str) -> bool {
+        match self {
+            Self::One(s) => s == word,
+            Self::Many(list) => list.iter().any(|s| s == word),
+            _ => false,
+        }
+    }
 }
 
-#[derive(Deserialize)]
+/// Un elemento, como sale en la búsqueda y en su ficha.
+#[derive(Deserialize, Default)]
 struct Item {
+    #[serde(default)]
     identifier: String,
     #[serde(default)]
     title: Loose,
     #[serde(default)]
     creator: Loose,
+    #[serde(default)]
+    collection: Loose,
+    #[serde(default)]
+    licenseurl: Loose,
+    #[serde(default)]
+    year: Loose,
+    #[serde(default)]
+    date: Loose,
+}
+
+impl Item {
+    fn live(&self) -> bool {
+        self.collection.has(LIVE)
+    }
+
+    fn year(&self) -> u16 {
+        match self.year.year() {
+            0 => self.date.year(),
+            year => year,
+        }
+    }
+
+    fn rights(&self) -> Rights {
+        let by = self.creator.clone().first();
+        let license = rights::license(&self.licenseurl.clone().first());
+        let old = OLD.split(" OR ").any(|c| self.collection.has(c));
+        let (license, url) = match license {
+            Some(license) => license,
+            None if self.live() => (LIVE_LICENSE.0.into(), LIVE_LICENSE.1.into()),
+            None if old && (1..=OLD_UNTIL).contains(&self.year()) => {
+                ("Public domain (US)".into(), String::new())
+            }
+            None => return Rights::default(),
+        };
+        Rights { license, url, by }
+    }
 }
 
 #[derive(Deserialize)]
@@ -105,15 +177,6 @@ fn rank(file: &File) -> u32 {
         Some("flac") if !format.contains("24bit") => 2,
         _ => 0,
     }
-}
-
-fn seconds(text: &str) -> f64 {
-    // «240.9» o «4:00».
-    text.split(':')
-        .try_fold(0., |sum, part| {
-            Some(sum * 60. + part.trim().parse::<f64>().ok()?)
-        })
-        .unwrap_or(0.)
 }
 
 /// Una canción por original, con su mejor versión, en el orden del disco.
@@ -170,8 +233,8 @@ fn pick(item: &str, title: &str, creator: &str, files: Vec<File>) -> Vec<Track> 
             Track {
                 source: Source::Archive,
                 id: format!("{item}/{}", file.name),
-                title: or(file.title.first(), &name),
-                artist: or(or(file.artist.first(), &file.creator.first()), creator),
+                title: tidy(or(file.title.first(), &name)),
+                artist: tidy(or(or(file.artist.first(), &file.creator.first()), creator)),
                 album: or(file.album.first(), title),
                 dur_ms: (seconds(&file.length.first()).clamp(0., 864_000.) * 1000.) as u64,
                 art: art(item),
@@ -182,84 +245,149 @@ fn pick(item: &str, title: &str, creator: &str, files: Vec<File>) -> Vec<Track> 
         .collect()
 }
 
+/// Sin las marcas de quien grabó: «Scarlet Begonias ->» se junta con la
+/// siguiente, y «The Band\» tiene un despiste.
+fn tidy(text: String) -> String {
+    let short = text.trim_end_matches([' ', '-', '>', '*', '\\']);
+    if short.is_empty() {
+        text
+    } else {
+        short.to_owned()
+    }
+}
+
 pub fn art(id: &str) -> String {
     format!("{HOME}/services/img/{}", id.split('/').next().unwrap_or(id))
 }
 
 /// La búsqueda: solo palabras, sin los símbolos del buscador.
-fn question(query: &str) -> String {
+fn words(query: &str) -> String {
     let words = text::fold(query);
-    let words = words
-        .split_whitespace()
-        .take(8)
-        .collect::<Vec<_>>()
-        .join(" AND ");
+    let words: Vec<&str> = words.split_whitespace().take(8).collect();
+    words.join(" AND ")
+}
+
+fn question(query: &str) -> String {
+    let words = words(query);
     format!(
-        "(title:({words}) OR creator:({words}) OR subject:({words})) AND mediatype:audio \
-         AND licenseurl:(*creativecommons* OR *publicdomain*) AND collection:({CURATED})"
+        "((title:({words}) OR creator:({words}) OR subject:({words})) AND mediatype:audio \
+         AND licenseurl:(*creativecommons* OR *publicdomain*) AND collection:({CURATED})) \
+         OR ((title:({words}) OR creator:({words})) AND mediatype:audio \
+         AND collection:({OLD}) AND year:[1890 TO {OLD_UNTIL}])"
     )
 }
 
-pub fn search(net: &Net, query: &str, limit: u32, page: u32) -> Result<Vec<Track>> {
-    if text::fold(query).is_empty() {
-        return Ok(Vec::new());
-    }
+fn items(net: &Net, question: &str, rows: usize, page: u32) -> Result<Vec<Item>> {
+    let fields = [
+        "identifier",
+        "title",
+        "creator",
+        "collection",
+        "licenseurl",
+        "year",
+        "date",
+    ];
+    let fields: String = fields.iter().map(|f| format!("&fl%5B%5D={f}")).collect();
     let url = format!(
-        "{HOME}/advancedsearch.php?q={}&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator\
-         &sort%5B%5D=downloads+desc&rows={OPEN}&page={}&output=json",
-        encode(&question(query), false),
+        "{HOME}/advancedsearch.php?q={}{fields}&sort%5B%5D=downloads+desc&rows={rows}\
+         &page={}&output=json",
+        encode(question, false),
         page + 1,
     );
     let found: Found = net.json(&url, 512 << 10)?;
-    let items = found.response.docs;
-    let each = (limit as usize).div_ceil(items.len().max(1)).max(3);
+    Ok(found.response.docs)
+}
+
+/// De un concierto, las canciones que se buscan. El título del concierto solo
+/// dice el grupo y el sitio: sus canciones están en la descripción.
+fn asked(wanted: &str, creator: &str, list: &mut Vec<Hit>) {
+    let creator = text::fold(creator);
+    let left: Vec<&str> = wanted
+        .split(' ')
+        .filter(|w| !text::contains(&creator, w))
+        .collect();
+    if !left.is_empty() {
+        list.retain(|h| {
+            let title = text::fold(&h.track.title);
+            left.iter().all(|w| title.contains(w))
+        });
+    }
+}
+
+pub fn search(net: &Net, query: &str, limit: u32, page: u32) -> Result<Vec<Hit>> {
     let wanted = text::fold(query);
-    let mut tracks = Vec::new();
+    if wanted.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut found = items(net, &question(query), OPEN, page)?;
+    let live = format!(
+        "({}) AND mediatype:{LIVE} AND NOT collection:{THERE}",
+        words(query)
+    );
+    // Los conciertos son un extra: sin ellos vale lo demás.
+    found.extend(items(net, &live, OPEN_LIVE, page).unwrap_or_default());
+    let each = (limit as usize).div_ceil(found.len().max(1)).max(3);
+    let mut hits = Vec::new();
     // De una en una: es un servicio gratuito y sin prisas.
-    for item in items {
-        let (title, creator) = (item.title.first(), item.creator.first());
-        let Ok(mut list) = open(net, &item.identifier, &title, &creator) else {
+    for item in found {
+        let Ok(mut list) = open(net, &item) else {
             continue;
         };
+        if item.live() {
+            asked(&wanted, &item.creator.clone().first(), &mut list);
+        }
         // Primero las canciones que llevan lo buscado en el título.
-        list.sort_by_key(|t| !wanted.split(' ').all(|w| text::fold(&t.title).contains(w)));
-        tracks.extend(list.into_iter().take(each));
+        list.sort_by_key(|h| {
+            let title = text::fold(&h.track.title);
+            !wanted.split(' ').all(|w| title.contains(w))
+        });
+        hits.extend(list.into_iter().take(each));
     }
-    tracks.truncate(limit as usize);
-    Ok(tracks)
+    hits.truncate(limit as usize);
+    Ok(hits)
 }
 
-fn open(net: &Net, item: &str, title: &str, creator: &str) -> Result<Vec<Track>> {
+fn open(net: &Net, item: &Item) -> Result<Vec<Hit>> {
+    let id = &item.identifier;
     let files: Files = net.json(
-        &format!("{HOME}/metadata/{}/files", encode(item, false)),
+        &format!("{HOME}/metadata/{}/files", encode(id, false)),
         4 << 20,
     )?;
-    Ok(pick(item, title, creator, files.result.unwrap_or_default()))
+    let (title, creator) = (item.title.clone().first(), item.creator.clone().first());
+    let mut tracks = pick(id, &title, &creator, files.result.unwrap_or_default());
+    let mut names = std::collections::HashSet::new();
+    // Una pizarra está grabada con varias agujas: la misma cara, varias veces.
+    if OLD.split(" OR ").any(|c| item.collection.has(c)) {
+        tracks.retain(|t| names.insert(text::fold(&t.title)));
+    }
+    let (rights, year) = (item.rights(), item.year());
+    let version = item.live().then_some(Version::Live);
+    let hits = tracks.into_iter().map(|track| Hit {
+        rights: rights.clone(),
+        version,
+        year,
+        ..Hit::from(track)
+    });
+    Ok(hits.collect())
 }
 
-pub fn tracks(net: &Net, id: &str) -> Result<Vec<Track>> {
+pub fn tracks(net: &Net, id: &str) -> Result<Vec<Hit>> {
     #[derive(Deserialize)]
     struct Meta {
-        result: Option<Item2>,
+        result: Option<Item>,
     }
-    #[derive(Deserialize)]
-    struct Item2 {
-        #[serde(default)]
-        title: Loose,
-        #[serde(default)]
-        creator: Loose,
-    }
-    let item = id.split('/').next().unwrap_or(id);
+    let name = id.split('/').next().unwrap_or(id);
     let meta: Meta = net.json(
-        &format!("{HOME}/metadata/{}/metadata", encode(item, false)),
+        &format!("{HOME}/metadata/{}/metadata", encode(name, false)),
         512 << 10,
     )?;
-    let (title, creator) = meta
-        .result
-        .map_or_else(Default::default, |m| (m.title.first(), m.creator.first()));
-    let mut list = open(net, item, &title, &creator)?;
+    let item = Item {
+        identifier: name.into(),
+        ..meta.result.unwrap_or_default()
+    };
+    let mut list = open(net, &item)?;
     if id.contains('/') {
-        list.retain(|t| t.id == id);
+        list.retain(|h| h.track.id == id);
     }
     if list.is_empty() {
         return Err(Fault::new(
@@ -274,7 +402,7 @@ pub fn input(net: &Net, id: &str) -> Result<Input> {
     // Un disco entero: suena su primera canción.
     let id = match id.contains('/') {
         true => id.to_owned(),
-        false => tracks(net, id)?.swap_remove(0).id,
+        false => tracks(net, id)?.swap_remove(0).track.id,
     };
     Ok(Input::Remote(Remote {
         kind: Kind::Secure,
@@ -293,7 +421,7 @@ mod tests {
             {"name":"02-b.mp3","source":"derivative","format":"VBR MP3","original":"02-b.flac"},
             {"name":"02-b_64kb.mp3","format":"64Kbps MP3","original":"02-b.flac"},
             {"name":"02-b.png","format":"PNG","original":"02-b.flac"},
-            {"name":"01-a.mp3","format":"VBR MP3","title":"Uno","track":"1","length":"4:00","size":12},
+            {"name":"01-a.mp3","format":"VBR MP3","title":"Uno ->","creator":"Ana\\","track":"1","length":"4:00","size":12},
             {"name":"03-c.mp3","format":"VBR MP3","private":"true"},
             {"name":"04_sin_datos.ogg","format":"Ogg Vorbis"},
             {"name":"disco.torrent","format":"Archive BitTorrent"}
@@ -323,14 +451,59 @@ mod tests {
     fn search_cannot_be_rewritten() {
         let q = question("piano) OR mediatype:movies AND (x");
         assert!(
-            q.starts_with("(title:(piano AND or AND mediatype AND movies AND and AND x) OR"),
+            q.starts_with("((title:(piano AND or AND mediatype AND movies AND and AND x) OR"),
             "{q}"
         );
+        // Ni un paréntesis de más.
+        assert_eq!(q.matches('(').count(), q.matches(')').count());
         let item: Item =
             serde_json::from_str(r#"{"identifier":"x","title":["A","B"],"creator":7}"#).unwrap();
         assert_eq!(
             (item.title.first(), item.creator.first()),
             ("A".into(), String::new())
         );
+    }
+
+    #[test]
+    fn each_shelf_has_its_own_permission() {
+        let read = |raw: &str| serde_json::from_str::<Item>(raw).unwrap();
+        let live = read(
+            r#"{"identifier":"tsp2007-06-19","title":"The Band Live at X on 2007-06-19","creator":"The Band",
+                "collection":["Band","etree"],"date":"2007-06-19T00:00:00Z"}"#,
+        );
+        assert!(live.live());
+        assert_eq!(live.year(), 2007);
+        assert_eq!(live.rights().license, "Live Music Archive, non-commercial");
+        let old = |year: &str| {
+            read(&format!(
+                r#"{{"identifier":"78_x","title":"Over There","creator":"Enrico Caruso","collection":["georgeblood","78rpm"],"year":{year}}}"#
+            ))
+        };
+        assert_eq!(old("1918").rights().license, "Public domain (US)");
+        assert_eq!(old("\"1918\"").rights().license, "Public domain (US)");
+        // Lo que aún tiene dueño no lleva permiso.
+        assert!(old("1948").rights().is_empty());
+        let free = read(
+            r#"{"identifier":"n","creator":["Ana","Eva"],"collection":"netlabels","licenseurl":"http://creativecommons.org/licenses/by/3.0/"}"#,
+        );
+        assert_eq!(
+            (free.rights().license.as_str(), free.rights().by.as_str()),
+            ("CC BY 3.0", "Ana")
+        );
+
+        // De un concierto, solo la canción que se busca.
+        let hit = |title: &str| {
+            Hit::from(Track {
+                title: title.into(),
+                ..crate::db::tests::song("a", "", "The Band")
+            })
+        };
+        let songs = || vec![hit("Intro"), hit("Disarm"), hit("Zero")];
+        let mut list = songs();
+        asked("disarm the band", "The Band", &mut list);
+        assert_eq!(list.len(), 1);
+        let mut list = songs();
+        asked("the band", "The Band", &mut list);
+        assert_eq!(list.len(), 3);
     }
 }

@@ -91,7 +91,7 @@ fn state() -> Option<Rc<State>> {
 }
 
 /// `%LOCALAPPDATA%\DiscordLigero`; nada en las pruebas.
-fn dir() -> Option<PathBuf> {
+fn data_dir() -> Option<PathBuf> {
     if crate::prefs::is_volatile() {
         return None;
     }
@@ -526,7 +526,9 @@ impl State {
             .ok()
             .and_then(|i| catalog::all().get(i))
         {
-            Some(art) => preview::packed(art.thumb),
+            Some(art) => {
+                std::fs::read(&art.thumb).map_or_else(|_| Image::default(), |j| preview::packed(&j))
+            }
             None => self
                 .sample(own(self.dir.as_deref()))
                 .map_or_else(Image::default, |p| p.image()),
@@ -572,7 +574,7 @@ impl State {
             .ok()
             .and_then(|i| catalog::all().get(i))
         {
-            Some(art) => Ok(reel::Source::Built(art.video)),
+            Some(art) => Ok(reel::Source::File(art.video.clone())),
             None => own(self.dir.as_deref())
                 .ok_or(io::ErrorKind::NotFound.into())
                 .and_then(|what| {
@@ -644,7 +646,7 @@ fn own(dir: Option<&Path>) -> Option<What> {
 
 /// Engancha el fondo a la ventana principal (una vez, tras crearla).
 pub fn connect(w: &AppWindow) {
-    connect_with(w, dir());
+    connect_with(w, data_dir());
 }
 
 fn connect_with(w: &AppWindow, dir: Option<PathBuf>) {
@@ -699,12 +701,12 @@ fn connect_with(w: &AppWindow, dir: Option<PathBuf>) {
     s.publish();
 }
 
-/// Los nombres de los incluidos, en el idioma de la app.
+/// Los nombres de los de la galería.
 pub fn names(w: &AppWindow) {
     let rows: Vec<Scene> = catalog::all()
         .iter()
         .map(|a| Scene {
-            name: dl_core::idioma::t(&a.name).into(),
+            name: a.name.as_str().into(),
             pale: a.pale,
         })
         .collect();
@@ -856,8 +858,8 @@ mod tests {
             (2, 2, 100)
         );
         assert_eq!(
-            (shared().as_str(), find("eclipse"), find("agujero")),
-            ("eclipse", Some(0), Some(0))
+            (shared().as_str(), find("agujero-negro"), find("medusas")),
+            ("agujero-negro", Some(0), Some(0))
         );
         assert_eq!(find("no-existe"), None);
         act("none", 0);
@@ -957,7 +959,7 @@ mod tests {
         let w = AppWindow::new().unwrap();
         connect_with(&w, Some(dir.clone()));
         let (s, g) = (state().unwrap(), w.global::<Backdrop>());
-        let ready = |i: usize| fs::write(dir.join("clip.tmp"), catalog::all()[i].video).unwrap();
+        let ready = |i: usize| fs::copy(&catalog::all()[i].video, dir.join("clip.tmp")).unwrap();
         g.invoke_wallpaper_action("built".into(), 3);
         ready(0);
         s.converted(import::VIDEO, &What::Built(3)).unwrap();
@@ -970,7 +972,7 @@ mod tests {
         s.converted(import::VIDEO, &What::Clip).unwrap();
         assert_eq!((g.get_chosen(), g.get_own()), (6, true));
         let now = fs::read(dir.join(import::VIDEO)).unwrap();
-        assert!(now == catalog::all()[1].video);
+        assert!(now == fs::read(&catalog::all()[1].video).unwrap());
         STATE.take();
         fs::remove_dir_all(dir).unwrap();
     }

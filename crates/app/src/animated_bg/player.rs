@@ -444,7 +444,9 @@ mod tests {
     #[test]
     fn long_jumps_can_be_cut() {
         let quit = AtomicBool::new(false);
-        let mut reel = Source::Built(catalog::all()[0].video).open().unwrap();
+        let mut reel = Source::File(catalog::all()[0].video.clone())
+            .open()
+            .unwrap();
         assert!(forward(&mut reel, 3, &quit).unwrap());
         assert_eq!(reel.frame(), 3);
         quit.store(true, Ordering::Release);

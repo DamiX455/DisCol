@@ -7,10 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use dl_music::{
-    pack::{EXTRAS, OUTFITS},
-    proto::{EQ_MAX_DB, MAX_TRACKS, Source, Track},
-};
+use dl_music::proto::{EQ_MAX_DB, MAX_TRACKS, Service, Source, Track};
 use serde::{Deserialize, Serialize};
 
 const FILE: &str = "lilymusic.json";
@@ -32,8 +29,16 @@ pub(super) struct Prefs {
     pub idle: bool,
     /// Bajar la música mientras alguien habla en la llamada.
     pub duck: bool,
-    // Fuentes, en el orden de `Source::ALL`.
-    pub sources: [bool; 5],
+    /// La barra de LilyMusic, solo con iconos.
+    pub slim: bool,
+    /// Fuentes, en el orden de `Source::ALL`.
+    #[serde(deserialize_with = "switches")]
+    pub sources: [bool; Source::ALL.len()],
+    /// Buscar en los catálogos públicos, además de en las fuentes.
+    pub catalog: bool,
+    /// Servicios con los que se ofrece «Abrir en…», en el orden de
+    /// `Service::ALL`.
+    pub services: [bool; Service::ALL.len()],
     pub history: bool,
     // Sonido.
     pub volume: u8,
@@ -60,14 +65,23 @@ pub(super) struct Prefs {
     pub greets: bool,
     pub looks: bool,
     pub dances: bool,
-    pub auto_genre: bool,
-    pub auto_season: bool,
-    pub outfit: u8,
-    pub extra: u8,
+    /// Cómo baila: 0, según la canción.
+    pub style: u8,
     // Amigos.
     pub cards: bool,
     pub floats: bool,
     pub watch: bool,
+    // Sonando: fondo vivo, bordes que laten y aspecto por género.
+    pub living: bool,
+    pub edges: bool,
+    pub by_genre: bool,
+    /// Estilo de la letra: normal, máquina, neón, cómic o cine.
+    pub verse_style: u8,
+    pub translate: bool,
+    /// La letra en el escritorio: si está, dónde y de qué tamaño.
+    pub desk: bool,
+    pub desk_at: Option<(i32, i32)>,
+    pub desk_size: u8,
     /// Ya se borró lo del reproductor anterior.
     pub swept: bool,
 }
@@ -82,8 +96,11 @@ impl Default for Prefs {
             resume: true,
             idle: true,
             duck: false,
+            slim: false,
             // Jamendo pide una clave propia.
-            sources: [true, false, true, true, true],
+            sources: [true, false, true, true, true, true, true],
+            catalog: true,
+            services: [true; Service::ALL.len()],
             history: true,
             volume: 70,
             repeat: 0,
@@ -104,16 +121,32 @@ impl Default for Prefs {
             greets: true,
             looks: true,
             dances: true,
-            auto_genre: false,
-            auto_season: false,
-            outfit: 0,
-            extra: 0,
+            style: 0,
             cards: true,
             floats: true,
             watch: true,
+            living: true,
+            edges: true,
+            by_genre: true,
+            verse_style: 0,
+            translate: true,
+            desk: false,
+            desk_at: None,
+            desk_size: 1,
             swept: false,
         }
     }
+}
+
+/// Las fuentes que no estaban en el archivo quedan como vienen de fábrica.
+fn switches<'de, D: serde::Deserializer<'de>>(
+    from: D,
+) -> Result<[bool; Source::ALL.len()], D::Error> {
+    let mut all = Prefs::default().sources;
+    for (on, saved) in all.iter_mut().zip(Vec::<bool>::deserialize(from)?) {
+        *on = saved;
+    }
+    Ok(all)
 }
 
 impl Prefs {
@@ -141,11 +174,10 @@ impl Prefs {
         self.crossfade = self.crossfade.min(12);
         self.offset = self.offset.clamp(-5000, 5000);
         self.size = self.size.clamp(60, 130);
-        if usize::from(self.outfit) >= OUTFITS.len() {
-            self.outfit = 0;
-        }
-        if usize::from(self.extra) > EXTRAS.len() {
-            self.extra = 0;
+        self.verse_style = self.verse_style.min(4);
+        self.desk_size = self.desk_size.min(2);
+        if self.style > 4 {
+            self.style = 0;
         }
         if self.device.as_ref().is_some_and(|d| d.len() > 300) {
             self.device = None;
@@ -439,16 +471,34 @@ mod tests {
     #[test]
     fn an_edited_file_stays_in_range() {
         let p: Prefs = serde_json::from_str(
-            r#"{"volume":200,"speed":9000,"eq":[99,-99,0,0,0,0,0,0,0,0],"outfit":40,"extra":9,"size":1,"offset":-90000}"#,
+            r#"{"volume":200,"speed":9000,"eq":[99,-99,0,0,0,0,0,0,0,0],"outfit":40,"extra":9,"auto_genre":true,"style":9,"size":1,"offset":-90000,"verse_style":9,"desk_size":7}"#,
         )
         .unwrap();
         let p = p.checked();
         assert_eq!((p.volume, p.speed, p.size), (100, 200, 60));
         assert_eq!((p.eq[0], p.eq[1]), (12., -12.));
-        assert_eq!((p.outfit, p.extra, p.offset), (0, 0, -5000));
+        // Los trajes de versiones anteriores se ignoran.
+        assert_eq!((p.style, p.offset), (0, -5000));
+        assert_eq!((p.verse_style, p.desk_size), (4, 2));
         // Lo que falta, como viene de fábrica.
-        assert!(p.resume && !p.auto_genre && !p.has(Source::Jamendo));
+        assert!(p.resume && !p.has(Source::Jamendo));
         assert!(p.has(Source::Radio));
+        // La letra del escritorio, solo si se pide.
+        assert!(p.living && p.edges && p.by_genre && !p.desk);
+    }
+
+    #[test]
+    fn sources_newer_than_the_file_come_as_from_the_factory() {
+        // Lo que guardaba la versión anterior: cinco fuentes y ningún catálogo.
+        let old = r#"{"sources":[false,true,true,false,true],"volume":30}"#;
+        let p: Prefs = serde_json::from_str(old).unwrap();
+        let mut all = Prefs::default().sources;
+        all[..5].copy_from_slice(&[false, true, true, false, true]);
+        assert_eq!((p.sources, p.volume), (all, 30));
+        assert!(p.catalog && !p.slim && p.services == [true; Service::ALL.len()]);
+        // Y lo que se guarda se vuelve a leer igual.
+        let text = serde_json::to_string(&p).unwrap();
+        assert_eq!(serde_json::from_str::<Prefs>(&text).unwrap(), p);
     }
 
     #[test]

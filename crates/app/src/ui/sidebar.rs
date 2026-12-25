@@ -928,6 +928,8 @@ mod tests {
         use slint::platform::{PointerEventButton, WindowEvent as Ev};
         let w = AppWindow::new().unwrap();
         w.global::<Sidebar>().set_floating(floating);
+        // La intro tapa la ventana y se queda con el primer clic.
+        w.global::<crate::Theme>().set_logo_intro(false);
         w.window().set_size(slint::LogicalSize::new(1100., 700.));
         let saves = Rc::new(Cell::new(0));
         let n = Rc::clone(&saves);

@@ -42,6 +42,23 @@ export global Settings {
     pure callback palette(int) -> string;
     pure callback sample(int) -> color;
     pure callback matches(string,string) -> bool;
+    // Buscador de opciones (`ui/settings_search.rs`): recibe las entradas
+    // [nombre, sinónimos, ...] y deja en `found` las que responden.
+    in-out property <[int]> found;
+    callback find(string, [[string]]);
+    // Tema desde una imagen (`theme_image.rs`): 0 nada, 1 leyendo,
+    // 2 listo, 3 error. Las muestras van como `Palette::swatch`.
+    in-out property <int> image-state;
+    in-out property <string> image-name;
+    in-out property <string> image-error;
+    in-out property <string> image-dark;
+    in-out property <string> image-light;
+    in-out property <[color]> image-dark-swatch;
+    in-out property <[color]> image-light-swatch;
+    in-out property <bool> image-can-undo;
+    callback image-pick();
+    callback image-save(string, string) -> bool;
+    callback image-undo() -> bool;
     public function go(index: int) {
         self.status = "";
         self.details = "";
@@ -78,6 +95,26 @@ export global AppPrefs {
     // 0 automático, 1 español, 2 inglés, 3 portugués.
     in-out property <int> language;
     callback pick-language(int);
+}
+
+// La opción elegida en el buscador: se resalta y el panel se desplaza hasta
+// ella. La encuentra por su etiqueta el propio control.
+export global SettingsJump {
+    in-out property <string> target;
+    in-out property <bool> located;
+    in-out property <length> found-y;
+    in-out property <int> found-id;
+    public function jump(name: string) {
+        self.located = false;
+        self.target = name;
+    }
+    public function found(y: length) {
+        if !self.located {
+            self.located = true;
+            self.found-y = y;
+            self.found-id += 1;
+        }
+    }
 }
 
 export component Action inherits Rectangle {
@@ -118,8 +155,14 @@ export component Action inherits Rectangle {
         font-weight: Theme.weight-title;
         overflow: elide;
     }
-    border-width: focus.has-focus ? 2px : root.active ? 1px : 0px;
+    private property <bool> marked: SettingsJump.target != "" && SettingsJump.target == root.label;
+    border-width: focus.has-focus || root.marked ? 2px : root.active ? 1px : 0px;
     border-color: focus.has-focus ? (root.primary ? Theme.text : Theme.focus) : Theme.accent;
+    Timer {
+        interval: 40ms;
+        running: root.marked && !SettingsJump.located;
+        triggered => { SettingsJump.found(root.absolute-position.y); }
+    }
     focus := FocusScope {
         enabled: root.enabled;
         key-pressed(event) => {
@@ -149,8 +192,16 @@ export component Segmented inherits Rectangle {
     horizontal-stretch: 1;
     border-radius: Theme.radius-control;
     background: Theme.fill;
+    private property <bool> marked: SettingsJump.target != "" && SettingsJump.target == root.label;
+    border-width: root.marked ? 2px : 0px;
+    border-color: Theme.accent;
     accessible-role: tab-list;
     accessible-label: root.label;
+    Timer {
+        interval: 40ms;
+        running: root.marked && !SettingsJump.located;
+        triggered => { SettingsJump.found(root.absolute-position.y); }
+    }
     if root.current >= 0 && root.current < root.options.length: Rectangle {
         x: 3px + root.slot * root.current;
         y: 3px;
@@ -270,9 +321,16 @@ export component Toggle inherits Rectangle {
         checked: root.checked;
         opacity: root.locked ? 0.7 : 1;
     }
-    border-width: focus.has-focus ? 2px : 0px;
-    border-color: Theme.focus;
+    private property <bool> marked: SettingsJump.target != "" && SettingsJump.target == root.label;
+    background: root.marked ? Theme.accent.with-alpha(0.14) : transparent;
+    border-width: focus.has-focus || root.marked ? 2px : 0px;
+    border-color: focus.has-focus ? Theme.focus : Theme.accent;
     border-radius: Theme.radius-control;
+    Timer {
+        interval: 40ms;
+        running: root.marked && !SettingsJump.located;
+        triggered => { SettingsJump.found(root.absolute-position.y); }
+    }
     focus := FocusScope {
         enabled: !root.locked;
         key-pressed(event) => {
@@ -295,16 +353,21 @@ export component Field inherits Rectangle {
     callback accepted();
     // Lo cambió quien escribe (no el código).
     callback edited();
+    public function focus-input() { input.focus(); }
+    // Para una píldora con icono o botón dentro (el buscador de Ajustes).
+    in property <length> radius: Theme.radius-control;
+    in property <length> lead: 12px;
+    in property <length> trail: 12px;
     height: 36px;
-    border-radius: Theme.radius-control;
+    border-radius: root.radius;
     border-width: input.has-focus ? 2px : 1px;
     border-color: input.has-focus ? Theme.accent : Theme.divider;
     animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     background: Theme.light ? Theme.surface-2 : Theme.fill;
     clip: true;
     if input.text == "": Text {
-        x: 12px;
-        width: parent.width - 24px;
+        x: root.lead;
+        width: parent.width - root.lead - root.trail;
         text: root.hint;
         vertical-alignment: center;
         color: Theme.text-muted;
@@ -312,8 +375,8 @@ export component Field inherits Rectangle {
         font-size: Theme.type-label;
     }
     input := TextInput {
-        x: 12px;
-        width: parent.width - 24px;
+        x: root.lead;
+        width: parent.width - root.lead - root.trail;
         color: Theme.text;
         single-line: true;
         vertical-alignment: center;
@@ -333,6 +396,22 @@ export component Heading inherits Text {
     font-size: Theme.font-size-title;
     font-weight: Theme.weight-title;
     wrap: word-wrap;
+    private property <bool> marked: SettingsJump.target != "" && SettingsJump.target == self.text;
+    if root.marked: Rectangle {
+        x: -6px;
+        y: -3px;
+        width: parent.width + 12px;
+        height: parent.height + 6px;
+        border-radius: Theme.radius-control;
+        border-width: 2px;
+        border-color: Theme.accent;
+        background: Theme.accent.with-alpha(0.10);
+    }
+    Timer {
+        interval: 40ms;
+        running: root.marked && !SettingsJump.located;
+        triggered => { SettingsJump.found(root.absolute-position.y); }
+    }
 }
 export component Card inherits Rectangle {
     border-radius: Theme.radius-card;

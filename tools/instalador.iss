@@ -49,6 +49,8 @@ Source: "{#Origen}\lily-engine.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "discol.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENCIA.txt"; Flags: ignoreversion
 Source: "..\LICENCIAS-TERCEROS.txt"; DestDir: "{app}"; Flags: ignoreversion
+; Los fondos de la galería no están en el repositorio: se dejan en dist\fondos.
+Source: "..\dist\fondos\*"; DestDir: "{app}\fondos"; Flags: ignoreversion nocompression skipifsourcedoesntexist
 
 [Icons]
 Name: "{autoprograms}\{#App}"; Filename: "{app}\DisCol.exe"; WorkingDir: "{app}"; IconFilename: "{app}\discol.ico"

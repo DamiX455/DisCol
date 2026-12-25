@@ -89,9 +89,9 @@ pub(super) fn connect(w: &AppWindow) {
             && spans.row_count() == 1
             && spans.row_data(0).is_some_and(|s| {
                 !matches!(s.kind.as_str(), "code" | "link" | "spoiler" | "mention")
+                    && leave_whole(&s.text, (width / theme.get_font_size() / 1.4) as usize)
             })
         {
-            // Text ya parte el texto plano, incluso las palabras enormes.
             return spans;
         }
         let lines = flow(spans.iter(), width, indent, measure);
@@ -106,6 +106,31 @@ pub(super) fn connect(w: &AppWindow) {
         ModelRc::new(VecModel::from(lines))
     });
     replies.set_measure(true);
+}
+
+/// Párrafo de un solo estilo que `Text` pinta igual o mejor que nosotros: el
+/// que cabe de sobra en una línea (`letters`), el que se escribe de derecha a
+/// izquierda o sin espacios y el que trae una palabra enorme. Los demás se
+/// parten aquí, para que todos los mensajes tengan el mismo interlineado.
+fn leave_whole(text: &str, letters: usize) -> bool {
+    let (mut count, mut word, mut broken) = (0, 0, false);
+    for c in text.chars() {
+        count += 1;
+        word = if c.is_whitespace() { 0 } else { word + 1 };
+        broken |= c == '\n';
+        if word > 60
+            || matches!(c,
+                // Hebreo, árabe y afines; tailandés, lao, birmano y jemer;
+                // chino, japonés y coreano.
+                '\u{590}'..='\u{8ff}' | '\u{e00}'..='\u{eff}' | '\u{1000}'..='\u{109f}'
+                | '\u{1780}'..='\u{17ff}' | '\u{2e80}'..='\u{d7ff}' | '\u{f900}'..='\u{fdff}'
+                | '\u{fe70}'..='\u{feff}' | '\u{ff00}'..='\u{ffef}' | '\u{10800}'..='\u{10fff}'
+                | '\u{1e800}'..='\u{1efff}' | '\u{20000}'..='\u{3ffff}')
+        {
+            return true;
+        }
+    }
+    !broken && count <= letters
 }
 
 fn label(author: &str, time: &str, spans: impl Iterator<Item = SpanItem>) -> String {
@@ -437,6 +462,21 @@ mod tests {
             lines(&flow(source.into_iter(), 8., 3., cells)),
             "uno\ndos\ntres más"
         );
+    }
+
+    #[test]
+    fn plain_paragraphs_share_the_line_step() {
+        assert!(leave_whole("Hola 👋🏽", 20));
+        assert!(!leave_whole("Una frase que no cabe entera", 20));
+        assert!(!leave_whole("Dos\nlíneas", 20));
+        // Donde partir por espacios quedaría peor.
+        for text in ["שלום לכולם", "مرحبا بالجميع", "長い文章です", "สวัสดีทุกคน"]
+        {
+            assert!(leave_whole(text, 1), "{text}");
+        }
+        assert!(leave_whole(&"a".repeat(61), 1) && !leave_whole(&"a".repeat(60), 1));
+        let result = flow([span("text", "uno dos tres")].into_iter(), 8., 0., cells);
+        assert_eq!(lines(&result), "uno dos\ntres");
     }
 
     #[test]

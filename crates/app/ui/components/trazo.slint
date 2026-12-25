@@ -1,0 +1,340 @@
+// El trazo de la marca (42, 43): la flor de lirio de la maqueta (`FLOR`)
+// dibujada de un solo trazo, como intro, cargador, logo y raya de pestaña.
+//
+// Slint no anima los guiones de un `Path`, pero sí su desplazamiento: con un
+// guion de 4000 px (más largo que cualquier trazo) desplazado 4000 - visto,
+// solo se ve el principio. El renderizador por líneas de la app no pinta
+// degradados en un `Path`, así que el degradado son seis medias hojas de color
+// liso. Coste: seis máscaras del tamaño del dibujo, solo mientras se mueve.
+
+import { Theme } from "../theme.slint";
+import { Motion } from "motion.slint";
+import { ChatGif } from "gif.slint";
+
+// Colores de la marca (coral y violeta), algo más oscuros en claro.
+export global TrazoInk {
+    out property <color> start: Theme.light ? #d9533e : #ff8f7a;
+    out property <color> end: Theme.light ? #6c4ce0 : #8f6bff;
+}
+
+// Media hoja: una cúbica de `FLOR`. `done` es la parte dibujada y `run` su
+// largo en pantalla. `sx`, `sy` y `rot` la deforman alrededor de (100, 80).
+component Half inherits Path {
+    in property <float> x0;
+    in property <float> y0;
+    in property <float> x1;
+    in property <float> y1;
+    in property <float> x2;
+    in property <float> y2;
+    in property <float> x3;
+    in property <float> y3;
+    in property <float> done: 1;
+    in property <length> run;
+    in property <float> sx: 1;
+    in property <float> sy: 1;
+    in property <angle> rot;
+    pure function at-x(x: float, y: float) -> float {
+        return 100 + root.sx * ((x - 100) * cos(root.rot) - (y - 80) * sin(root.rot));
+    }
+    pure function at-y(x: float, y: float) -> float {
+        return 80 + root.sy * ((x - 100) * sin(root.rot) + (y - 80) * cos(root.rot));
+    }
+    visible: root.done > 0;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    stroke-dash-array: [4000px, 4000px];
+    stroke-dash-offset: root.done >= 1 ? 0px : 4000px - root.done * root.run;
+    MoveTo { x: root.at-x(root.x0, root.y0); y: root.at-y(root.x0, root.y0); }
+    CubicTo {
+        control-1-x: root.at-x(root.x1, root.y1);
+        control-1-y: root.at-y(root.x1, root.y1);
+        control-2-x: root.at-x(root.x2, root.y2);
+        control-2-y: root.at-y(root.x2, root.y2);
+        x: root.at-x(root.x3, root.y3);
+        y: root.at-y(root.x3, root.y3);
+    }
+}
+
+// El lirio entero, con la parte `progress` (0..1) dibujada de un solo trazo:
+// hoja del centro, izquierda y derecha.
+component Flower inherits Rectangle {
+    in property <float> progress: 1;
+    in property <length> weight: 3px;
+    in property <color> start: TrazoInk.start;
+    in property <color> end: TrazoInk.end;
+    // Caja del dibujo que se encaja en el elemento.
+    in property <float> vx: 14;
+    in property <float> vy: 14;
+    in property <float> vw: 172;
+    in property <float> vh: 136;
+    in property <float> sx: 1;
+    in property <float> sy: 1;
+    in property <angle> rot;
+    private property <float> k: max(0, min((root.width - root.weight) / 1px / root.vw, (root.height - root.weight) / 1px / root.vh));
+    // Puntos, dónde empieza cada tramo (de 824,16) y su color en el degradado.
+    private property <[{x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, x3: float, y3: float, from: float, len: float, hue: float}]> halves: [
+        { x0: 100, y0: 150, x1: 62, y1: 122, x2: 60, y2: 62, x3: 100, y3: 14, from: 0, len: 152.38, hue: 0.42 },
+        { x0: 100, y0: 14, x1: 140, y1: 62, x2: 138, y2: 122, x3: 100, y3: 150, from: 152.38, len: 152.38, hue: 0.6 },
+        { x0: 100, y0: 150, x1: 52, y1: 150, x2: 22, y2: 120, x3: 14, y3: 68, from: 304.76, len: 131.33, hue: 0.2 },
+        { x0: 14, y0: 68, x1: 62, y1: 74, x2: 92, y2: 104, x3: 100, y3: 150, from: 436.09, len: 128.37, hue: 0.05 },
+        { x0: 100, y0: 150, x1: 108, y1: 104, x2: 138, y2: 74, x3: 186, y3: 68, from: 564.46, len: 128.37, hue: 0.8 },
+        { x0: 186, y0: 68, x1: 178, y1: 120, x2: 148, y2: 150, x3: 100, y3: 150, from: 692.83, len: 131.33, hue: 1 },
+    ];
+    for h in root.halves: Half {
+        width: parent.width;
+        height: parent.height;
+        viewbox-x: root.vx;
+        viewbox-y: root.vy;
+        viewbox-width: root.vw;
+        viewbox-height: root.vh;
+        x0: h.x0;
+        y0: h.y0;
+        x1: h.x1;
+        y1: h.y1;
+        x2: h.x2;
+        y2: h.y2;
+        x3: h.x3;
+        y3: h.y3;
+        sx: root.sx;
+        sy: root.sy;
+        rot: root.rot;
+        done: clamp((root.progress * 824.16 - h.from) / h.len, 0, 1);
+        run: h.len * root.k * 1px;
+        stroke: root.end.mix(root.start, h.hue);
+        stroke-width: root.weight;
+    }
+}
+
+// Logo: la flor y, si se quiere, el nombre. `beat` (0..1) la hace latir con la
+// canción en «Completo»; `replay()` la vuelve a dibujar.
+export component TrazoMark inherits Rectangle {
+    in property <length> side: 32px;
+    in property <float> progress: 1;
+    in property <float> beat;
+    in property <color> start: TrazoInk.start;
+    in property <color> end: TrazoInk.end;
+    in property <bool> wordmark;
+    in property <string> label: "DisCol";
+    private property <length> weight: root.side * 0.08;
+    private property <length> tall: root.weight + (root.side - root.weight) * 136 / 172;
+    private property <float> lift: 1 + (Motion.full ? clamp(root.beat, 0, 1) * 0.1 : 0);
+    private property <float> drawing: 1;
+    private property <bool> replaying;
+    animate drawing { duration: root.replaying ? Motion.draw : 0ms; easing: linear; }
+    public function replay() {
+        root.replaying = false;
+        root.drawing = 0;
+        root.replaying = true;
+        root.drawing = 1;
+    }
+
+    width: root.side + (root.wordmark ? name.preferred-width + root.side * 0.375 : 0px);
+    height: max(root.tall, root.wordmark ? name.preferred-height : 0px);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: image;
+    accessible-label: root.label;
+
+    Flower {
+        width: root.side * root.lift;
+        height: root.tall * root.lift;
+        x: (root.side - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        weight: root.weight * root.lift;
+        progress: root.progress * Motion.glide(root.drawing);
+        start: root.start;
+        end: root.end;
+    }
+    name := Text {
+        x: root.side + root.side * 0.375;
+        y: (root.height - self.height) / 2;
+        visible: root.wordmark;
+        text: root.label;
+        color: Theme.text;
+        font-size: root.side * 0.62;
+        font-weight: 800;
+    }
+}
+
+// El lirio en una sola línea, para el cargador (el guion corre de punta a punta).
+component Whole inherits Path {
+    viewbox-x: 14;
+    viewbox-y: 14;
+    viewbox-width: 172;
+    viewbox-height: 136;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    MoveTo { x: 100; y: 150; }
+    CubicTo { control-1-x: 62; control-1-y: 122; control-2-x: 60; control-2-y: 62; x: 100; y: 14; }
+    CubicTo { control-1-x: 140; control-1-y: 62; control-2-x: 138; control-2-y: 122; x: 100; y: 150; }
+    CubicTo { control-1-x: 52; control-1-y: 150; control-2-x: 22; control-2-y: 120; x: 14; y: 68; }
+    CubicTo { control-1-x: 62; control-1-y: 74; control-2-x: 92; control-2-y: 104; x: 100; y: 150; }
+    CubicTo { control-1-x: 108; control-1-y: 104; control-2-x: 138; control-2-y: 74; x: 186; y: 68; }
+    CubicTo { control-1-x: 178; control-1-y: 120; control-2-x: 148; control-2-y: 150; x: 100; y: 150; }
+}
+
+// Cargador: un tramo del 28 % recorre la flor, 1,1 s la vuelta. Parado con la
+// ventana tapada (`active`) y sin movimiento (la flor entera y quieta). Tamaños
+// fijos (48×40 o 96×80): los guiones de un `Path` tienen que ser literales.
+export component TrazoLoader inherits Rectangle {
+    in property <bool> big;
+    in property <bool> active: ChatGif.active;
+    in property <color> ink: TrazoInk.end.mix(TrazoInk.start, 0.5);
+    in property <string> label: @tr("Cargando…");
+    private property <float> turn: Motion.still || !root.active || !root.visible ? 0 : mod(animation-tick(), Motion.spin) / Motion.spin;
+
+    width: root.big ? 96px : 48px;
+    height: root.big ? 80px : 40px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+
+    Whole {
+        width: parent.width;
+        height: parent.height;
+        stroke: Motion.still ? root.ink : root.ink.with-alpha(0.2);
+        stroke-width: root.big ? 7px : 3.5px;
+    }
+    // Largo en pantalla: 824,16 × 0,2587 = 213,2 px (426,4 el grande).
+    if !Motion.still && !root.big: Whole {
+        width: parent.width;
+        height: parent.height;
+        stroke: root.ink;
+        stroke-width: 3.5px;
+        stroke-dash-array: [59.7px, 153.5px];
+        stroke-dash-offset: 213.2px * (1 - root.turn);
+    }
+    if !Motion.still && root.big: Whole {
+        width: parent.width;
+        height: parent.height;
+        stroke: root.ink;
+        stroke-width: 7px;
+        stroke-dash-array: [119.4px, 307px];
+        stroke-dash-offset: 426.4px * (1 - root.turn);
+    }
+}
+
+// Raya de la pestaña elegida: se estira al cambiar y vuelve a su largo. Se
+// pone encima de la lista y se le da dónde empieza y cuánto mide la pestaña.
+export component TrazoTab inherits Rectangle {
+    in property <length> start;
+    in property <length> span;
+    in property <bool> vertical: true;
+    in property <length> rest: 22px;
+    in property <length> thick: 4px;
+    in property <color> from: TrazoInk.start;
+    in property <color> to: TrazoInk.end;
+    private property <length> target: root.start + (root.span - root.rest) / 2;
+    // Dos seguidores: el de delante sale ya; el de atrás espera un poco, así
+    // la raya se estira, y llega con un rebote. Fuera de «Completo» van juntos.
+    private property <length> lead: root.target;
+    private property <length> trail: root.target;
+    private property <length> tail: Motion.full ? root.trail : root.lead;
+    animate lead { duration: Motion.tab-lead; easing: ease-out-expo; }
+    animate trail { delay: Motion.tab * 0.27; duration: Motion.tab * 0.73; easing: ease-out-back; }
+
+    Rectangle {
+        x: root.vertical ? 0px : min(root.lead, root.tail);
+        y: root.vertical ? min(root.lead, root.tail) : 0px;
+        width: root.vertical ? root.thick : abs(root.lead - root.tail) + root.rest;
+        height: root.vertical ? abs(root.lead - root.tail) + root.rest : root.thick;
+        border-radius: root.thick / 2;
+        background: root.vertical ? @linear-gradient(180deg, root.from, root.to) : @linear-gradient(90deg, root.from, root.to);
+    }
+}
+
+// La intro al abrir: el lirio se dibuja aplastado y girado, se asienta y
+// aparece el nombre. 1,9 s como mucho (la velocidad solo la acorta), un clic
+// la salta, y nada sin movimiento o si se apagó en Ajustes.
+export component TrazoIntro inherits Rectangle {
+    callback done();
+    in property <color> start: TrazoInk.start;
+    in property <color> end: TrazoInk.end;
+    private property <duration> base: Motion.full ? 1900ms : 1400ms;
+    out property <duration> length: Motion.still || !Theme.logo-intro ? 0ms : min(root.base, root.base * 100 / Theme.speed-percent);
+    // Línea de tiempo (0..1 = `length`): trazo 0..0,526, deformación 0..0,789,
+    // nombre 0,447..0,763 y fundido 0,816..1.
+    private property <float> t;
+    private property <bool> started;
+    private property <bool> skipped;
+    private property <bool> finished;
+    animate t { duration: root.length; easing: linear; }
+    private property <float> leave: root.skipped ? 0 : 1;
+    animate leave { duration: Motion.fast; easing: linear; }
+
+    // Fases de la deformación (`est` de la maqueta), solo en «Completo».
+    private property <float> u: root.t / 0.789;
+    private property <float> e: Motion.settle(root.u < 0.55 ? root.u / 0.55 : root.u < 0.75 ? (root.u - 0.55) / 0.2 : (root.u - 0.75) / 0.25);
+    private property <float> sx: !Motion.full || root.u >= 1 ? 1 : root.u < 0.55 ? 1.7 - 0.82 * root.e : root.u < 0.75 ? 0.88 + 0.17 * root.e : 1.05 - 0.05 * root.e;
+    private property <float> sy: !Motion.full || root.u >= 1 ? 1 : root.u < 0.55 ? 0.45 + 0.67 * root.e : root.u < 0.75 ? 1.12 - 0.16 * root.e : 0.96 + 0.04 * root.e;
+    private property <angle> rot: !Motion.full || root.u >= 0.55 ? 0deg : -35deg * (1 - root.e);
+    private property <float> named: Motion.spring(Motion.part(root.t, 0.447, 0.763));
+    // Escala: la del dibujo de la maqueta (200×215 a 270 px de ancho).
+    private property <float> unit: max(0.5, min(1.35, min(root.width / 300px, root.height / 240px)));
+    private property <length> pen: 11px * root.unit;
+
+    function finish() {
+        if !root.finished {
+            root.finished = true;
+            root.done();
+        }
+    }
+    function skip() { root.skipped = true; }
+
+    width: 100%;
+    height: 100%;
+    background: Theme.bg;
+    visible: !root.finished && root.length > 0ms;
+    opacity: root.leave * (1 - Motion.part(root.t, 0.816, 1));
+    accessible-role: button;
+    accessible-label: @tr("Saltar la animación");
+    accessible-action-default => { root.skip(); }
+
+    // Empieza en el primer ciclo, cuando ya hay ventana que pintar.
+    Timer {
+        interval: 1ms;
+        running: !root.started;
+        triggered => {
+            root.started = true;
+            if root.length == 0ms { root.finish(); } else { root.t = 1; }
+        }
+    }
+    Timer {
+        interval: max(1ms, root.skipped ? Motion.fast : root.length);
+        running: root.started && !root.finished;
+        triggered => { root.finish(); }
+    }
+
+    Flower {
+        x: root.width / 2 - 140px * root.unit - root.pen / 2;
+        y: root.height / 2 - 107.5px * root.unit - root.pen / 2;
+        width: 280px * root.unit + root.pen;
+        height: 170px * root.unit + root.pen;
+        vx: -40;
+        vy: 0;
+        vw: 280;
+        vh: 170;
+        weight: root.pen;
+        progress: Motion.glide(Motion.part(root.t, 0, 0.526));
+        sx: root.sx;
+        sy: root.sy;
+        rot: root.rot;
+        start: root.start;
+        end: root.end;
+    }
+    Text {
+        x: (root.width - self.width) / 2;
+        y: root.height / 2 + 97.5px * root.unit - self.font-size * 1.08 + 18px * root.unit * (1 - root.named);
+        text: "DisCol";
+        color: Theme.text;
+        opacity: clamp(root.named, 0, 1);
+        font-size: 40px * root.unit;
+        font-weight: 800;
+        letter-spacing: -1.5px * root.unit;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.skip(); }
+    }
+}

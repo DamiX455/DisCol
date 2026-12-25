@@ -99,6 +99,14 @@ struct Playing {
     since: i64,
 }
 
+impl Playing {
+    /// Un fragmento suena suelto, sin entrar en la cola: al acabar se para, y
+    /// la cola queda donde estaba.
+    fn piece(&self) -> bool {
+        self.track.source == Source::Preview
+    }
+}
+
 /// Lo último que se contó con [`Event::State`]: si cambia, se vuelve a contar.
 #[derive(PartialEq)]
 struct Told {
@@ -297,6 +305,13 @@ impl Player {
         match order {
             Order::Play(track, at_ms) => {
                 let track = track.clean().ok_or_else(bad)?;
+                self.failures = 0;
+                if track.source == Source::Preview {
+                    self.drop_next();
+                    let piece = self.load(0, track, at_ms);
+                    self.begin(piece, CUT_MS);
+                    return Ok(Answer::Done);
+                }
                 let key = match self.entries.iter().find(|e| e.track.same(&track)) {
                     Some(entry) => entry.key,
                     None => {
@@ -304,7 +319,6 @@ impl Player {
                         self.insert(vec![track], true)
                     }
                 };
-                self.failures = 0;
                 self.play(key, at_ms, CUT_MS);
             }
             Order::SetQueue {
@@ -316,7 +330,7 @@ impl Player {
                 if tracks.len() > MAX_TRACKS || (index >= tracks.len() && !tracks.is_empty()) {
                     return Err(bad());
                 }
-                let clean: Vec<Option<Track>> = tracks.into_iter().map(Track::clean).collect();
+                let clean: Vec<Option<Track>> = tracks.into_iter().map(queued).collect();
                 // El índice puede correrse si alguna no era válida.
                 let index = clean.iter().take(index).flatten().count();
                 self.entries.clear();
@@ -351,7 +365,7 @@ impl Player {
             }
             Order::Add { tracks, next } => {
                 self.room(tracks.len())?;
-                let tracks: Vec<Track> = tracks.into_iter().filter_map(Track::clean).collect();
+                let tracks: Vec<Track> = tracks.into_iter().filter_map(queued).collect();
                 if !tracks.is_empty() {
                     let first = self.insert(tracks, next);
                     self.at.get_or_insert(first);
@@ -383,6 +397,7 @@ impl Player {
                     let playing = self.current.is_some() && !self.paused;
                     self.at = after.or_else(|| self.entries.first().map(|e| e.key));
                     match after {
+                        _ if self.current.as_ref().is_some_and(Playing::piece) => {}
                         Some(next) if playing => self.play(next, 0, CUT_MS),
                         _ => self.stop(),
                     }
@@ -423,7 +438,12 @@ impl Player {
                     .current
                     .as_ref()
                     .is_none_or(|p| p.deck.look().pos_ms < 3_000);
-                match self.at.and_then(|at| self.before(at)) {
+                let before = match (&self.current, self.at) {
+                    // De un fragmento se vuelve a lo que sonaba.
+                    (Some(playing), at) if playing.piece() => at,
+                    (_, at) => at.and_then(|at| self.before(at)),
+                };
+                match before {
                     Some(key) if early => self.play(key, 0, CUT_MS),
                     _ => match (&self.current, self.at) {
                         (Some(playing), _) => {
@@ -602,6 +622,10 @@ impl Player {
 
     fn open(&mut self, key: u32, at_ms: u64) -> Option<Playing> {
         let track = self.entries.get(self.place(key)?)?.track.clone();
+        Some(self.load(key, track, at_ms))
+    }
+
+    fn load(&mut self, key: u32, track: Track, at_ms: u64) -> Playing {
         self.decks += 1;
         let (sources, wanted) = (self.sources.clone(), track.clone());
         let deck = Deck::open(self.decks, self.net.clone(), at_ms, move || {
@@ -611,12 +635,12 @@ impl Player {
         if let Some(lufs) = self.db.lufs(&track) {
             deck.set_lufs(lufs);
         }
-        Some(Playing {
+        Playing {
             deck,
             key,
             track,
             since: db::unix(),
-        })
+        }
     }
 
     fn play(&mut self, key: u32, at_ms: u64, fade_ms: u32) {
@@ -629,12 +653,16 @@ impl Player {
         let Some(playing) = ready.or_else(|| self.open(key, at_ms)) else {
             return;
         };
+        self.begin(playing, fade_ms);
+        self.at = Some(key);
+    }
+
+    fn begin(&mut self, playing: Playing, fade_ms: u32) {
         self.leave();
         self.output.send(Ctl::Start {
             deck: playing.deck.clone(),
             fade_ms,
         });
-        self.at = Some(key);
         self.current = Some(playing);
         self.paused = false;
         self.told = None;
@@ -643,9 +671,13 @@ impl Player {
     /// Anota lo escuchado y suelta la canción actual. La salida la apaga con
     /// su fundido y la cierra.
     fn leave(&mut self) {
-        let Some(old) = self.current.take() else {
+        // De un fragmento no queda nada.
+        let Some(old) = self.current.take().filter(|p| !p.piece()) else {
             return;
         };
+        if let Some(wave) = old.deck.wave() {
+            self.db.save_wave(&old.track, &wave);
+        }
         let (heard, look) = (old.deck.heard_ms(), old.deck.look());
         let half = if look.dur_ms > 0 {
             look.dur_ms / 2
@@ -791,14 +823,16 @@ impl Player {
 
     /// Terminó la actual: la siguiente, o se acabó la cola.
     fn advance(&mut self) {
+        let piece = self.current.as_ref().is_some_and(Playing::piece);
         match self.at.and_then(|at| self.follow(at, true)) {
-            Some(key) => self.play(key, 0, 0),
-            None => self.stop(),
+            Some(key) if !piece => self.play(key, 0, 0),
+            _ => self.stop(),
         }
     }
 
     fn failed(&mut self, fault: Fault) {
         let track = self.current.as_ref().map(|c| c.track.clone());
+        let piece = self.current.as_ref().is_some_and(Playing::piece);
         self.out.event(Event::Error { fault, track });
         self.failures += 1;
         // Repetir una que falla no lleva a ningún lado.
@@ -806,7 +840,7 @@ impl Player {
             .at
             .and_then(|at| self.follow(at, false).filter(|n| *n != at));
         match next {
-            Some(key) if self.failures < MAX_FAILURES => self.play(key, 0, 0),
+            Some(key) if self.failures < MAX_FAILURES && !piece => self.play(key, 0, 0),
             _ => self.stop(),
         }
     }
@@ -821,7 +855,7 @@ impl Player {
         if let Some(fault) = look.failed.clone().filter(|_| look.empty) {
             return self.failed(fault);
         }
-        if look.live || !look.opened {
+        if look.live || !look.opened || current.piece() {
             return;
         }
         // Lo que de verdad falta por oír, a la velocidad de ahora.
@@ -919,6 +953,11 @@ fn state(track: Option<Track>, look: &Look, status: Status, speed: f32, latency:
         speed,
         now: look.now.clone(),
     }
+}
+
+/// Lo que puede entrar en la cola: un fragmento no.
+fn queued(track: Track) -> Option<Track> {
+    track.clean().filter(|t| t.source != Source::Preview)
 }
 
 fn bad() -> Fault {
@@ -1035,6 +1074,52 @@ mod tests {
         assert_eq!(started(&orders), [id]);
         // Si la salida ya la había metido, su aviso no cambia nada.
         player.note(Note::Chained(id));
+        assert_eq!(title(&player), "B");
+    }
+
+    #[test]
+    fn a_fragment_plays_alone_and_leaves_no_trace() {
+        let (mut player, orders, _) = rig();
+        player.sources.set_previews(Some("US".into()));
+        let queue = Order::SetQueue {
+            tracks: ["A", "B"].map(|n| song(n, n, "Ana")).to_vec(),
+            index: 0,
+            play: true,
+        };
+        player.order(queue).unwrap();
+        let piece = Track {
+            source: Source::Preview,
+            id: "1109731797".into(),
+            title: "Trozo".into(),
+            dur_ms: 30_000,
+            link: "https://music.apple.com/us/song/1109731797".into(),
+            ..song("x", "", "Otra")
+        };
+        player.order(Order::Play(piece.clone(), 0)).unwrap();
+        assert_eq!(title(&player), "Trozo");
+        // Ni en la cola, ni aunque se pida.
+        let more = Order::Add {
+            tracks: vec![piece],
+            next: true,
+        };
+        player.order(more).unwrap();
+        let queue = player.queue();
+        assert_eq!((queue.tracks.len(), queue.index), (2, Some(0)));
+        // Quitar de la cola la que estaba sonando no corta el fragmento.
+        player.order(Order::Remove(0)).unwrap();
+        assert_eq!((title(&player), player.entries.len()), ("Trozo", 1));
+        while !player.current.as_ref().unwrap().deck.look().opened {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        player.watch();
+        assert!(player.next.is_none());
+        // Al acabar se para, y la cola sigue ahí.
+        let id = started(&orders).pop().unwrap();
+        player.note(Note::Ended(id));
+        assert!(player.current.is_none());
+        assert_eq!(player.queue().index, Some(0));
+        assert_eq!(player.db.history(0, 10).unwrap().1, 0);
+        player.order(Order::Resume).unwrap();
         assert_eq!(title(&player), "B");
     }
 

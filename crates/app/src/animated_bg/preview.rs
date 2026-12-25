@@ -115,9 +115,12 @@ mod tests {
     #[test]
     fn previews_are_small_and_move() {
         let art = &catalog::all()[0];
-        assert_eq!(size(packed(art.thumb)), (320, 180));
+        assert_eq!(
+            size(packed(&std::fs::read(&art.thumb).unwrap())),
+            (320, 180)
+        );
         assert_eq!(size(packed(b"roto")), (0, 0));
-        let mut p = Preview::open(&Source::Built(art.video)).unwrap();
+        let mut p = Preview::open(&Source::File(art.video.clone())).unwrap();
         p.step().unwrap();
         assert!(p.moves() && size(p.image()) == (320, 180));
         let first = p.small.px.clone();

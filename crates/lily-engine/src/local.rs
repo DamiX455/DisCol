@@ -9,10 +9,11 @@ use lily_proto::{Answer, Code, Fault, Source, Track};
 use lofty::config::{GlobalOptions, ParseOptions, apply_global_options};
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::probe::Probe;
-use lofty::tag::Accessor;
+use lofty::tag::{Accessor, ItemKey};
 
 use crate::db::{Db, LocalFile};
 use crate::net::Result;
+use crate::sources::{self, Hit};
 
 const KINDS: [&str; 8] = ["mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav"];
 const MAX_FILES: usize = 30_000;
@@ -90,10 +91,10 @@ pub fn scan(db: &Db, path: &str, progress: impl Fn(u32, u32)) -> Result<Answer> 
         let known = db.local_modified(&id);
         if known != Some(modified) {
             match read(&path, id) {
-                Some(track) => {
+                Some(hit) => {
                     added += u32::from(known.is_none());
                     batch.push(LocalFile {
-                        track,
+                        hit,
                         path,
                         modified,
                     });
@@ -135,7 +136,44 @@ fn open(path: &Path, art: bool) -> Option<lofty::file::TaggedFile> {
     .ok()?
 }
 
-fn read(path: &Path, id: String) -> Option<Track> {
+/// Las dos letras de un idioma: las etiquetas traen tres, «spa».
+fn language(text: &str) -> String {
+    const NAMES: [(&str, &str); 24] = [
+        ("spa", "es"),
+        ("eng", "en"),
+        ("por", "pt"),
+        ("fra", "fr"),
+        ("fre", "fr"),
+        ("ita", "it"),
+        ("deu", "de"),
+        ("ger", "de"),
+        ("cat", "ca"),
+        ("glg", "gl"),
+        ("eus", "eu"),
+        ("baq", "eu"),
+        ("nld", "nl"),
+        ("dut", "nl"),
+        ("jpn", "ja"),
+        ("kor", "ko"),
+        ("zho", "zh"),
+        ("chi", "zh"),
+        ("rus", "ru"),
+        ("pol", "pl"),
+        ("swe", "sv"),
+        ("tur", "tr"),
+        ("ara", "ar"),
+        ("hin", "hi"),
+    ];
+    let text = text.trim().to_ascii_lowercase();
+    if text.len() == 2 && text.bytes().all(|b| b.is_ascii_lowercase()) {
+        return text;
+    }
+    let name = NAMES.iter().find(|(long, _)| *long == text);
+    name.map(|(_, short)| (*short).to_owned())
+        .unwrap_or_default()
+}
+
+fn read(path: &Path, id: String) -> Option<Hit> {
     let file = open(path, false)?;
     let tag = file.primary_tag().or_else(|| file.first_tag());
     let text = |value: Option<std::borrow::Cow<'_, str>>| {
@@ -153,7 +191,11 @@ fn read(path: &Path, id: String) -> Option<Track> {
             _ => title = name,
         }
     }
-    Some(Track {
+    let item = |key| tag.and_then(|t| t.get_string(key)).unwrap_or_default();
+    let bpm = [ItemKey::IntegerBpm, ItemKey::Bpm]
+        .into_iter()
+        .find_map(|key| item(key).trim().parse().ok());
+    let track = Track {
         source: Source::Local,
         id,
         title,
@@ -163,6 +205,13 @@ fn read(path: &Path, id: String) -> Option<Track> {
         art: String::new(),
         genre: tag.map(|t| text(t.genre())).unwrap_or_default(),
         link: String::new(),
+    };
+    Some(Hit {
+        year: tag.and_then(|t| t.date()).map_or(0, |d| d.year),
+        bpm: bpm.map_or(0, sources::bpm),
+        language: language(item(ItemKey::Language)),
+        isrc: item(ItemKey::Isrc).to_owned(),
+        ..Hit::from(track)
     })
 }
 
@@ -244,21 +293,53 @@ mod tests {
                 total: 2
             }
         );
-        let found = db.search_local("rio", 5, 0).unwrap();
+        let found = &db.local_hits("rio", 5, 0).unwrap()[0].track;
         assert_eq!(
-            (
-                found[0].title.as_str(),
-                found[0].artist.as_str(),
-                found[0].dur_ms
-            ),
+            (found.title.as_str(), found.artist.as_str(), found.dur_ms),
             ("Río", "Ana", 2000)
         );
-        assert!(!found[0].id.contains("disco"));
-        let (_, file) = db.local(&found[0].id).unwrap();
+        assert!(!found.id.contains("disco"));
+        let (_, file) = db.local(&found.id).unwrap();
         assert_eq!(art(&file).unwrap(), b"imagen");
         fs::remove_file(&file).unwrap();
         scan(&db);
-        assert!(db.search_local("rio", 5, 0).unwrap().is_empty());
+        assert!(db.local_hits("rio", 5, 0).unwrap().is_empty());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_year_the_beat_and_the_language_come_from_the_file() {
+        use lofty::config::WriteOptions;
+        use lofty::tag::{Tag, TagExt, TagType};
+
+        let dir = std::env::temp_dir().join(format!("lily-etiquetas-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cancion.wav");
+        fs::write(&path, wav(1)).unwrap();
+        let mut tag = Tag::new(TagType::Id3v2);
+        tag.set_title("Luz".into());
+        for (key, text) in [
+            (ItemKey::RecordingDate, "1997-05-21"),
+            (ItemKey::IntegerBpm, "128"),
+            (ItemKey::Language, "spa"),
+            (ItemKey::Isrc, "GB-AYE-97-01368"),
+        ] {
+            assert!(tag.insert_text(key, text.into()), "{key:?}");
+        }
+        tag.save_to_path(&path, WriteOptions::default()).unwrap();
+        let hit = read(&path, id(&path)).unwrap().clean().unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            (hit.track.title.as_str(), hit.year, hit.bpm),
+            ("Luz", 1997, 128)
+        );
+        assert_eq!(
+            (hit.language.as_str(), hit.isrc.as_str()),
+            ("es", "GBAYE9701368")
+        );
+        assert_eq!(
+            (language("ENG"), language("xxx")),
+            ("en".into(), String::new())
+        );
     }
 }

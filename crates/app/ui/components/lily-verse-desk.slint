@@ -1,0 +1,68 @@
+// La letra en el escritorio: una ventana propia, sin marco y encima de las
+// demás. Suelta, es una tarjeta que se arrastra; bloqueada, solo quedan las
+// letras y el ratón las atraviesa. Se crea al ponerla y se destruye al
+// quitarla (`open_desk`, en `music/stage.rs`).
+
+import { Theme } from "../theme.slint";
+import { Lily, LilyIcons } from "lily.slint";
+import { LilyStageLook, LilyNowIcons, LilyRound } from "lily-now-parts.slint";
+import { LilyVerseRow } from "lily-verse.slint";
+
+export component LilyDesk inherits Window {
+    // 0 pequeña, 1 mediana, 2 grande.
+    in-out property <int> size: 1;
+    in property <bool> locked;
+    callback drag();
+    callback lock();
+    callback quit();
+    callback resized(int);
+    private property <length> letters: root.size == 0 ? 32px : root.size == 2 ? 62px : 46px;
+    title: @tr("Letra en el escritorio");
+    no-frame: true;
+    always-on-top: true;
+    // Caben dos renglones y la traducción.
+    width: root.letters * 17;
+    height: root.letters * 2.5 + 82px;
+    // Bloqueada, Windows hace invisible este color exacto (`KEY`, en Rust). Es
+    // casi el del borde de las letras: así no les queda un cerco.
+    background: root.locked ? #120c1d : #1c1433;
+    default-font-family: Theme.font-family;
+    private property <bool> has-line: Lily.line-index >= 0 && Lily.line-index < Lily.lines.length;
+    TouchArea {
+        enabled: !root.locked;
+        mouse-cursor: move;
+        pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { root.drag(); } }
+    }
+    if !root.locked: HorizontalLayout {
+        x: 12px;
+        y: 8px;
+        width: parent.width - 20px;
+        height: 32px;
+        spacing: 2px;
+        Text { horizontal-stretch: 1; vertical-alignment: center; overflow: elide; text: Lily.title == "" ? @tr("Arrástrala a su sitio") : @tr("{} · Arrástrala a su sitio", Lily.title); color: #c6bdda; font-family: LilyStageLook.face; font-size: 13px; font-weight: 600; }
+        LilyRound { size: 32px; glyph: 17px; line: LilyNowIcons.minus; name: @tr("Letra más pequeña"); enabled: root.size > 0; clicked => { root.size -= 1; root.resized(root.size); } }
+        LilyRound { size: 32px; glyph: 17px; line: LilyIcons.plus; name: @tr("Letra más grande"); enabled: root.size < 2; clicked => { root.size += 1; root.resized(root.size); } }
+        LilyRound { size: 32px; glyph: 17px; line: LilyNowIcons.lock; name: @tr("Dejar solo la letra; el ratón la atraviesa"); clicked => { root.lock(); } }
+        LilyRound { size: 32px; glyph: 17px; line: LilyIcons.close; name: @tr("Quitar la letra del escritorio"); clicked => { root.quit(); } }
+    }
+    VerticalLayout {
+        x: 14px;
+        y: 42px;
+        width: parent.width - 28px;
+        height: parent.height - 50px;
+        alignment: center;
+        if root.has-line && !(root.locked && Lily.resting): LilyVerseRow {
+            verse: Lily.lines[Lily.line-index];
+            name: Lily.verses[Lily.line-index];
+            size: root.letters;
+            inset: 0px;
+            bare: true;
+        }
+        if !root.has-line && !root.locked: LilyVerseRow {
+            verse: { words: [@tr("Aquí sale la letra")], note: "" };
+            size: root.letters;
+            inset: 0px;
+            bare: true;
+        }
+    }
+}

@@ -26,8 +26,6 @@ use crate::call::Shortcut;
 use crate::call_stats;
 use crate::{AudioSettings, CallCard, CallOverlay, CallTile, CallUi, ChannelItem};
 
-/// Lado del avatar de la rejilla (lógicos); la ventana flotante lo reduce.
-const GRID_AVATAR_SIDE: u32 = 80;
 /// Espera tras perder el foco antes de sacar la ventana flotante: un clic
 /// en el timbre o un menú no la hace parpadear.
 const OVERLAY_DELAY: Duration = Duration::from_millis(450);
@@ -741,7 +739,7 @@ pub(super) fn refresh(ctrl: &Controller) {
         Some(o) if !banner.is_empty() => call_cards::cards(&build_tiles(ctrl, o), None, false),
         _ => Vec::new(),
     };
-    VIEW.with_borrow(|v| sync_model(&v.waiting, waiting));
+    VIEW.with_borrow(|v| call_cards::sync(&v.waiting, waiting));
     ctrl.window.set_call_banner(banner.into());
     tick(ctrl);
     check_overlay(ctrl);
@@ -850,7 +848,7 @@ fn fill_cards(ctrl: &Controller, tiles: &[CallTile]) {
     ctrl.window
         .global::<CallUi>()
         .set_live(call_cards::unwatched(&cards).into());
-    VIEW.with_borrow(|v| sync_model(&v.cards, cards));
+    VIEW.with_borrow(|v| call_cards::sync(&v.cards, cards));
 }
 
 /// «1080p 60 FPS» del vídeo que llega.
@@ -962,6 +960,12 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
         let video = ctrl.video.borrow();
         (video.camera, video.screen)
     };
+    let ringing = s
+        .voice()
+        .call(ch)
+        .map(|c| c.ringing.clone())
+        .unwrap_or_default();
+    let sides = call_cards::face_sides(s.voice().in_channel(ch).count() + ringing.len());
     let mut wanted = Vec::new();
     let mut tile = |user: u64, [mute, deaf, pending, camera, stream]: [bool; 5]| {
         let info = match guild {
@@ -971,18 +975,20 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
         let (name, hash) = info.unwrap_or_else(|| (t!("Alguien").into(), None));
         let mut avatar = slint::Image::default();
         let mut tint = None;
-        if let Some(req) = hash
-            .as_deref()
-            .and_then(|h| voice_avatar_req(user, h, super::visual::call(GRID_AVATAR_SIDE), scale))
-        {
-            match cache.get(&req.key) {
-                Some(px) => {
-                    avatar = px.image();
-                    if ctrl.window.global::<crate::Panes>().get_enhanced() {
-                        tint = avatar_tint::of(&req.key, px);
-                    }
+        // La del tamaño que toca y, mientras llega, la del otro: al entrar la
+        // décima persona nadie se queda sin foto.
+        let reqs = sides
+            .map(|side| voice_avatar_req(user, hash.as_deref()?, super::visual::call(side), scale));
+        for (i, req) in reqs.into_iter().flatten().enumerate() {
+            if let Some(px) = cache.get(&req.key) {
+                avatar = px.image();
+                if ctrl.window.global::<crate::Panes>().get_enhanced() {
+                    tint = avatar_tint::of(&req.key, px);
                 }
-                None => wanted.push(req),
+                break;
+            }
+            if i == 0 {
+                wanted.push(req);
             }
         }
         CallTile {
@@ -1014,11 +1020,6 @@ fn build_tiles(ctrl: &Controller, ch: u64) -> Vec<CallTile> {
         };
         out.push(tile(v.user, [mute, deaf, false, v.video, v.stream]));
     }
-    let ringing = s
-        .voice()
-        .call(ch)
-        .map(|c| c.ringing.clone())
-        .unwrap_or_default();
     for user in pending_users(&ringing, &present) {
         if out.len() >= MAX_TILES {
             break;

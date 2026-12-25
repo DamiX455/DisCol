@@ -1,3 +1,4 @@
+import { TrazoIntro } from "components/trazo.slint";
 import { Glass, Liquid, Slab } from "components/glass.slint";
 export { Liquid }
 import { Weather, HourItem, DayItem, PlaceItem } from "components/weather.slint";
@@ -23,13 +24,16 @@ import { FadeIn } from "theme.slint";
 import { ThemeTransition } from "components/theme-transition.slint";
 import { Backdrop } from "components/backdrop.slint";
 import { Theme } from "theme.slint";
-import { Lily, LilyLook, LilySong, LilyList, LilyHit, LilyFriend, LilyBar, LilyScore, KaraokeRow } from "components/lily.slint";
+import { Lily, LilyLook, LilySong, LilyList, LilyHit, LilyFriend, LilyBar, LilyScore, KaraokeRow, LilyVerse, LilyCard, LilyDraft } from "components/lily.slint";
 import { LilyChip } from "components/lily-player.slint";
 import { LilyLayer, LilyVisit, LilyPeek } from "components/lily-layer.slint";
 import { LilyCards } from "components/lily-card.slint";
 import { LilyPrefs } from "components/lily-settings.slint";
-export { Lily, LilyLook, LilySong, LilyList, LilyHit, LilyFriend, LilyBar, LilyScore, KaraokeRow, LilyCards, LilyPrefs }
+export { Lily, LilyLook, LilySong, LilyList, LilyHit, LilyFriend, LilyBar, LilyScore, KaraokeRow, LilyVerse, LilyCard, LilyDraft, LilyCards, LilyPrefs }
+export { LilyDesk } from "components/lily-verse-desk.slint";
 export { LilyMini } from "lily-mini.slint";
+export { LilyFind, FindItem, FindCredit } from "components/lily-find.slint";
+export { LilyFinder } from "lily-finder.slint";
 import { ServerItem, MiniServer, ChannelItem, SpanItem, ReactionItem, MessageItem, AttachmentItem, EmbedItem, VoiceMember, FileChip, SuggestItem, ProfileView, MemberRow, InviteItem, LilyNote } from "types.slint";
 import { MemberList } from "components/member-list.slint";
 import { EmojiPicker, Selector, PickCell, PickTitle } from "components/selector.slint";
@@ -38,6 +42,7 @@ import { Soundboard, SoundboardPanel, SoundCell } from "components/soundboard.sl
 export { Selector, PickCell, PickTitle, VoiceNotes, Soundboard, SoundCell }
 import { PeoplePicker } from "components/people-picker.slint";
 import { ServerRail } from "components/server-rail.slint";
+import { ServerTurn } from "components/server-turn.slint";
 import { ChannelList } from "components/channel-list.slint";
 import { Sidebar, Splitter } from "components/sidebar.slint";
 export { Sidebar }
@@ -899,6 +904,7 @@ export component AppWindow inherits Window {
         }
 
     columns := Rectangle {
+        visible: !music-layer.fills;
         width: root.content-width;
         // El velo del chat sigue por detrás de la barra que flota.
         if Sidebar.floating && Backdrop.photo > 0 && !root.left-over && !LockOps.shown && !HomeOps.open: Rectangle {
@@ -1497,6 +1503,8 @@ export component AppWindow inherits Window {
                 room: parent.width - 16px;
                 text: root.error-text;
             }
+            // Al cambiar de servidor, la conversación llega girando.
+            ServerTurn { }
         }
     }
     }
@@ -1914,6 +1922,7 @@ export component AppWindow inherits Window {
         y: root.height - self.height - 84px;
     }
 
+    private property <bool> intro-done;
     property <bool> measuring: Settings.shown && Settings.page == 9 && root.season-awake;
     changed measuring => { Resources.measure(root.measuring); }
     Timer {
@@ -1922,7 +1931,7 @@ export component AppWindow inherits Window {
         triggered => { Resources.measure(true); }
     }
     property <bool> hotkeys-open: Settings.shown && Settings.page == 7;
-    out property <bool> greeting-visible: root.greeting-open && root.greeting != "" && !root.covered;
+    out property <bool> greeting-visible: root.greeting-open && root.greeting != "" && !root.covered && root.intro-done;
     if root.greeting-visible: Welcome {
         name: root.greeting;
         x: (root.width - self.width) / 2;
@@ -2005,4 +2014,5 @@ export component AppWindow inherits Window {
         hang-up => { root.hang-up(); }
     }
     if LockOps.shown && root.custom-title: SettingsTitle { y: 0; title: ""; background: transparent; }
+    if !root.intro-done: TrazoIntro { done => { root.intro-done = true; } }
 }

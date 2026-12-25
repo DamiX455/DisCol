@@ -1,7 +1,7 @@
 import { Theme, FadeIn } from "../theme.slint";
 import { FileChip, SuggestItem } from "../types.slint";
 import { Motion } from "motion.slint";
-import { KeyAction, AccentButton, GhostButton, Glyphs, Avatar, FadeImage } from "common.slint";
+import { KeyAction, AccentButton, GhostButton, Glyphs, Avatar, FadeImage, LineIcon } from "common.slint";
 import { VoiceNotes, RecorderBar } from "media.slint";
 import { Spell, SpellMarks, SpellMenu } from "spell.slint";
 import { AttachmentOptions } from "attachment-options.slint";
@@ -16,7 +16,7 @@ component SuggestRow inherits Rectangle {
     callback hovered();
 
     height: 34px;
-    border-radius: Theme.corner(6px);
+    border-radius: Theme.corner(9px);
     background: root.active ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
     accessible-role: list-item;
@@ -107,7 +107,7 @@ component Chip inherits Rectangle {
     border-width: 1px;
     border-color: editor.has-focus ? Theme.accent : Theme.divider;
     animate border-color { duration: Theme.fast; }
-    border-radius: Theme.corner(6px);
+    border-radius: Theme.corner(14px);
     background: Theme.surface-3;
     opacity: 0;
     init => { self.opacity = 1; }
@@ -116,15 +116,15 @@ component Chip inherits Rectangle {
     accessible-label: root.file.name + ", " + root.file.size;
 
     row := HorizontalLayout {
-        padding-left: root.file.thumb.width > 0 ? 4px : 10px;
-        padding-right: 4px;
-        spacing: 6px;
+        padding-left: root.file.thumb.width > 0 ? 5px : 12px;
+        padding-right: 5px;
+        spacing: 8px;
         if root.file.thumb.width > 0: VerticalLayout {
             alignment: center;
             Rectangle {
                 width: 54px;
                 height: 54px;
-                border-radius: 4px;
+                border-radius: Theme.corner(10px);
                 clip: true;
                 Image {
                     width: parent.width;
@@ -276,6 +276,14 @@ export component Composer inherits Rectangle {
         input.set-selection-offsets(pos, pos);
     }
 
+    // La caja se vacía si Rust aceptó el texto: entonces la flecha sale
+    // hacia arriba, a donde va el mensaje.
+    function send() {
+        let editing = root.editing;
+        root.submit(input.text);
+        if !editing && input.text == "" { send-button.launch(); }
+    }
+
     function take-suggestion(i: int) {
         let pos = root.accept-suggestion(i, input.text, input.cursor-position-byte-offset);
         input.set-selection-offsets(pos, pos);
@@ -288,31 +296,42 @@ export component Composer inherits Rectangle {
         padding-right: 16px;
         padding-bottom: 20px;
 
+        // A quién respondes o que estás editando, con su «×».
         if root.reply-author != "" || root.editing: Rectangle {
-            height: 32px;
-            border-top-left-radius: 8px;
-            border-top-right-radius: 8px;
-            background: Theme.card;
-            HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 6px;
-                Text {
-                    horizontal-stretch: 1;
+            height: 38px;
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                height: 32px;
+                width: min(parent.width, what.preferred-width + 74px);
+                border-radius: Theme.corner(16px);
+                background: Theme.surface-3;
+                LineIcon {
+                    x: 12px;
+                    width: 15px;
+                    height: 15px;
+                    weight: 2.2px;
+                    tint: Theme.accent;
+                    commands: root.editing ? "M4 20L5 15L16 4L20 8L9 19Z" : "M9 5L3 11L9 17M3 11H13Q21 11 21 19";
+                }
+                what := Text {
+                    x: 36px;
+                    width: parent.width - 74px;
                     text: root.editing ? @tr("Editando mensaje (Esc para cancelar)") : @tr("Respondiendo a {}", root.reply-author);
                     color: Theme.text-muted;
                     font-size: Theme.font-size-small;
                     vertical-alignment: center;
                     overflow: elide;
                 }
-                VerticalLayout {
-                    alignment: center;
-                    GhostButton {
-                        height: 28px;
-                        width: 28px;
-                        text: "×";
-                        accessible-label: @tr("Cancelar");
-                        clicked => { root.cancel(); }
-                    }
+                GhostButton {
+                    x: parent.width - self.width - 3px;
+                    y: (parent.height - self.height) / 2;
+                    height: 26px;
+                    width: 26px;
+                    border-radius: 13px;
+                    text: "×";
+                    accessible-label: @tr("Cancelar");
+                    clicked => { root.cancel(); }
                 }
             }
         }
@@ -355,7 +374,7 @@ export component Composer inherits Rectangle {
         }
 
         if BigFiles.offer && root.files.length > 0 && !root.locked: Rectangle {
-            border-radius: Theme.corner(8px);
+            border-radius: Theme.corner(14px);
             background: Theme.card;
             VerticalLayout {
                 padding: 12px;
@@ -396,7 +415,7 @@ export component Composer inherits Rectangle {
         if BigFiles.offer && root.files.length > 0 && !root.locked: Rectangle { height: 8px; }
 
         if BigFiles.photo-offer && root.files.length > 0 && !root.locked: Rectangle {
-            border-radius: 8px;
+            border-radius: Theme.corner(14px);
             background: Theme.card;
             VerticalLayout {
                 padding: 12px;
@@ -452,7 +471,7 @@ export component Composer inherits Rectangle {
         // reduce-motion). Flechas para elegir, Tab o Enter para aceptar.
         if root.suggestions.length > 0 && !root.locked: Rectangle {
             height: list.preferred-height + 12px;
-            border-radius: Theme.corner(8px);
+            border-radius: Theme.corner(14px);
             background: Theme.surface-3;
             border-width: 1px;
             border-color: Theme.divider;
@@ -484,14 +503,14 @@ export component Composer inherits Rectangle {
         if root.active && Spell.word != "" && !root.locked: Rectangle { height: 6px; }
 
         if root.locked: Rectangle {
-            height: 44px;
-            border-radius: Theme.corner(8px);
+            height: 48px;
+            border-radius: Theme.corner(24px);
             background: Theme.surface-3.with-alpha(0.5);
             accessible-role: AccessibleRole.text;
             accessible-label: root.locked-text;
             Text {
-                x: 16px;
-                width: parent.width - 32px;
+                x: 20px;
+                width: parent.width - 40px;
                 text: root.locked-text;
                 color: Theme.text-faint;
                 font-size: Theme.font-size;
@@ -504,16 +523,16 @@ export component Composer inherits Rectangle {
             visible: !root.locked;
             property <bool> recording: VoiceNotes.phase > 0 && root.active;
             max-height: root.locked ? 0px : 100000px;
-            min-height: root.locked ? 0px : 44px;
-            preferred-height: min(200px, input.preferred-height + 24px);
-            border-radius: Theme.corner(22px);
+            min-height: root.locked ? 0px : 48px;
+            preferred-height: min(200px, input.preferred-height + 28px);
+            border-radius: Theme.corner(24px);
             drop-shadow-offset-y: 3px;
             drop-shadow-color: Theme.shadow.with-alpha(0.22);
             background: Liquid.on ? transparent : Theme.panel-color(Theme.surface-3, Theme.editor-alpha);
             border-width: Liquid.on ? 0px : 1px;
             border-color: root.too-long ? Theme.danger : input.has-focus ? Theme.accent : transparent;
             animate border-color { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-            if Liquid.on: Glass { tint: Theme.surface-3; radius: Theme.corner(22px); }
+            if Liquid.on: Glass { tint: Theme.surface-3; radius: Theme.corner(24px); }
             if Liquid.on: Rectangle {
                 border-radius: parent.border-radius;
                 border-width: 1px;
@@ -522,7 +541,7 @@ export component Composer inherits Rectangle {
 
             // «+»: adjuntar archivos.
             attach := Rectangle {
-                x: 8px;
+                x: 10px;
                 y: (parent.height - self.height) / 2;
                 width: 28px;
                 height: 28px;
@@ -562,7 +581,7 @@ export component Composer inherits Rectangle {
 
             placeholder := Text {
                 x: 44px;
-                width: max(1px, parent.width - 150px);
+                width: max(1px, parent.width - 154px);
                 text: root.editing ? @tr("Edita el mensaje") : root.files.length > 0 ? @tr("Añade un comentario (opcional)") : root.channel-name == "" ? @tr("Enviar mensaje") : root.group || root.thread ? @tr("Enviar mensaje a {}", root.channel-name) : root.dm ? @tr("Enviar mensaje a @{}", root.channel-name) : @tr("Enviar mensaje a #{}", root.channel-name);
                 color: Liquid.on ? Theme.text-muted : Theme.text-faint;
                 font-size: Theme.font-size;
@@ -573,9 +592,9 @@ export component Composer inherits Rectangle {
 
             scroller := Flickable {
                 x: 44px;
-                y: 12px;
-                width: max(1px, parent.width - 150px - (root.near-limit ? 72px : 0px));
-                height: parent.height - 24px;
+                y: 14px;
+                width: max(1px, parent.width - 154px - (root.near-limit ? 72px : 0px));
+                height: parent.height - 28px;
                 content-height: max(self.height, input.preferred-height);
 
                 // El editor deja pasar el botón derecho.
@@ -660,7 +679,7 @@ export component Composer inherits Rectangle {
                         }
                         if event.text == Key.Return && !event.modifiers.shift {
                             if !root.too-long && (self.text != "" || root.files.length > 0) {
-                                root.submit(self.text);
+                                root.send();
                             }
                             return accept;
                         }
@@ -675,7 +694,7 @@ export component Composer inherits Rectangle {
 
             // Caracteres que quedan (en negativo y en rojo si se pasa).
             if root.near-limit: Text {
-                x: parent.width - self.width - 110px;
+                x: parent.width - self.width - 114px;
                 width: 64px;
                 text: root.max-chars - root.length;
                 accessible-role: AccessibleRole.text;
@@ -689,7 +708,7 @@ export component Composer inherits Rectangle {
 
             // El orden de declaración sigue el recorrido con Tab.
             mic-btn := Rectangle {
-                x: parent.width - self.width - 72px;
+                x: parent.width - self.width - 76px;
                 y: (parent.height - self.height) / 2;
                 width: 28px;
                 height: 28px;
@@ -717,7 +736,7 @@ export component Composer inherits Rectangle {
 
             // Emojis: abre el selector.
             emoji-btn := Rectangle {
-                x: parent.width - self.width - 42px;
+                x: parent.width - self.width - 46px;
                 y: (parent.height - self.height) / 2;
                 width: 28px;
                 height: 28px;
@@ -745,29 +764,46 @@ export component Composer inherits Rectangle {
             }
 
             send-button := Rectangle {
-                x: parent.width - 38px;
+                x: parent.width - 40px;
                 y: (parent.height - self.height) / 2;
                 width: 32px; height: 32px;
                 border-radius: 16px;
+                clip: true;
                 property <bool> ready: !root.locked && !box.recording && !root.too-long && (root.text != "" || root.files.length > 0);
+                property <float> flight: 1;
+                property <bool> flying;
+                animate flight { duration: self.flying ? Motion.pop : 0ms; easing: linear; }
+                function launch() {
+                    if Motion.still || !Theme.enter-messages { return; }
+                    self.flying = false;
+                    self.flight = 0;
+                    self.flying = true;
+                    self.flight = 1;
+                }
+                // Media vuelta sale por arriba; la otra media entra desde abajo.
+                property <float> half: mod(self.flight * 2, 1);
+                property <length> lift: self.flight >= 1 ? 0px : self.flight < 0.5 ? -25px * self.half * self.half : 25px * (1 - Motion.settle(self.half));
                 background: !self.ready ? Theme.card : send-hit.pressed ? Theme.accent-fill-pressed : send-hit.has-hover ? Theme.accent-fill-hover : Theme.accent-fill;
                 animate background { duration: Motion.fast; }
                 accessible-role: button;
                 accessible-enabled: self.ready;
                 accessible-label: root.editing ? @tr("Guardar cambios") : @tr("Enviar mensaje");
-                accessible-action-default => { if self.ready { root.submit(root.text); } }
+                accessible-action-default => { if self.ready { root.send(); } }
                 Path {
+                    y: 7px + parent.lift;
                     width: 18px; height: 18px;
                     viewbox-width: 24; viewbox-height: 24;
                     stroke-width: 2px;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
                     stroke: send-button.ready ? Theme.on-accent : Theme.text-muted;
-                    commands: root.editing ? "M4 12L10 18L21 6" : "M12 21V4M4 12L12 4L20 12";
+                    commands: root.editing ? "M4 12L10 18L21 6" : "M12 20V5M5 12L12 5L19 12";
                 }
-                KeyAction { enabled: send-button.ready; activate => { root.submit(root.text); } }
+                KeyAction { ring: 16px; enabled: send-button.ready; activate => { root.send(); } }
                 send-hit := TouchArea {
                     enabled: send-button.ready;
                     mouse-cursor: pointer;
-                    clicked => { root.submit(root.text); }
+                    clicked => { root.send(); }
                 }
             }
 

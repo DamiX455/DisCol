@@ -5,6 +5,7 @@ import { Theme } from "../theme.slint";
 import { Action, Card, ChipSet, Field, Heading, Hint, Rule, Settings, Toggle } from "settings-controls.slint";
 import { Extras } from "extras.slint";
 import { Lily, LilyLook, LilyIcons, LilyIcon, LilySegment, LilySlide, LilyFigure } from "lily.slint";
+import { LilyFind } from "lily-find.slint";
 
 export global LilyPrefs {
     // 0 reproductor, 1 fuentes, 2 sonido, 3 Lily, 4 amigos, 5 privacidad.
@@ -17,16 +18,15 @@ export global LilyPrefs {
     in-out property <bool> greets: true;
     in-out property <bool> looks: true;
     in-out property <bool> dances: true;
-    in-out property <bool> auto-genre;
-    in-out property <bool> auto-season;
     in-out property <bool> cards: true;
     in-out property <bool> floats: true;
     in-out property <bool> watch: true;
     in-out property <bool> history: true;
     in-out property <bool> duck;
-    in-out property <int> outfit;
-    in-out property <int> extra;
-    in-out property <string> wearing;
+    in-out property <bool> catalog: true;
+    // Con quién se ofrece «Abrir en…», en el orden de `LilyFind.service`.
+    in-out property <[bool]> services: [true, true, true, true];
+    in-out property <int> style;
     in-out property <bool> has-key;
     in-out property <string> hosts;
     in-out property <string> ram;
@@ -34,13 +34,13 @@ export global LilyPrefs {
     // El segundo clic borra.
     in-out property <bool> sure;
     callback toggle(string);
-    // outfit · extra · size · jamendo · clear-history · tab.
+    // style · size · jamendo · service · clear-history · tab.
     callback set(string, int, string);
     pure public function on(key: string) -> bool {
         return key == "colors" ? self.colors : key == "resume" ? self.resume : key == "idle" ? self.idle : key == "peek" ? self.peek
             : key == "still" ? self.still : key == "greets" ? self.greets : key == "looks" ? self.looks : key == "dances" ? self.dances
-            : key == "auto-genre" ? self.auto-genre : key == "auto-season" ? self.auto-season : key == "cards" ? self.cards
-            : key == "floats" ? self.floats : key == "watch" ? self.watch : key == "history" ? self.history : key == "duck" ? self.duck : false;
+            : key == "cards" ? self.cards
+            : key == "floats" ? self.floats : key == "watch" ? self.watch : key == "history" ? self.history : key == "duck" ? self.duck : key == "catalog" ? self.catalog : false;
     }
 }
 
@@ -80,9 +80,33 @@ component PlayerTab inherits VerticalLayout {
         Hint { text: @tr("Si la ventana es estrecha, ocupa todo el sitio."); }
     }
     Card {
+        Heading { text: @tr("Sonando"); }
+        Toggle { label: @tr("Fondo vivo con los colores de la carátula"); checked: Lily.living; toggled => { LilyPrefs.toggle("living"); } }
+        Hint { text: @tr("Se mueve muy despacio, y solo mientras lo miras."); }
+        Rule { }
+        Toggle { label: @tr("Bordes que laten con los graves"); checked: Lily.edges; toggled => { LilyPrefs.toggle("edges"); } }
+        Hint { text: @tr("Nunca más de tres veces por segundo."); }
+        Rule { }
+        Toggle { label: @tr("Aspecto según el género"); checked: Lily.by-genre; toggled => { LilyPrefs.toggle("by-genre"); } }
+        Hint { text: @tr("Cambian el color, el ritmo y el grosor de la letra."); }
+        Rule { }
+        Toggle { label: @tr("Letra en el escritorio"); checked: Lily.desk; toggled => { Lily.act("desk", Lily.desk ? 0 : 1, ""); } }
+        Hint { text: @tr("Una ventana aparte con la línea que suena. Con un juego o un vídeo a pantalla completa se quita sola."); }
+    }
+    Card {
         Heading { text: @tr("Mini reproductor"); }
         Toggle { label: @tr("Mini reproductor flotante"); checked: Lily.mini; toggled => { Lily.command("mini"); } }
         Hint { text: @tr("Siempre a la vista, encima de las demás ventanas. No quita el foco a lo que estés haciendo y recuerda dónde lo dejas."); }
+    }
+    Card {
+        Heading { text: @tr("Buscador flotante"); }
+        Hint { text: @tr("Una ventana pequeña para poner una canción sin abrir DisCol. Sale con un atajo del teclado; de fábrica no tiene ninguno."); }
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: LilyFind.shortcut != "" ? @tr("Atajo: {}", LilyFind.shortcut) : @tr("Sin atajo"); color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            Action { width: self.preferred-width; label: LilyFind.shortcut != "" ? @tr("Cambiar el atajo") : @tr("Elegir un atajo"); clicked => { Settings.go(7); } }
+            Action { width: self.preferred-width; label: @tr("Abrir ahora"); clicked => { Lily.act("finder", 0, ""); } }
+        }
     }
     Card {
         Heading { text: @tr("Al abrir y al parar"); }
@@ -111,11 +135,29 @@ component SourceLine inherits Rectangle {
 component SourcesTab inherits VerticalLayout {
     spacing: 14px;
     Card {
+        Heading { text: @tr("El buscador"); }
+        Switch { key: "catalog"; label: @tr("Buscar en los catálogos públicos"); hint: @tr("Títulos, artistas, álbumes y novedades de MusicBrainz, ListenBrainz y Apple, sin cuenta. Les llega lo que buscas, y a Apple también tu país. Apagado, solo se busca en las fuentes de abajo y en tu disco."); }
+        Rule { }
+        Text { text: @tr("Lo que aquí no suena, abrirlo en"); color: Theme.text; font-weight: Theme.weight-title; }
+        FlexboxLayout {
+            flex-wrap: wrap;
+            spacing: 8px;
+            for on[i] in LilyPrefs.services: Action { width: self.preferred-width; label: LilyFind.service(i); active: on; accessible-checkable: true; accessible-checked: on; clicked => { LilyPrefs.set("service", i, ""); } }
+        }
+        if !LilyPrefs.services[2] && LilyPrefs.catalog: Hint { text: @tr("Sin Apple Music tampoco se le pregunta, y el buscador encuentra menos."); }
+    }
+    Card {
         Heading { text: @tr("De dónde sale la música"); }
-        Hint { text: @tr("LilyMusic usa fuentes abiertas y tu propia música: sin anuncios y sin cuenta. Por eso la mayoría de los éxitos comerciales no están."); }
+        Hint { text: @tr("Lo que suena entero aquí sale de fuentes abiertas y de tu propia música: sin anuncios y sin cuenta. De lo demás se ven los datos y dónde abrirlo."); }
         SourceLine { source: 0; about: @tr("Artistas independientes que suben su propia música."); }
         Rule { }
         SourceLine { source: 2; about: @tr("Grabaciones con permiso: sellos libres, conciertos y música clásica."); }
+        Rule { }
+        SourceLine { source: 5; about: @tr("Canciones y remezclas con licencia libre, hechas entre músicos."); }
+        Rule { }
+        SourceLine { source: 6; about: @tr("Clásica y grabaciones antiguas de la mediateca de Wikipedia."); }
+        Rule { }
+        SourceLine { source: 7; about: @tr("El servidor open.audio: solo lo que lleva licencia libre."); }
         Rule { }
         SourceLine { source: 3; about: @tr("Emisoras en directo de todo el mundo. No se pueden adelantar."); }
         Rule { }
@@ -172,20 +214,13 @@ component LilyTab inherits VerticalLayout {
             if !Lily.shown: Hint { text: @tr("Lily está oculta."); horizontal-alignment: center; vertical-alignment: center; }
         }
         Toggle { prominent: true; label: @tr("Mostrar a Lily"); checked: Lily.shown; toggled => { LilyPrefs.toggle("shown"); } }
-        Hint { text: @tr("Baila con el ritmo de la canción, se sienta en la carátula si la pausas y se duerme si pasan 5 minutos sin música. Tócala: tiene tres reacciones."); }
+        Hint { text: @tr("Baila con el ritmo de la canción, se sienta en la carátula si la pausas y se duerme si pasan 5 minutos sin música. Tócala: tiene cuatro reacciones."); }
         Level { label: @tr("Tamaño"); low: 60; high: 130; step: 5; enabled: Lily.shown; value: Lily.scale * 100; said: round(Lily.scale * 100) + " %"; set(v) => { LilyPrefs.set("size", round(v), ""); } }
     }
     if Lily.shown: Card {
-        Heading { text: @tr("Armario"); }
-        if LilyPrefs.wearing != "": Hint { text: LilyPrefs.wearing; }
-        Hint { text: @tr("Traje"); }
-        ChipSet { options: [@tr("De casa"), @tr("Rock"), @tr("Lo-fi"), @tr("Electrónica"), @tr("Clásica"), @tr("Navidad"), @tr("Halloween"), @tr("Verano")]; current: LilyPrefs.outfit; picked(i) => { LilyPrefs.set("outfit", i, ""); } }
-        Hint { text: @tr("Peinado y accesorios"); }
-        ChipSet { options: [@tr("Nada"), @tr("Coleta"), @tr("Trenzas"), @tr("Gafas"), @tr("Gorro"), @tr("Auriculares"), @tr("Lazo")]; current: LilyPrefs.extra; picked(i) => { LilyPrefs.set("extra", i, ""); } }
-        Hint { text: @tr("Los peinados y accesorios van con la ropa de casa y en las poses principales; con otro traje se guardan hasta que vuelva a la suya."); }
-        Rule { }
-        Switch { key: "auto-genre"; label: @tr("Cambiarse según el género de la canción"); }
-        Switch { key: "auto-season"; label: @tr("Trajes de temporada: Navidad, Halloween y verano"); hint: @tr("Si coinciden los dos, manda la temporada."); }
+        Heading { text: @tr("Cómo baila"); }
+        ChipSet { options: [@tr("Según la canción"), @tr("Normal"), @tr("Gótico"), @tr("Industrial"), @tr("Metal")]; current: LilyPrefs.style; picked(i) => { LilyPrefs.set("style", i, ""); } }
+        Hint { text: @tr("Según la canción, elige por el género y la energía, y va cambiando de baile al ritmo."); }
     }
     if Lily.shown: Card {
         Heading { text: @tr("Qué hace"); }
@@ -224,7 +259,8 @@ component PrivacyTab inherits VerticalLayout {
     }
     Card {
         Heading { text: @tr("Historial"); }
-        Switch { key: "history"; label: @tr("Guardar lo que escuchas en este PC"); hint: @tr("Sirve para «Seguir escuchando», el resumen del mes y tu código de gustos. No sale de aquí."); }
+        Switch { key: "history"; label: @tr("Guardar lo que escuchas en este PC"); hint: @tr("Sirve para los accesos de Inicio, las mezclas, el resumen del mes y tu código de gustos."); }
+        if LilyPrefs.history: Hint { text: LilyPrefs.catalog ? @tr("La lista no sale de aquí. Para avisarte de novedades, a MusicBrainz se le pregunta por los artistas que más oyes: solo sus nombres. Se evita apagando los catálogos en «Fuentes».") : @tr("La lista no sale de aquí."); }
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
@@ -234,7 +270,7 @@ component PrivacyTab inherits VerticalLayout {
     }
     Card {
         Heading { text: @tr("Con quién habla el motor"); }
-        Hint { text: @tr("Solo con las fuentes activas, con LRCLIB para la letra y con el servicio de la lista que importes. Sin analíticas."); }
+        Hint { text: @tr("Solo con las fuentes y los catálogos encendidos, con LRCLIB para la letra y con el servicio de la lista que importes. Sin analíticas."); }
         if LilyPrefs.hosts != "": Hint { text: @tr("En esta sesión: {}", LilyPrefs.hosts); color: Theme.text; }
     }
 }

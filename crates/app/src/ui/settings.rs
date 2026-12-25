@@ -8,12 +8,16 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::{Controller, current, show_main};
 // El global de Slint; `prefs::AppPrefs` es lo guardado.
 use crate::prefs::{self, AppPrefs};
-use crate::{AppPrefs as PrefsUi, Theme};
+use crate::theme_image;
+use crate::{AppPrefs as PrefsUi, AppWindow, Settings, Theme};
+
+#[path = "settings_search.rs"]
+mod search;
 
 thread_local! {
     /// Solo el arranque con el token guardado puede quedarse en la bandeja.
@@ -35,7 +39,90 @@ pub(super) fn connect(ctrl: &Rc<Controller>) {
     let on = with.clone();
     g.on_toggle(move |k| on(&|c| toggle(c, &k)));
     g.on_zoom_step(move |d| with(&|c| zoom(c, d)));
+    search_and_image(w);
     fill(ctrl);
+}
+
+/// Buscador de opciones y «Tema desde una imagen» (global `Settings`;
+/// guardar y deshacer los temas los pone `plugins/themes.rs`).
+fn search_and_image(w: &AppWindow) {
+    let g = w.global::<Settings>();
+    let weak = w.as_weak();
+    g.on_find(move |query, entries| {
+        let Some(w) = weak.upgrade() else { return };
+        let rows: Vec<(SharedString, SharedString)> = entries
+            .iter()
+            .map(|e| {
+                (
+                    e.row_data(0).unwrap_or_default(),
+                    e.row_data(1).unwrap_or_default(),
+                )
+            })
+            .collect();
+        let rows: Vec<(&str, &str)> = rows.iter().map(|(n, m)| (n.as_str(), m.as_str())).collect();
+        let found = search::rank(&query, &rows);
+        w.global::<Settings>()
+            .set_found(ModelRc::new(VecModel::from(found)));
+    });
+    let weak = w.as_weak();
+    g.on_image_pick(move || {
+        if let Some(w) = weak.upgrade() {
+            pick_theme_image(&w);
+        }
+    });
+}
+
+fn pick_theme_image(w: &AppWindow) {
+    let owner = crate::system::native_hwnd(w.window());
+    let weak = w.as_weak();
+    let opened = crate::files::pick_image(owner, t!("Elegir una imagen"), move |path| {
+        let Some(path) = path else { return };
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            let s = w.global::<Settings>();
+            s.set_image_name(name.into());
+            s.set_image_state(1);
+        });
+        // Aquí, en el hilo del selector: nunca en el de la interfaz.
+        let result = crate::images::catch_decode(|| theme_image::from_file(&path))
+            .unwrap_or(Err(theme_image::Error::Decode));
+        let _ = weak.upgrade_in_event_loop(move |w| show_theme(&w, result));
+    });
+    if !opened {
+        show_theme(w, Err(theme_image::Error::Open));
+    }
+}
+
+fn show_theme(w: &AppWindow, result: Result<theme_image::Pair, theme_image::Error>) {
+    use theme_image::Error;
+    let s = w.global::<Settings>();
+    match result {
+        Ok(pair) => {
+            let sample = |colors: [theme_image::Rgb; 8]| {
+                let colors = colors.map(|[r, g, b]| slint::Color::from_rgb_u8(r, g, b));
+                ModelRc::new(VecModel::from(colors.to_vec()))
+            };
+            s.set_image_dark_swatch(sample(pair.dark.swatch));
+            s.set_image_light_swatch(sample(pair.light.swatch));
+            s.set_image_dark(pair.dark.css.into());
+            s.set_image_light(pair.light.css.into());
+            s.set_image_state(2);
+        }
+        Err(e) => {
+            let text = match e {
+                Error::Open => t!("No se pudo abrir la imagen."),
+                Error::TooBig => {
+                    t!("La imagen es demasiado grande: como mucho 20 MB y 20 megapíxeles.")
+                }
+                Error::Decode => t!("Ese archivo no es una imagen que DisCol pueda leer."),
+            };
+            s.set_image_error(text.into());
+            s.set_image_state(3);
+        }
+    }
 }
 
 /// Movimiento reducido: lo pide Windows o el ajuste.

@@ -340,6 +340,8 @@ settings! {
     gray_servers, get_gray_servers, set_gray_servers, bool, false..=true;
     vision, get_vision, set_vision, i32, 0..=3;
     movement, get_movement, set_movement, i32, 0..=2;
+    motion_level, get_motion_level, set_motion_level, i32, 0..=1;
+    logo_intro, get_logo_intro, set_logo_intro, bool, false..=true;
     enter_messages, get_enter_messages, set_enter_messages, bool, false..=true;
     switch_channels, get_switch_channels, set_switch_channels, bool, false..=true;
     open_popups, get_open_popups, set_open_popups, bool, false..=true;
@@ -470,9 +472,9 @@ fn resize(c: &Controller, next: Sizes) {
                 .iter()
                 .any(|&side| scaled(side, scale) == u32::from(*s)))
                 || (old.call != next.call
-                    && [old.call, (old.call * 80 + 32) / 64]
+                    && [64, 80, 130]
                         .iter()
-                        .any(|&side| scaled(side, scale) == u32::from(*s)))
+                        .any(|base| scaled((old.call * base + 32) / 64, scale) == u32::from(*s)))
         }
         _ => false,
     };
@@ -665,6 +667,22 @@ mod tests {
             (t.get_fast(), t.get_normal(), t.get_motion_duration()),
             (0, 0, 0)
         );
+    }
+
+    #[test]
+    fn motion_level_and_logo_intro_are_saved() {
+        i_slint_backend_testing::init_no_event_loop();
+        let w = AppWindow::new().unwrap();
+        let t = w.global::<Theme>();
+        load(&t, "movement=2\n");
+        assert_eq!(t.get_motion_level(), 0);
+        assert!(t.get_logo_intro());
+        load(&t, "motion_level=1\nlogo_intro=false\nmotion_level=7");
+        assert_eq!(t.get_motion_level(), 1);
+        assert!(!t.get_logo_intro());
+        assert!(t.invoke_curve(0.8) <= 1.0);
+        let saved = encode(&t);
+        assert!(saved.contains("motion_level=1") && saved.contains("logo_intro=false"));
     }
 
     #[test]

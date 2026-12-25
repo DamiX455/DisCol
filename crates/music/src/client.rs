@@ -284,6 +284,17 @@ pub fn patience(cmd: &Cmd) -> Duration {
         | Cmd::Export { .. }
         | Cmd::Stats { .. }
         | Cmd::Duplicates { .. }
+        | Cmd::CatalogSearch(_)
+        | Cmd::CatalogSong { .. }
+        | Cmd::CatalogArtist { .. }
+        | Cmd::CatalogAlbum { .. }
+        | Cmd::CatalogFresh { .. }
+        | Cmd::CatalogOpenLink { .. }
+        | Cmd::CatalogArt { .. }
+        | Cmd::CatalogList { .. }
+        | Cmd::Wave { .. }
+        | Cmd::LyricsGet { .. }
+        | Cmd::LyricsSet { .. }
         | Cmd::Devices => 120,
         _ => 30,
     })
@@ -518,6 +529,43 @@ mod tests {
         assert_eq!(reply, Message::Reply(Reply::new(3, Ok(Answer::Done))));
         let event: Message = serde_json::from_str(r#"{"event":"ready","version":1}"#).unwrap();
         assert_eq!(event, Message::Event(Event::Ready { version: 1 }));
+    }
+
+    /// El hilo que lee tiene poca pila, y una página de artista es grande.
+    #[test]
+    fn the_biggest_answer_fits_in_the_reader() {
+        use lily_proto::{AlbumCard, Artist, Service, Site, Song};
+        let long = "ñ".repeat(200);
+        let song = Song {
+            title: long.clone(),
+            artist: long.clone(),
+            sites: Service::ALL
+                .map(|service| Site::Outside {
+                    service,
+                    url: format!("https://example.org/{long}"),
+                    exact: true,
+                })
+                .to_vec(),
+            ..Song::default()
+        };
+        let album = AlbumCard {
+            title: long.clone(),
+            sites: song.sites.clone(),
+            ..AlbumCard::default()
+        };
+        let page = Artist {
+            top: vec![song; 80],
+            albums: vec![album; 200],
+            ..Artist::default()
+        };
+        let sent = Message::Reply(Reply::new(3, Ok(Answer::Artist(page))));
+        let line = serde_json::to_vec(&sent).unwrap();
+        assert!(line.len() < MAX_LINE, "{}", line.len());
+        let thread = std::thread::Builder::new().stack_size(256 * 1024);
+        let read = thread
+            .spawn(move || serde_json::from_slice::<Message>(&line).unwrap() == sent)
+            .unwrap();
+        assert!(read.join().unwrap());
     }
 
     /// Un programa cualquiera que lee su entrada sirve para probar el trato:

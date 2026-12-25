@@ -6,9 +6,11 @@
 //! bucle de eventos y las órdenes salen por una cola que no espera.
 
 pub(crate) mod library;
+mod palette;
 mod prefs;
 mod share;
 mod stage;
+mod verse_fx;
 mod words;
 
 use std::{
@@ -30,6 +32,8 @@ use library::Library;
 use prefs::{Prefs, Saved};
 use stage::Stage;
 use words::Words;
+#[allow(unused_imports)] // los usa quien tiene el micrófono
+pub(crate) use words::{on_mic, voice};
 
 /// Con alguien hablando, la música baja hasta aquí.
 const DUCK: f32 = 0.25;
@@ -261,6 +265,10 @@ pub(crate) fn source_name(source: Source) -> &'static str {
         Source::Archive => "Internet Archive",
         Source::Radio => t!("Radios"),
         Source::Local => t!("Tu música"),
+        Source::Ccmixter => "ccMixter",
+        Source::Commons => t!("Wikimedia Commons"),
+        Source::Funkwhale => t!("Funkwhale"),
+        Source::Preview => t!("Apple Music"),
     }
 }
 
@@ -288,7 +296,13 @@ pub fn bind(w: &AppWindow) {
     MUSIC.with(|slot| *slot.borrow_mut() = Some(m));
     connect(&w.global::<Lily>(), false);
     let g = w.global::<LilyPrefs>();
-    g.on_toggle(|key| with(move |m| m.toggle_pref(&key)));
+    g.on_toggle(|key| {
+        with(move |m| {
+            if !m.now_pref(&key) {
+                m.toggle_pref(&key);
+            }
+        });
+    });
     g.on_set(|name, n, text| {
         let text = text.chars().take(200).collect::<String>();
         with(move |m| m.set_pref(&name, n, &text));
@@ -309,8 +323,14 @@ fn connect(g: &Lily<'_>, mini: bool) {
         return;
     }
     g.on_act(|name, n, text| {
-        let text = text.chars().take(2_000).collect::<String>();
-        with(move |m| m.act(&name, n, &text));
+        // Al editor se le puede pegar una letra entera.
+        let most = if name == "draft-read" { 60_000 } else { 2_000 };
+        let text = text.chars().take(most).collect::<String>();
+        with(move |m| {
+            if !m.now_act(&name, n, &text) {
+                m.act(&name, n, &text);
+            }
+        });
     });
     g.on_song(|list, i, action| {
         let i = usize::try_from(i).unwrap_or(usize::MAX);
@@ -329,9 +349,15 @@ fn connect(g: &Lily<'_>, mini: bool) {
     });
 }
 
+/// El atajo del buscador flotante: lo abre o lo cierra.
+pub fn find_window() {
+    with(Music::toggle_finder);
+}
+
 /// Se cierra la sesión o la app: guarda la cola y despide al motor.
 pub fn shutdown() {
-    if let Some(m) = MUSIC.with(|slot| slot.try_borrow_mut().ok()?.take()) {
+    if let Some(mut m) = MUSIC.with(|slot| slot.try_borrow_mut().ok()?.take()) {
+        m.close_finder();
         m.save_queue();
         m.prefs.save();
         if let Some(mini) = &m.mini {
@@ -373,7 +399,10 @@ pub fn cursor(x: f32, y: f32) {
 
 /// Cambiaron los colores de la ventana.
 pub fn recolor() {
-    with(|m| m.recolor_mini());
+    with(|m| {
+        m.recolor_mini();
+        m.wake_lily();
+    });
 }
 
 /// La tecla del pánico: ni suena ni se ve nada hasta volver.
@@ -387,6 +416,7 @@ pub fn veil(on: bool) {
         m.veiled = on;
         if on {
             m.close_mini();
+            m.close_finder();
         } else {
             m.open_mini();
         }
@@ -583,6 +613,7 @@ impl Music {
             jamendo_client_id: prefs::jamendo(),
             history: Some(p.history),
         });
+        self.tell(self.catalog_config());
         self.send_volume();
         self.tell(Cmd::Eq { bands: p.eq });
         self.send_effect();
@@ -745,13 +776,15 @@ impl Music {
                 self.order(Cmd::Pause);
             }
             self.close_mini();
+            self.close_finder();
         } else {
             if std::mem::take(&mut self.hushed) {
                 self.play();
             }
             self.open_mini();
         }
-        self.look();
+        // Mira si alguien la ve, y quita la letra del escritorio.
+        self.verse(true);
     }
 
     /// Nadie escucha: cierra el motor pasado un rato.
@@ -830,8 +863,19 @@ impl Music {
             } => self.state(track, (pos_ms, dur_ms), playing, status, speed, now),
             Event::Beat { bpm, phase, energy } => self.beat(bpm, phase, energy),
             Event::Bands { bands } => self.bands(&bands),
-            Event::Queue(queue) => self.queue_changed(queue),
-            Event::Results { search, tracks, .. } => self.some_results(search, tracks),
+            Event::Queue(queue) => {
+                self.queue_changed(queue);
+                self.wake_lily();
+            }
+            Event::Results {
+                search,
+                tracks,
+                found,
+                ..
+            } => match found {
+                Some(found) => self.some_found(search, *found),
+                None => self.some_results(search, tracks),
+            },
             Event::Progress { order, done, total } => {
                 self.waiting.renew(order, Instant::now());
                 self.progress(order, done, total);
@@ -1295,6 +1339,7 @@ impl Music {
         if let Some(mini) = &self.mini {
             f(&mini.global::<Lily>());
         }
+        self.finder_lily(&f);
     }
 
     /// Lee algo de la ventana; `or`, si ya no está.

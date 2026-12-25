@@ -1,8 +1,9 @@
-- LilyMusic, el reproductor propio de DisCol: sin anuncios, sin cuentas y sin navegador. Suena desde Audius, Internet Archive, miles de radios y tus propios archivos. YouTube Music se retira. Buena parte de la música comercial no está en las fuentes libres.
-- Listas, importar por enlace (Spotify, Deezer, Apple Music) y exportar, canciones repetidas, letra, karaoke, modo cine, ecualizador, cola que se arrastra, resumen del mes y mini reproductor flotante.
-- Lily baila con el ritmo, se sienta en pausa, se duerme, canta en el karaoke y cambia de ropa según la música. Tiene armario, y se puede dejar quieta o esconder.
-- Música con amigos: escuchar a la vez, modo DJ, votar la siguiente, tarjetas de canción, listas compartidas, compatibilidad y adivina la canción.
-- 14 fondos nuevos en vídeo, todos dentro de la app: no se descarga ninguno. También puedes usar un vídeo o una imagen tuya. Los fondos de la galería anterior se retiran; los que importaste siguen ahí.
-- Liquid Glass, barra lateral flotante, inicio con widgets, vista previa de un chat al mantener pulsado, clima de tu ciudad y pantalla de bloqueo con PIN.
-- Cada cosa tiene su apartado en Ajustes y se puede apagar.
-- Más de 40 fallos corregidos antes de publicar.
+- LilyMusic nueva de arriba abajo: Inicio con mezclas para cada hora y novedades, páginas de artista y álbum con créditos, barra que se encoge y reproductor flotante.
+- Buscador nuevo: una fila por canción, la original primero, con filtros y etiquetas de directo, remix o versión. Antes de pulsar se lee si suena aquí o solo fuera. Buena parte de la música comercial solo se puede abrir en su servicio.
+- Dos fuentes libres más: Wikimedia Commons y Funkwhale. Cada canción lleva su autor y su licencia.
+- Sonando: carrusel de carátulas, fondo con los colores de la canción, letra que crece palabra a palabra con traducción si la hay, cinco estilos, karaoke con puntos, ambiente con reloj, letra en el escritorio y editor de letra.
+- Lily nueva, con otro aspecto: baila según el género, canta, se sienta, se duerme y reacciona de cuatro formas. Los trajes y peinados anteriores se retiran.
+- Chat con más aire, imágenes en mosaico y mensajes que salen de la caja de texto. Llamadas con escenario: quien habla se destaca con luz.
+- Una sola familia de animaciones, con tres niveles: completo, suave y sin movimiento. El logo se dibuja al abrir; un clic lo salta y se puede apagar.
+- Ajustes por grupos, con un buscador que te lleva a la opción. Temas a partir de una imagen tuya, perfiles con el color del avatar y sonidos propios. Los de antes siguen en «Anteriores».
+- Galería de fondos en vídeo nueva, con 21 bucles que vienen en el instalador. Los 14 anteriores se retiran; los que importaste siguen ahí.

@@ -1,0 +1,137 @@
+// Buscador flotante (6): una ventana pequeña que sale con su atajo, se escribe
+// y se pone la canción sin abrir DisCol. Escape o cambiar de ventana la
+// cierra. Se crea al mostrarla y se destruye al ocultarla.
+
+import { Theme } from "theme.slint";
+import { ListView } from "std-widgets.slint";
+import { Motion } from "components/motion.slint";
+import { SearchToggle } from "components/morph.slint";
+import { Lily, LilyLook, LilyText, LilySpinner } from "components/lily.slint";
+import { LilyFind, FindLook, FindRow, FindScene } from "components/lily-find.slint";
+
+export component LilyFinder inherits Window {
+    title: @tr("Buscar en LilyMusic");
+    width: 570px;
+    height: 456px;
+    no-frame: true;
+    always-on-top: true;
+    background: FindLook.island.with-alpha(1);
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.font-size;
+    default-font-weight: Theme.weight;
+    callback drag();
+    callback leave();
+    // La búsqueda entera, en la ventana de DisCol.
+    callback expand();
+
+    private property <int> count: LilyFind.songs.length;
+    private property <int> at: clamp(LilyFind.at, 0, max(0, root.count - 1));
+    // La franja de abajo: de quién son los datos, y verlo todo.
+    private property <length> foot: 34px * FindLook.zoom;
+    private property <float> here;
+    animate here { duration: Motion.page; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => { root.here = 1; input.focus(); }
+    function pick(i: int) { if root.count > 0 { Lily.song("quick", i, "play"); } }
+    function step(by: int) { LilyFind.at = clamp(root.at + by, 0, max(0, root.count - 1)); LilyFind.fold(); }
+
+    Rectangle {
+        x: parent.width * 0.5 - self.width / 2;
+        y: -self.height * 0.72;
+        width: 560px;
+        height: 560px;
+        background: @radial-gradient(circle, Lily.tint.with-alpha(Theme.light ? 0.26 : 0.34) 0%, Lily.tint.with-alpha(0) 70%);
+    }
+    // Se arrastra por cualquier hueco.
+    TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { root.drag(); } } }
+
+    box := Rectangle {
+        x: 12px;
+        y: 12px - (1 - root.here) * 6px;
+        width: parent.width - 24px;
+        height: 52px;
+        border-radius: 16px;
+        background: LilyLook.glass-hover;
+        border-width: Theme.light || Theme.contrast ? 1px : 0px;
+        border-color: LilyLook.line;
+        SearchToggle { x: 9px; size: 36px; open: Lily.query != ""; ink: LilyLook.ink; toggled => { if Lily.query != "" { Lily.query = ""; Lily.act("quick", 0, ""); } input.focus(); } }
+        area := Rectangle {
+            x: 50px;
+            width: parent.width - self.x - 44px;
+            clip: true;
+            if Lily.query == "": LilyText { x: 0px; width: parent.width; text: @tr("Canción, artista, álbum o un enlace"); color: LilyLook.muted; font-size: 18px; }
+            input := TextInput {
+                property <length> caret;
+                x: min(0px, max(area.width - self.width, area.width / 2 - self.caret));
+                width: max(area.width, self.preferred-width + 2px);
+                height: 100%;
+                text <=> Lily.query;
+                vertical-alignment: center;
+                single-line: true;
+                color: LilyLook.ink;
+                font-size: 18px;
+                selection-background-color: LilyLook.violet;
+                selection-foreground-color: white;
+                accessible-role: text-input;
+                accessible-label: @tr("Buscar música");
+                cursor-position-changed(p) => { self.caret = p.x; }
+                edited => { LilyFind.at = 0; Lily.act("quick", 0, Lily.query); }
+                accepted => { root.pick(root.at); }
+                key-pressed(e) => {
+                    if e.text == Key.Escape { if LilyFind.open-at >= 0 { LilyFind.fold(); } else { root.leave(); } return accept; }
+                    if e.text == Key.DownArrow { root.step(1); return accept; }
+                    if e.text == Key.UpArrow { root.step(-1); return accept; }
+                    if e.text == Key.PageDown { root.step(5); return accept; }
+                    if e.text == Key.PageUp { root.step(-5); return accept; }
+                    if e.text == Key.Return && e.modifiers.control { root.expand(); return accept; }
+                    return reject;
+                }
+            }
+        }
+        if LilyFind.searching: Rectangle { x: parent.width - 36px; width: 18px; height: 18px; LilySpinner { width: 18px; height: 18px; } }
+    }
+
+    if root.count > 0: list := ListView {
+        x: 12px;
+        y: 72px;
+        width: parent.width - 24px;
+        height: parent.height - self.y - root.foot;
+        opacity: root.here;
+        horizontal-scrollbar-policy: always-off;
+        vertical-scrollbar-policy: always-off;
+        private property <int> at: root.at;
+        private property <length> step: FindLook.row + 5px;
+        changed at => {
+            if self.at * self.step < -self.content-y { self.content-y = -self.at * self.step; }
+            else if (self.at + 1) * self.step > self.visible-height - self.content-y { self.content-y = min(0px, self.visible-height - (self.at + 1) * self.step); }
+        }
+        for item[i] in LilyFind.songs: Rectangle {
+            height: row.height + 5px;
+            row := FindRow { y: 0px; width: 100%; item: item; list: "quick"; index: i; ring: root.at == i; linked: false; simple: true; hint: root.at == i && item.here != "" ? @tr("Intro para oír") : ""; }
+        }
+    }
+    if root.count == 0: Rectangle {
+        y: 72px;
+        height: parent.height - self.y - root.foot;
+        opacity: root.here;
+        FindScene {
+            width: parent.width - 60px;
+            kind: LilyFind.searching ? 3 : LilyFind.offline ? 2 : Lily.query == "" ? 0 : 1;
+            title: LilyFind.searching ? @tr("Buscando…") : LilyFind.offline ? @tr("Sin conexión") : Lily.query == "" ? @tr("Escribe lo que quieras oír") : LilyFind.from-link ? @tr("Ese enlace no está en el catálogo") : @tr("Nada con ese nombre");
+            note: LilyFind.searching ? "" : LilyFind.offline ? @tr("Lo que tienes en tu disco sigue saliendo al buscar.") : Lily.query == "" ? @tr("Las flechas eligen e Intro la pone.") : LilyFind.from-link ? @tr("Escribe el título y el artista: puede estar con otro enlace.") : @tr("Prueba con el artista o pega un enlace.");
+        }
+    }
+    LilyText { x: 18px; y: parent.height - root.foot; height: root.foot; width: more.x - 26px; wrap: word-wrap; text: @tr("Datos: MusicBrainz y ListenBrainz · Carátulas: Cover Art Archive"); color: LilyLook.faint; font-size: Theme.type-micro; }
+    more := TouchArea {
+        x: parent.width - self.width - 12px;
+        y: parent.height - (root.foot + self.height) / 2;
+        width: more-text.preferred-width + 16px;
+        height: 24px * FindLook.zoom;
+        mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: @tr("Abrir la búsqueda en DisCol");
+        accessible-action-default => { root.expand(); }
+        clicked => { root.expand(); }
+        Rectangle { border-radius: 8px; background: more.has-hover ? LilyLook.glass-hover : transparent; }
+        more-text := LilyText { x: 8px; text: @tr("Ctrl + Intro: ver todo"); color: LilyLook.muted; font-size: Theme.type-micro; font-weight: 600; }
+    }
+}

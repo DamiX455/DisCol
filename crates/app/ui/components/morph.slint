@@ -1,0 +1,273 @@
+// Botones que se transforman (44): reproducir/pausa, buscar/cerrar,
+// menú/cerrar y «me gusta» que estalla. Con teclado (Enter o Espacio), anillo
+// de foco y nombre accesible. El estado es de quien los usa: el botón avisa y
+// el dueño lo cambia.
+
+import { Theme } from "../theme.slint";
+import { Motion } from "motion.slint";
+import { Feedback } from "feedback.slint";
+
+// Base redonda: fondo, pulsación, foco y teclado. Cada hijo dibuja su icono.
+component Morph inherits Rectangle {
+    in property <string> label;
+    in property <length> size: 40px;
+    in property <brush> disc: transparent;
+    in property <color> ring: Theme.focus;
+    in property <bool> enabled: true;
+    callback activated();
+
+    width: root.size;
+    height: root.size;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    forward-focus: focus;
+    opacity: root.enabled ? 1 : 0.38;
+    // Al pulsar el dibujo encoge un 7 % y vuelve.
+    out property <float> squeeze: touch.pressed && !Motion.still ? 0.93 : 1;
+    animate squeeze { duration: Motion.press; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.activate(); }
+    function activate() {
+        if root.enabled {
+            Feedback.play(15);
+            root.activated();
+        }
+    }
+
+    Rectangle {
+        width: parent.width * root.squeeze;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.disc;
+    }
+    // Capa de luz al pasar el ratón: sirve sobre cualquier fondo.
+    Rectangle {
+        border-radius: self.width / 2;
+        background: touch.has-hover && root.enabled ? Theme.fill : transparent;
+        animate background { duration: Theme.hover-duration; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+    @children
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.activate();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: self.width / 2;
+        border-width: 2px;
+        border-color: root.ring;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.activate(); }
+    }
+}
+
+// El triángulo se parte en las dos barras de la pausa.
+export component PlayPause inherits Morph {
+    in property <bool> playing;
+    in property <color> ink: Theme.bg;
+    callback toggled();
+    size: 52px;
+    disc: Theme.text;
+    label: root.playing ? @tr("Pausar") : @tr("Reproducir");
+    activated => { root.toggled(); }
+
+    // 0 = reproducir, 1 = pausa.
+    private property <float> p: root.playing ? 1 : 0;
+    animate p { duration: Motion.morph; easing: ease-out-expo; }
+    pure function mid(a: float, b: float) -> float { return a + (b - a) * root.p; }
+    // El triángulo va un pelo a la derecha para verse centrado.
+    pure function shift() -> float { return 1 - root.p * 0.5; }
+
+    Path {
+        width: root.size * 19px / 52px * root.squeeze;
+        height: root.size * 20px / 52px * root.squeeze;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        viewbox-width: 19;
+        viewbox-height: 20;
+        fill: root.ink;
+        MoveTo { x: root.shift(); y: 0; }
+        LineTo { x: root.mid(9.18, 6.3) + root.shift(); y: root.mid(5, 0); }
+        LineTo { x: root.mid(9.18, 6.3) + root.shift(); y: root.mid(15, 20); }
+        LineTo { x: root.shift(); y: 20; }
+        Close { }
+        MoveTo { x: root.mid(9, 11.7) + root.shift(); y: root.mid(5, 0); }
+        LineTo { x: 18 + root.shift(); y: root.mid(10, 0); }
+        LineTo { x: 18 + root.shift(); y: root.mid(10, 20); }
+        LineTo { x: root.mid(9, 11.7) + root.shift(); y: root.mid(15, 20); }
+        Close { }
+    }
+}
+
+// La lupa se abre en una equis: el mango crece y el aro se vuelve la otra raya.
+export component SearchToggle inherits Morph {
+    in property <bool> open;
+    in property <color> ink: Theme.text;
+    callback toggled();
+    label: root.open ? @tr("Cerrar la búsqueda") : @tr("Buscar");
+    activated => { root.toggled(); }
+
+    private property <float> p: root.open ? 1 : 0;
+    animate p { duration: Motion.morph; easing: ease-out-expo; }
+    pure function mid(a: float, b: float) -> float { return a + (b - a) * root.p; }
+
+    Path {
+        width: root.size * 0.5 * root.squeeze;
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.ink;
+        stroke-width: root.size * 0.05;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        // Aro (4 cúbicas) a diagonal (18,6)-(6,18) recorrida de ida y vuelta.
+        MoveTo { x: root.mid(15.95, 18); y: root.mid(6.05, 6); }
+        CubicTo {
+            control-1-x: root.mid(13.216, 16); control-1-y: root.mid(3.316, 8);
+            control-2-x: root.mid(8.784, 14); control-2-y: root.mid(3.316, 10);
+            x: root.mid(6.05, 12); y: root.mid(6.05, 12);
+        }
+        CubicTo {
+            control-1-x: root.mid(3.316, 10); control-1-y: root.mid(8.784, 14);
+            control-2-x: root.mid(3.316, 8); control-2-y: root.mid(13.216, 16);
+            x: root.mid(6.05, 6); y: root.mid(15.95, 18);
+        }
+        CubicTo {
+            control-1-x: root.mid(8.784, 8); control-1-y: root.mid(18.684, 16);
+            control-2-x: root.mid(13.216, 10); control-2-y: root.mid(18.684, 14);
+            x: root.mid(15.95, 12); y: root.mid(15.95, 12);
+        }
+        CubicTo {
+            control-1-x: root.mid(18.684, 14); control-1-y: root.mid(13.216, 10);
+            control-2-x: root.mid(18.684, 16); control-2-y: root.mid(8.784, 8);
+            x: root.mid(15.95, 18); y: root.mid(6.05, 6);
+        }
+        // Mango a diagonal (6,6)-(18,18).
+        MoveTo { x: root.mid(16, 6); y: root.mid(16, 6); }
+        LineTo { x: root.mid(21, 18); y: root.mid(21, 18); }
+    }
+}
+
+// Las tres rayas del menú se cruzan en una equis.
+export component MenuClose inherits Morph {
+    in property <bool> open;
+    in property <color> ink: Theme.text;
+    callback toggled();
+    label: root.open ? @tr("Cerrar el menú") : @tr("Abrir el menú");
+    activated => { root.toggled(); }
+
+    private property <float> p: root.open ? 1 : 0;
+    animate p { duration: Motion.morph; easing: ease-out-expo; }
+    pure function mid(a: float, b: float) -> float { return a + (b - a) * root.p; }
+
+    Path {
+        width: root.size * 0.5 * root.squeeze;
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.ink;
+        stroke-width: root.size * 0.05;
+        stroke-line-cap: round;
+        MoveTo { x: root.mid(4, 6); y: root.mid(5, 6); }
+        LineTo { x: root.mid(20, 18); y: root.mid(5, 18); }
+        MoveTo { x: root.mid(4, 6); y: root.mid(19, 18); }
+        LineTo { x: root.mid(20, 18); y: root.mid(19, 6); }
+    }
+    // La raya del medio se recoge y se apaga.
+    Path {
+        width: root.size * 0.5 * root.squeeze;
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        opacity: 1 - root.p;
+        stroke: root.ink;
+        stroke-width: root.size * 0.05;
+        stroke-line-cap: round;
+        MoveTo { x: root.mid(4, 12); y: 12; }
+        LineTo { x: root.mid(14, 12); y: 12; }
+    }
+}
+
+// «Me gusta»: el corazón salta con el muelle y suelta chispas (solo en
+// «Completo»). Salta con el clic, no si la canción cambia sola.
+export component LikeBurst inherits Morph {
+    in property <bool> liked;
+    in property <color> tint: Theme.danger;
+    in property <color> spark: Theme.light ? #6c4ce0 : #8f6bff;
+    in property <color> ink: Theme.text-muted;
+    callback toggled();
+    label: root.liked ? @tr("Quitar de favoritas") : @tr("Guardar en favoritas");
+    accessible-checkable: true;
+    accessible-checked: root.liked;
+
+    private property <bool> armed;
+    private property <bool> popping;
+    private property <float> phase: 1;
+    animate phase { duration: root.popping ? Motion.pop : 0ms; easing: linear; }
+    private property <float> grow: root.popping && !Motion.still ? 0.4 + 0.6 * Motion.spring(root.phase) : 1;
+
+    public function burst() {
+        root.popping = false;
+        root.phase = 0;
+        root.popping = true;
+        root.phase = 1;
+    }
+    activated => {
+        root.armed = true;
+        root.toggled();
+    }
+    changed liked => {
+        if root.armed && root.liked { root.burst(); }
+        root.armed = false;
+    }
+
+    Path {
+        width: root.size * 0.52 * root.grow * root.squeeze;
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: root.liked ? root.tint : transparent;
+        stroke: root.liked ? root.tint : root.ink;
+        stroke-width: root.size * 0.045;
+        stroke-line-join: round;
+        commands: "M12 19.8C5.5 15.6 3.5 12.4 3.5 9.3A4.5 4.5 0 0 1 12 7.2a4.5 4.5 0 0 1 8.5 2.1c0 3.1-2 6.3-8.5 10.5z";
+    }
+    if root.popping && Motion.full && root.phase < 1: Rectangle {
+        for i in 8: Rectangle {
+            property <angle> a: i * 45deg + 22.5deg;
+            property <length> far: root.size * 0.55 * Motion.settle(root.phase);
+            property <length> d: root.size * 0.11 * (1 - root.phase) + 1px;
+            x: root.size / 2 + self.far * cos(self.a) - self.d / 2;
+            y: root.size / 2 + self.far * sin(self.a) - self.d / 2;
+            width: self.d;
+            height: self.d;
+            border-radius: self.d / 2;
+            background: mod(i, 2) == 0 ? root.tint : root.spark;
+            opacity: 1 - root.phase;
+        }
+    }
+}

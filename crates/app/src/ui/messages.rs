@@ -1499,7 +1499,7 @@ mod tests {
         assert_eq!(item.attachments.row_count(), 1);
         assert_eq!(item.attachments.row_data(0).unwrap().name, "notas.txt");
         assert_eq!(item.gallery.row_count(), 3);
-        assert_eq!(item.gallery_h, 264);
+        assert_eq!(item.gallery_h, 200);
         assert!(item.gallery.row_data(1).unwrap().spoiler);
         assert_eq!(rows[0].links().count(), 4);
     }

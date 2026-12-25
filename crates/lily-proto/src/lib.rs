@@ -12,7 +12,11 @@
 //! [`Message`] lee cualquiera de las dos cosas. Una línea que no se entienda
 //! se ignora: así una app antigua aguanta un motor más nuevo y al revés.
 
+mod catalog;
+
 use serde::{Deserialize, Serialize};
+
+pub use catalog::*;
 
 /// Sube cuando un cambio rompe lo anterior. Llega en [`Event::Ready`].
 pub const VERSION: u32 = 1;
@@ -38,15 +42,28 @@ pub enum Source {
     Archive,
     Radio,
     Local,
+    /// No se usa: solo deja oír sus archivos desde su página.
+    Ccmixter,
+    /// Wikimedia Commons.
+    Commons,
+    /// El servidor público de Funkwhale, open.audio.
+    Funkwhale,
+    /// Un fragmento de Apple Music. No es una fuente que se encienda: ver
+    /// [`Site::Preview`].
+    Preview,
 }
 
 impl Source {
-    pub const ALL: [Self; 5] = [
+    /// Las que se encienden y se apagan. Las nuevas, al final: la app guarda
+    /// cuáles están encendidas en este orden.
+    pub const ALL: [Self; 7] = [
         Self::Audius,
         Self::Jamendo,
         Self::Archive,
         Self::Radio,
         Self::Local,
+        Self::Commons,
+        Self::Funkwhale,
     ];
 
     /// El mismo nombre que viaja en el JSON.
@@ -57,11 +74,18 @@ impl Source {
             Self::Archive => "archive",
             Self::Radio => "radio",
             Self::Local => "local",
+            Self::Ccmixter => "ccmixter",
+            Self::Commons => "commons",
+            Self::Funkwhale => "funkwhale",
+            Self::Preview => "preview",
         }
     }
 
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|s| s.name() == name)
+        Self::ALL
+            .into_iter()
+            .chain([Self::Preview])
+            .find(|s| s.name() == name)
     }
 }
 
@@ -162,7 +186,11 @@ pub fn valid_id(source: Source, id: &str) -> bool {
     let all = |ok: fn(u8) -> bool| !id.is_empty() && id.bytes().all(ok);
     match source {
         Source::Audius => id.len() <= 32 && all(|b| b.is_ascii_alphanumeric()),
-        Source::Jamendo => id.len() <= 20 && all(|b| b.is_ascii_digit()),
+        Source::Jamendo
+        | Source::Ccmixter
+        | Source::Commons
+        | Source::Funkwhale
+        | Source::Preview => id.len() <= 20 && all(|b| b.is_ascii_digit()),
         Source::Local => id.len() == 32 && all(|b| b.is_ascii_hexdigit()),
         Source::Radio => id.len() == 36 && all(|b| b.is_ascii_hexdigit() || b == b'-'),
         // «elemento» o «elemento/archivo.mp3».
@@ -198,6 +226,9 @@ fn page() -> u32 {
 }
 fn yes() -> bool {
     true
+}
+fn week() -> u32 {
+    7
 }
 
 /// Lo que se le puede pedir al motor. Al lado, qué [`Answer`] devuelve;
@@ -472,6 +503,117 @@ pub enum Cmd {
     },
     /// → [`Answer::Folders`]
     Folders,
+
+    /// Ajustes del catálogo. Lo que no venga no cambia.
+    #[serde(rename = "catalog.config")]
+    CatalogConfig {
+        /// Preguntar fuera: MusicBrainz, ListenBrainz y, con Apple Music entre
+        /// los servicios, Apple. Apagado, el catálogo es lo que ya hay en las
+        /// fuentes libres y en el disco. Al arrancar, encendido.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on: Option<bool>,
+        /// Los servicios que usa la persona; vacío, ninguno. Al arrancar, todos.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        services: Option<Vec<Service>>,
+        /// País de la tienda de Apple Music, con dos letras. Al arrancar, «US».
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        country: Option<String>,
+        /// Fragmentos de Apple Music. Al arrancar, apagados: obligan a la app
+        /// a lo que dice [`Site::Preview`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        previews: Option<bool>,
+    },
+    /// → [`Answer::Catalog`], o [`Answer::Cancelled`] si llegó otra búsqueda.
+    /// Mientras, cada [`Event::Results`] trae en `found` todo lo que va,
+    /// ya unido y en orden: sustituye a lo anterior.
+    #[serde(rename = "catalog.search")]
+    CatalogSearch(Query),
+    /// Para la búsqueda en marcha. No hace falta antes de otra.
+    #[serde(rename = "catalog.cancel")]
+    CatalogCancel,
+    /// Todo lo que se sabe de una canción: su licencia, su autor y dónde está.
+    /// Sirve para la que suena, que llega como [`Track`]: `Song::from(track)`.
+    /// → [`Answer::Song`]
+    #[serde(rename = "catalog.song")]
+    CatalogSong {
+        song: Song,
+    },
+    /// Por su identificador (`artist_id`) o, si no se sabe, por `name`. →
+    /// [`Answer::Artist`]
+    #[serde(rename = "catalog.artist")]
+    CatalogArtist {
+        #[serde(default)]
+        artist: String,
+        #[serde(default)]
+        name: String,
+    },
+    /// Por su identificador (`album_id`) o, si no se sabe, por `title` y el
+    /// nombre de su artista. → [`Answer::Album`]
+    #[serde(rename = "catalog.album")]
+    CatalogAlbum {
+        #[serde(default)]
+        album: String,
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        artist: String,
+    },
+    /// Lo que salió en los últimos `days` días (de 1 a 14) y lo nuevo de los
+    /// artistas que se oyen. → [`Answer::Fresh`]
+    #[serde(rename = "catalog.fresh")]
+    CatalogFresh {
+        #[serde(default = "week")]
+        days: u32,
+    },
+    /// El enlace para abrir esta canción en un servicio: el exacto si se
+    /// encuentra, o el de su buscador. El motor no abre nada. →
+    /// [`Answer::OpenLink`]
+    #[serde(rename = "catalog.open_link")]
+    CatalogOpenLink {
+        song: Song,
+        service: Service,
+    },
+    /// Deja en el disco la carátula de una clave `art`. → [`Answer::Art`]
+    #[serde(rename = "catalog.art")]
+    CatalogArt {
+        art: String,
+        /// 500 píxeles en vez de 250.
+        #[serde(default)]
+        large: bool,
+    },
+    /// Las canciones de una lista encontrada. → [`Answer::Tracks`]
+    #[serde(rename = "catalog.list")]
+    CatalogList {
+        source: Source,
+        /// Su `id` en la [`ListCard`].
+        list: String,
+    },
+    /// Los [`PEAKS`] picos de una canción que suena aquí. → [`Answer::Wave`].
+    /// Error `unsupported` si no hay audio que mirar (comercial o emisora) y
+    /// `not_found` si aún no se conoce: la de red se guarda al sonar entera.
+    Wave {
+        song: Song,
+    },
+    /// La letra con lo que cambió el usuario; sirve también para una canción
+    /// que suena fuera. → [`Answer::Sheet`]
+    #[serde(rename = "lyrics.get")]
+    LyricsGet {
+        song: Song,
+    },
+    /// Guarda el desfase, la letra corregida o su traducción. Lo que no venga
+    /// no cambia; un texto vacío vuelve al original. → [`Answer::Sheet`]
+    #[serde(rename = "lyrics.set")]
+    LyricsSet {
+        song: Song,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        offset_ms: Option<i32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        synced: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plain: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        translation: Option<String>,
+    },
     Quit,
 }
 
@@ -631,6 +773,24 @@ pub enum Answer {
         #[serde(default)]
         current: Option<String>,
     },
+    Catalog(Found),
+    /// Otra búsqueda ocupó el lugar de esta: no hay nada que enseñar.
+    Cancelled,
+    Song(Song),
+    Artist(Artist),
+    Album(Album),
+    Fresh(Fresh),
+    OpenLink {
+        service: Service,
+        url: String,
+        /// `false`: es su buscador, y puede que no esté.
+        exact: bool,
+    },
+    Wave {
+        /// [`PEAKS`] valores de 0 a 1; el más alto vale 1.
+        peaks: Vec<f32>,
+    },
+    Sheet(Sheet),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -770,11 +930,17 @@ pub enum Event {
     Bands { bands: [f32; 16] },
     /// La cola cambió.
     Queue(Queue),
-    /// Lo que ya contestó una fuente de la búsqueda `id`.
+    /// Lo que ya contestó una fuente de la búsqueda `search`.
     Results {
         search: u64,
-        source: Source,
+        /// `None` en una de catálogo.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<Source>,
+        #[serde(default)]
         tracks: Vec<Track>,
+        /// En una de catálogo, todo lo que va hasta ahora.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        found: Option<Box<Found>>,
     },
     /// Avance de la orden `order`: `import`, `import_file` o `scan_folder`.
     Progress { order: u64, done: u32, total: u32 },
@@ -1017,6 +1183,10 @@ mod tests {
             (Source::Archive, "gd77-05-08/disc 1/01 Intro.mp3"),
             (Source::Radio, "960e57c5-0601-11e8-ae97-52543be04c81"),
             (Source::Local, "0123456789abcdef0123456789abcdef"),
+            (Source::Ccmixter, "22364"),
+            (Source::Commons, "155091857"),
+            (Source::Funkwhale, "522802"),
+            (Source::Preview, "1109731797"),
         ] {
             assert!(valid_id(source, good), "{good}");
             for bad in [
@@ -1025,7 +1195,7 @@ mod tests {
                 assert!(!valid_id(source, bad), "{source:?} {bad}");
             }
         }
-        for source in Source::ALL {
+        for source in Source::ALL.into_iter().chain([Source::Preview]) {
             assert_eq!(Source::from_name(source.name()), Some(source));
             assert_eq!(
                 serde_json::to_string(&source).unwrap(),

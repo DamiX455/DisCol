@@ -1,0 +1,124 @@
+// La página de un álbum (11): sus canciones en orden, cuáles suenan aquí y
+// quién lo hizo.
+
+import { Theme } from "../theme.slint";
+import { KeyAction } from "common.slint";
+import { Lily, LilyLook, LilyIcons, LilyIcon, LilyText, LilyButton, LilyCover } from "lily.slint";
+import { LilyFind, FindLook, FindItem, FindRow, FindWaiting, FindHeading, FindScene, FindFoot, FindHold, FindScroll, LilyKeys, LilyRise } from "lily-find.slint";
+import { FindAction, FindBack, FindPlaces } from "lily-artist.slint";
+
+export component AlbumPage inherits Rectangle {
+    in property <bool> narrow;
+    in property <bool> grab;
+    in property <length> pad: 32px;
+    in property <length> top: 26px;
+    private property <length> wide: self.width - 2 * root.pad;
+    private property <length> face: root.narrow ? 116px : 200px;
+    // Mientras llega, la cabecera es la de su tarjeta: después no salta nada.
+    private property <bool> ready: LilyFind.album-state == 1;
+    hold := FindHold { grab: root.grab; }
+    if LilyFind.album-state > 1: Rectangle {
+        FindBack { x: root.pad; y: root.top; width: root.wide; height: 32px * FindLook.zoom; }
+        FindScene {
+            width: min(460px, root.wide);
+            y: (parent.height - self.height) / 2 - 40px;
+            kind: LilyFind.album-state == 3 ? 1 : 2;
+            title: LilyFind.album-state == 2 ? @tr("Sin conexión") : LilyFind.album-state == 4 ? @tr("El catálogo no contesta") : @tr("No encontramos ese álbum");
+            note: LilyFind.album-state == 2 ? @tr("La página de un álbum necesita internet.") : LilyFind.album-state == 4 ? @tr("Está saturado. Prueba otra vez en unos segundos.") : @tr("Puede que el catálogo lo tenga con otro nombre.");
+            action: LilyFind.album-state == 3 ? "" : @tr("Reintentar");
+            clicked => { Lily.act("album-again", 0, ""); }
+        }
+    }
+    if LilyFind.album-state < 2: view := FindScroll {
+        VerticalLayout {
+            alignment: start;
+            padding-left: root.pad;
+            padding-right: root.pad;
+            padding-top: root.top;
+            padding-bottom: LilyLook.tail;
+            LilyRise {
+                n: 0;
+                if LilyFind.can-back: FindBack {}
+                HorizontalLayout {
+                    spacing: root.narrow ? 16px : 26px;
+                    padding-top: LilyFind.can-back ? 14px : root.narrow ? 8px : 20px;
+                    VerticalLayout { alignment: center; LilyCover { width: root.face; height: root.face; radius: root.narrow ? 16px : 22px; art: LilyFind.album.art; tint: LilyFind.album.tint; } }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        LilyText { text: LilyFind.album-line; color: LilyLook.muted; font-size: Theme.type-label; }
+                        Text { text: LilyFind.album.title; color: LilyLook.ink; font-family: FindLook.font-family; font-size: root.narrow ? 26px : LilyFind.album.title.character-count > 26 ? 34px : 48px; font-weight: 800; letter-spacing: root.narrow ? -0.4px : -1.2px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 0px;
+                            who := Rectangle {
+                                width: name.preferred-width;
+                                height: name.preferred-height + 6px;
+                                accessible-role: button;
+                                accessible-label: @tr("Ver a {}", LilyFind.album.who);
+                                accessible-action-default => { Lily.act("album-artist", 0, ""); }
+                                name := LilyText { text: LilyFind.album.who; color: area.has-hover ? LilyLook.coral : LilyLook.ink; font-size: Theme.font-size-title; font-weight: 650; }
+                                KeyAction { ring: 6px; activate => { Lily.act("album-artist", 0, ""); } }
+                                area := TouchArea { mouse-cursor: pointer; clicked => { Lily.act("album-artist", 0, ""); } }
+                            }
+                            LilyText { text: LilyFind.album-size != "" ? "  ·  " + LilyFind.album-size : ""; color: LilyLook.muted; }
+                        }
+                        Rectangle { height: 7px; }
+                        FlexboxLayout {
+                            flex-direction: row;
+                            flex-wrap: wrap;
+                            spacing: 8px;
+                            FindAction { main: true; solid: LilyIcons.play; text: !root.ready || LilyFind.tracks-here == 0 || LilyFind.tracks-here >= LilyFind.tracks.length ? @tr("Reproducir") : root.narrow ? @tr("Reproducir {} de {}", LilyFind.tracks-here, LilyFind.tracks.length) : @tr("Reproducir las {} que suenan aquí", LilyFind.tracks-here); enabled: LilyFind.tracks-here > 0; clicked => { Lily.act("play-album", 0, ""); } }
+                            FindAction { line: LilyIcons.plus; text: @tr("Guardar como lista"); enabled: LilyFind.tracks-here > 0; clicked => { Lily.act("keep-album", 0, ""); } }
+                        }
+                        if LilyFind.tracks-here == 0 && LilyFind.tracks.length > 0: LilyText { text: @tr("Ninguna suena entera aquí. En cada canción se ve dónde se abre."); color: LilyLook.muted; font-size: Theme.type-label; wrap: word-wrap; }
+                    }
+                }
+            }
+            LilyRise {
+                n: 1;
+                FindHeading { title: @tr("Canciones"); note: root.ready ? "" : @tr("Leyendo sus canciones y sus créditos…"); above: 26px; }
+                if !root.ready: FindWaiting { width: root.wide; }
+                keys := LilyKeys { height: 0px; grab: hold.has-focus; count: LilyFind.tracks.length; picked(i) => { Lily.song("tracks", i, "play"); } }
+                for item[i] in LilyFind.tracks: Rectangle {
+                    property <bool> lit: keys.ring == i;
+                    changed lit => { if self.lit { view.reveal(self.absolute-position.y, self.height); } }
+                    height: song.height;
+                    song := FindRow { y: 0px; width: 100%; bare: true; number: i + 1; item: item; list: "tracks"; index: i; linked: false; second: item.who == LilyFind.album.who ? "" : item.who; ring: parent.lit; }
+                }
+            }
+            if LilyFind.made-by.length > 0 || LilyFind.album-label != "" || LilyFind.album-late: LilyRise {
+                n: 2;
+                FindHeading { title: @tr("Créditos"); above: 26px; }
+                Rectangle {
+                    border-radius: 18px;
+                    background: LilyLook.glass;
+                    border-width: Theme.light || Theme.contrast ? 1px : 0px;
+                    border-color: LilyLook.line;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 9px;
+                        if LilyFind.album-late && LilyFind.made-by.length == 0: LilyText { text: @tr("Todavía no han llegado: MusicBrainz tarda en contestar."); color: LilyLook.muted; wrap: word-wrap; }
+                        for credit in LilyFind.made-by: HorizontalLayout {
+                            spacing: 14px;
+                            LilyText { width: root.narrow ? 112px : 170px; text: credit.role; color: LilyLook.muted; font-size: Theme.type-label; vertical-alignment: TextVerticalAlignment.top; }
+                            LilyText { text: credit.names; font-weight: 600; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; preferred-width: 100px; vertical-alignment: TextVerticalAlignment.top; }
+                        }
+                        if LilyFind.album-label != "": HorizontalLayout {
+                            spacing: 14px;
+                            LilyText { width: root.narrow ? 112px : 170px; text: @tr("Discográfica"); color: LilyLook.muted; font-size: Theme.type-label; vertical-alignment: TextVerticalAlignment.top; }
+                            LilyText { text: LilyFind.album-label; font-weight: 600; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; preferred-width: 100px; vertical-alignment: TextVerticalAlignment.top; }
+                        }
+                    }
+                }
+            }
+            if LilyFind.goes-out(LilyFind.album): LilyRise {
+                n: 3;
+                FindHeading { title: @tr("También está en"); above: 26px; }
+                FindPlaces { item: LilyFind.album; what: "album-open"; }
+            }
+            if root.ready: FindFoot {}
+        }
+    }
+}

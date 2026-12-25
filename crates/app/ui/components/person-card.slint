@@ -16,8 +16,9 @@ import { Action } from "settings-controls.slint";
 import { Person } from "person.slint";
 import { StyledName } from "name-style.slint";
 
+// Con el color del perfil, ya corregido para leerse sobre la ficha.
 component Title inherits Text {
-    color: Theme.text-muted;
+    color: Person.has-tint && !Person.themed ? Person.tint-ink : Theme.text-muted;
     font-size: Theme.type-micro;
     font-weight: Theme.weight-title;
     overflow: elide;
@@ -540,7 +541,7 @@ export component PersonLayer inherits Rectangle {
                         Rectangle {
                             y: 0;
                             height: root.banner-height;
-                            background: Person.has-accent ? Person.accent : Theme.fill-hover;
+                            background: Person.has-accent ? Person.accent : Person.has-tint ? Person.tint : Theme.fill-hover;
                             clip: true;
                             if Person.banner.width > 0: Image {
                                 width: 100%;

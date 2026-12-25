@@ -2,7 +2,7 @@
 use super::space::{self, Act};
 use super::{Controller, ShareTarget, Shortcut, UiCommand, current, hide_main};
 use crate::hotkeys::{ALL, Action, Action::*, Binding, Config, Event, Gate, modifier, native};
-use crate::{HotkeyRow, Hotkeys, Settings};
+use crate::{HotkeyRow, Hotkeys, LilyFind, Settings};
 use slint::winit_030::winit::{
     event::{ElementState, MouseButton, WindowEvent},
     platform::scancode::PhysicalKeyExtScancode,
@@ -147,6 +147,13 @@ fn fill(c: &Controller) {
     ui.set_recording(s.recording.map_or(-1, |a| a as i32));
     ui.set_delay(i32::from(s.config.delay));
     ui.set_ptt(s.ptt());
+    let find = s
+        .config
+        .active(Find)
+        .filter(|_| !s.listener.failed[Find as usize]);
+    c.window
+        .global::<LilyFind>()
+        .set_shortcut(find.map_or_else(String::new, Binding::label).into());
     let settings = c.window.global::<Settings>();
     if !settings.get_shown() || settings.get_page() != 7 {
         return;
@@ -311,7 +318,7 @@ pub(super) fn input(c: &Controller, e: &WindowEvent) -> bool {
         let b = Binding {
             key,
             mods: s.mods,
-            global: a == Panic || s.config.keys[a as usize].global,
+            global: matches!(a, Panic | Find) || s.config.keys[a as usize].global,
         };
         if key != 27 && !b.valid(a) {
             c.window.global::<Hotkeys>().set_invalid(true);
@@ -424,6 +431,7 @@ fn run(c: &Controller, a: Action) {
     let audio = c.window.global::<crate::AudioSettings>();
     match a {
         Panic => super::privacy_ui::panic_key(c),
+        Find => crate::music::find_window(),
         Mute => c.shortcut(Shortcut::Mute),
         Deaf => c.shortcut(Shortcut::Deaf),
         Hang => c.hang_up(),
